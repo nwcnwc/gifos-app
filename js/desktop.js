@@ -45,9 +45,6 @@
     monitor: 'desktop.sys.camMic',
     bodycam: 'desktop.sys.bodycam',
   };
-  // Monitor and Bodycam sit in the column of Rooms, under it (the row each takes): Rooms | Meeting, Monitor | Broadcast,
-  // Bodycam | the first folder. A Home Screen made before them gets them there too, or in the nearest free cell.
-  const SYS_UNDER_ROOMS = { monitor: 1, bodycam: 2 };
   // A system launcher is what the Home Screen itself seeded as one (built in, with a system page), never a GIF's own
   // claim of a system appId: the one test the badge, the NEW pill and opening all read.
   const isSystemLauncher = (art) => !!(art && art.isDefault === true && art.system);
@@ -287,55 +284,62 @@
     return it;
   }
 
-  // Create a default app (file + item). Used both for initial seed and for
-  // adding missing defaults after a build switch.
-  async function putDefaultApp(a, parent, pos) {
-    const fileId = store.uid('file');
-    await store.putFile({ id: fileId, name: a.name, bytes: a.bytes, kind: 'gif',
-      isApp: true, appId: a.appId, accent: a.accent, mime: 'image/gif', isDefault: true, system: a.system || null });
-    await saveItem({ id: store.uid('item'), kind: 'file', fileId, name: a.name,
-      parent: parent || null, x: pos.x, y: pos.y, iconSize: 64 }, { at: pos });
-  }
-
-  // A HOME DEFAULT (gifos-install.js `defaults`, seed: true) is a signed first-party store app that is part of the Home
-  // Screen's own layout. It comes through the store's checks (the catalog record, the byte-exact sha256, this site's own
-  // signature, the manifest's appId) and is filed as the site's own app: isDefault, its manifest's system page, and the
-  // catalog hash it came from (storeSha), so the store sees it installed and a newer listing replaces it in place.
+  // THE HOME DEFAULTS (gifos-install.js `defaults`, seed: true): every app a Home Screen comes with, each a signed
+  // first-party store app. One rule brings them all, at the setup and on every later start (bringHome): the icon first,
+  // in its place, then the app through the store's checks (the catalog record, the byte-exact sha256, this site's own
+  // signature, the manifest's appId). An icon whose app is still on its way carries `arriving` (the slug) and says so;
+  // it holds its cell and its future fileId, so it can be moved, filed away or deleted like any other. The file is the
+  // site's own app: isDefault, its manifest's system page, and the catalog hash it came from (storeSha), so the store
+  // sees it installed and a newer listing replaces it in place.
   const homeDefaults = () => ((GifOS.install && GifOS.install.defaults) || []).filter((d) => d && d.seed);
-  async function fetchHomeDefault(d) {
-    const app = await GifOS.install.listing(d.slug);
-    const got = await GifOS.install.fetchApp(app, null, { firstParty: true });
-    return { app, bytes: got.bytes, manifest: got.manifest };
-  }
+  const defaultFolders = () => { const n = new Set(); homeDefaults().forEach((d) => String(d.folder || '').split('/').forEach((x) => { if (x) n.add(x); })); return n; };
   function homeDefaultFile(base, got) {
     const m = got.manifest;
     base = Object.assign({}, base); delete base.size;   // a meta record's measured size is not the new bytes'
     return Object.assign(base, { bytes: got.bytes, kind: 'gif', isApp: true, appId: m.appId, accent: m.accent || got.app.accent || null,
       mime: 'image/gif', isDefault: true, system: typeof m.system === 'string' ? m.system : null, storeSha: got.app.sha256 || null });
   }
-  // The setup's own install: in the folder cell the layout gives it. A failure is left for the pass after the paint
-  // (seedStoreDefaults), which files it into the same folder.
-  async function seedHomeDefault(d, parent, pos) {
-    try {
-      const got = await fetchHomeDefault(d);
-      const fileId = store.uid('file'), name = (got.manifest.name || got.app.name || d.slug) + '.gif';
-      await store.putFile(homeDefaultFile({ id: fileId, name }, got));
-      await saveItem({ id: store.uid('item'), kind: 'file', fileId, name, parent: parent || null, x: pos.x, y: pos.y, iconSize: 64 }, { at: pos });
-      try { localStorage.setItem(nsKey(GifOS.install.stampKey(d.slug)), 'done'); } catch (e) {}
-    } catch (e) { try { console.warn('[gifos] ' + d.slug + ' is installed after the Home Screen paints', e); } catch (e2) {} }
+  // One default's file: the store's bytes, and on a themed computer its icon drawn by that computer's own pack
+  // (themes/<computer>/icons.js) where the pack has this app. Only the picture beside the file changes, never the signed file.
+  async function putHomeDefault(base, got) {
+    const f = homeDefaultFile(base, got), pack = (GifOS.theme && GifOS.theme.pack) || 'aurora';
+    await store.putFile(f);
+    if (pack === 'aurora' || !GifOS.icons || !GifOS.icons.has(f.appId)) return;
+    try { await store.putArt(Object.assign({}, f, { bytes: await gif.encode({}, { accent: f.accent, preview: await GifOS.icons.renderApp(f.appId, f.accent) }) })); } catch (e) { /* the app's own icon stands */ }
+  }
+  const layIcon = (d, parent, pos) => {
+    const it = { id: store.uid('item'), kind: 'file', fileId: store.uid('file'), arriving: d.slug, name: d.name + '.gif', parent: parent || null, iconSize: 64 };
+    // The stamp says "this Home was given this app": from now on, no icon means the person deleted it.
+    return saveItem(it, pos ? { at: pos } : undefined).then(() => { try { localStorage.setItem(nsKey(GifOS.install.stampKey(d.slug)), 'done'); } catch (e) {} return it; });
+  };
+  // Where a default sits on the Home Screen itself: Welcome, Camera and My Media down the left; Meeting (the killer app)
+  // alone in the top-right corner, Broadcast under it, the folders under that; Rooms left of Meeting, the care launchers
+  // under Rooms; the App Store right below the Stolen Apps chest (user decision 2026-08-02: the store and the loot live
+  // together). Every aim is saveItem's to resolve to a free cell.
+  function homeSpot(d) {
+    const rightX = GRID.origin + (Math.max(2, Math.floor((surface.clientWidth - 20) / GRID.pitch)) - 1) * GRID.pitch;
+    const row = homeDefaults().filter((o) => o.at === d.at).findIndex((o) => o.slug === d.slug);
+    if (d.at === 'right') return { x: rightX, y: GRID.origin + row * GRID.rowPitch };
+    if (d.at === 'beside') return { x: rightX - GRID.pitch, y: GRID.origin + row * GRID.rowPitch };
+    const chest = d.at === 'store' && items.find((i) => i.id === 'sys_stolen');
+    if (chest) return { x: chest.x, y: chest.y + GRID.rowPitch };
+    return { x: GRID.origin, y: GRID.origin + Math.max(0, row) * GRID.rowPitch };
+  }
+  // The folder a default belongs in ('IRL Games/Single Phone'), made if it is missing.
+  async function homeFolder(d) {
+    let parent = null;
+    for (const name of String(d.folder || '').split('/').filter(Boolean)) {
+      let f = items.find((it) => it.kind === 'folder' && it.name === name && (it.parent || null) === parent);
+      if (!f) {
+        const below = homeDefaults().filter((o) => o.at === 'right').length + Array.from(new Set(homeDefaults().filter((o) => o.folder).map((o) => o.folder.split('/')[0]))).indexOf(name);
+        const at = parent ? { x: GRID.origin, y: GRID.origin + GRID.rowPitch } : { x: homeSpot({ at: 'right' }).x, y: GRID.origin + below * GRID.rowPitch };
+        f = await createFolder(name, parent, at.x, at.y);
+      }
+      parent = f.id;
+    }
+    return parent;
   }
 
-  // The App Store's DEFAULT spot is right below the Stolen Apps chest (user
-  // decision 2026-08-02): the store and the loot live together. The chest is
-  // ensureSystemItems' to create, so seedIfEmpty holds the store back, calls
-  // ensureSystemItems ITSELF, and places the store before returning — the
-  // placement must not outlive this function. Handing it to the later
-  // ensureSystemItems in the boot chain instead put an UNPLACED default app
-  // in front of reseedDefaultsIfNeeded, which correctly saw the appId missing
-  // and added its own copy: two App Store icons after every erase (erase sets
-  // gifos_reseed, so the rebuild runs on the very next boot — caught by
-  // e2e.js's "reset re-seeds a fresh desktop", 12 root items where 11 belong).
-  let pendingStoreApp = null;
   // THE SETUP RECORD. Whether the Home Screen has been set up is a FACT this
   // code records, not something guessed from what the database holds. The
   // runtime writes into this database before the Home Screen has ever opened
@@ -347,8 +351,8 @@
   // (or an empty database, which always sets up — erase, or storage cleared
   // under a stale record) decides.
   // MIGRATION: a desktop set up before the record existed has none. The setup
-  // is the only writer of isDefault files, so their presence (read from the
-  // byte-free file index) is proof it ran; such a desktop gets the record and
+  // is the only writer of isDefault files (and of icons whose app is still
+  // arriving), so their presence is proof it ran; such a desktop gets the record and
   // is left alone. With no localStorage to remember in, rows mean a desktop.
   const SEEDED_KEY = 'gifos_desktop_seeded';
   async function desktopWasSetUp() {
@@ -360,6 +364,7 @@
     // folder twice (e2e-boot "booted desktop has the imaged icons").
     if (/^gifos_vm_/.test(store.dbName || '')) return true;
     try { if (localStorage.getItem(nsKey(SEEDED_KEY))) return true; } catch (e) { return true; }
+    if (items.some((i) => i.arriving)) return true;
     const metas = await store.allFileMeta().catch(() => null);
     return !metas || metas.some((m) => m && m.isDefault === true);
   }
@@ -377,42 +382,28 @@
   }
   async function seedIfEmptyLocked() {
     if (await desktopWasSetUp()) { markSetUp(); return; }
-    const seed = await GifOS.samples.build();
-    // Layout: Welcome top-left; Meeting (the killer app) alone in the
-    // top-right corner; the app folders run down the right-hand side under it.
-    const cols = Math.max(2, Math.floor((surface.clientWidth - 20) / GRID.pitch));
-    const rightX = GRID.origin + (cols - 1) * GRID.pitch;
-    const rowY = (r) => GRID.origin + r * GRID.rowPitch;
-    let rightRow = 0, leftRow = 0;
-    for (const a of seed.loose) {
-      if (a.appId === 'appstore') { pendingStoreApp = a; continue; } // placed below Stolen Apps by ensureSystemItems
-      if (a.appId === 'meet' || a.appId === 'video' || a.appId === 'broadcast') await putDefaultApp(a, null, { x: rightX, y: rowY(rightRow++) });
-      else if (a.appId === 'rooms') await putDefaultApp(a, null, { x: rightX - GRID.pitch, y: rowY(0) });   // left of Meeting
-      else if (SYS_UNDER_ROOMS[a.appId]) await putDefaultApp(a, null, { x: rightX - GRID.pitch, y: rowY(SYS_UNDER_ROOMS[a.appId]) });   // under Rooms
-      else await putDefaultApp(a, null, { x: GRID.origin, y: rowY(leftRow++) });
+    // THE WHOLE LAYOUT FIRST, one icon per default in its place, with no network: whatever happens to a download, the
+    // Home Screen and its folders are complete from the first paint on (bringHome fills them).
+    const defs = homeDefaults(), onHome = defs.filter((d) => !d.folder);
+    for (const d of onHome) if (d.at !== 'store') await layIcon(d, null, homeSpot(d));
+    const inside = new Map();   // folder id -> its next cell (0 belongs to the up-hole)
+    for (const d of defs) {
+      if (!d.folder) continue;
+      const parent = await homeFolder(d), n = inside.get(parent) || 1;
+      await layIcon(d, parent, gridPosition(n));
+      inside.set(parent, n + 1);
     }
-    const putFolder = async (folder, parent, x, y) => {
-      const f = await createFolder(folder.name, parent, x, y);
-      let inside = 1; // cell 0 belongs to the up-hole
-      for (const a of folder.apps) await putDefaultApp(a, f.id, gridPosition(inside++));
-      if (!parent) for (const d of homeDefaults()) if (d.folder === folder.name) await seedHomeDefault(d, f.id, gridPosition(inside++));
-      for (const sub of folder.sub || []) { const p = gridPosition(inside++); await putFolder(sub, f.id, p.x, p.y); }
-      return f;
-    };
-    for (const folder of seed.folders) await putFolder(folder, null, rightX, rowY(rightRow++));
+    // The chest before the store, which aims for the cell right below it.
+    await ensureSystemItems(true);
+    for (const d of onHome) if (d.at === 'store') await layIcon(d, null, homeSpot(d));
     await load();
-    // The chest first (it owns the cell the store aims below), then the store —
-    // both inside this function, so nothing downstream ever sees a default app
-    // that exists in the seed but not on the desktop.
-    await ensureSystemItems();
-    if (pendingStoreApp) {
-      const a = pendingStoreApp; pendingStoreApp = null;
-      const chest = items.find((i) => i.id === 'sys_stolen');
-      const at = chest ? { x: chest.x, y: chest.y + GRID.rowPitch } : { x: GRID.origin, y: rowY(leftRow++) };
-      await putDefaultApp(a, null, at);
-      await load();
-    }
     markSetUp();
+    try { localStorage.setItem(nsKey(HOME_CHECKED), String(Date.now())); } catch (e) {}   // every listing is read now: no index check today
+    // The Home Screen's own apps, before the first paint. A link too slow for that (or none) paints with the icons that
+    // are still arriving; the pass right after the paint brings the rest (arriveAll).
+    let late = null;
+    await Promise.race([Promise.all(onHome.map((d) => bringHome(d))), new Promise((r) => { late = setTimeout(r, GifOS.timings.HOME_SETUP_WAIT_MS); })]);
+    clearTimeout(late);
   }
 
   // ---- exact seeded duplicates: merged into one ---------------------------------
@@ -422,7 +413,7 @@
   //    the old build missed its '-1p' ids and seeded them again, and the next
   //    new boot turned those into a second 'imposter' beside the first;
   //  • two tabs set up a new computer at once (now under underSeedLock).
-  // Run on every reseed. Only files the seed itself stamped (isDefault) are
+  // Run whenever the build moved. Only files the seed itself stamped (isDefault) are
   // merged, and only within one container: stolen, renamed, imported or
   // user-built copies are never touched, and a copy the user moved elsewhere is
   // theirs. The copy holding saved data is kept; when two hold data, both stay.
@@ -450,7 +441,7 @@
     const files0 = await store.allFileMeta();
     const meta0 = {}; for (const f of files0) meta0[f.id] = f;
     const seededOnly = (folder) => items.every((c) => c.parent !== folder.id
-      || (c.kind === 'folder' ? (seedNames.has(c.name) && seededOnly(c)) : !!(meta0[c.fileId] && meta0[c.fileId].isDefault === true)));
+      || (c.kind === 'folder' ? (seedNames.has(c.name) && seededOnly(c)) : !!c.arriving || !!(meta0[c.fileId] && meta0[c.fileId].isDefault === true)));
     for (let round = 0; round < 6; round++) {
       const groups = new Map();
       for (const it of items) {
@@ -475,13 +466,14 @@
       if (!moved) break;   // a merge can double a SUBfolder in the kept copy: go round again
     }
     // 2. Seeded APPS doubled in one container.
-    const files = await store.allFileMeta();  // fresh: the retired twins just changed their appId
+    const files = await store.allFileMeta();
     const meta = {}; for (const f of files) meta[f.id] = f;
     const apps = new Map();
     for (const it of items) {
       const f = it.kind === 'file' && it.fileId ? meta[it.fileId] : null;
       if (!f || !f.isApp || !f.appId || f.isDefault !== true) continue;
-      const k = f.appId + '|' + (it.parent || '');
+      const d = GifOS.install && GifOS.install.homeDefault(f.appId);   // a copy still under a retired id is the same app
+      const k = (d ? d.appId : f.appId) + '|' + (it.parent || '');
       if (!apps.has(k)) apps.set(k, []);
       apps.get(k).push(it);
     }
@@ -497,142 +489,22 @@
     return merged;
   }
 
-  // ---- rebuild the built-in default apps from THIS build's code ----------------
-  // A default app's code is baked into its GIF at seed time, so a desktop seeded
-  // on one build keeps that build's Connect Four (etc.) even after you switch to a
-  // newer build — there was no way to pull the newer default apps short of a
-  // factory reset. On an explicit build switch (pin / release / edge) — and,
-  // via the build stamp in reseedDefaultsIfNeeded, on the first boot after any
-  // SILENT same-channel deploy — we re-bake each seeded default app from the
-  // RUNNING build's sample-apps.js. Only the app
-  // CODE (and its icon art) is swapped, IN PLACE: the app keeps its saved data,
-  // which lives in the store keyed by fileId, so game scores / notes carry over.
-  // (A new build's data format could in theory be incompatible with the old data;
-  // we don't guard for that — the remedy is to erase the computer.) Apps that
-  // merely share a default appId but are stolen/imported copies are left alone —
-  // never touch anything under Stolen Apps (only seeded copies carry isDefault).
-  //
-  // This function also ADDS any default apps that exist in the running build but
-  // are missing from the desktop — e.g. a game added on edge after the user was
-  // last on the live release. Missing loose apps are placed in free root cells;
-  // missing folder apps go into their folder (creating the folder if necessary).
-  async function rebuildDefaultApps(seed) {
-    if (!(GifOS.samples && GifOS.samples.build)) return { updated: 0, added: 0 };
-    seed = seed || await GifOS.samples.build();
-    const fresh = {};
-    const add = (a) => { if (a && a.appId && !(a.appId in fresh)) fresh[a.appId] = a; };
-    (seed.loose || []).forEach(add);
-    (function walk(list) { (list || []).forEach((f) => { (f.apps || []).forEach(add); walk(f.sub); }); })(seed.folders);
-    // A launcher saved under a retired id (the one-phone twins 'imposter-1p', ...) becomes the game that took its place,
-    // opening on one phone. The seed carries those only when asked for (samples.build({ retired: true })).
-    const retired = {}; (seed.retired || []).forEach((r) => { retired[r.oldId] = r; });
-    const files = await store.allFileMeta(); // flags and ids only — the bytes of every app are not the question
-    const fileById = {}; for (const f of files) fileById[f.id] = f;
-    const seenAppIds = new Set();
-    let updated = 0;
-    for (const it of items) {
-      if (it.kind !== 'file' || !it.fileId) continue;
-      const f = fileById[it.fileId];
-      if (!f || !f.isApp || !f.appId) continue;
-      seenAppIds.add(f.appId);
-      const r = retired[f.appId];
-      if (r && f.isDefault === true) {
-        await store.putFile(Object.assign({}, f, { bytes: r.bytes, accent: r.accent, appId: r.appId, isDefault: true, system: r.system || null }));
-        updated++;
-        continue;
-      }
-      const a = fresh[f.appId];
-      if (!a) continue;                                  // user-built/renamed app, or a default this build dropped
-      // Only a file the seed itself stamped is the seed's to refresh. A copy
-      // that merely SHARES a default appId — a stolen one, an AI remix the
-      // build prompt tells users to splice back into the same GIF, a store
-      // port — is the user's work, wherever its icon sits; the folder it is
-      // in says nothing about who wrote the bytes. putDefaultApp has always
-      // written isDefault: true, so the flag is the whole test.
-      if (f.isDefault !== true) continue;
-      await store.putFile(Object.assign({}, f, { bytes: a.bytes, accent: a.accent, isDefault: true, system: a.system || null }));
-      updated++;                                         // code swapped in place; the app's saved data (by fileId) is untouched
+  // A DEFAULT THE PERSON DELETED STAYS DELETED, on a Home an older page kept too. Until 0.9.28.130 the page built its
+  // default apps itself and put every missing one back when the build moved, so on a Home last set up by a build that
+  // built an app, no copy of it now means it was deleted since. It is stamped, and bringHome leaves it alone. `was` is
+  // that Home's last build ("<version>:<build>", gifos_reseed_build); a default that build did not have is simply new.
+  async function noteDeletedDefaults(was) {
+    const build = Number(String(was || '').split(':')[1]) || 0;
+    if (!build) return 0;
+    const metas = await store.allFileMeta(), held = new Set(items.map((i) => i.fileId));
+    let n = 0;
+    for (const d of homeDefaults()) {
+      const key = nsKey(GifOS.install.stampKey(d.slug));
+      if (d.builtSince == null || build < d.builtSince || localStorage.getItem(key)) continue;
+      if (items.some((i) => i.arriving === d.slug) || homeCopies(d, metas).some((f) => held.has(f.id))) continue;
+      localStorage.setItem(key, 'done'); n++;
     }
-
-    // CLEANUP for desktops the folder-multiplication bug (below) already hit:
-    // among same-name same-parent copies of a SEED folder, keep the one with
-    // contents (or the first) and purge the empty strays. Seed names only —
-    // a user's own folders are never touched, and never a folder holding
-    // anything, however it got its name.
-    const seedNames = new Set();
-    (function names(list) { (list || []).forEach((f2) => { seedNames.add(f2.name); names(f2.sub); }); })(seed.folders);
-    const dupGroups = new Map();
-    for (const it of items) {
-      if (it.kind !== 'folder' || !seedNames.has(it.name)) continue;
-      const k2 = it.name + '|' + (it.parent || '');
-      if (!dupGroups.has(k2)) dupGroups.set(k2, []);
-      dupGroups.get(k2).push(it);
-    }
-    let purged = 0;
-    for (const g of dupGroups.values()) {
-      if (g.length < 2) continue;
-      const hasKids = (f2) => items.some((c) => c.parent === f2.id);
-      const keep = g.find(hasKids) || g[0];
-      for (const f2 of g) {
-        if (f2 === keep || hasKids(f2)) continue;
-        await purgeItem(f2);
-        items.splice(items.indexOf(f2), 1);
-        purged++;
-      }
-    }
-    purged += await mergeSeededDuplicates(seedNames);
-
-    // Add defaults that are present in this build but missing from the desktop.
-    // Find the EXISTING copy of a default folder by name AND PARENT. The old
-    // index held only ROOT folders under their bare name, so a SUBFOLDER
-    // ('Single Phone' inside IRL Games) was never found — and every reseed
-    // minted another empty copy of it: the folder-multiplication bug.
-    const findFolder = (name, parentId) =>
-      items.find((it) => it.kind === 'folder' && it.name === name && (it.parent || null) === (parentId || null));
-    let added = 0;
-    const addMissingApp = async (a, parentId, pos) => {
-      if (seenAppIds.has(a.appId)) return;
-      await putDefaultApp(a, parentId, pos);
-      seenAppIds.add(a.appId);
-      added++;
-    };
-    const cols = Math.max(2, Math.floor((surface.clientWidth - 20) / GRID.pitch));
-    const rightX = GRID.origin + (cols - 1) * GRID.pitch;
-    const rowY = (r) => GRID.origin + r * GRID.rowPitch;
-    let rightRow = 0, leftRow = 0;
-    const nextRootSpot = (appId) => {
-      if (appId === 'meet' || appId === 'video' || appId === 'broadcast') return { x: rightX, y: rowY(rightRow++) };
-      if (appId === 'rooms') return { x: rightX - GRID.pitch, y: rowY(0) };   // placeRoomsLeftOfMeeting settles it beside Meeting
-      if (SYS_UNDER_ROOMS[appId]) return { x: rightX - GRID.pitch, y: rowY(SYS_UNDER_ROOMS[appId]) };   // under Rooms, or the nearest free cell
-      if (appId === 'appstore') { // default spot: right below the Stolen Apps chest (when it exists yet)
-        const chest = items.find((i) => i.id === 'sys_stolen');
-        if (chest) return { x: chest.x, y: chest.y + GRID.rowPitch };
-      }
-      return { x: GRID.origin, y: rowY(leftRow++) };
-    };
-    for (const a of seed.loose || []) await addMissingApp(a, null, nextRootSpot(a.appId));
-    const addFolder = async (folder, parentId, x, y) => {
-      let f = findFolder(folder.name, parentId);
-      if (!f) {
-        if (parentId) {
-          // Aim below the up-hole; saveItem resolves it to a free cell.
-          f = await createFolder(folder.name, parentId, GRID.origin, GRID.origin + GRID.rowPitch);
-        } else {
-          f = await createFolder(folder.name, null, x, y);
-        }
-        added++;   // a new folder counts as an addition
-      }
-      let inside = 1;
-      for (const a of folder.apps || []) await addMissingApp(a, f.id, gridPosition(inside++));
-      for (const sub of folder.sub || []) {
-        const p = gridPosition(inside++);
-        await addFolder(sub, f.id, p.x, p.y);
-      }
-      return f;
-    };
-    for (const folder of seed.folders || []) await addFolder(folder, null, rightX, rowY(rightRow++));
-
-    return { updated, added, purged };
+    return n;
   }
 
   // One-shot layout migration (2026-08-03, Nathan): Broadcast slots DIRECTLY
@@ -738,19 +610,14 @@
     return movers.length + 1;
   }
 
-  // Re-bake the default apps from this build's code when the BUILD MOVED under
-  // this desktop — two triggers, one mechanism:
+  // The Home's upkeep when the BUILD MOVED under this desktop — two triggers, one mechanism:
   //  • gifos_reseed — set by every EXPLICIT build move (pin / release / edge /
   //    erase), consumed here on the next boot.
   //  • gifos_reseed_build — the build identity ("<version>:<build>") that last
-  //    seeded/reseeded this desktop. A SILENT same-channel deploy (an edge user
-  //    who never opens the Version panel — the common case) used to leave stale
-  //    defaults forever; now the stamp mismatch catches it on the next boot.
-  // A missing stamp writes itself without rebuilding: a fresh desktop was just
-  // seeded by THIS build (seedIfEmpty runs first in the boot chain), and legacy
-  // desktops converge one deploy later. A dev checkout is 'edge:0' forever — no
-  // churn. A pinned snapshot's stamp never changes — frozen builds never
-  // reseed. Best-effort: a failed rebuild must never block boot.
+  //    kept this desktop; a SILENT same-channel deploy shows as a mismatch.
+  // It notes the defaults deleted under an older build, merges doubled ones, runs the one-shot layout moves and redraws the
+  // system folders' art. The default apps themselves are store apps: their updates come from the store (bringHome).
+  // A missing stamp writes itself: a fresh desktop was just set up by THIS build. Best-effort: it never blocks boot.
   // ---- Purchases: what you bought, as FILES (docs/payments.md) ---------------
   // The broker (run.html) mints a receipt GIF at purchase and queues its
   // fileId under gifos_pay_pending — PLACEMENT happens here and only here,
@@ -912,31 +779,31 @@
     const settle = () => { try { localStorage.removeItem(nsKey('gifos_reseed')); localStorage.setItem(nsKey('gifos_reseed_build'), stamp); } catch (e) {} };
     try {
       await load(); // another tab may have reseeded while this one waited for the lock
-      const seed = await GifOS.samples.build({ retired: true });
-      const { updated, added, purged } = await rebuildDefaultApps(seed);
+      try { localStorage.removeItem(nsKey(HOME_CHECKED)); } catch (e) {}   // another build ran here: ask the store again (it may have rewritten its own copies)
+      const noted = await noteDeletedDefaults(stored);
+      const merged = await mergeSeededDuplicates(defaultFolders());
       const moved = await placeBroadcastBelowMeeting();
       const cam = await placeCameraBetweenWelcomeAndMyMedia();
       const rooms = await placeRoomsLeftOfMeeting();
       const redrawn = await refreshSystemFolderArt();
-      if (updated || added || purged || moved || cam || rooms || redrawn) await load();
+      if (noted || merged || moved || cam || rooms || redrawn) await load();
       settle();
-    } catch (e) { try { console.warn('[gifos] refreshing the built-in apps failed; it is tried again on the next start', e); } catch (e2) {} }   // never block boot
+    } catch (e) { try { console.warn('[gifos] the upkeep after an update failed; it is tried again on the next start', e); } catch (e2) {} }   // never block boot
   }
 
   // System items exist on every desktop, including old ones from before they
   // shipped. 'sys_stolen' is shared with the runtime (run.html), which files
   // stolen apps into it — and creates it itself if a steal happens first.
-  async function ensureSystemItems() {
+  async function ensureSystemItems(fresh) {
     const sysSpot = { x: GRID.origin, y: GRID.origin + 3 * GRID.pitch };
-    // FRESH SEED (pendingStoreApp held by seedIfEmpty): the left column is
+    // FRESH SEED (the setup, seedIfEmptyLocked): the left column is
     // laid out deterministically — Welcome / Camera / My Media / Stolen Apps /
     // App Store / Providers / Trash — so the store sits RIGHT BELOW the chest
-    // (user decision 2026-08-02: the store and the loot live together; the
+    // (homeSpot; the
     // store's own aim is chest+1 = row 4, which is why Providers takes row 5).
     // Existing desktops keep their arrangement: the aims below only apply to
     // items that do not exist yet, and saveItem still resolves every aim to a
     // free cell. Camera is scooched under Welcome by placeCameraBetweenWelcomeAndMyMedia.
-    const fresh = !!pendingStoreApp;
     const rowAt = (r) => ({ x: GRID.origin, y: GRID.origin + r * GRID.rowPitch });
     if (!items.find((i) => i.id === TRASH_ID)) {
       const at = fresh ? rowAt(6) : sysSpot;
@@ -1280,7 +1147,7 @@
     const shield = (decor.get(it.fileId) || {}).signed ? 'sig' : '';
     return [it.fileId || '', it.name, it.x | 0, it.y | 0, it.iconSize || 64, it.kind,
       file ? file.kind : '', file ? (file.appId || '') : '', trash, verdict, fresh ? 'new' : '',
-      plate, provX, hasArt ? 'art' : '', shield, it.passkey ? 'pk' : ''].join('\x01');
+      plate, provX, hasArt ? 'art' : '', shield, it.passkey ? 'pk' : '', it.arriving && !hasArt ? 'way' : ''].join('\x01');
   }
 
   const FILE_EMOJI = { gif: '🖼️', other: '📄' };
@@ -1358,7 +1225,7 @@
       // Stands in for the file record everywhere the paint used one. It carries
       // no bytes, on purpose: nothing on this path may need them.
       return { id: it.fileId, name: a.name, kind: a.kind, mime: a.mime,
-               isApp: a.isApp, appId: a.appId };
+               isApp: a.isApp, appId: a.appId, isDefault: a.isDefault === true };
     });
     const dec = visible.map((it) => decor.get(it.fileId) || null);
     const fresh = dec.map((d) => !!(d && d.fresh));
@@ -1585,7 +1452,14 @@
         thumb.textContent = '📁';
       }
     } else {
-      if (isReceiptFile(file)) {
+      if (it.arriving && !file) {
+        // Its app is on its way (a new Home): a quiet empty tile that says so, never a broken or missing icon.
+        el.classList.add('arriving');
+        const way = document.createElement('span');
+        way.className = 'arriving-tag'; way.textContent = dt('desktop.badge.arriving');
+        thumb.title = dt('desktop.badge.arrivingTip');
+        thumb.appendChild(way);
+      } else if (isReceiptFile(file)) {
         // Its own icon: a receipt, not an app tile (no NEW pill, no plate).
         thumb.classList.add('receipt-thumb');
         try { receiptThumb(thumb); } catch (e) { thumb.textContent = 'GifOS'; thumb.style.fontSize = '12px'; }
@@ -1617,7 +1491,9 @@
           sys.textContent = dt('desktop.badge.sys');
           sys.title = dt(sysTip(file.appId));
           thumb.appendChild(sys);
-        } else if (meta && meta.signed && meta.shortName) {
+        } else if (meta && meta.signed && meta.shortName && !file.isDefault) {
+          // (Not one of the Home's own default apps: nobody else's name is claimed there, and the icon keeps the name the
+          // person gave it.)
           // A NAME is what the plate is for. A signed app with a version but no
           // shortName has nothing to put there, so it keeps its filename — and
           // still gets its version on the fresh pill.
@@ -2157,6 +2033,11 @@
     if (lastOpen.id === it.id && now - lastOpen.t < 700) return;
     lastOpen = { id: it.id, t: now };
     if (it.kind === 'folder') return navTo(it.id);
+    if (it.arriving) {
+      const d = homeDefaults().find((x) => x.slug === it.arriving);
+      if (d && d.system) root.open(gif.systemPage(d.system, store.dbName), '_blank'); else openArriving(it, d);
+      return;
+    }
     // Fast path — the common case. An app GIF's URL is known from its fileId, so
     // open it SYNCHRONOUSLY in the tap gesture. iOS/WebKit blocks window.open()
     // after any await, which is why double-tap and "Open" did nothing on iPhone.
@@ -2212,6 +2093,20 @@
       go(url);
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     }).catch(bail);
+  }
+
+  // An app opened while it is still arriving: brought now, ahead of the rest, then opened. The tab is reserved in the
+  // gesture (see openItem). When it cannot be had now, one line says so; it arrives by itself later.
+  function openArriving(it, d) {
+    const win = root.open('', '_blank');
+    Promise.resolve(d ? bringHome(d) : null).then(async () => {
+      const live = items.find((i) => i.id === it.id), art = live && !live.arriving ? await getArtCached(live.fileId) : null;
+      if (!art) { try { if (win) win.close(); } catch (e) {} showModal(dt('desktop.arriving.title', { name: dispName(it.name) }), dt('desktop.arriving.body')); return; }
+      primeItem(live, art, art);
+      const url = 'run.html#id=' + encodeURIComponent(live.fileId) + nsParam('&db=');
+      try { if (win) win.opener = null; } catch (e) { /* not ours to set */ }
+      if (win && !win.closed) win.location.href = url; else root.open(url, '_blank');
+    });
   }
 
   // ---------- import files (shared by OS drag-drop and the ＋ Add picker) -----
@@ -2379,7 +2274,7 @@
               : [{ label: dt('desktop.menu.lock'), fn: () => lockItem(it) }])
           : []),
         // Files AND folders are GIFs → both download (folders as a bundle) and sign.
-        ...(it.fileId ? [{ label: it.kind === 'folder' ? dt('desktop.menu.downloadFolder') : dt('desktop.menu.download'), fn: () => downloadItem(it) }] : []),
+        ...(it.fileId && !it.arriving ? [{ label: it.kind === 'folder' ? dt('desktop.menu.downloadFolder') : dt('desktop.menu.download'), fn: () => downloadItem(it) }] : []),
         ...(it.fileId && signableFiles.has(it.fileId)
           ? (signedFiles.has(it.fileId)
               ? [{ label: dt('desktop.menu.verify'), fn: () => verifyItem(it) }, { label: dt('desktop.menu.resign'), fn: () => signItem(it) }]
@@ -5496,10 +5391,9 @@
   }
 
   // ---------- default STORE apps: seeded lazily, after the paint ----------
-  // A new kind of default (gifos-install.js `defaults`, 2026-10-03): a signed
-  // first-party listing every computer should carry, installed FROM THE STORE
-  // rather than built from source like sample-apps.js. It never holds the
-  // desktop up: the seed waits for the first paint plus an idle moment, needs
+  // The LAZY defaults (gifos-install.js `defaults` without seed: the Whisper
+  // provider): signed first-party listings every computer should carry. They
+  // never hold the desktop up: the seed waits for the first paint plus an idle moment, needs
   // the network, runs once per computer (the per-slug stamp), and respects a
   // later deletion — a stamped slug is not re-seeded. Placement is saveItem's,
   // like every other icon; the role (Settings → AI models) is assigned only
@@ -5509,7 +5403,10 @@
   async function seedStoreDefaults() {
     storeDefaultsState.ran = true;
     const inst = GifOS.install; if (!inst || !inst.defaults) return storeDefaultsState;
+    if (/^gifos_vm_/.test(store.dbName || '')) return storeDefaultsState;   // a booted image is a snapshot: nothing is added to it
+    await checkHomeDefaults().catch(() => {});
     for (const d of inst.defaults) {
+      if (d.seed) continue;
       const key = nsKey(inst.stampKey(d.slug));
       // ONE TAB AT A TIME. Two Home tabs opened together on a new computer both
       // read an empty stamp and both installed the app (two copies in
@@ -5517,7 +5414,6 @@
       // first one wrote, and skip. Without Web Locks it runs as before.
       await withTabLock('gifos-default:' + key, async () => {
         let stamp = ''; try { stamp = localStorage.getItem(key) || ''; } catch (e) {}
-        if (d.seed) { storeDefaultsState.results[d.slug] = await syncHomeDefault(d, key, stamp); return; }
         const triedAt = /^tried:(\d+)$/.test(stamp) ? Number(stamp.slice(6)) : 0;
         if (stamp === 'done' || (triedAt && Date.now() - triedAt < 86400000)) { storeDefaultsState.results[d.slug] = stamp; return; }
         try {
@@ -5564,45 +5460,97 @@
     }
     return storeDefaultsState;
   }
-  // A HOME DEFAULT after the paint, under its tab lock. Upgrades and updates are one rule: the default file (isDefault,
-  // the same appId) whose bytes are not the listing's (another catalog hash, or none: a copy an older page built from
-  // source) takes the listing's bytes IN PLACE, so its fileId and every saved record stay. Not stamped yet: installed
-  // into its folder (the setup could not, or the desktop predates the default), retried on every boot until it is.
-  // Stamped and gone: the person deleted it, and it stays deleted. The listing is asked at most once a day.
-  const HOME_CHECKED = 'gifos_home_defaults_checked';
-  async function syncHomeDefault(d, key, stamp) {
-    // A BOOTED IMAGE (boot.html) is a snapshot of a Home that was set up (see desktopWasSetUp): nothing is added to it.
-    if (/^gifos_vm_/.test(store.dbName || '')) return 'image';
-    // The shared rows, read under the lock (another tab may have just filed it; see seedStoreDefaults).
+  // BRING ONE HOME DEFAULT HOME, or up to date: the one install path of every default app, at the setup, right after the
+  // first paint, on a tap, and on the daily check.
+  //  - An icon that is waiting for its app (`arriving`) gets it.
+  //  - A default this Home was never given (a page older than the default) gets its icon, then its app.
+  //  - A copy whose bytes are not the listing's (another catalog hash, or none: an older page built it from source) takes
+  //    the listing's bytes IN PLACE, so its fileId and every saved record stay; every copy of it, one under a retired id
+  //    (`was`) included.
+  //  - Given and gone: the person deleted it, and it stays deleted.
+  // One tab at a time per app, and one run at a time in this tab: a second ask joins the first.
+  const bringing = new Map();
+  const repaint = () => { if (renderStats) whenPointerFree(render); };   // never ahead of the boot's own first paint
+  function bringHome(d) {
+    if (bringing.has(d.slug)) return bringing.get(d.slug);
+    const key = nsKey(GifOS.install.stampKey(d.slug));
+    const p = withTabLock('gifos-default:' + key, () => bringHomeLocked(d, key)).catch((e) => 'failed: ' + ((e && e.message) || e))
+      .then((r) => { bringing.delete(d.slug); storeDefaultsState.results[d.slug] = r; return r; });
+    bringing.set(d.slug, p);
+    return p;
+  }
+  // The files this Home holds of a default: the site's own copies, under its id or one it had before.
+  const homeCopies = (d, metas) => metas.filter((f) => f && f.isApp && f.isDefault === true && (f.appId === d.appId || d.was.indexOf(f.appId) >= 0));
+  async function bringHomeLocked(d, key) {
+    // The shared rows, read under the lock: another tab may have just brought it (see seedStoreDefaults).
     const [metas, rows] = await Promise.all([store.allFileMeta(), store.allItems()]);
-    const have = metas.find((f) => f && f.isApp && f.isDefault === true && f.appId === d.slug && rows.some((it) => it.fileId === f.id));
-    if (stamp === 'done' && !have) return 'deleted';
-    let checked = 0; try { checked = Number(localStorage.getItem(nsKey(HOME_CHECKED + ':' + d.slug))) || 0; } catch (e) {}
-    if (stamp === 'done' && Date.now() - checked < GifOS.timings.HOME_DEFAULT_CHECK_MS) return 'current';
-    if (!navigator.onLine) return 'offline';
-    try {
-      const app = await GifOS.install.listing(d.slug);
-      const size = have ? (have.size != null ? have.size : null) : null;
-      const outdated = !have || have.storeSha !== app.sha256 || (size != null && app.bytes && size !== app.bytes);
-      let result = 'current';
-      if (outdated) {
-        const got = await GifOS.install.fetchApp(app, null, { firstParty: true }).then((g) => ({ app, bytes: g.bytes, manifest: g.manifest }));
-        if (have) {
-          await store.putFile(homeDefaultFile(have, got));
-          result = 'updated';
-        } else {
-          const fileId = store.uid('file'), name = (got.manifest.name || app.name || d.slug) + '.gif';
-          await store.putFile(homeDefaultFile({ id: fileId, name }, got));
-          await quietMoment();
-          const folder = rows.find((it) => it.kind === 'folder' && !it.parent && it.name === d.folder);
-          await saveItem({ id: store.uid('item'), kind: 'file', fileId, name, parent: folder ? folder.id : null, iconSize: 64 }, { into: folder ? folder.id : null });
-          result = 'installed';
-        }
-        whenPointerFree(render);
-      }
-      try { localStorage.setItem(key, 'done'); localStorage.setItem(nsKey(HOME_CHECKED + ':' + d.slug), String(Date.now())); } catch (e) {}
-      return result;
-    } catch (e) { return 'failed: ' + ((e && e.message) || e); }
+    const file = (it) => metas.find((f) => f.id === it.fileId);
+    const have = homeCopies(d, metas).filter((f) => rows.some((it) => it.fileId === f.id));
+    let waiting = rows.filter((it) => it.arriving === d.slug);
+    let stamp = ''; try { stamp = localStorage.getItem(key) || ''; } catch (e) {}
+    if (!have.length && !waiting.length) {
+      if (stamp === 'done') return 'deleted';
+      // A BOOTED IMAGE (boot.html) is a snapshot of a Home that was set up (see desktopWasSetUp): nothing is added to it.
+      if (/^gifos_vm_/.test(store.dbName || '')) return 'image';
+      await quietMoment();   // a new icon takes a cell: not under a finger
+      waiting = [await layIcon(d, await homeFolder(d), d.folder ? null : homeSpot(d))];
+      repaint();
+    }
+    // It came another way meanwhile (the person installed it from the store, an older page built its own): one icon is enough.
+    if (have.length) {
+      for (const w of waiting) if (!file(w)) { await store.deleteItem(w.id); const i = items.findIndex((x) => x.id === w.id); if (i >= 0) items.splice(i, 1); repaint(); }
+      waiting = waiting.filter(file);
+    }
+    const app = await GifOS.install.listing(d.slug);
+    const old = have.filter((f) => f.appId !== d.appId || f.storeSha !== app.sha256 || (f.size != null && app.bytes && f.size !== app.bytes));
+    let result = 'current';
+    if (old.length || waiting.some((it) => !file(it))) {
+      const got = await GifOS.install.fetchApp(app, null, { firstParty: true }).then((g) => ({ app, bytes: g.bytes, manifest: g.manifest }));
+      for (const f of old) { await putHomeDefault(f, got); result = 'updated'; }
+      const now = await store.allItems();   // the download took its time: an icon deleted meanwhile gets no file
+      for (const it of waiting) if (!file(it) && now.some((x) => x.id === it.id)) { await putHomeDefault({ id: it.fileId, name: it.name }, got); result = 'installed'; }
+    }
+    // The icon stops saying "arriving" (its own cell, its own name: the person may have moved or renamed it meanwhile).
+    for (const w of waiting) {
+      if (!items.some((i) => i.id === w.id)) await load();
+      const it = items.find((i) => i.id === w.id);
+      if (it && it.arriving) { delete it.arriving; await saveItem(it, { keepCell: true }); }
+    }
+    try { localStorage.setItem(key, 'done'); } catch (e) {}
+    if (result !== 'current' || waiting.length) repaint();
+    return result;
+  }
+  // Three at a time, the order they are listed in: a slow link is round-trip bound, not byte bound.
+  async function bringAll(list) {
+    const q = list.slice(), lane = async () => { while (q.length) await bringHome(q.shift()); };
+    await Promise.all([lane(), lane(), lane()]);
+  }
+  // Right after the first paint: every icon still waiting for its app. Tried on every start until it is there.
+  window.addEventListener('online', () => { if (renderStats) arriveAll(); });
+  const arriveAll = () => bringAll(homeDefaults().filter((d) => items.some((it) => it.arriving === d.slug)));
+  // Once a day, after the paint and online: ONE request for the store's index says which defaults have newer bytes, and
+  // only those are fetched. A default not here yet, or a copy an older page built, is brought whatever the day.
+  const HOME_CHECKED = 'gifos_home_defaults_checked';
+  async function checkHomeDefaults() {
+    const defs = homeDefaults(), [metas, rows] = await Promise.all([store.allFileMeta(), store.allItems()]), icon = new Set(rows.map((i) => i.fileId));
+    const due = [], settled = [];
+    for (const d of defs) {
+      let stamp = ''; try { stamp = localStorage.getItem(nsKey(GifOS.install.stampKey(d.slug))) || ''; } catch (e) {}
+      const have = homeCopies(d, metas).filter((f) => icon.has(f.id));
+      if (rows.some((i) => i.arriving === d.slug) || (have.length ? have.some((f) => !f.storeSha || f.appId !== d.appId) : stamp !== 'done')) due.push(d);
+      else if (have.length) settled.push([d, have]);
+      else storeDefaultsState.results[d.slug] = 'deleted';
+    }
+    let last = 0; try { last = Number(localStorage.getItem(nsKey(HOME_CHECKED))) || 0; } catch (e) {}
+    const check = settled.length && navigator.onLine && Date.now() - last >= GifOS.timings.HOME_DEFAULT_CHECK_MS;
+    const index = check ? await GifOS.install.catalog().catch(() => null) : null, build = Number(root.GIFOS_BUILD) || 0;
+    for (const [d, have] of settled) {
+      const a = index && index[d.slug];
+      storeDefaultsState.results[d.slug] = 'current';
+      if (a && a.sha256 && !(build && Number(a.minBuild) > build) && have.some((f) => f.storeSha !== a.sha256 || (f.size != null && a.bytes && f.size !== a.bytes))) due.push(d);
+    }
+    await bringAll(due);
+    if (index && !due.some((d) => /^failed/.test(storeDefaultsState.results[d.slug]))) { try { localStorage.setItem(nsKey(HOME_CHECKED), String(Date.now())); } catch (e) {} }
   }
   // Armed from the boot chain and NOT awaited there: the chain goes on to the
   // run/place hand-offs and the orphan sweep at once, while the seed waits
@@ -5610,8 +5558,9 @@
   let storeDefaultsP = null;
   function scheduleStoreDefaults() {
     if (storeDefaultsP) return storeDefaultsP;
+    const arriving = arriveAll().catch(() => {});   // a new Home's folders fill at once; the rest waits its idle moment
     storeDefaultsP = new Promise((resolve) => {
-      const go = () => { seedStoreDefaults().then(resolve, () => resolve(storeDefaultsState)); };
+      const go = () => { arriving.then(seedStoreDefaults).then(resolve, () => resolve(storeDefaultsState)); };
       const idle = () => (root.requestIdleCallback ? root.requestIdleCallback(go, { timeout: 15000 }) : setTimeout(go, 0));
       setTimeout(idle, 6000); // the paint first, then a quiet moment
     });
@@ -5633,7 +5582,7 @@
     async picture(it) {
       const a = await getArtCached(it.fileId);
       if (a) primeItem(it, { id: it.fileId, name: a.name, kind: a.kind, mime: a.mime, isApp: a.isApp, appId: a.appId }, a);
-      return { img: a && a.art ? thumbImg(it.fileId, a.art, it.name) : null, system: (a && a.isDefault === true && a.system) || null };
+      return { arriving: !!it.arriving, img: a && a.art ? thumbImg(it.fileId, a.art, it.name) : null, system: (a && a.isDefault === true && a.system) || null };
     },
     open: (it) => openItem(it),
     settings: () => showSettings(),
@@ -5655,7 +5604,7 @@
   });
   Promise.resolve(desktopWords).catch(() => {})
     .then(step('load', () => load())).then(step('seed', seedIfEmpty)).then(step('reseed', reseedDefaultsIfNeeded))
-    .then(step('system items', ensureSystemItems)).then(step('receipts', drainPendingReceipts)).then(step('identity', ensureIdentity))
+    .then(step('system items', () => ensureSystemItems())).then(step('receipts', drainPendingReceipts)).then(step('identity', ensureIdentity))
     .then(step('layout', destackForThisScreen)).then(step('render', render)).then(step('store defaults', () => { scheduleStoreDefaults(); }))
     .then(step('retired build', noteRetiredBuild)).then(step('pin', notePinEnded))
     .then(step('run link', handleRunParam)).then(step('place', handlePlaceParam)).then(step('folder link', handleFolderParam)).then(step('edge link', handleEdgeLink))

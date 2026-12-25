@@ -146,8 +146,14 @@
       return sha256hex('gifos-room-app|' + seed + '|' + app).then((appSeed) => Promise.all([keyOf(appSeed), keyOf(seed)])).then(([mine, old]) => {
         let lastT = 0;
         // t: this browser's own clock, made strictly increasing; the owner keeps the last t per person, so a
-        // copied request is never taken twice. It orders ONE sender's requests and dates nothing.
-        const stamp = () => { const n = Date.now(); lastT = n > lastT ? n : lastT + 1; return lastT; };
+        // copied request is never taken twice. It orders ONE sender's requests and dates nothing. The last one is kept
+        // beside the seed: a clock set back between two loads must not start a person below what the owner has seen.
+        const stamp = () => {
+          let kept = 0; try { kept = Number(root.localStorage.getItem('gifos_room_t')); } catch (e) {}
+          lastT = Math.max(Date.now(), lastT + 1, Number.isSafeInteger(kept) ? kept + 1 : 0);
+          try { root.localStorage.setItem('gifos_room_t', String(lastT)); } catch (e) {}
+          return lastT;
+        };
         return { id: mine.id, signer: mine.signer, stamp, old };
       });
     });
@@ -229,7 +235,7 @@
       // the app was stopped (its frame left the page): this share's session ends here
       if (mounted && ![...frames].some((f) => f.isConnected)) { if (timer) clearInterval(timer); timer = null; roomAskBar(null); return; }
       ros = roomRoster(me, manifest);
-      if (eng.tick(ros.people, ros.kind, Date.now(), meetingOf(ros))) save();
+      if (eng.tick(ros.people, ros.kind, Date.now(), meetingOf(ros), ros.left)) save();
       push();
     };
     // one request from person k: the engine's verdict, the move's record written with it
@@ -772,8 +778,9 @@
   } catch (e) {}
   GifOS.display = { snap: displaySnap, apply: applyDisplay, refresh: publishDisplay };
   // An app's words (gifos.i18n.load): its own i18n/<locale>.json files when
-  // the GIF carries them; for a built-in app (manifest "i18n": "gifos") the
-  // site's i18n/<locale>/apps/<appId>.json. -> { order, catalogs }.
+  // the GIF carries them, as every app's does now; a copy of a default app that
+  // a page up to 0.9.28.129 built (manifest "i18n": "gifos"), stolen, shared or
+  // saved as a file, reads the site's i18n/<locale>/apps/<appId>.json. -> { order, catalogs }.
   function appCatalogs(files, manifest) {
     const I = GifOS.i18n;
     if (!I) return Promise.resolve({ order: ['en'], catalogs: {} });
@@ -1763,7 +1770,7 @@
     const main = !(entry && files[entry]);
     let html = gif.bytesToText(files[main ? 'index.html' : entry]);
     // The OS look: an app that asks for it ("theme" in its manifest) wears this computer's palette (js/gifos-themes.js),
-    // on its own document as written, the way the Home Screen bakes it into the apps it builds.
+    // on its own document as written.
     if (main && manifest && typeof manifest.theme === 'string' && GifOS.theme && GifOS.theme.appHtml) html = GifOS.theme.appHtml(html, manifest.theme);
     html = html.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*><\/script>/gi, (m, src) => {
       const key = norm(src); return files[key] ? '<script>' + gif.bytesToText(files[key]) + '</script>' : m;

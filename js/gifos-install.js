@@ -7,8 +7,7 @@
  *     own richer flow (updates in place, asset pre-fetch);
  *   - a MEETING (run.html) installs a provider mid-call with one tap
  *     (GifOS.providers.install, runtime.js);
- *   - the HOME SCREEN (desktop.js) seeds the DEFAULT STORE APPS lazily after
- *     it has painted (`defaults` below).
+ *   - the HOME SCREEN (desktop.js) installs the DEFAULT APPS (`defaults` below).
  *
  * The checks are the store's: the catalog record from /apps/<slug>/app.json,
  * the byte-exact sha256, the gifos.app signature when the listing claims one,
@@ -18,14 +17,10 @@
  * and places the icon the way its page is allowed to (saveItem on the desktop,
  * freeFolderCell in the runtime).
  *
- * DEFAULT STORE APPS — a new kind of default (2026-10-03). Until now every
- * default app was BUILT from source at desktop seed time (sample-apps.js).
- * These are first-party listings the Home Screen installs from the store
- * instead, LAZILY — after the first paint, when the page is idle, online, once
- * per computer — so the desktop never waits on a download. Deleting one is
- * respected: the per-slug stamp means it is never re-seeded unasked. Add a
- * listing here only if it is signed by gifos.app and every computer should
- * have it.
+ * DEFAULT APPS. Every app a Home Screen comes with is a first-party listing in
+ * the App Store, signed by this site's signer and installed here; the page
+ * builds none. Deleting one is respected: the per-slug stamp means it is never
+ * put back unasked. Add a listing here only if every computer should have it.
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
@@ -42,36 +37,97 @@
   if (GifOS.i18n && GifOS.i18n.load) GifOS.i18n.load('install');
 
   // Two kinds, one install path:
-  //  - a HOME default (seed: true) is part of the Home Screen's own layout: the setup installs it in its folder before
-  //    the first paint (the service worker keeps its listing and GIF in the desktop shell, so a new Home sets up
-  //    offline too), it is filed as the site's own app (isDefault: the flag the Calendar's rooms, alarms and contacts
-  //    answer to), it must be signed by the site's own signer, and a newer listing replaces its bytes in place;
+  //  - a HOME default (seed: true) is part of the Home Screen's own layout. The setup gives every one its icon in its
+  //    place; the Home Screen's own apps are installed before the first paint, the folders' right after it. The
+  //    service worker keeps their listings and GIFs in the desktop shell, so a new Home sets up offline too. It is
+  //    filed as the site's own app (isDefault: the flag the Calendar's rooms, alarms and contacts and a system
+  //    launcher's page answer to), it must be signed by the site's own signer, and a newer listing replaces its bytes
+  //    in place;
   //  - a LAZY default (the Whisper provider, 13 MB) waits for the first paint, an idle moment and the network.
-  // `folder` is a seed folder's name for a Home default, a system folder's id for a lazy one.
+  // A Home default's fields:
+  //   name        what the icon says while the app arrives (the listing's own name)
+  //   folder      its folder, a path of folder names; or `at`, its place on the Home Screen itself (desktop.js homeSpot)
+  //   system      the page of this site a launcher opens (its GIF's own manifest says the same), so a launcher works from
+  //               the first paint, before its GIF is here
+  //   appId       when it is not the slug
+  //   was         the ids a copy an older page made may still carry
+  //   builtSince  the first release build whose page built this app itself: a Home last set up by such a build and holding
+  //               no copy had it deleted (desktop.js noteDeletedDefaults). A default added from now on has none.
+  //   on          the one themed computer (the site's subdomain, gifos-themes.js) whose Home Screen comes with it
+  // A lazy default's `folder` is a system folder's id.
+  const home = (slug, name, folder, more) => Object.assign({ slug, name, folder, seed: true, builtSince: 0 }, more);
+  const onHome = (slug, name, at, more) => home(slug, name, null, Object.assign({ at }, more));
   const builtInDefaults = [
+    onHome('welcome', 'Welcome', 'left'),
+    onHome('camera', 'Camera', 'left'),
+    onHome('mymedia', 'My Media', 'left'),
+    onHome('rooms', 'Rooms', 'beside', { system: 'rooms', builtSince: 6987 }),
+    onHome('meet', 'Meeting', 'right', { system: 'meet' }),
+    onHome('broadcast', 'Broadcast', 'right', { system: 'broadcast' }),
+    onHome('appstore', 'App Store', 'store', { system: 'store' }),
+    onHome('monitor', 'Monitor', 'beside', { system: 'monitor', builtSince: 7872 }),
+    onHome('bodycam', 'Bodycam', 'beside', { system: 'bodycam', builtSince: 8437 }),
+    home('tictactoe', 'Tic-Tac-Toe', 'Games'),
+    home('connect4', 'Connect Four', 'Games'),
+    home('minesweeper', 'Minesweeper', 'Games'),
+    home('chess', 'Chess Tournament', 'Games'),
+    home('paint', 'Paint', 'Studio'),
+    home('notes', 'Notes', 'Tools'),
+    home('calc', 'Calculator', 'Tools'),
+    home('timer', 'Stopwatch', 'Tools'),
+    home('taketurns', 'Take Turns', 'Tools', { builtSince: 5480 }),
+    home('fortune', 'Fortune', 'Tools'),
+    home('bible-browser', 'Bible Browser', 'Tools', { appId: 'bible' }),   // the slug 'bible' is another store app
+    home('speechcoach', 'Speech Coach', 'Tools'),
+    home('askai', 'Ask AI', 'Tools'),
+    home('reader', 'Reader', 'Tools'),
+    home('clock', 'Clock', 'Tools', { builtSince: 7181 }),
+    home('remotectl', 'Remote Control', 'Tools', { system: 'remotectl', builtSince: 8175 }),
+    home('calendar', 'Calendar', 'Tools', { builtSince: 7181 }),
+    home('guestbook', 'Guestbook', 'Social'),
+    home('chat', 'Chat', 'Social'),
+    home('fakefacts', 'Fake Facts', 'IRL Games'),
+    home('oneclue', 'One Clue', 'IRL Games'),
+    home('samebrain', 'Same Brain', 'IRL Games'),
+    home('wolves', 'One Night Wolves', 'IRL Games'),
+    home('imposter', 'Odd Word Out', 'IRL Games', { was: ['imposter-1p'] }),
+    home('spy', 'Catch the Spy', 'IRL Games', { was: ['spy-1p'] }),
+    home('dial', 'The Dial', 'IRL Games', { was: ['dial-1p'] }),
+    home('roulette', 'Party Roulette', 'IRL Games', { was: ['roulette-1p'] }),
+    home('tilt', 'Tilt', 'IRL Games/Single Phone'),
+    // The extra apps of a themed computer (themes/<computer>/), on that computer only.
+    home('cowsay', 'Cowsay', 'Tools', { on: '0' }),
+    home('promptlab', 'Prompt Lab', 'Studio', { on: 'imagine' }),
+    home('lander', 'Rocket Lander', 'Games', { on: 'orrery' }),
+    home('aliens', 'Alien Translator', 'Studio', { on: 'orrery' }),
     // The meeting's on-device captions engine (docs/meeting.md, apps/offline-stt-whisper).
     // 13 MB; the Whisper models themselves arrive on first use as optional pins.
     { slug: 'offline-stt-whisper', folder: 'sys_providers', role: 'stt' },
-    { slug: 'calendar', folder: 'Tools', seed: true },
-  ];
+  ].map((d) => Object.assign({ appId: d.slug, was: [] }, d));
   // A SITE'S DEPLOYMENT PROFILE (GifOS.env.profile; none on the public site): its store policy decides which listings
   // this site installs at all (storePolicy.mode 'gifos' = the whole store, 'curated' = only storePolicy.allow, 'off' =
   // none), its pinnedApps hold a listing to one exact build (slug -> sha256), its extraSigners are the signers whose
   // apps it accepts beside its own core signer, and defaultApps.fromStore are the listings every Home Screen gets.
   const profile = () => (GifOS.env && GifOS.env.profile) || null;
+  // A profile that names its Home Screen apps (defaultApps.home, by appId) gets exactly those Home defaults, whatever its
+  // store offers: naming one is allowing it.
+  const homeNames = () => { const p = profile(); return p && p.defaultApps && Array.isArray(p.defaultApps.home) ? p.defaultApps.home : null; };
   function storeAllows(slug) {
-    const p = profile(); if (!p || !p.storePolicy) return true;
+    const p = profile(), home = homeNames();
+    if (home && builtInDefaults.some((d) => d.seed && d.slug === slug && home.indexOf(d.appId) >= 0)) return true;
+    if (!p || !p.storePolicy) return true;
     const sp = p.storePolicy;
     return sp.mode === 'gifos' || (sp.mode === 'curated' && Array.isArray(sp.allow) && sp.allow.indexOf(slug) >= 0);
   }
-  // A profile that names its Home Screen apps (defaultApps.home) keeps only the Home defaults it names.
+  const computer = (GifOS.theme && GifOS.theme.computer) || '';
   const defaults = (function () {
-    const p = profile();
-    if (!p || !p.defaultApps) return builtInDefaults;
-    const home = Array.isArray(p.defaultApps.home) ? p.defaultApps.home : null;
-    const own = (p.defaultApps.fromStore || []).map((slug) => ({ slug, folder: null }));
-    return builtInDefaults.filter((d) => storeAllows(d.slug) && !(d.seed && home && home.indexOf(d.slug) < 0)).concat(own.filter((d) => storeAllows(d.slug)));
+    const p = profile(), here = builtInDefaults.filter((d) => !d.on || d.on === computer);
+    if (!p || !p.defaultApps) return here;
+    const home = homeNames(), own = (p.defaultApps.fromStore || []).map((slug) => ({ slug, appId: slug, was: [], folder: null }));
+    return here.filter((d) => storeAllows(d.slug) && !(d.seed && home && home.indexOf(d.appId) < 0)).concat(own.filter((d) => storeAllows(d.slug)));
   })();
+  // The Home default an app id belongs to (this site's list), or null.
+  const homeDefault = (appId) => defaults.find((d) => d.seed && (d.appId === appId || d.was.indexOf(appId) >= 0)) || null;
   const stampKey = (slug) => 'gifos_store_default_' + slug;
 
   function listing(slug) {
@@ -89,6 +145,12 @@
       });
   }
 
+  // The store's whole index in one request (one 304 when nothing changed): slug -> { sha256, bytes, minBuild, ... }.
+  function catalog() {
+    return root.fetch('/apps/index.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('/apps/index.json ' + r.status); return r.json(); })
+      .then((c) => { const by = {}; ((c && c.apps) || []).forEach((a) => { if (a && a.slug) by[a.slug] = a; }); return by; });
+  }
+
   // -> { bytes, manifest }. opts.provider: also enforce the provider rules. opts.firstParty: the GIF must carry a valid
   // signature of this site's own signer (a Home default is filed as the site's own app).
   // Whole megabytes in the system locale's digits.
@@ -98,7 +160,9 @@
     const label = app.name || app.appId;
     const gif = GifOS.gif;
     note(tr('install.progress.start', 'Downloading {name}…', { name: label }), 0);
-    return root.fetch(app.gif, { cache: 'no-store', redirect: 'follow' }).then((r) => {
+    // A Home default's GIF is also the service worker's to keep (sw.js HOME_DEFAULTS): 'no-cache' leaves it in the browser's
+    // cache, so whichever of the two asks second gets a 304, not a second download. Any other app is a one-shot transfer.
+    return root.fetch(app.gif, { cache: opts && opts.firstParty ? 'no-cache' : 'no-store', redirect: 'follow' }).then((r) => {
       if (!r.ok) throw new Error(tr('install.error.status', 'the download returned {status}', { status: String(r.status) }));
       const total = Number(r.headers.get('content-length')) || app.bytes || 0;
       if (!r.body || !r.body.getReader) return r.arrayBuffer().then((b) => new Uint8Array(b));
@@ -158,5 +222,5 @@
     if (!own || !(GifOS.sign && GifOS.sign.verify)) return Promise.reject(no());
     return GifOS.sign.verify(bytes).then((v) => { if (!v || v.status !== 'valid' || v.type !== 'domain' || v.id !== own) throw no(); }, () => { throw no(); });
   }
-  GifOS.install = { defaults, stampKey, listing, fetchApp, storeAllows, signers, firstPartyOk };
+  GifOS.install = { defaults, builtInDefaults, homeDefault, catalog, stampKey, listing, fetchApp, storeAllows, signers, firstPartyOk };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,7 +4,7 @@
   "appId": "webamp",
   "name": "Webamp",
   "shortName": "Webamp",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minBuild": 5861,
   "tagline": "Winamp 2.9 that lives in a GIF — playlist, EQ, and your MP3s stay in the file, even on a plane.",
   "description": "It opens playing. Three original demo tracks are already in the playlist, the EQ is a smile, the vis is bouncing — the first screen is a player, not an empty Winamp. Drop your own MP3s; they join the library. Close it, come back later, the same playlist and the same EQ are still there — they live in the file. No account, no server, nothing fetched. It works on a plane.\n\nSend the Invite in the bar above and a friend sees the same playlist and the same graphic EQ. Either of you can twist the bands. The songs travel when you hand someone the GIF.\n\nIt is Winamp 2.9: the main window, the equalizer, the playlist, the green vis, the hotkeys (Z X C V B), double-size, shade mode, and skins you drop as .wsz files. The base skin is inside the file, so it looks like Winamp the first time you open it.\n\nAn unofficial port of Webamp by Jordan Eldredge. Bugs go to GifOS, not upstream. The demo setlist is original; this copy does not ship Nullsoft's llama MP3.",
@@ -44,14 +44,14 @@
   "cover": "/apps/webamp/cover.jpg",
   "screenshots": [],
   "gif": "/apps/webamp/webamp.gif",
-  "bytes": 681924,
+  "bytes": 684106,
   "download": 0,
   "provides": null,
-  "sha256": "b151f82385594cac4d0ef5a0ab971e4bf5bb817275634ed288d7f5a6834ad929",
+  "sha256": "b538a38ec220ee0a1248411eebbb02620205769a879644a601f6ef18e3c5a22a",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
