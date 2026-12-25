@@ -5962,8 +5962,10 @@
         ? GifOS.lock.makeDb(fileId, lockKey, emit, lockState || { collections: {} })
         : makeLocalDb(fileId, emit);
       const netPolicy = makeNetPolicy(fileId, manifest);
-      // gifos.room: this copy owns the app, so its OS runs the session.
-      if (manifest && manifest.room) db.roomP = Promise.all([roomLib(), personKey(manifest)]).then(([AR, me]) => AR.spec(manifest.room) ? makeRoomHost(manifest, db, AR, me) : null).catch(() => null);
+      // gifos.room: this copy owns the app, so its OS runs the session. It reads the saved one, so it starts only once a
+      // snapshot GIF's state is in the store (firstRun below): a friend who takes the app over goes on with its seats, line and turn.
+      let stateIsIn = null; const stateIn = new Promise((r) => { stateIsIn = r; });
+      if (manifest && manifest.room) db.roomP = Promise.all([roomLib(), personKey(manifest), stateIn]).then(([AR, me]) => AR.spec(manifest.room) ? makeRoomHost(manifest, db, AR, me) : null).catch(() => null);
 
       // ---- invite-link lifetime & resilience ------------------------------
       // The link is a capability: whoever holds it can join live AND pull a
@@ -6256,7 +6258,7 @@
             if (embedded && embedded.collections) return db.import(embedded);
           } catch (e) { /* corrupt embedded state — start fresh */ }
         }
-      }).then(() => netPolicy.load()).then(() => {
+      }).then(() => stateIsIn(), (e) => { stateIsIn(); throw e; }).then(() => netPolicy.load()).then(() => {
         // Install-time assets backfill (gifos-assets.js): a store install
         // cached these already; a hand-dropped GIF, a ?run= link or a shared
         // SLIM GIF fetches its pinned downloads on first run here into the
