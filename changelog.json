@@ -2,6 +2,28 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.130",
+      "date": "2026-12-25",
+      "headline": "Every default app comes from the App Store, and safer identity, votes and shared apps",
+      "critical": true,
+      "features": [
+        "The apps on a new Home Screen are signed App Store apps and update like any other.",
+        "Make this device one of mine: join a device that already has its own identity to yours.",
+        "A host can give an older room a new password, and guests are offered the new room.",
+        "A shared app can stay open with a friend when the person who shared it leaves.",
+        "A player who reloads keeps their seat and their turn."
+      ],
+      "fixes": [
+        "Every vote to remove someone is signed, and rooms with a host ignore vote-offs.",
+        "Copying an identity asks first, names the other device and refuses forged files.",
+        "An app someone shares starts with nothing: one sheet decides everything it may use.",
+        "On a phone, the first tap on an open sheet does what it says.",
+        "Buying a plan or pass no longer slows down when many people share one network.",
+        "An interrupted USDC payment on Base is found again.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.129",
       "date": "2026-12-23",
       "headline": "Safer shared apps and links, steadier care alarms",

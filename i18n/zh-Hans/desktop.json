@@ -53,6 +53,8 @@
  "desktop.badge.arriving": "正在到来",
  "desktop.badge.arrivingTip": "这个应用正在下载到此设备，下载完成后即可打开。",
  "desktop.arriving.title": "{name} 仍在下载",
+ "desktop.arriving.getting": "正在获取 {name}…",
+ "desktop.arriving.retry": "重试",
  "desktop.arriving.body": "设备联网时它会自动下载，之后会保留在此设备上。请稍后再试。",
  "desktop.toast.undo": "撤销",
  "desktop.toast.moved": "已将 <b>{name}</b> 移到{place}",
