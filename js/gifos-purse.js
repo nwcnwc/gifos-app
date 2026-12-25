@@ -38,10 +38,11 @@
   // claim for a PayPal checkout that outlived its sheet.
   const AGENT = 'pay.agent:';
   const PAYPAL = 'pay.paypal:';
+  const X402 = 'pay.x402:';   // a signed USDC payment still waiting for its answer: the same kind of claim
   // pay.right:/pay.rightpend: third-party app permission lines (gifos-pay-broker.js) and pay.holder.seed, the device seed
   // their holder keys come from: key-bound to this device, never exported.
   const RIGHTS = ['pay.right:', 'pay.rightpend:', 'pay.holder.seed'];
-  const PREFIXES = [ENT, LED, PERM, AGENT, PAYPAL].concat(RIGHTS);
+  const PREFIXES = [ENT, LED, PERM, AGENT, PAYPAL, X402].concat(RIGHTS);
 
   // Exact integers through the shared layer (native BigInt where it exists).
   const B = GifOS.big || require('./gifos-bignum.js');
