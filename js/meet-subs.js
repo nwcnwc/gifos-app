@@ -839,11 +839,12 @@
 
   // post(path, body) -> the service's answer, or throws (e.status: its HTTP status; none: it could not be reached or did
   // not answer within FETCH_MS). A checkout (a /create) waits on PayPal and is the person's own tap: it is not bounded.
-  async function post(path, body) {
+  async function post(path, body, onBusy) {
     const o = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-    const line = /\/(create|cancel)$/.test(path);   // the calls that reach PayPal carry a payment ticket and may wait in its line; a plan's own asks are signed
+    // the calls that reach PayPal may wait in its line: a create starts something (a payment ticket), a cancel is about a plan of our own
+    const line = /\/(create|cancel)$/.test(path), cancel = /cancel$/.test(path);
     if (!line && FETCH_MS > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) o.signal = AbortSignal.timeout(FETCH_MS);
-    const r = await (line ? GifOS.net.payFetch(payBase(), path, o, /cancel$/.test(path) ? TM.PAY_CANCEL_TIMEOUT_MS : 0) : fetch(payBase() + path, o));
+    const r = await (line ? GifOS.net.payFetch(payBase(), path, o, { own: cancel, withinMs: cancel ? TM.PAY_CANCEL_TIMEOUT_MS : 0, onBusy }) : fetch(payBase() + path, o));
     let j = null; try { j = await r.json(); } catch (e) {}
     if (!r.ok && !(j && (j.moved || j.ended))) { const e = new Error((j && j.error) || ('The payment service answered ' + r.status + '.')); e.status = r.status; throw e; }
     return j || {};
@@ -1103,7 +1104,7 @@
     const buyerKey = b64(k.pubRaw);
     const popup = root.open('about:blank', 'gifos-sub', 'width=480,height=720');
     let j;
-    try { j = await post('/gifos/sub/create', Object.assign({ tier, period, buyerKey }, upgrade ? { upgrade } : {})); }
+    try { j = await post('/gifos/sub/create', Object.assign({ tier, period, buyerKey }, upgrade ? { upgrade } : {}), () => { if (say) say(tx('payBusy', GifOS.net.PAY_BUSY_TEXT)); }); }
     catch (e) { try { popup && popup.close(); } catch (x) {} throw e; }
     const buy = { rail: 'paypal', period };
     const full = j && j.upgrade && j.upgrade.full;
@@ -1309,11 +1310,10 @@
     const w = await wallet();
     if (!w) return null;
     const k = await walletKey(w);
-    await GifOS.net.payReady(payBase());   // before the claim is signed: its time runs from then
     const at = nowS();
     const r = await GifOS.net.payFetch(payBase(), '/gifos/pass/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      order, buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.askMessage('pass', order, at)))), held: w.passes,
-    }) });
+      order, claim: w.pending === order ? w.pendingClaim : undefined, buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.askMessage('pass', order, at)))), held: w.passes,
+    }) }, { own: true });
     let j = null; try { j = await r.json(); } catch (e) {}
     if (r.status === 202 || r.status === 425 || (j && j.pending)) return { pending: true, status: j && j.status };
     if (!r.ok || !j || !j.passJson) return { refused: true, status: r.status, error: j && j.error };
@@ -1335,12 +1335,12 @@
     const k = await walletKey(w);
     const popup = root.open('about:blank', 'gifos-pass', 'width=480,height=720');
     let j;
-    try { j = await post('/gifos/pass/create', { buyerKey: k.pub }); }
+    try { j = await post('/gifos/pass/create', { buyerKey: k.pub }, () => say(tx('payBusy', GifOS.net.PAY_BUSY_TEXT))); }
     catch (e) { try { popup && popup.close(); } catch (x) {} throw e; }
     // The order is bound to w's key: w is the wallet in use while it is paid for (one that took its place meanwhile is kept).
     const now = SUB.walletOk(readJson(WALLET_KEY));
     if (now && now.seed !== w.seed) keepWallet(now, 'not in use');
-    writeJson(WALLET_KEY, Object.assign({}, now && now.seed === w.seed ? now : w, { pending: j.id }));
+    writeJson(WALLET_KEY, Object.assign({}, now && now.seed === w.seed ? now : w, { pending: j.id, pendingClaim: j.claim }));
     if (popup) popup.location.href = j.approveUrl; else root.open(j.approveUrl, '_blank');
     say(tx('passPending', 'Finish paying in the PayPal window. This updates as soon as PayPal confirms.'));
     const until = Date.now() + POLL_FOR_MS;

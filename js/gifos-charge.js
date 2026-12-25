@@ -283,6 +283,12 @@
   // accepted: the Worker's answer to "which of these can you process right
   // now?" (registry, onboarding, configured providers) — a map rail -> true,
   // or undefined to skip that narrowing (tests, and the pure shape).
+  // What the author leg's nonce of a USDC payment is the SHA-256 of: the purchase, and the secret claim the payment service
+  // gave its sheet. The page signs with it and the payment service derives it again, so a payment whose answer was lost is
+  // known on chain as this purchase and nothing else.
+  function settleNonceText(claim, p) {
+    return ['gifos-x402-nonce', claim, p.type, p.id, p.appId, p.sku == null ? '' : p.sku, p.amount].join('\x00');
+  }
   function sheet(elig, request, appName, accepted) {
     const allow = (r) => (elig.rails || []).indexOf(r) !== -1 && (!accepted || accepted[r] === true);
     return {
@@ -462,7 +468,7 @@
   GifOS.charge = {
     CHAIN, CHAIN_NAME, DECLINED, PAID_BY,
     RAILS, railsAllowed, pricesOf, priceFor,
-    payeeOf, signedPayTo, assertSignedPayTo, paypalPayeeOf, eligibility, validateRequest, sheet, receipt, receiptFile, receiptLegs,
+    payeeOf, signedPayTo, assertSignedPayTo, paypalPayeeOf, eligibility, validateRequest, sheet, settleNonceText, receipt, receiptFile, receiptLegs,
     SUPPORT_EMAIL, paymentSupportText, paymentSupportHtml,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
