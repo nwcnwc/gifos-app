@@ -131,6 +131,8 @@
     CC_GATE_TAIL_MS: 900,   // ms
     CC_LOCAL_LOAD_STALL_MS: 30000,   // ms
     CC_SPOT_CLIPS: 3,   // count
+    CHAIN_ASK_MS: 5000,   // ms
+    CHAIN_PAST_S: 60,   // s
     CHAT_PER_10S: 20,   // count
     CHAT_SLOW_LAG_MS: 30000,   // ms
     CHAT_SLOW_MS: 10000,   // ms
@@ -417,6 +419,7 @@
     SEAT_MEM_MS: 110000,   // ms
     SEED_QUIET_MS: 1500,   // ms
     SERVE_SLOT: 90,   // ms
+    SETTLE_RESUME_BLOCKS: 10000,   // count
     SGA_FAST_TRIES: 30,   // count
     SGA_PEND_TTL: 30000,   // ms
     SGA_WANT_TTL: 30000,   // ms
@@ -534,6 +537,7 @@
     WSP_STARVE_WIN: 30000,   // ms
     WSP_TICK_MS: 250,   // ms
     X2_KEEP_MS: 15000,   // ms
+    X402_AUTH_MAX_LIFE_S: 900,   // s
     X402_RESUME_MS: 6000,   // ms
     X402_RESUME_TRIES: 3,   // count
     XV_BENIGN_MARGIN: 0.1,   // ratio

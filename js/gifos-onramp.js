@@ -26,7 +26,7 @@
  * ApplePaySession). Where it cannot, the sheets do not offer it.
  *
  * The top-up sheet is OS UI (the trusted sheet), and the USDC balance is
- * an eth_call against the active network's USDC, read over its RPC.
+ * an eth_call against the active network's USDC, read over its nodes (gifos-base-net.js chain).
  *
  * Attaches to `GifOS.onramp`.
  */
@@ -162,14 +162,11 @@
     if (!isAddress(holder)) throw new Error('onramp: balance address is not an address');
     const net = (GifOS.baseNet && typeof GifOS.baseNet.active === 'function') ? GifOS.baseNet.active() : null;
     if (!net) throw new Error('onramp: no Base network is configured');
-    const r = await fetch(net.rpc, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: net.usdc, data: balanceOfData(holder) }, 'latest'] }),
-    });
-    if (!r.ok) throw new Error('onramp: USDC balance read failed (HTTP ' + r.status + ')');
-    const body = await r.json();
-    if (!body || typeof body.result !== 'string' || !/^0x[0-9a-fA-F]+$/.test(body.result)) throw new Error('onramp: USDC balance read returned no amount');
-    return B.str(B.of(body.result));
+    let got;
+    try { got = await GifOS.baseNet.chain(net).ask('eth_call', [{ to: net.usdc, data: balanceOfData(holder) }, 'latest']); }
+    catch (e) { throw new Error('onramp: USDC balance read failed (' + (e && e.message) + ')'); }
+    if (typeof got !== 'string' || !/^0x[0-9a-fA-F]+$/.test(got)) throw new Error('onramp: USDC balance read returned no amount');
+    return B.str(B.of(got));
   }
   function formatUsdc(units) {
     const n = B.of(units);
