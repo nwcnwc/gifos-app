@@ -110,7 +110,7 @@
       if (this.liveElsewhere(x, k)) return false;
       const drop = []; for (const [ek, ev] of this.occ) if (ev === x && ek !== k && !this.firstHandLive(ek)) drop.push(ek);
       for (const d of drop) this.occDrop(d, 'hint-move');
-      this.setOcc(k, x); this.noteS1(k); return true;
+      this.setOcc(k, x); this.noteS1(k); return this.occGet(k) === x;   // L8.9.1: a claim my view refuses is not taken, and its speaker is not answered
     },
 
     // C++: mesh_seat.inc:Seat::probeNote

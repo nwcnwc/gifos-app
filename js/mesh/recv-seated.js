@@ -217,7 +217,9 @@
 
       if (prev !== m.id) {
         { const bare = prev < 0 && !prov; this.bareSetting = bare; this.setOcc(m.ck, m.id); this.bareSetting = false; if (bare && this.occGet(m.ck) === m.id) { if (this.bareAt.size > 64) this.bareAt.clear(); this.bareAt.set(m.ck, TICK); } }
-        if (this.hasCoord) {
+        // L8.9.1: a HELLO is answered only if it put its sender into my view. Two seats that each dropped the other (no direct path) refuse
+        // each other's cell, so an answer would draw another answer without end.
+        if (this.hasCoord && this.occGet(m.ck) === m.id) {
           const h = hello(ckey(this.coord), id);
           { const kc = unck(m.ck); const R = { pc: childPath(kc.pc, kc.i), r: kc.r, i: 0 }; const u = this.u2Rows.get(ckey(R) * 2); if (u !== undefined && u.heir >= 0 && TICK - u.at <= 16) h.rmKids = true; }   // L11
           this.emit(m.id, h);
@@ -686,7 +688,7 @@
         if (m.id >= 0 && this.hasCoord && tk !== ckey(this.coord) && this.probeAsked(tk, m.pn) && !(cur >= 0 && cur !== m.id && this.holdsCell(tk, 60))) {
           this.setOcc(ckey(m.target), m.id); this.noteS1(ckey(m.target)); this.probeAck.set(ckey(m.target), TICK); this.upAck.set(ckey(m.target), [m.id, TICK]); if (this.upAck.size > 64) eraseFirst(this.upAck);
           { const ex = this.upExpired.get(ckey(m.target)); if (ex !== undefined && ex === m.id) this.upExpired.delete(ckey(m.target)); }
-          const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(m.id, h);
+          if (this.occGet(tk) === m.id) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(m.id, h); }   // L8.9.1
         }
       }
     },   // probeAck AFTER setOcc (a changed occupant clears the observation first); never about MY OWN cell
