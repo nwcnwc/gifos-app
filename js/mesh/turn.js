@@ -147,12 +147,18 @@
   // C++: mesh_turn.inc:subStandbyEnd   (SUB.7 the spare path's end on e's side: another capable Section-1 row head of e's room, the least loaded;
   // a room with one row head: the next seat of e's row, then the rest of Section 1; a room of one seat: e itself.
   // cands: the other Section-1 seats of e's room as e's own view holds them, in that order (the row heads by row, the seats of e's row, the rest by
-  // row and column), each { id, head, capable, pipes, standbys }: a row head's device and the paths the seat already ends)
+  // row and column), each { id, head, capable, pipes, standbys, rides, hangs }: a row head's device and the paths the seat already ends;
+  // rides: the seat is itself in the room over a relayed link; hangs: that way in runs through e, so it is no second way for e (SUB.7.4))
+  // SUB.7.3 THE SPARE PATH'S END HAS ROOM: the spare becomes the pipe when the pipe is lost, so a seat with a free end comes before one that
+  // holds two (it would hold three), and a plain seat before one that rides.
   function standbyEnd(e, notX, cands) {
-    let best = null, bn = 0;
-    for (const c of cands) { if (!c.head || c.id === e || c.id === notX || !c.capable || c.standbys >= 2) continue; const n = c.pipes + c.standbys; if (best === null || n < bn) { best = c.id; bn = n; } }
-    if (best !== null) return best;
-    for (const c of cands) if (!c.head && c.id !== e && c.id !== notX && c.standbys < 2) return c.id;
+    for (let p = 0; p < 4; p++) {
+      const full = p > 1, plain = !(p & 1); const ok = (c) => c.id !== e && c.id !== notX && !(plain && c.rides) && !c.hangs && c.standbys < 2 && (full || c.pipes < 2);
+      let best = null, bn = 0;
+      for (const c of cands) { if (!c.head || !c.capable || !ok(c)) continue; const n = c.pipes + c.standbys; if (best === null || n < bn) { best = c.id; bn = n; } }
+      if (best !== null) return best;
+      for (const c of cands) if (!c.head && ok(c)) return c.id;
+    }
     return e;
   }
   // C++: mesh_turn.inc:sub13Friend   (SUB.13.14: a free friend takes the seat link's pair. seats: the Section-1 seats of my door in my own view, in
@@ -174,8 +180,9 @@
     return a2 === null ? null : { a: a2, b: b2, sh, dir };
   }
   // C++: mesh_turn.inc:turnTick (the sweep, "the standby stands where it should")   (S: the spare path { a, b, direct }; want: standbyPair's answer.
-  // One that shares an end with its pipe is stood again on other seats once there are some.)
-  function standbyStands(S, B, want) { return !!want && !!S.direct === !!want.dir && (S.a === B.a ? 1 : 0) + (S.b === B.b ? 1 : 0) <= want.sh; }
+  // One that shares an end with its pipe is stood again on other seats once there are some. SUB.7.3: third(x, y): at a takeover that pair would
+  // give a seat its third pipe; a spare path on such a pair stands again once the pick has room.)
+  function standbyStands(S, B, want, third) { return !!want && !!S.direct === !!want.dir && (S.a === B.a ? 1 : 0) + (S.b === B.b ? 1 : 0) <= want.sh && !(third && third(S.a, S.b) && !third(want.a, want.b)); }
   // C++: mesh_turn.inc:turnClose (TURN.8, SUB.7)   (a pipe is lost: its spare path is the pipe in that tick when it is up and both its seats hold a Section-1 cell; else it closes with the pipe)
   function takeoverOk(S, s1a, s1b) { return !!S.up && !!s1a && !!s1b; }
 

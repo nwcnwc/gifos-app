@@ -1067,8 +1067,8 @@
   // are the media plane's, measured when the chooser opens (act.camChooser -> model.media.cam()), and a row is the person's
   // own pick (act.camDevice). A blur pick turns the camera on at that level (act.camPick). The core shutting the camera
   // (changed('cam')) shuts a chooser left open. btn: the surface's Camera button (null: a surface with none; tap() is its
-  // tap). opts.place(el, anchor): the surface's popover placement.
-  // -> { tap, open, close, dismiss, isOpen, pick, then, anchor }
+  // tap). opts.place(el, anchor): the surface's popover placement. opts.may(): the surface's own last word before a pick
+  // turns the camera on (the player on another site: embed.js devOn). -> { tap, open, close, dismiss, isOpen, pick, then, anchor }
   var camCtl = null;   // the page's camera chooser: the microphone chooser shuts it as it opens
   function camControls(C, btn, opts) {
     opts = opts || {};
@@ -1127,6 +1127,7 @@
     // blur pipe kept) and turns the camera on with the blur already chosen; the button keeps the focus after a switch.
     function pickDevice(id) {
       close();
+      if (opts.may && !opts.may()) return;
       if (C.act.camDevice(id) && btn && btn.focus) { try { btn.focus(); } catch (e) {} }
     }
     function open(anchor, thenPick) {
@@ -1165,6 +1166,7 @@
     }
     // A blur pick (the chooser closed first): the camera comes on at that level; the button keeps the focus.
     function pick(lvl) {
+      if (opts.may && !opts.may()) return;
       C.act.camPick(lvl);
       if (btn && btn.focus) { try { btn.focus(); } catch (e) {} }
     }

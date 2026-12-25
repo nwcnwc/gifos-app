@@ -52,7 +52,7 @@
     'fabricSend', 'fabricUnreachable', 'fabricVerdict', 'fhopActive', 'fhopFriendFor', 'l164Of', 'l18Deliv',
     'l18Hop', 'l18UxDeliv', 'l222Note', 'l22Agree', 'l23GreetRelease', 'l22Close', 'l22CloseAsk', 'l22Need', 'l22Quiet', 'l28Reply',
     'l915Note', 'relayKnock', 'relayUnlist', 'descEnd', 'descNote', 'wake', 'fabricAudit', 'fabricDoorHeard', 'g4Joined', 'fabricDropHalf', 'fabricLinkCarries',
-    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubProbeOut', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricBare', 'fabricTurnOn', 'fabricSeatLinked', 'fabricSeatHolder', 'fabricSeatNumber', 'fabricSub13Alone', 'fabricSeatPeers', 'fabricPcRelayed', 'fabricE3Dialled',
+    'fabricDoorNet', 'fabricNetOpen', 'fabricMate', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubProbeOut', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricBare', 'fabricTurnOn', 'fabricSeatLinked', 'fabricSeatHolder', 'fabricSeatNumber', 'fabricSub13Alone', 'fabricSeatPeers', 'fabricPcRelayed', 'fabricE3Dialled',
   ]);
 
   // A fabric that refuses every call: the interface a harness or the page adapter fills in.
@@ -539,8 +539,11 @@
     firstFreeInRoster() {
       if (pcDepth(this.coord.pc) >= 12) return null;
       const rc = this.rosterCells();
-      const ledger = this.rowLedgerAt >= 0;
-      const rmHeadLive = this.occGet(ckey(rc[0])) >= 0 && this.firstHandLive(ckey(rc[0])) && !this.translost.has(ckey(rc[0])); const rmMaybe = this.rmRowMaybeLive();
+      // SUB.13.10.11 A TURN head leaves its row to me: a turn seat admits nobody into its row (13.10.5) and hears only its holder, so when the head I seated in my own empty
+      // child row says turn and I am not its holder, no ledger and no beat of it ever reaches me: I go on filling the row I opened.
+      const th0 = this.occGet(ckey(rc[0])); const turnHead = this.childHeadAt >= 0 && th0 >= 0 && th0 !== this.id && this.l4NatOf(th0) === E.NAT_TURN;
+      const ledger = this.rowLedgerAt >= 0 || turnHead;
+      const rmHeadLive = turnHead || (this.occGet(ckey(rc[0])) >= 0 && this.firstHandLive(ckey(rc[0])) && !this.translost.has(ckey(rc[0]))); const rmMaybe = this.rmRowMaybeLive();
       for (let c = 0; c < C; c++) {
         const k = ckey(rc[c]); if (c > 0 && !ledger) continue; if (this.cellReserved(k)) continue; if (this.courtHeld(k)) break;
         if (c > 0 && this.l20Held(k)) continue;

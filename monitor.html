@@ -289,6 +289,8 @@
   .mon-frame.full { position: fixed; left: 0; right: 0; top: 52px; bottom: 0; width: 100%; height: calc(100% - 52px); opacity: 1; pointer-events: auto; z-index: 20; background: #000; }
   body.full-on #frames { opacity: 1; pointer-events: auto; overflow: visible; }
   #full-bar { position: fixed; left: 0; right: 0; top: 0; height: 52px; z-index: 21; background: var(--card); display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: 0 var(--s-3); }
+  #too-old { border: 1px solid #a62626; border-radius: 12px; padding: var(--s-3); margin: 0 0 var(--s-3); }
+  #too-old p { margin: var(--s-1, 4px) 0 var(--s-2); }
   .bell { display: grid; gap: var(--s-2); max-width: 640px; }
   .bell .lob-quiet, .bell .set-help { color: var(--muted); font-size: 13px; }
   .bell .rec-opt { display: flex; align-items: flex-start; gap: var(--s-2); min-height: 44px; font-size: 14px; cursor: pointer; }
@@ -301,6 +303,7 @@
 <body>
 <main class="wrap" id="monitor">
   <div class="top"><h1>Monitor</h1><span id="sum" class="quiet" aria-live="polite"></span><a href="./" id="home-link">Home Screen</a></div>
+  <div id="too-old" role="alert" hidden><b></b><p></p><button type="button" class="go"></button></div>
   <button type="button" id="notify-on" hidden>Show alerts as notifications</button>
   <ul id="alerts" aria-live="assertive"></ul>
   <div id="wall-lock" class="quiet"><label>Lock after <select id="wall-lock-min" aria-label="Lock after"></select></label> <button type="button" id="wall-lock-now">Lock now</button></div>

@@ -66,6 +66,21 @@
     // a second silent round; the confirm knock stands.
     // C++: mesh_roomterm.inc:Seat::l8471
     l8471() { return !!this.w.lv.ISLAND_MODE && this.nat === E.NAT_BLOCKED; },
+    // SUB.2.8 A COLLEAGUE WHO IS IN LEADS THE OTHERS IN (docs/turn-0926.md). A list that names colleagues is asked as any door is, one keeper and the hedge, colleagues only; the ask-all
+    // of L8.47.1 is for a list that tells me nothing. A list that names none has my page read the relay's free door list with that first list (JOIN.2's probe).
+    // C++: mesh_roomterm.inc:Seat::mateListed
+    mateListed() { for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && this.f.fabricMate(this.id, g)) return true; return false; },
+    // C++: mesh_roomterm.inc:Seat::l8471Ask
+    l8471Ask() { return this.l8471() && ((this.wasSeated && this.sr === 0) || !this.mateListed()); },
+    // C++: mesh_roomterm.inc:Seat::matesOn   (a seat back at door 0, a walk with its holder or a cut's leave, enters as before: this is a newcomer's way in)
+    matesOn() { return !!this.w.lv.ISLAND_MODE && (this.state === 0 || this.state === 1) && this.f.fabricDoors() && !(this.wasSeated && this.sr === 0) && !this.f.fabricNetOpen(this.id); },
+    // C++: mesh_roomterm.inc:Seat::matesOf   (the list itself stays whole: who else is there is evidence (L8.46), only the pick is mine)
+    matesOf(l) { const o = []; if (this.matesOn()) for (const g of l) if (g >= 0 && g !== this.id && this.f.fabricMate(this.id, g)) o.push(g); return o; },
+    // C++: mesh_roomterm.inc:Seat::subLead
+    subLead() {
+      if (!this.w.lv.ISLAND_MODE || this.wasSeated || this.sr !== 0 || !(this.state === 0 || this.state === 1) || this.hasCoord || this.ref13 >= 0 || this.greetersAt < 0 || this.lastGreeters.length === 0 || this.f.fabricNetOpen(this.id) || this.mateListed()) return;
+      if (this.f.fabricSubProbe(this.id)) this.trace('SUB.2.8-LEAD', this.id, null, 'listed=%zu', this.lastGreeters.length);
+    },
 
     // C++: mesh_roomterm.inc:Seat::islandWait
     // L8.47.5 THE BLOCKED PAIR'S ENTRY IS THE PAIR'S, FROM EITHER END: a seeker that is not blocked and whose held list names
@@ -75,15 +90,16 @@
     // C++: mesh_roomterm.inc:Seat::l8475
     l8475() { if (!this.w.lv.ISLAND_MODE || this.nat === E.NAT_BLOCKED) return false; let n = 0; for (const g of this.lastGreeters) { if (g < 0 || g === this.id) continue; if (!this.f.fabricDoorBlk(this.id, g)) return false; n++; } return n > 0; },
 
-    islandWait() { return (this.l8471() || this.l8475()) ? K.ISLAND_WAIT_BLOCKED : K.ISLAND_WAIT; },
+    islandWait() { return (this.l8471Ask() || this.l8475()) ? K.ISLAND_WAIT_BLOCKED : K.ISLAND_WAIT; },
 
     // C++: mesh_roomterm.inc:Seat::entryTerm
-    entryTerm() { return this.entIsl || this.l8471() || this.l854All(this.lastGreeters) || this.l8475(); },   // L8.54.3: every listed greeter is one my network cannot meet
+    entryTerm() { return this.entIsl || this.l8471Ask() || this.l854All(this.lastGreeters) || this.l8475(); },   // L8.54.3: every listed greeter is one my network cannot meet
 
     // C++: mesh_roomterm.inc:Seat::l411Verdict   (L4.1.1: my probe's verdict landed while I stand at the door)
     l411Verdict() {
+      this.subLead();   /* SUB.2.8 */
       const pair = !this.l8471() && this.l8475();   /* L8.47.5 */
-      if (!(this.l8471() || pair) || !(this.state === 0 || this.state === 1) || this.lastGreeters.length === 0 || !this.f.fabricDoors() || (this.state === 1 && this.islandAskAt >= 0)) return;
+      if (!(this.l8471Ask() || pair) || !(this.state === 0 || this.state === 1) || this.lastGreeters.length === 0 || !this.f.fabricDoors() || (this.state === 1 && this.islandAskAt >= 0)) return;
       if (this.l16Until >= 0 && this.TICK < this.l16Until) return;   // waiting out a backoff: its knock's list is asked whole
       const a0 = (this.state === 1) ? this.retryAt : -1; const was = this.l16Ask.slice();
       this.trace(pair ? 'L8.47.5-PAIR' : 'L4.1.1-VERDICT', this.id, null, 'asked=%zu since=%d', was.length, a0);
@@ -124,12 +140,12 @@
 
     // C++: mesh_roomterm.inc:Seat::entCheck
     entCheck() {
-      if (this.entIsl || this.l8471() || !(this.state === 0 || this.state === 1) || this.lastGreeters.length === 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
+      if (this.entIsl || this.l8471Ask() || !(this.state === 0 || this.state === 1) || this.lastGreeters.length === 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
       let n = 0, first = -1;
       for (const g of this.lastGreeters) { const it = this.entAsk.get(g); if (it === undefined || this.TICK - it < K.ISLAND_WAIT || (this.entAnsAt >= it && this.TICK - this.entAnsAt < K.ENT_ANS_HOLD)) continue;   /* L8.47.7: an answer holds the entry two silent rounds, not for good */ n++; if (first < 0 || it < first) first = it; }
       if (n < 2) {
-        if (n !== 1 || this.lastGreeters.length !== 1) return false;
-        const it = this.entAsk.get(this.lastGreeters[0]); if (it === undefined || this.greetersAt < it + K.ISLAND_WAIT) return false;
+        const mt = this.matesOf(this.lastGreeters); if (n !== 1 || (this.lastGreeters.length !== 1 && mt.length !== 1)) return false;   /* SUB.2.8: the one colleague listed is the one door I can expect an answer from */
+        const it = this.entAsk.get(mt.length === 1 ? mt[0] : this.lastGreeters[0]); if (it === undefined || this.greetersAt < it + K.ISLAND_WAIT) return false;
       }
       this.entIsl = true; this.trace('L8.47-ENTRY', this.id, null, 'silent=%d since=%d', n, first);
       // JOIN.1.1 (HOTELRELOAD 2026-11-28): every greeter the door lists was asked and stayed silent ISLAND_WAIT: a silent round, so
