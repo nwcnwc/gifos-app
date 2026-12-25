@@ -315,7 +315,7 @@
     PASS_S: 14400,   // s
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
-    PAY_BUSY_FOR_MS: 60000,   // ms
+    PAY_BUSY_FOR_MS: 180000,   // ms
     PAY_CANCEL_TIMEOUT_MS: 10800,   // ms
     PAY_CONFIRM_ARM_MS: 500,   // ms
     PAY_FETCH_TIMEOUT_MS: 2800,   // ms
@@ -511,6 +511,8 @@
     VERSION_ASK_MS: 1900,   // ms
     VERSION_FIRST_ASK_MS: 3900,   // ms
     VIEW_FPS: 30,   // count
+    VOTE_LIVE_MS: 180000,   // ms
+    VOTE_SIGN_MS: 60000,   // ms
     VOUCH_MS: 180000,   // ms
     VP8_PLI_GAP_MS: 500,   // ms
     WAKE_PROBE_MS: 1500,   // ms

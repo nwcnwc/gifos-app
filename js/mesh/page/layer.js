@@ -610,7 +610,7 @@
       const want = Array.from(new Set((list || []).map(ids.nid).filter((x) => x >= 0 && x !== s.id))).sort((a, b) => a - b);
       const cur = Array.from(s.kyes || []).sort((a, b) => a - b);
       if (want.length === cur.length && want.every((x, i) => x === cur[i])) return;
-      s.kyes.length = 0; for (const x of want) s.kyes.push(x); s.kver = (s.kver | 0) + 1;
+      s.kyes.length = 0; for (const x of want) s.kyes.push(x); s.kver = Math.max((s.kver | 0) + 1, s.TICK + 1);   // ver is the signing time (L27.1), so it still rises after a reload
     }
     // kickTally(): the seat's decision fold (rootDec.kick) as peers: {tally: {peer: up}, need: {peer: n}, me: bool}
     // with the seat's own threshold (route.js kOver); `me` is true when the fold votes ME off.

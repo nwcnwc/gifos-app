@@ -1063,6 +1063,7 @@
   "meet.pgHintDropped": "Your connection dropped. You stay in the meeting while we get it back.",
   "meet.pgHintUnreach": "Your device could not connect to the people in the meeting. A firewall, VPN or strict network may be blocking calls. We keep trying.",
   "meet.pgHintLong": "This is taking longer than it should. Check your connection, or reopen the link.",
+  "meet.payBusy": "Many people are paying right now. We keep trying; this can take a few minutes. Nothing has been taken.",
   "meet.passPending": "Finish paying in the PayPal window. This updates as soon as PayPal confirms.",
   "meet.passBuy": "$1: Unlimited for the next 4 hours",
   "meet.passHow": "Pay by card or PayPal.",
