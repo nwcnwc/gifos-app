@@ -82,6 +82,13 @@
     doc.body.appendChild(bg);
     return { el: bg, close, done, q: (sel) => bg.querySelector(sel) };
   }
+  // Cancel holds the focus while a question is up: the page under it (the door's own card) may move the focus meanwhile, and
+  // the shared dialog shape moves the buttons once, just after the sheet is up.
+  function cancelHolds(s) {
+    const hold = () => { if (s.el.isConnected && !s.el.contains(doc.activeElement)) { try { s.q('[data-act="cancel"]').focus(); } catch (e) {} } };
+    s.el.addEventListener('focusout', () => root.requestAnimationFrame(hold)); hold(); root.requestAnimationFrame(hold);
+    return s;
+  }
   const say = (title, text) => sheet('say', '<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>', [['close', 'OK', true]]).done;
 
   // ---- words -------------------------------------------------------------------------------------------------------
@@ -215,7 +222,7 @@
   async function becomeOf(copy) {
     const a = ID().about(copy), c = ID().counts(), my = root.localStorage.getItem('gifos_name') || '', none = tx('becomeNoName', 'no name');
     const li = (k, fb, v) => '<li>' + tx(k, fb, { x: '\u0001' }).split('\u0001').map(esc).join('<b>' + esc(v) + '</b>') + '</li>', p = (t) => '<p>' + esc(t) + '</p>';
-    const cancelFirst = (s) => { try { s.q('[data-act="cancel"]').focus(); } catch (e) {} return s.done; };
+    const cancelFirst = (s) => cancelHolds(s).done;
     const ok = await cancelFirst(sheet('become', '<h3>' + esc(tx('becomeTitle', 'Make this device one of mine?')) + '</h3>' +
       '<p><b>' + esc(tx('becomeWarn', 'Did someone send you this file or its passphrase? Choose Cancel. If you go on, they get your rooms and contacts, and can act as you.')) + '</b></p>' +
       p(tx('becomeWhose', 'What the file says about itself:')) + '<ul class="idn-list">' + li('becomeName', 'Name: {x}', a.name || none) + li('becomeRoom', 'Personal room: {x}', a.mine || none) +
@@ -399,9 +406,7 @@
         : tx('getLinkNew', 'If you go on, its Me & My Contacts file becomes this device\'s own: its personal room, private rooms, contacts and settings. Nothing is sent back.')) + '</p>' +
       '<p>' + esc(tx('getLinkOnly', 'Go on only if that device is yours, it is beside you, and it shows this same code. If someone sent you this link, choose Cancel.')) + '</p>',
       [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('copyFrom', 'Copy from another device')]]);
-    // Cancel holds the focus while the question is up: the page under it (the door's own card) may move the focus meanwhile.
-    const hold = () => { if (s.el.isConnected && !s.el.contains(doc.activeElement)) { try { s.q('[data-act="cancel"]').focus(); } catch (e) {} } };
-    s.el.addEventListener('focusout', () => root.requestAnimationFrame(hold)); hold();
+    cancelHolds(s);
     s.done.then((act) => { if (linkSheet === s) linkSheet = null; if (act === 'go') { getting(); part.go(); } else if (act === 'cancel') { sset(COPY, ''); part.stop(); } });
     linkSheet = s;
   }
