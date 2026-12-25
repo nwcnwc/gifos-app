@@ -1590,7 +1590,7 @@
       "appId": "carbon",
       "name": "Carbon",
       "shortName": "Carbon",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Pretty code images, no account — the snippet lives in this file.",
       "author": {
         "name": "Carbon",
@@ -1628,7 +1628,7 @@
         195
       ],
       "cover": "/apps/carbon/cover.jpg",
-      "bytes": 331385,
+      "bytes": 223744,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1636,14 +1636,14 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "87804636080a0c07eadfea92216da6d09976935ec32de8612ab7efc7a6d5e038"
+      "sha256": "92978f5d4fbd09c1e36080454a4cea6bad03cee93be24409ec8ada93d6148974"
     },
     {
       "slug": "cascade-studio",
       "appId": "cascade-studio",
       "name": "CascadeStudio",
       "shortName": "Cascade",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Sketch a profile, pull it into a solid. The model lives in the file — works offline.",
       "author": {
         "name": "Johnathon Selstad",
@@ -1680,7 +1680,7 @@
         214
       ],
       "cover": "/apps/cascade-studio/cover.jpg",
-      "bytes": 9345193,
+      "bytes": 9183839,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1688,7 +1688,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "245a7b62996f83896d9a1f304b3c72589cc9a36feab8ca4dd5b95ac3e902db37"
+      "sha256": "24348f3e944c20cef205c2470847c9a87dc77d0d24204c0a6b24b68c89660a89"
     },
     {
       "slug": "catch-the-cat",
@@ -2879,7 +2879,7 @@
       "appId": "epub-reader",
       "name": "EPUB Reader",
       "shortName": "EPUB",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "The book lives in the app. Invite a friend onto the same page — nothing is uploaded.",
       "author": {
         "name": "FuturePress",
@@ -2914,7 +2914,7 @@
         48
       ],
       "cover": "/apps/epub-reader/cover.jpg",
-      "bytes": 398081,
+      "bytes": 238415,
       "download": 0,
       "provides": null,
       "signature": {
@@ -2922,7 +2922,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "9cfa39d3c151b61dad2a15a6b50e59043bd80a24190b98f36d416da5ecfe1ffa"
+      "sha256": "8fe294181ec4e060769ba32cceb516746c8878aa01efedb403a160967597886a"
     },
     {
       "slug": "evolution-of-trust",
@@ -5646,7 +5646,7 @@
       "appId": "mermaid",
       "name": "Mermaid",
       "shortName": "Mermaid",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Type a Mermaid diagram, see it render live.",
       "author": {
         "name": "mermaid-js",
@@ -5680,7 +5680,7 @@
         135
       ],
       "cover": "/apps/mermaid/cover.jpg",
-      "bytes": 1736356,
+      "bytes": 1572823,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5688,7 +5688,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "520871d1242a3507304fc3f2eee43547e848bc0c8c36b802559a8e3c9ee97d32"
+      "sha256": "f9ff5f8319d4e9d8f3ac0e476f8722316b15e22b83de4edba8371b54a0b6f482"
     },
     {
       "slug": "metronome",
@@ -5888,7 +5888,7 @@
       "appId": "monaco-code",
       "name": "Monaco Code",
       "shortName": "Monaco",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "VS Code’s editor, in a file. One invite is a pair session.",
       "author": {
         "name": "Microsoft",
@@ -5927,7 +5927,7 @@
         204
       ],
       "cover": "/apps/monaco-code/cover.jpg",
-      "bytes": 4363326,
+      "bytes": 4203616,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5935,7 +5935,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "6ae3b03cc81eaf2390198454d54a2c013f575021c2007a68f07fe20df13b8057"
+      "sha256": "05ca9883963776c6ee368713475aa80c3ca28404ff28681edefbf22d2702925b"
     },
     {
       "slug": "monitor",
@@ -7177,7 +7177,7 @@
       "appId": "parable-of-polygons",
       "name": "Parable of the Polygons",
       "shortName": "Polygons",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Nicky Case’s Schelling explorable, offline — last sliders stay, one invite shares the town.",
       "author": {
         "name": "Vi Hart & Nicky Case",
@@ -7212,7 +7212,7 @@
         24
       ],
       "cover": "/apps/parable-of-polygons/cover.jpg",
-      "bytes": 283032,
+      "bytes": 127024,
       "download": 0,
       "provides": null,
       "signature": {
@@ -7220,14 +7220,14 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "8e10a73281f54c67db6cc2642f9cb2c5cb304d7c13679dff1e4ffa58ec44b917"
+      "sha256": "3f51e7f397e5d3a9912a5ba3ccf31b8da28e6bb6e26b36ee2b2993f42174568e"
     },
     {
       "slug": "particle-life",
       "appId": "particle-life",
       "name": "Particle Life",
       "shortName": "Life",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Watch particles form little creatures. Share the jar with a friend.",
       "author": {
         "name": "hunar4321",
@@ -7263,7 +7263,7 @@
         204
       ],
       "cover": "/apps/particle-life/cover.jpg",
-      "bytes": 237342,
+      "bytes": 84521,
       "download": 0,
       "provides": null,
       "signature": {
@@ -7271,7 +7271,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "fe29a457a9d6c06ecab31b5f90aca32e23528015d6e75af015d2e42f06ec6ea1"
+      "sha256": "ac2d219d2b581cbe2054235e48f70de6b1f571b6f915cca44d46db53a9a3c93a"
     },
     {
       "slug": "pdf-read-aloud",
@@ -7821,7 +7821,7 @@
       "appId": "polygon-shredder",
       "name": "Polygon Shredder",
       "shortName": "Shredder",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Cubes shred into confetti. Twiddle the knobs, save the look.",
       "author": {
         "name": "spite",
@@ -7857,7 +7857,7 @@
         90
       ],
       "cover": "/apps/polygon-shredder/cover.jpg",
-      "bytes": 454348,
+      "bytes": 289483,
       "download": 0,
       "provides": null,
       "signature": {
@@ -7865,7 +7865,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "b8aaead61099fa2b866af27d8bd0593fd236f50b423f5012c7b65d302c9eb8c1"
+      "sha256": "9e4b2a3bcea7e6bc5c3b05989d1a44c41ce2a4ab4298512ef46f31d3102b1f43"
     },
     {
       "slug": "pong",
@@ -8695,7 +8695,7 @@
       "appId": "retirement",
       "name": "Retirement Calculator",
       "shortName": "Retirement",
-      "version": "1.1",
+      "version": "1.1.1",
       "tagline": "Will your money last? Tested against every real retirement since 1871.",
       "author": {
         "name": "GifOS",
@@ -8725,7 +8725,7 @@
         229
       ],
       "cover": "/apps/retirement/cover.jpg",
-      "bytes": 438269,
+      "bytes": 200022,
       "download": 0,
       "provides": null,
       "signature": {
@@ -8733,7 +8733,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "19e0c726d5a984f93fc944e64f484882d77fa63c31f11e91e12fdb28ae6a288a"
+      "sha256": "f14ec52ee2dc31817db28038329121fcbce424d2ba2bf3ed7c06c75c7875d9dd"
     },
     {
       "slug": "reversi",
@@ -10567,7 +10567,7 @@
       "appId": "tiddlywiki",
       "name": "TiddlyWiki",
       "shortName": "Wiki",
-      "version": "5.4.1.1",
+      "version": "5.4.1.2",
       "tagline": "The wiki is the GIF — close it, hand it over, or invite someone in.",
       "author": {
         "name": "Jeremy Ruston & UnaMesa Association",
@@ -10603,7 +10603,7 @@
         72
       ],
       "cover": "/apps/tiddlywiki/cover.jpg",
-      "bytes": 1073544,
+      "bytes": 921935,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10611,7 +10611,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "818038b8265627f06c65f2aba3125b20ab34062ccf940b4e2185c63585ee87c5"
+      "sha256": "c43bb73abe0c7021699294eaf8616ca7eef9f27fb5ed4039318674fa0d4eaa31"
     },
     {
       "slug": "tilt",
