@@ -146,8 +146,14 @@
       return sha256hex('gifos-room-app|' + seed + '|' + app).then((appSeed) => Promise.all([keyOf(appSeed), keyOf(seed)])).then(([mine, old]) => {
         let lastT = 0;
         // t: this browser's own clock, made strictly increasing; the owner keeps the last t per person, so a
-        // copied request is never taken twice. It orders ONE sender's requests and dates nothing.
-        const stamp = () => { const n = Date.now(); lastT = n > lastT ? n : lastT + 1; return lastT; };
+        // copied request is never taken twice. It orders ONE sender's requests and dates nothing. The last one is kept
+        // beside the seed: a clock set back between two loads must not start a person below what the owner has seen.
+        const stamp = () => {
+          let kept = 0; try { kept = Number(root.localStorage.getItem('gifos_room_t')); } catch (e) {}
+          lastT = Math.max(Date.now(), lastT + 1, Number.isSafeInteger(kept) ? kept + 1 : 0);
+          try { root.localStorage.setItem('gifos_room_t', String(lastT)); } catch (e) {}
+          return lastT;
+        };
         return { id: mine.id, signer: mine.signer, stamp, old };
       });
     });
@@ -229,7 +235,7 @@
       // the app was stopped (its frame left the page): this share's session ends here
       if (mounted && ![...frames].some((f) => f.isConnected)) { if (timer) clearInterval(timer); timer = null; roomAskBar(null); return; }
       ros = roomRoster(me, manifest);
-      if (eng.tick(ros.people, ros.kind, Date.now(), meetingOf(ros))) save();
+      if (eng.tick(ros.people, ros.kind, Date.now(), meetingOf(ros), ros.left)) save();
       push();
     };
     // one request from person k: the engine's verdict, the move's record written with it

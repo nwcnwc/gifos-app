@@ -10,7 +10,7 @@
  *   Save            download the sealed GIF; the first time, choose how the file opens (a passphrase, or a passkey
  *                   where the device can seal with one)
  *   Open a file     a dropped or picked identity GIF: ask for its passphrase or passkey, merge it into this device
- *   One of mine     a file of another identity, opened with its passphrase: this device may become a device of it
+ *   One of mine     a file of another identity, opened with its passphrase or a passkey of this device: this device may become a device of it
  *                   (becomeOf: whose file it says it is, what this device gives up, its own file saved first)
  *   Copy            device to device, in my personal room: the device that has the identity shows a code and a QR;
  *                   the other scans, or opens the room and types the code
@@ -243,6 +243,7 @@
     const cancelFirst = (s) => cancelHolds(s).done;
     const ok = await cancelFirst(sheet('become', '<h3>' + esc(tx('becomeTitle', 'Make this device one of mine?')) + '</h3>' +
       '<p><b>' + esc(tx('becomeWarn', 'Did someone send you this file or its passphrase? Choose Cancel. If you go on, they get your rooms and contacts, and can act as you.')) + '</b></p>' +
+      (ID().openedBy(copy) === 'passkey' ? p(tx('becomeKey', 'This file opened with a passkey that this device has. If you share passkeys with someone, such as your family, or share a password manager, the file may be theirs.')) : '') +
       p(tx('becomeWhose', 'What the file says about itself:')) + '<ul class="idn-list">' + li('becomeName', 'Name: {x}', a.name || none) + li('becomeRoom', 'Personal room: {x}', a.mine || none) +
       li('becomeDevices', 'Devices: {x}', a.devices.slice(0, 6).join(', ') || none) + (a.born > 0 && a.born < Date.now() + 86400000 ? li('becomeBorn', 'Started: {x}', dayOf(a.born)) : '') + li('becomeHolds', 'Holds: {x}', addText({ privates: a.privates, rooms: a.rooms, contacts: a.contacts }) || '0') + '</ul>' +
       p(tx('becomeWhat', 'This device ({name}) then becomes a device of that file:', { name: my || none })) + '<ul class="idn-list">' +
