@@ -393,7 +393,7 @@ details.adv.danger-zone[open] summary { color: #ff5c5c; color: color-mix(in srgb
   padding: .5rem 1.4rem; border-radius: .5rem; border: 1px solid var(--accent);
   background: var(--accent); color: var(--onaccent, #fff); cursor: pointer;
 }
-.modal.wide { max-width: 560px; width: 92vw; max-height: 86vh; overflow-y: auto; text-align: left; }
+.modal.wide { max-width: 560px; width: 92vw; max-height: 86vh; max-height: min(86vh, calc(100dvh - 24px)); overflow-y: auto; text-align: left; }
 .modal.wide h3 { text-align: center; }
 .modal.wide h4 { margin: .2rem 0 .5rem; font-size: .95rem; }
 .add-actions { display: flex; gap: .5rem; margin-bottom: .4rem; }

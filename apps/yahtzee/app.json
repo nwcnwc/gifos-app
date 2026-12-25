@@ -4,7 +4,7 @@
   "appId": "yahtzee",
   "name": "Yahtzee",
   "shortName": "Yahtzee",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 5861,
   "tagline": "Yahtzee over a meeting — everyone sees the same dice.",
   "description": "Press Play a friend, then Invite in the bar above the app, and send the link. You each have your own scorecard. You both roll at the same time. Highest total when every card is full.\n\nOn your own it is five dice and a scorecard. Tap the dice you want to keep. Three rolls a turn. Ones through sixes, three of a kind, a full house, a straight, Yahtzee. Close it and come back: the game is still there.\n\nUnofficial port of the felt-table Yahtzee by Alhissar. Not a Hasbro product.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/Alhissar/Yahtzee"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -39,14 +39,14 @@
   "cover": "/apps/yahtzee/cover.jpg",
   "screenshots": [],
   "gif": "/apps/yahtzee/yahtzee.gif",
-  "bytes": 338698,
+  "bytes": 382504,
   "download": 0,
   "provides": null,
-  "sha256": "d6a371599435d75d5a1184e4b6f0571426715ebf4b62df63cec302ac63962ce6",
+  "sha256": "a3a2f737edba0a84f18bcd9b35d9fbcd5ad5d4c11529efd808685f6c07f2d913",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-21"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
