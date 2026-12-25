@@ -26,7 +26,7 @@
  *                   prefers-reduced-motion, pause when hidden, and sit behind the
  *                   icons (a fixed canvas at z-index 0, pointer-events:none).
  *
- * All themes seed the SAME default apps (from sample-apps.js), automatically
+ * All themes get the SAME default apps (gifos-install.js), automatically
  * dressed in the theme — icons.js draws their animated icons in-style and the
  * chrome vars colour their HTML. eggs.js is the seam for extras that exist on
  * one digit only; the seeder files each into a named folder (Games, Tools, …).
@@ -77,8 +77,7 @@
 
   // THE OS LOOK ON AN APP: GifOS.theme.appHtml(html, mode) gives an app's document this computer's palette. The
   // recurring "chrome" hexes map to CSS variables (their old value kept as the fallback, so an app reads the same
-  // without a palette), and the palette is written in as a :root block. The Home Screen bakes it into the apps it
-  // builds from source at seed time (sample-apps.js); the runtime applies it when it opens an app whose manifest asks
+  // without a palette), and the palette is written in as a :root block. The runtime applies it when it opens an app whose manifest asks
   // for it ("theme": "full" | "accent" | "vars"), so a store app, the default ones included, wears the look of the
   // computer it runs on.
   //   'full'   remap the shared chrome hexes (chrome apps);
@@ -92,7 +91,7 @@
     ['#8888aa', 'var(--muted,#8888aa)'],
     ['#7b5cff', 'var(--accent,#7b5cff)'], ['#ff5caa', 'var(--accent2,#ff5caa)'],
     ['color:#fff', 'color:var(--onaccent,#fff)'], ['background:#fff', 'background:var(--surface,#fff)'],
-    // IRL party-game shell (irl-apps.js STYLE): cream paper + ink outline. These hexes are used only there, so mapping
+    // IRL party-game shell (the IRL games' shared STYLE): cream paper + ink outline. These hexes are used only there, so mapping
     // them recolours every IRL game's shared chrome and per-game extras in one place.
     ['#faf7ef', 'var(--bg,#faf7ef)'], ['#2b2440', 'var(--text,#2b2440)'], ['#7a7391', 'var(--muted,#7a7391)'],
   ];

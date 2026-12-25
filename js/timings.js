@@ -235,6 +235,7 @@
     HOLD_SECONDS: 60,   // s
     HOME_DEFAULT_CHECK_MS: 86400000,   // ms
     HOME_HOLD_MS: 500,   // ms
+    HOME_SETUP_WAIT_MS: 3900,   // ms
     HOME_TV_REFRESH_MS: 600000,   // ms
     HOME_UNDO_MS: 8000,   // ms
     HOSTBOT_ACK_MS: 700,   // ms

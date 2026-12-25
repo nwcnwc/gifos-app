@@ -55,12 +55,12 @@
     try { const a = JSON.parse(K().lsGet(SKEY) || '[]'); if (Array.isArray(a)) a.forEach((w) => { if (w && typeof w.key === 'string' && Array.isArray(w.sizes) && !cat.has(w.key)) cat.set(w.key, w); }); } catch (e) {}
     catSig = Array.from(cat.keys()).sort().join(',');
   }
-  const itemsSigOf = (H) => H.items().map((it) => it.fileId || '').join(',');
+  const itemsSigOf = (H) => H.items().map((it) => (it.arriving ? '' : it.fileId || '')).join(',');
   async function scan() {
     snap();
     const H = K().hook(); if (!H) return;
     const seenSig = itemsSigOf(H), afterRender = deskRendered;
-    const items = H.items().filter((it) => it.kind === 'file' && it.fileId);
+    const items = H.items().filter((it) => it.kind === 'file' && it.fileId && !it.arriving);   // an icon still waiting for its app lists nothing yet
     let metas = []; try { metas = await store().allFileMeta(); } catch (e) {}
     const meta = {}; metas.forEach((f) => { meta[f.id] = f; });
     // An item whose file is not written yet (a seed or a build's refresh in flight): read again on the next change, a few times.
@@ -146,7 +146,7 @@
   // (ctx) -> { html, bare, hidden, after(el) }. ctx: { size, flavor, look, data }. flavor is the look's style hint
   // ('calm', 'night', 'bold'): a widget picks the variant that suits it, and so fits a look it has never heard of.
   const head = (title, link, act) => '<div class="hv-sec-h"><h2>' + K().esc(title) + '</h2>' + (link ? '<button type="button" class="hv-link" data-act="' + act + '">' + K().esc(link) + '</button>' : '') + '</div>';
-  // The system widgets this page draws: name and sizes (the same as the system apps' GIFs declare, js/sample-apps.js).
+  // The system widgets this page draws: name and sizes (the same as the system apps' own GIFs declare).
   const SYS_DEF = {
     'meet/join': { name: 'Join a meeting', sizes: ['medium', 'large', 'wide', 'small'] }, 'meet/recent': { name: 'Recent rooms', sizes: ['medium', 'wide', 'small', 'large'] },
     'rooms/people': { name: 'People', sizes: ['medium', 'wide', 'small', 'large'] }, 'rooms/missed': { name: 'Missed calls', sizes: ['small', 'medium', 'wide'] },

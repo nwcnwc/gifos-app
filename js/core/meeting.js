@@ -25943,13 +25943,12 @@
       return { slug: null, url: gh ? 'https://raw.githubusercontent.com/' + gh[1] + '/' + gh[2] + '/' + gh[3] : v };
     }
     // S5 (Nathan 2026-11-17): the Run picker always offers these, first, even on a device that never opened GifOS Home.
-    // Picking one that is not on the device puts it here, then runs it. Take Turns is built from this site's starter
-    // code (sample-apps.js, loaded only then). Survey and Whiteboard are App Store GIFs on this site.
-    const RUN_DEFAULTS = [{ appId: 'taketurns', name: 'Take Turns', from: 'sample' }, { appId: 'survey', name: 'Survey', from: 'store' }, { appId: 'whiteboard', name: 'Whiteboard', from: 'store' }];
+    // Picking one that is not on the device puts it here, then runs it: each is an App Store GIF on this site.
+    const RUN_DEFAULTS = [{ appId: 'taketurns', name: 'Take Turns' }, { appId: 'survey', name: 'Survey' }, { appId: 'whiteboard', name: 'Whiteboard' }];
     yield 3334;
     const scriptOnce = {};
     function loadScriptOnce(src) {
-      // a script file the meeting needs late (icons, the sample apps), once per address, through the host's own loader
+      // a script file the meeting needs late , once per address, through the host's own loader
       // (a page adds a script tag; a host with no page answers false): a failure is forgotten, so the next ask tries again
       if (!scriptOnce[src]) scriptOnce[src] = Promise.resolve(__G.host.loadScript(src)).then((ok) => { if (!ok) { delete scriptOnce[src]; throw new Error('load ' + src); } });
       return scriptOnce[src];
@@ -25979,17 +25978,6 @@
     async function installRunApp(d) {
       // A host with no App Store (the GifOS Meet phone apps set GifOS.noAppStore) runs only the apps it carries.
       if (__G.noAppStore === true) return { error: 'no-store' };
-      if (d.from === 'sample') {
-        try { await loadScriptOnce('js/gifos-icons.js'); } catch (e) {}   // its tile art; a plain tile without it
-        await loadScriptOnce('js/sample-apps.js');
-        const seed = await __G.samples.build({ only: [d.appId] });
-        const all = [].concat(seed.loose || []);
-        const walk = (g) => { for (const a of g.apps || []) all.push(a); for (const s2 of g.sub || []) walk(s2); };
-        for (const g of seed.folders || []) walk(g);
-        const a = all.find((x) => x.appId === d.appId);
-        if (!a) return { error: 'missing' };
-        return importGif(a.bytes, d.name);
-      }
       let r = await fetchGifFromUrl(location.origin + '/apps/' + d.appId + '/' + d.appId + '.gif');
       if (r.error && location.hostname !== __G.env.host) r = await fetchGifFromUrl(__G.env.origin + '/apps/' + d.appId + '/' + d.appId + '.gif');
       if (r.error) return r;
@@ -26846,7 +26834,7 @@
       let fileId = f ? f.id : null, name = f ? String(f.name || f.appId || id).replace(/\.gif$/i, '') : '';
       if (!fileId) {
         if (SYSTEM_APPS[id] || !/^[a-z0-9][a-z0-9-]{0,63}$/i.test(id)) return agentFail('There is no app "' + id + '" on this device or in the App Store.');
-        const d = RUN_DEFAULTS.find((x) => x.appId === id.toLowerCase()) || { appId: id.toLowerCase(), name: id, from: 'store' };
+        const d = RUN_DEFAULTS.find((x) => x.appId === id.toLowerCase()) || { appId: id.toLowerCase(), name: id };
         let r = null;
         try { r = await installRunApp(d); } catch (e) { r = { error: String(e && e.message || e) }; }
         if (!r || r.error || !r.fileId) return agentFail('The app "' + id + '" could not be fetched from the App Store.');
