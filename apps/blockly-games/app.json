@@ -43,10 +43,10 @@
   "cover": "/apps/blockly-games/cover.jpg",
   "screenshots": [],
   "gif": "/apps/blockly-games/blockly-games.gif",
-  "bytes": 440436,
+  "bytes": 440922,
   "download": 0,
   "provides": null,
-  "sha256": "05e37cbdaa7bdb07e33bf42b70721e83a4bbe6c56e06bd155cf996ecdf35b6ca",
+  "sha256": "ac168dad104bf59b99836daebd121f242dc7f2980ff564a7ccee0753eabb5e19",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

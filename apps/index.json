@@ -1211,7 +1211,7 @@
         92
       ],
       "cover": "/apps/blockly-games/cover.jpg",
-      "bytes": 440436,
+      "bytes": 440922,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1219,7 +1219,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "05e37cbdaa7bdb07e33bf42b70721e83a4bbe6c56e06bd155cf996ecdf35b6ca"
+      "sha256": "ac168dad104bf59b99836daebd121f242dc7f2980ff564a7ccee0753eabb5e19"
     },
     {
       "slug": "bodycam",
@@ -5413,7 +5413,7 @@
       "appId": "math-race",
       "name": "Math Race",
       "shortName": "Math Race",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Same equation on every phone — first correct answer scores.",
       "author": {
         "name": "iloire",
@@ -5448,7 +5448,7 @@
         154
       ],
       "cover": "/apps/math-race/cover.jpg",
-      "bytes": 242658,
+      "bytes": 89111,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5456,7 +5456,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "0f3fc32a9e9e7c98b9eba847d27e7fc53ea4f359f3eed9d5b95ab0b58502d799"
+      "sha256": "151ef0a383e3530468a8e407deedcc983eadbb65fa1d269d87dbf451400355a2"
     },
     {
       "slug": "matter-sandbox",
