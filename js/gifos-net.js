@@ -869,6 +869,9 @@
     return Promise.all([dsHash('meet-sid', base), dsHash('meet-tok', base), deriveMeetKey(roomCode, av, pw || '')])
       .then(([sid, tok, key]) => ({ sid: sid.slice(0, 20) + (av ? '.' + av : ''), tok: tok.slice(0, 24), key }));
   }
+  // The verifier a session id was built with ('' for an open room): whether a room is hosted is a fact of the id its
+  // people share, never a flag somebody sends. The shape is the link's (js/core/link.js, v=).
+  function sidVerifier(sid) { const m = /\.([a-f0-9]{16,64})$/.exec(String(sid || '')); return m ? m[1] : ''; }
   // The room password never reaches the relay either: the relay only ever
   // compares occupants' PROOFS for equality. Room-salted so equal passwords
   // in different rooms leave different proofs.
@@ -1328,7 +1331,7 @@
     steadySocket, relayTicket, warmTicket, solvePow, paySid, proxyFetch, payFetch, payReady, payTicket, BUSY_TEXT, PAY_BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
     FRAG_PART, FRAG_BUDGET, FRAG_PER_SENDER, FRAG_PARTIALS, FRAG_IDLE_MS, sendChunked, chunk, makeDefrag,
     shortCode, hostPassword, hostPasswordOk, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
-    deriveMeet, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
+    deriveMeet, sidVerifier, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
     edKeysFromSeedHex, edSign, edVerify, edProven,
     seal, open, isSealed, makeChain,
     SCALE, topo,

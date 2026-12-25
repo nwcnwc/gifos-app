@@ -471,6 +471,8 @@
     // the block rides beside the frame (`ks`, as `pp` does), also when a seat folds the statement and passes it on. A statement
     // with no proof is removed before the seat hears the frame: no evidence is booked against the seat that forwarded it.
     // A new time on words already proven that cannot be verified now (no token) leaves the old proof standing while it lives.
+    // L27.13: in a hosted room no vote-off counts, so a statement is dropped unread: no check, nothing kept.
+    const hostedRoom = !!net.sidVerifier(opts.sid);
     const votePr = new Map();    // statement words -> its newest proof { ts, sig, pub, seen: when I first saw that ts }
     const voteTop = new Map();   // voter -> the newest version I verified: a vote taken back stays taken back
     const voteOwn = new Map();   // my own statement's words -> { at, p: its signature on the way }
@@ -510,6 +512,7 @@
       if (t.tok < 1) return false; t.tok -= 1; return true;
     }
     async function voteWhy(k, b, via) {   // '' when the statement is its voter's own word, recent, and its newest; else why not
+      if (hostedRoom) return 'hosted';
       const id = (x) => Number.isSafeInteger(x) && x >= 0;
       if (!id(k.voter) || !Number.isSafeInteger(k.ver) || !Number.isSafeInteger(k.tn) || !id(k.ck) || typeof k.all !== 'boolean' || !Array.isArray(k.yes) || !Array.isArray(k.abs) || k.yes.length + k.abs.length > VOTE_NAMES || !k.yes.every(id) || !k.abs.every(id)) return 'form';
       const top = voteTop.get(k.voter); if (top !== undefined && k.ver < top) return 'older';
@@ -1538,7 +1541,7 @@
         send: (to, m, dir) => sendFrameTo(to, m, dir, true),   // FHOP's sponsored frames: deliver -> opts.sendDC -> the page's rungs, never the relay
         fhop: opts.fhop || null,
         sub: opts.sub || null,   // the page's link manager for rooms joined by relayed connections: { ask(), pipeEnds() }
-        levers: opts.levers || null,   // the page's levers (run.html: islands found under the meeting key of the link)
+        levers: Object.assign({}, opts.levers, { HOSTED_ROOM: hostedRoom }),   // the page's levers (run.html: islands found under the meeting key of the link); L27.13's fact comes from the session id alone
         measure: opts.measure || null,
         trace: opts.trace || null,
         onLinks: opts.onLinks || null,
