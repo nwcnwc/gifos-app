@@ -1672,7 +1672,7 @@
       return held;
     }
     function earState(id, listing) {
-      const listed = (listing || C.stageSeats()).includes(id);
+      const listed = (listing || []).includes(id);
       const st = id === C.myId ? C.myStatus : C.statusOf.get(id);
       let mute = null; try { mute = C.modOf(id).mute; } catch (e) {}
       const out = { id, me: id === C.myId, listed, audible: false, said: (st && st.stg) || 0, fold: false, foldAge: null,
@@ -1781,7 +1781,7 @@
       for (const s of feedSeen.values()) if (s.at && now - s.at <= M.STG_PIC_LIVE_MS) return true;
       return false;
     }
-    def('stageAudible', (id) => earState(id).audible);
+    def('stageAudible', (id, listing) => earState(id, listing).audible);
     def('stageEarLiveTrack', stageEarLiveTrack);
     // THE BOOT'S DEVICE ASK: the host hands a Node seat its tracks and gives it no navigator.mediaDevices, so the boot takes
     // its no-device path; these answer as the browser plane's do should a host ever hand it a device API.
