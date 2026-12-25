@@ -414,7 +414,7 @@
   //   people(), blurOf(pid)       the room as the core holds it; the level I must draw that person's picture at
   //   blurWhy(pid)                why that picture is blurred, in the meeting's own words ('' = not blurred)
   //   locked(), unlock(pw)        the door asks this seat for the room password; knock again with the one typed on the wall
-  //   door()                      { seated, words, why }: seated in the meeting, and the meeting's own status line (the wall's room card)
+  //   door()                      { seated, words, why, refused }: seated in the meeting, the meeting's own status line (the wall's room card), the relay's final refusal code or 0
   //   ring(tier, alarm)           press the Doorbell for this alarm (a promise of { sent } or a string why not)
   //   audit(kind, fields)         the record of what happened (ids and kinds only, never a picture)
   //   rights()                    the Rights face: value('stillMin'), value('alarmAck'), can('alarmRingDark')
@@ -649,7 +649,7 @@
       // door: seated in the meeting, and the meeting's own status words (the wall's room card says them while no camera shows)
       let door = null; try { door = host.door ? host.door() : null; } catch (e) { door = null; }
       return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, locked: !!(host.locked && host.locked()), listening,
-        door: { seated: door ? !!door.seated : !!host.myId(), words: door ? String(door.words || '') : '', why: door ? String(door.why || '') : '' }, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
+        door: { seated: door ? !!door.seated : !!host.myId(), words: door ? String(door.words || '') : '', why: door ? String(door.why || '') : '', refused: (door && door.refused) | 0 }, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
         alarm: am && am.word() ? Object.assign({ say: label(am.word()) }, am.word()) : null, people };   // say: the alarm's words (label)
     }
     function open(pid, on) {

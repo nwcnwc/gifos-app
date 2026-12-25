@@ -580,13 +580,59 @@
   // reload of a pinned computer opens the same old release again. So the words say what is true and the one button
   // does the whole job: the pin (or the edge channel) is lifted, because the person asked for the newest, and THIS page
   // and link open on the live release. With no answer from version.json the page reloads and the channel loader
-  // follows the release pointer. In the GifOS Meet app the build is the app's own (GifosNative): the tap opens the
-  // app's store listing (a link off gifos.app leaves the app for the store), and on iOS the words say where to go.
-  const APP_STORE = { android: 'https://play.google.com/store/apps/details?id=app.gifos.meet' };
-  const shell = () => { try { const N = root.GifosNative; return N ? String(N.platform || 'app') : ''; } catch (e) { return ''; } };
+  // follows the release pointer.
+  //
+  // IN A GIFOS PHONE APP (GifosNative: Meet, Bodycam, Monitor) the page is a signed bundle the app holds, so the app
+  // updates it: this page asks when it is turned away (appUpdate, no tap: the meeting's second beat), and again every
+  // minute while the answer is not final. The app answers with a state, and the words follow it:
+  //   ready    the newer page is in: this page opens itself again on it
+  //   opened   the app opens its own page again (GifOS Bodycam: the shift that never began, or its start screen)
+  //   held     a bodycam is recording its shift: the app updates by itself when the shift ends
+  //   shell    the newer page needs a newer app: the one button opens the app's store page
+  //   current / failed   nothing newer is out yet / no answer: try again
+  // A room in a wall's frame (GifOS Monitor) has no say of its own: the wall's page asks for all of them.
+  const native = () => { try { return root.GifosNative && typeof root.GifosNative.request === 'function' ? root.GifosNative : null; } catch (e) { return null; } };
+  const wall = () => { try { const t = root.top; return t && t !== root && t.GifosNative && t.GifOS && t.GifOS.update && t.GifOS.update.appUpdate ? t.GifOS.update : null; } catch (e) { return null; } };
+  let appSaid = '', appAt = 0;   // the app's last answer ('' none yet, 'asking' while it works), when
+  function appUpdate(tap) {
+    const w = wall(); if (w) return w.appUpdate(tap);
+    const N = native();
+    if (!tap && GifOS.update.wait && GifOS.update.wait()) return Promise.resolve(appSaid);   // the wall's (js/monitor.js): not now
+    if (!N || appSaid === 'asking' || appSaid === 'ready' || appSaid === 'opened') return Promise.resolve(appSaid);
+    if (!tap && appSaid && (appSaid === 'shell' || Date.now() - appAt < MINUTE)) return Promise.resolve(appSaid);
+    appSaid = 'asking'; appAt = Date.now();
+    // an app from before this command answers 'unknown': it cannot update itself on being asked, its store can
+    return N.request('update').then((r) => String((r && r.state) || 'shell'), () => 'failed').then((said) => {
+      appSaid = said; appAt = Date.now();
+      if (said === 'ready') reloadPage('update');
+      return said;
+    });
+  }
+  const appInfo = () => { let i = {}; try { i = native().info() || {}; } catch (e) {} const meet = !i.appName; return { name: i.appName || 'GifOS Meet', store: i.storePage || (meet && i.platform === 'android' ? 'https://play.google.com/store/apps/details?id=app.gifos.meet' : '') }; };
+  function appWords() {
+    const w = wall(); if (w) return w.tooOldWords();
+    const a = appInfo(), app = { app: a.name };
+    if (appSaid === 'shell') return { title: tr('update.phone.shellTitle', 'Update {app}', app), body: tr('update.phone.shellBody', 'This meeting needs a newer {app}. Get it from the app store, then open {app} again.', app), action: a.store ? tr('update.phone.shellAction', 'Open the app store') : '' };
+    if (appSaid === 'held') return { title: tr('update.phone.heldTitle', '{app} updates after this shift', app), body: tr('update.phone.heldBody', 'This phone keeps recording. The meeting needs a newer {app}: it updates by itself when you end the shift.', app), action: '' };
+    if (appSaid === 'current') return { title: tr('update.phone.soonTitle', 'The update for {app} is not ready yet', app), body: tr('update.phone.soonBody', 'This meeting needs a newer {app}. This phone keeps trying by itself.', app), action: tr('update.phone.again', 'Try again') };
+    if (appSaid === 'failed') return { title: tr('update.phone.failedTitle', '{app} could not update', app), body: tr('update.phone.failedBody', 'Check the internet connection of this phone. It keeps trying by itself.'), action: tr('update.phone.again', 'Try again') };
+    return { title: tr('update.phone.title', 'Updating {app}\u2026', app), body: tr('update.phone.body', 'This meeting needs a newer {app}. It opens again by itself in a moment.', app), action: '' };
+  }
+  // The same in one line, for the meeting's status line (js/core/meeting.js relayRefusalOf); '' on a page outside the apps.
+  // `company`: someone is still here with this seat, so nothing opens under them.
+  function phoneLine(company) {
+    const w = wall(); if (w) return w.phoneLine(company);
+    if (!native()) return '';
+    return company ? tr('update.phone.callTitle', '{app} updates after this meeting', { app: appInfo().name }) : appWords().title;
+  }
+  // The one tap of the words below.
   function now() {
-    const s = shell();
-    if (s) { if (APP_STORE[s]) root.location.href = APP_STORE[s]; return Promise.resolve(null); }
+    const w = wall(); if (w) return w.now();
+    if (native()) {
+      const a = appInfo();
+      if (appSaid === 'shell' && a.store) { root.location.href = a.store; return Promise.resolve(null); }
+      return appUpdate(true).then(() => null);
+    }
     try { ['gifos_pin', 'gifos_pin_until', 'gifos_channel'].forEach((k) => root.localStorage.removeItem(k)); } catch (e) {}
     return check({ notes: () => false }).catch(() => null).then((got) => {
       const live = got && liveOf(got.info);
@@ -594,19 +640,10 @@
       return live ? live.latest : null;
     });
   }
-  // The words for that page: { title, body, action } (action '' = no button: the iOS app's own store has no link here).
+  // The words for that page: { title, body, action } (action '' = no button: the update is on its way, or waits by itself).
   function tooOldWords() {
-    const s = shell();
+    if (native() || wall()) return appWords();
     const title = tr('update.old.title', 'Update GifOS to join');
-    if (s) {
-      return {
-        title,
-        body: APP_STORE[s]
-          ? tr('update.old.appBody', 'This invite runs on a newer GifOS than the GifOS Meet app on this phone. Update the app, then open the invite again.')
-          : tr('update.old.appStoreBody', 'This invite runs on a newer GifOS than the GifOS Meet app on this phone. Update it from the App Store, then open the invite again.'),
-        action: APP_STORE[s] ? tr('update.old.appAction', 'Update GifOS Meet') : '',
-      };
-    }
     let pinned = null;
     try { pinned = root.localStorage.getItem('gifos_pin'); } catch (e) {}
     return {
@@ -630,5 +667,5 @@
     let here = null; try { here = running().version; } catch (e) {}
     return (pin && /^\d+\.\d+\.\d+(\.\d+)?$/.test(pin) && here !== pin) ? '/versions/' + pin + '/' : './';
   }
-  GifOS.update = { homeHref, cmpVer, liveOf, pinnable, pinBelowFloor, running, criticalSince, notesOf, underFloor, decide, updateUrl, go, check, mount, paint, watch, now, tooOldWords, refusedTooOld, cleanAddress, cleanPath, rest, MINUTE };
+  GifOS.update = { homeHref, cmpVer, liveOf, pinnable, pinBelowFloor, running, criticalSince, notesOf, underFloor, decide, updateUrl, go, check, mount, paint, watch, now, phoneLine, tooOldWords, refusedTooOld, cleanAddress, cleanPath, rest, MINUTE, appUpdate };
 })(typeof window !== 'undefined' ? window : globalThis);
