@@ -894,6 +894,8 @@
     l1151Home(rival) {
       if (!this.hasCoord || this.state !== 3 || this.moving || this.l115Ck !== ckey(this.coord) || !this.l115Old || this.l115At < 0 || this.TICK - this.l115At > K.RELAY_TTL) return false;
       if (this.occGet(this.l115Old) >= 0) return false;
+      // L11.5.1-ABROAD: the holder is of another founding (L8.39), or one I never heard while another founding's frames reach me: the cell I left is a cell of the room I lost. The door seats me
+      if (rival >= 0 && rival !== this.id && (this.otherRing(rival) || (this.lineOf(rival) < 0 && this.lineForeign()))) { this.trace('L11.5.1-ABROAD', this.id, this.coord, 'rival=%d line=%d mine=%d', rival, this.lineOf(rival), this.line); return false; }
       const old = unck(this.l115Old); const here = ckey(this.coord); this.trace('L11.5.1-HOME', this.id, this.coord, 'rival=%d to=%s', rival, FREE.coordStr(old));
       this.l115X = -1; this.l115Ck = 0; const nb = []; if (rival >= 0 && rival !== this.id) nb.push({ k: here, v: rival });
       this.doMove(old, -1, nb, -1, -1, -1);

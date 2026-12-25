@@ -611,13 +611,13 @@
       if (L && (L.state === LK_OPEN || L.state === LK_DIALING)) { const o = msg.newMsg('UPOFFER'); o.id = me; o.tag = had ? 1 : 0; o.to = x; o.from = -1; o.lk = -1; P.wireTx(o, me); P.busPush(T() + 1, o); }
       return true;
     }
-    // C++: mesh_link.inc:fabricDoorFeeds   [end: the giver's half. L53: I ship the room's sound to the seat that knocked at my door
-    // from outside, over the door channel, while it stands and the channels I hold are inside my budget (L14.1)]
+    // C++: mesh_link.inc:l53DoorOpen, l53LineFeeds   [end: the giver's half. L53: I ship the room's sound to the seat that knocked at my door
+    // from outside, over the door channel; how many at most, and for how long after the door, is L53.4's table (the page's doorLines)]
     function l53Serves(me, x) {
       const L = linkFind(me, x); if (!L || L.state !== LK_OPEN || (L.half & (1 << lEnd(me, x)))) return false;
       if (!(L.outside & (1 << lEnd(x, me)))) return false;
-      const s = seats[me]; if (!s || !s.hasCoord || s.state !== 3) return false;   // a newcomer hands no door's copy on: the page judges that copy by copy (a door's copy is never shipped)
-      return linkHeld(me) - fhCarriers(me) <= pcBudget(me, E.PB_CLASS);
+      const s = seats[me];   // a newcomer hands no door's copy on: the page judges that copy by copy (a door's copy is never shipped)
+      return !!s && s.hasCoord && s.state === 3 && !(s.coord.pc !== 0 && s.l14Branch() && !(s.l14Up >= 0 && fabricLinkState(me, s.l14Up) === LS_OPEN));
     }
     // C++: mesh_link.inc:fhCarriers   [fabric: the offer's far page counts the uplinks it serves that friend-hop holds as carriers, L18.8]
     function fhCarriers(x) {

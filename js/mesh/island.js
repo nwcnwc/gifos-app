@@ -29,7 +29,7 @@
       if (this.l8471() && this.islandLast) for (const g of list) { if (g < 0 || g === this.id || !this.islandAsked.has(g)) continue; const e = this.epOf(g); if (e >= 0) { if (this.entEp.size >= 16) this.entEp.clear(); this.entEp.add(e); } }   // L8.47.3: every greeter I asked stayed silent (the verdict that sent this confirm knock): the rooms the door now says they sit in are rooms I cannot reach
       { let fresh = false; const late = []; for (const g of list) { if (g < 0 || g === this.id) continue; if (this.islandAsked.has(g)) continue; this.islandAsked.add(g); const e = this.epOf(g); if ((this.l8471() && this.islandLast && e >= 0 && this.entEp.has(e)) || (this.islandLast && this.l854Other(g))) late.push(g); else fresh = true; }   /* L8.54.1 */
         if (this.islandLast) { this.islandLast = false; if (!fresh) {
-          if (late.length) { this.lateAsk.clear(); for (const g of late) { if (this.lateAsk.size >= 8) break; this.lateAsk.add(g); this.trace('L8.47.3-LATE-ASK', this.id, null, 'to=%d at=%d', g, this.epOf(g)); const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; this.emit(g, w); } }   // L8.47.3: a new name of a room I already found silent is asked, and holds no founding
+          if (late.length) { this.lateAsk.clear(); for (const g of late) { this.lateAsk.add(g); this.trace('L8.47.3-LATE-ASK', this.id, null, 'to=%d at=%d', g, this.epOf(g)); const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; this.emit(g, w); } }   // L8.47.3: a new name of a room I already found silent is asked, and holds no founding
           this.islandFound(); return; }
           if (late.length) for (const g of late) this.islandAsked.delete(g); } }   /* a new round: they are asked with it */   // L8.1.2 (C++: islandAsk)
       if (this.f.fabricDoors()) {
@@ -37,7 +37,7 @@
         for (const g of list) { if (g < 0 || g === this.id) continue; this.l16List.push(g); if (this.l16List.length >= 32) break; }
         this.l16Next = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16Hedged = false;
         const f = lv.L16FAN < 0 ? K.L16_FAN : lv.L16FAN;
-        this.l16Wave(this.evilDoor || f === 0 || this.l8471() || this.l8475() ? this.l16List.length : f); return;
+        this.l16Wave(this.evilDoor || f === 0 || this.l8471Ask() || this.l8475() ? this.l16List.length : f); return;
       }
       let n = 0;
       for (const g of list) { if (g < 0 || g === this.id) continue; const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = 60; this.emit(g, w); if (++n >= 32) break; }
@@ -55,12 +55,18 @@
         return false; }
       if (o54 && this.dvHeld && this.greetersAt >= 0 && this.TICK - this.greetersAt < K.ISLAND_WAIT_BLOCKED) return false;   // L8.54.14: held at the door, this round's asks get one answered dial's verdict before a standing verdict ends the round
       if (o54 && !this.islandLast && !this.l16Saw && (this.greetersAt >= 0)) { this.trace('L8.54-OTHER', this.id, null, 'asked=%zu', this.lastGreeters.length); for (const x of this.l16Ask) if (x !== this.ref13) this.f.fabricDoorDrop(this.id, x); this.l16Anch = false; this.l16Ho = -1; this.l16Ask.length = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16List.length = 0; this.l16Next = 0; this.l16WaveAt = -1; this.l16FreshAt = -1; this.islandFound(); return true; }   // L8.54.1: no silence to wait for and no second knock: my seating knock reads the door's fresh list (L8.1.3)
+      // SUB.2.8 (3) THE SECOND WAY STARTS WHEN THE FIRST HAS STALLED: a blocked pair's dials that are going to open have opened by FHOP_DOOR_STALL. A newcomer in a
+      // meeting with TURN opens SUB.2's ask then, beside the dials; the verdict (islandWait) still decides a founding.
+      if (!o54 && (this.l8471Ask() || this.l8475()) && this.sr === 0 && !this.wasSeated && !this.subEarly && this.ref13 < 0 && this.f.fabricTurnOn() && this.TICK - this.islandAskAt >= K.FHOP_DOOR_STALL) {
+        let open = false; for (const g of this.l16Ask) if (this.f.fabricLinkOpen(this.id, g)) open = true;
+        if (!open) { this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'blocked=%d', this.TICK - this.islandAskAt); }
+      }
       if (this.TICK - this.islandAskAt < iw || this.lastGreeters.length === 0) return false;
       if (this.f.fabricDoors() && this.islandAskAt >= 0 && (this.l16Next < this.l16List.length || this.TICK - this.l16FreshAt < iw)) return false;
       if (this.l16Saw) { this.l16Saw = false; this.l16Backoff('silent'); return true; }   // a BUSY is evidence for its own round (C++: islandTick)
-      if (this.l8471() && !this.islandLast && !o54) this.trace('L8.47.1-ONE', this.id, null, 'asked=%zu since=%d wait=%d', this.islandAsked.size, this.islandAskAt, iw);
+      if (this.l8471Ask() && !this.islandLast && !o54) this.trace('L8.47.1-ONE', this.id, null, 'asked=%zu since=%d wait=%d', this.islandAsked.size, this.islandAskAt, iw);
       if (this.ref13 >= 0 && this.f.fabricLinkOpen(this.id, this.ref13)) { this.islandFound(); return true; }   // SUB.13.6: a seat of the room answered (the referral): one round, then "you alone" (no L8.1.1 ladder, no confirm knock)
-      if (!this.l8471() && !this.l8475() && this.islandAskN + 1 < K.ISLAND_ASKS) {   // L8.1.1: a silent round is the door's list of one moment, not the room: knock again (bounded) before founding
+      if (!this.l8471Ask() && !this.l8475() && this.islandAskN + 1 < K.ISLAND_ASKS) {   // L8.1.1: a silent round is the door's list of one moment, not the room: knock again (bounded) before founding
         this.islandAskN++; this.trace('ISLAND-REASK', this.id, null, 'round=%d asked=%zu since=%d', this.islandAskN, this.lastGreeters.length, this.islandAskAt);
         // JOIN.1 (Nathan 2026-11-18, the join hang): after the FIRST silent round, also ask for the room's subrooms now, in
         // parallel with the next round, instead of only when about to found (islandFound, ~2 rounds later). A joiner whose
@@ -725,7 +731,7 @@
     l16WaveTick() {
       const lv = this.w.lv;
       if (!this.f.fabricDoors() || this.state !== 1 || this.l16WaveAt < 0 || this.l16Next >= this.l16List.length || this.islandAskAt < 0 || this.lastReach >= this.islandAskAt) return false;
-      if (this.l8471()) { this.l16Wave(this.l16List.length); return true; }   // L8.47.1 with L4.1.1: my probe's verdict landed while a wave was out: everyone left, now
+      if (this.l8471Ask()) { this.l16Wave(this.l16List.length); return true; }   // L8.47.1 with L4.1.1: my probe's verdict landed while a wave was out: everyone left, now
       if (this.TICK - this.l16WaveAt < K.L16_WAVE) { if (lv.L16HEDGE > 0 && !this.l16Hedged && this.TICK - this.l16WaveAt >= lv.L16HEDGE && this.l16Busy.length === 0) { const at = this.l16WaveAt; this.l16Wave(1); this.l16WaveAt = at; this.l16Hedged = true; return true; } return false; }   // L16.14.1: a hedge that asks a never-asked greeter restarts the island's silence clock (l16Wave does it on a fresh name)
       this.l16Wave(this.l16List.length); return true;
     },
@@ -738,8 +744,9 @@
       if (!this.f.fabricDoors() || this.state !== 1 || this.w.lv.L16HEDGE <= 0 || this.l16Hedged || this.entryTerm() || this.l16List.length !== 0 || this.l16Ask.length !== 1 || this.l16Busy.length !== 0) return false;
       if (this.TICK - this.retryAt < K.FHOP_DOOR_STALL || this.lastReach >= this.retryAt || this.f.fabricLinkOpen(this.id, this.l16Ask[0])) return false;
       this.l16Hedged = true;
-      const pool = []; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && !this.entAsk.has(g) && !this.l16Ask.includes(g)) pool.push(g);
+      let pool = []; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && !this.entAsk.has(g) && !this.l16Ask.includes(g)) pool.push(g);
       if (pool.length === 0) return false;
+      { const mt = this.matesOf(pool); if (mt.length) pool = mt; }   // SUB.2.8 (2)
       const g = pool[Math.floor(this.rng() * pool.length)]; this.trace('FHOP.8.3-HEDGE', this.id, null, 'to=%d beside=%d', g, this.l16Ask[0]);
       this.l53HedgeFor = this.retryAt; this.l53HedgeAt = this.TICK; this.l53Asked = this.l16Ask.slice(); this.l53Empty.length = 0; this.l53Asked.push(g);   // L53.1: this is the first of its hedges
       this.entNote(g); this.l16Ask.push(g); const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; this.emit(g, w); return true;

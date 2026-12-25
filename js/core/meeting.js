@@ -1879,6 +1879,26 @@
     // its stage word lands, and claimMos skips a slot whose owner is off the stage; waiting for the 2 s sweep left the slot
     // announced, live and unasked (no claim, no demand) for up to a sweep at the step-up, and every seat below it with it.
     const stageIdsNow = () => { const r = stageRead(); stageRecord(r); const sk = r.ids.slice().sort().join(','); if (sk !== stageIdsNow.sk) { stageIdsNow.sk = sk; try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} } return r.ids; };
+    // L53.4 A PAGE SPEAKS TO ITS KNOCKER UNTIL THE KNOCKER'S OWN CELL DOES. A door that opens makes its knocker a listener of mine; the door's
+    // close (it is handed to a seat) takes the mesh link only: the connection stays, idle but for the Stage's sound, until a link of the
+    // knocker's own cell feeds it (it says so by closing), its budget of listeners or its life ends. Both ends agree on the goodbye itself
+    // (`ln`): the end that does not want the line closes, as every door did before.
+    //   doorLines   greeter: my listeners, pid → when the door opened
+    //   p.lineHeld  'out' (I speak to it) or 'in' (I hear it): the mesh sees no link on this connection
+    const doorLines = new Map(), LINE_BYES = new Set(['door', 'handed', 'unneeded']);
+    // Who may hear the room: its channel has spoken under the room's key as it stands, and it is not barred, voted out, waiting or unverified.
+    const lineMay = (pid, p) => p.keyOk === roomE2E && !pwShut(pid) && !meetWait.blocks(pid) && mediaOk(pid) !== false;
+    function lineKeep(pid, p, why) {
+      if (!p || !p.connected || !p.dc || p.dc.readyState !== 'open' || !LINE_BYES.has(why)) return '';
+      if (doorLines.has(pid)) return lineMay(pid, p) ? 'out' : '';
+      const s = meshSeat(); if (!p.wasDoor || !s || (s.hasCoord && s.state === 3 && !s.doorNew)) return '';
+      for (const q of peers.values()) if (q !== p && q.lineHeld === 'in') return '';   // one line is enough
+      return 'in';
+    }
+    // My own cell feeds me now: the lines I still hold end.
+    function lineFed() { for (const [pid, p] of peers) if (p.lineHeld === 'in') { p.lineHeld = ''; pcBye(pid, 'fed'); } }
+    // A listener goes: its door still stands (the mesh's own), or the held connection closes.
+    function lineCut(pid) { doorLines.delete(pid); const p = peers.get(pid); if (p && p.lineHeld === 'out') { p.lineHeld = ''; pcBye(pid, 'fed'); } }
     const stageSeats = () => stageRead().ids,
     // THE DOOR CARRIES THE ROOM'S SOUND TO ITS KNOCKER (L53). A seated seat ships every Stage feed it holds (the audio-only
     // down copy; full with a screen share) and the strip to the seats that knocked at its door from outside, over the door
@@ -1889,10 +1909,13 @@
     doorKids = function () {
       const sv = meshSeat(), out = [];
       if (!sv || typeof sv.doorServed !== 'function') return out;
-      for (const t of sv.doorServed()) {
+      const now = Date.now(), K = __G.meshConsts.consts, cap = IS_MOBILE ? K.L53_LINES_MOBILE : K.L53_LINES;
+      for (const t of sv.doorServed()) if (!doorLines.has(t) && doorLines.size < cap) doorLines.set(t, now);   // L53.4: at most so many listeners a page, by class
+      for (const [t, at] of Array.from(doorLines)) {
         const p = peers.get(t);
-        if (!p || !p.connected || p.keyOk !== roomE2E || seatLinks(t)) continue;
-        if (pwShut(t) || meetWait.blocks(t) || mediaOk(t) === false) continue;
+        if (!p || !p.connected || now - at > K.L16_GW_LIFE * meshNode.tickMs()) { lineCut(t); continue; }
+        if (p.lineHeld === 'out' && !lineMay(t, p)) { lineCut(t); continue; }   // barred since: a line held for sound alone has no other reason to stand
+        if (seatLinks(t) || !lineMay(t, p)) continue;
         out.push(t);
       }
       return out;
@@ -1903,7 +1926,8 @@
     doorFrom = function (pid) {
       const sv = meshSeat();
       if (!pid || !sv || typeof sv.doorGreeters !== 'function' || seatLinks(pid)) return false;
-      return sv.doorGreeters().indexOf(pid) >= 0;
+      const p = peers.get(pid); if (p && p.lineHeld === 'in') return true;   // L53.4: its door is closed, its sound is not
+      const at = sv.doorGreeters().indexOf(pid) >= 0; if (at && p) p.wasDoor = true; return at;
     },
     // The Stage's sound plays here: a live track of some stager's feed is bound at my ear and its bytes move (the join's end).
     stageFed = function () {
@@ -9273,6 +9297,7 @@
           if (meshNode.sub === 0 && Date.now() - turnSubWantAt < K.TURN_WAIT * meshNode.tickMs()) return 'joiner';   // my seat asked (opts.sub.ask) lately: it asks again each silent round
           return null;
         },
+        sat: () => { const r = turnRaw(); return !!(r && r.wasSeated); },   // SUB.2.8: my seat sat in this meeting before: it enters as it always did
         gotIn: () => turnGotIn(),   // SUB.2.6: a grant that lands after this is given back, never taken
         tdoors: (q) => new Promise((res) => {   // q: device tags the relay says live or gone in its signed answer (a re-pipe ask, SUB.3)
           turnDoorsWait.push(res);
@@ -9340,14 +9365,15 @@
         // SUB.7: among the other row heads of my view keep the capable ones (not a phone) that
         // are not the pipe's far end and end fewer than two standbys, the fewest pipes and standbys first; else the next
         // seat of my row; else nobody (I keep that end myself). Pipe and standby counts are what the link facts say.
+        standbyFull: (pid) => { let n = 0; for (const f of turnFacts.values()) if (f.a === pid || f.b === pid) n++; return n >= 2; },   // SUB.7.3: it ends two joining connections already (facts are published for those only, never for a standby)
         standbySeat: () => {
           if (!meshNode || !turnLinks) return null;
           const far = new Set(turnLinks.pipeEnds().filter((e) => !e.standby).map((e) => e.peer));
-          const load = (pid, sb) => { let n = 0; for (const f of turnFacts.values()) if (f.a === pid || f.b === pid) n++; for (const e of turnLinks.pipeEnds()) if (e.peer === pid && (!!e.standby === sb)) n++; return n; };
+          const load = (pid, sb) => { let n = 0, m = 0; if (!sb) for (const f of turnFacts.values()) if (f.a === pid || f.b === pid) n++; for (const e of turnLinks.pipeEnds()) if (e.peer === pid && (!!e.standby === sb)) m++; return Math.max(n, m); };   // (a link of mine to it is in both lists: counted once)
           // a device word not heard yet ('') is no phone: capable, as the sim reads it (the seat names its own device to the far side)
           // never a seat whose own goodbye reached me (its word, or the relay's): the view can hold its cell for a tick after it
           // the pick is the mesh's own (js/mesh/turn.js standbyEnd): another row head, the least loaded; else the next seat of my row; else nobody
-          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !relayGone.has(c.pid) && !rowByeAt(c.pid)).map((c) => ({ id: c.pid, dev: c.dev, head: !!c.head, capable: true, pipes: load(c.pid, false), standbys: load(c.pid, true) }));
+          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !relayGone.has(c.pid) && !rowByeAt(c.pid)).map((c) => ({ id: c.pid, dev: c.dev, head: !!c.head, capable: true, pipes: load(c.pid, false), standbys: load(c.pid, true), rides: !!c.rides, hangs: turnSeat(c.pid) }));   // SUB.7.4 hangs: the seat I hold myself (a page knows its own seat link, no longer chain)
           const e = __G.meshTurn.standbyEnd(myId, null, cs), pick = e === myId ? null : cs.find((c) => c.id === e);
           return pick ? { pid: pick.id, dev: pick.dev } : null;
         },
@@ -11224,6 +11250,7 @@
       const p = peers.get(pid); if (p) p.hungUp = false;
       if (p && p.byeSent && Date.now() - p.byeSent < 400) return;
       if (p && p.dc && p.dc.readyState === 'open') {
+        p.lineHeld = '';   // L53.4: the seat dials this pair: the connection it kept is a link again
         if (!p.dc.__pcOffered && meshNode && meshNode.transport) { const dc = p.dc; dc.__pcOffered = true; clearTimeout(dc.__pcMarkWait); try { dcSend(p, { k: 'pcmark', d: seatMark.get(pid) || null }); } catch (e) {} }
         if (meshNode && meshNode.transport) meshNode.transport(pid, 'open');
         return;
@@ -11239,12 +11266,14 @@
     function pcCloseNow(pid, p) {
       if (peers.get(pid) !== p) return;
       if (!linkTo(pid)) { dropPeer(pid, true); return; }
-      rebuildPc(p, 'close', { closing: true }); p.byeSent = 0;
+      p.lineHeld = ''; rebuildPc(p, 'close', { closing: true }); p.byeSent = 0;
       if (seatAsked(pid)) seatDial(pid);   // the seat re-dialled while the goodbye left
     }
     // My goodbye (the pc laws, or a refused offer), then the close: the channel is ordered, 300 ms lets it leave.
     function pcBye(pid, why) {
       const p = peers.get(pid); if (!p) return;
+      const line = lineKeep(pid, p, why);
+      if (line) { p.lineHeld = line; seatAskAt.delete(pid); try { dcSend(p, { k: 'pcbye', why, ln: 1 }); } catch (e) {} if (typeof clog === 'function') clog('door-line ' + String(pid).slice(0, 6) + ' ' + line); return; }   // L53.4: the door closes, the sound stays
       if (why && p.dc && p.dc.readyState === 'open') { try { dcSend(p, { k: 'pcbye', why }); } catch (e) {} }
       p.byeSent = Date.now(); p.envClosing = Date.now(); seatAskAt.delete(pid);
       if (typeof clog === 'function') clog('pcbye-out ' + String(pid).slice(0, 6) + ' ' + why);
@@ -11509,7 +11538,7 @@
     function retireBootPairs() {
       const s = meshSeat();
       if (!s || !s.hasCoord || s.state !== 3) return;
-      for (const [pid, q] of Array.from(peers)) if (q.boot && !linkTo(pid) && (meshKnows(pid) || q.bootOut)) dropPeer(pid, true); // a knocker still outside keeps its door to me; a door I knocked through goes wherever its greeter sits
+      for (const [pid, q] of Array.from(peers)) if (q.boot && !linkTo(pid) && !q.lineHeld && (meshKnows(pid) || q.bootOut)) dropPeer(pid, true); // a knocker still outside keeps its door to me; a door I knocked through goes wherever its greeter sits
     }
     function ensureLink(pid, name) {
       if ((typeof isEjected === 'function' && isEjected(pid) === true)) return; // never link to a forger
@@ -14435,6 +14464,7 @@
           bye: pcBye,
           close: (pid, why) => {
             seatAskAt.delete(pid); const p = peers.get(pid); if (!p) return;
+            if (p.lineHeld && !why) return;   // L53.4: the mesh's link closed, the line stays
             p.envClosing = Date.now(); if (typeof clog === 'function') clog('pcclose ' + String(pid).slice(0, 6) + ' ' + (why || ''));
             // My end's loss with a pc still forming: that pc is the re-dial, and its open opens the Link again.
             if (why === 'lost' && !p.connected && !(p.dc && p.dc.readyState === 'open')) return;
@@ -17890,7 +17920,7 @@
       } else if (m.k === 'pcbye') {
         // A deliberate close from the far end (A2's pc laws): its why reaches the seat's world, and the
         // channel's close that follows is no loss.
-        if (dc && dc.__authBy === p.id) { p.byeSeen = Date.now(); p.byeWhy = m.why; p.hungUp = true; try { if (meshNode && meshNode.transport) meshNode.transport(p.id, 'bye', typeof m.why === 'string' ? m.why.slice(0, 16) : 'call'); } catch (e) {} if (typeof clog === 'function') clog('pcbye-in ' + String(p.id).slice(0, 6) + ' ' + m.why); }
+        if (dc && dc.__authBy === p.id) { const line = m.ln === 1 ? (p.lineHeld || lineKeep(p.id, p, m.why)) : ''; p.lineHeld = line; if (!line) { p.byeSeen = Date.now(); p.byeWhy = m.why; p.hungUp = true; } try { if (meshNode && meshNode.transport) meshNode.transport(p.id, 'bye', typeof m.why === 'string' ? m.why.slice(0, 16) : 'call'); } catch (e) {} if (m.ln === 1 && !line) pcBye(p.id, 'fed');   /* L53.4: I want no line: I close */ if (typeof clog === 'function') clog('pcbye-in ' + String(p.id).slice(0, 6) + ' ' + m.why); }
         // L27, the refused side: a seat that refuses me says 'kick'. It moves nothing here: only the line (refusedLine) reads it.
         if (dc && dc.__authBy === p.id && m.why === 'kick' && !hasAdminRoom()) { kickByesIn.add(p.id); if (typeof clog === 'function') clog('kick-heard ' + String(p.id).slice(0, 6) + ' of ' + kickByesIn.size); updateStatus(); }
       } else if (m.k === 'dcauth') {
@@ -21270,7 +21300,7 @@
         }
       }
       // L53: a newcomer is one no longer once a link of its own cell feeds it (a claim that plays, from a seat my cell names)
-      if (s.doorNew) { for (const e of mosIn.values()) if (e && e.stream && !e.deadAt && seatLinks(e.via)) { s.doorFed(e.via); break; } }
+      if (s.doorNew) { for (const e of mosIn.values()) if (e && e.stream && !e.deadAt && seatLinks(e.via)) { s.doorFed(e.via); lineFed(); break; } }   // L53.4: the lines I still hold end
       const stagers = stageIds();
       const amStager = stagers.includes(myId);
       const heldStg = [...mosIn.keys()].filter((k) => k.indexOf('stg:') === 0 && !stgEnded(k) && !doorFrom(mosIn.get(k).via));   // L53: a door's copy is never handed on

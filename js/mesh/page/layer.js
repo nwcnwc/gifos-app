@@ -566,7 +566,7 @@
     // column). The page keeps the capable ones and takes the one with the fewest connections.
     function standbyCands() {
       const s = raw(), tp = TP(), out = []; if (!s || !tp || s.state !== 3 || !s.hasCoord || s.coord.pc !== 0) return out;
-      const add = (c, head) => { const x = s.occGet(tp.ckey(c)); if (x < 0 || x === s.id) return; const p = P(x); if (p == null || out.some((e) => e.pid === p)) return; const f = facts.get(x); out.push({ pid: p, dev: f && f.dv ? f.dv : '', head, r: c.r, i: c.i }); };
+      const add = (c, head) => { const x = s.occGet(tp.ckey(c)); if (x < 0 || x === s.id) return; const p = P(x); if (p == null || out.some((e) => e.pid === p)) return; const f = facts.get(x); out.push({ pid: p, dev: f && f.dv ? f.dv : '', head, rides: s.l4NatOf(x) === GifOS.meshConsts.enums.NAT_TURN, r: c.r, i: c.i }); };
       for (let r = 0; r < tp.C; r++) add({ pc: 0, r, i: 0 }, true);
       for (let i = 0; i < tp.C; i++) if (i !== s.coord.i && i !== 0) add({ pc: 0, r: s.coord.r, i }, false);
       for (let r = 0; r < tp.C; r++) for (let i = 1; i < tp.C; i++) add({ pc: 0, r, i }, false);
