@@ -25869,7 +25869,7 @@
     let appFrozen = false, succT = null, succBusy = false;
     let appOwnerPid = '', appOwnerAd = null, appOwnerSeenAt = 0;   // whose ad we are mounted on, the ad itself (the choice it carries, the share a stop names), when it was last seen
     let appAwayAt = 0, appGoneAt = 0, succSince = 0,   // when this pause began, when their seat was seen let go (kept: a goodbye's row does not stay), when the ad vanished INTO A CONTRADICTION (owner still seated)
-      appWasGone = false;   // their row said gone in this pause (a returner's rights are proved a moment after its status)
+      appWasGone = '';   // the word their row was gone by in this pause (a returner's rights are proved a moment after its status)
     // THE SEAT, NOT THE FIRST DEATH WORD: placeHeld, the one rule for a place whose member is not here. One wait is shorter:
     // where a friend may keep the app going, a silence the mesh has called gone is held as long as a closed tab is
     // (RELOAD_HOLD_MS): a lost phone must not stop the game for two minutes.
@@ -25880,16 +25880,16 @@
       if (!pid || pid === String(myId)) return 'gone';
       const r = memberRows.get(pid);
       if (r && r.state === 'gone') {
-        appWasGone = true;
+        appWasGone = r.why;
         if (r.why === 'kick' || r.why === 'refused') return 'ended';
-        // a silence, and a friend may keep it going: waited for as long as a closed tab
-        if (r.why !== 'reload' && r.why !== 'bye' && appKept() && Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > __G.timings.RELOAD_HOLD_MS) return 'gone';
       } else {
         const st = statusOf.get(pid);
         if (st) return (!st.app || (!appWasGone && !appAllowed(pid))) ? 'ended' : 'here';
         // past my section the fold names its people and their apps: the owner is there and the app is not
         if (r && r.state === 'live' && digLists() && appAwayAt && Date.now() - appAwayAt > SUCC_STEP_MS) return 'ended';
       }
+      // a silence, and a friend may keep it going: waited for as long as a closed tab (the word is kept: its row does not stay)
+      if (appWasGone && appWasGone !== 'reload' && appWasGone !== 'bye' && appKept() && Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > __G.timings.RELOAD_HOLD_MS) return 'gone';
       return placeHeld(pid, appOwnerSeenAt) ? 'held' : 'gone';
     }
     // How long a live contradiction (stale status path, seated owner) may hold
@@ -25897,7 +25897,7 @@
     const SUCC_CONTRADICTION_MS = __G.timings.SUCC_CONTRADICTION_MS;
     const SUCC_STEP_MS = 6000; // grace: a blip must not trigger a takeover; and the step to the next in line
     function appThaw() {
-      appFrozen = false; appWasGone = false; appAwayAt = appGoneAt = succSince = 0;
+      appFrozen = false; appWasGone = ''; appAwayAt = appGoneAt = succSince = 0;
       if (succT) { clearTimeout(succT); succT = null; }
       if (appClientCtl && appClientCtl.setFrozen) appClientCtl.setFrozen(false);
     }
