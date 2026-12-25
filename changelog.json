@@ -25,6 +25,8 @@
         "A purchase is not forgotten when your device could not write it down at once.",
         "Restore your purchases with PayPal tries again when the first answer gets lost.",
         "In a broadcast, the picture of someone who only watches stays on their device.",
+        "When pictures are checked, a new picture waits for its own check, also on a busy device.",
+        "Meetings stay quick when some people in them cannot reach each other directly.",
         "The recording mark is up before any recorder keeps its first second.",
         "A meeting shown on another site turns your microphone or camera on only from a button you can see.",
         "When a meeting needs a newer version, the phone app fetches it for you and says so.",
