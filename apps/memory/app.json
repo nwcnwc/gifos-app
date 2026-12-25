@@ -4,7 +4,7 @@
   "appId": "memory",
   "name": "Memory",
   "shortName": "Memory",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "Watch the pads light up, tap them back. Each round adds one more.",
   "description": "Your best score is saved. Press Invite in the bar above and a friend gets the same sequence — a race. You never see their taps, only the level they have reached.\n\nFour coloured pads light up. Repeat them. Each round adds one more step, then the pads get faster, then two more appear, then two more again. Miss and the round is over. On a phone the pads are thumb-sized and each one has a tone; on a computer you can also use 1–4 or Q W A S.\n\nAn unofficial port of Mnimi by Sepand Haghighi, a Simon-style memory game. The sequence, the extra pads, and the speed curve are his.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/sepandhaghighi/mnimi"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -38,14 +38,14 @@
   "cover": "/apps/memory/cover.jpg",
   "screenshots": [],
   "gif": "/apps/memory/memory.gif",
-  "bytes": 130156,
+  "bytes": 172687,
   "download": 0,
   "provides": null,
-  "sha256": "ca9af1742a11cf6c52655f38a13f9e8dea7fe65304dae354c8dfacd0fd7b563f",
+  "sha256": "2b248c0748fbff89741286ed48bce97bc1ddd474360d6a58a3127c0c7cf2476b",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
