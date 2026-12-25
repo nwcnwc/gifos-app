@@ -43,8 +43,12 @@
  *   choose(on)                  the person's own choice for this device (a required seal stays on)
  *   prepare(meta)               (meta.want true/false: this file only) -> null (off) | a sealer for one file: {name, type, sink(w), blob(b)}
  *   forDownload(blob, name, kind) -> {blob, name, sealed}: what a download should save
- *   open(file, {recoveryKey})   -> {blob, name, type, kind, at, signer, via}; recoveryKey: the organization's private
- *                                  key file (JWK text, a File or a Blob)
+ *   open(file, {recoveryKey, partial}) -> {blob, name, type, kind, at, signer, via, cut}; recoveryKey: the organization's
+ *                                  private key file (JWK text, a File or a Blob). A file whose end is missing (the device
+ *                                  died while it was being written) is refused with code 'cut'; with partial: true it opens
+ *                                  up to its last whole part instead, cut: true. Such a file proves nothing about who made
+ *                                  it (the signature is at its end), so its signer is always null. A changed file is refused
+ *                                  either way: every part is checked in its place under the content key.
  *   verify(file)                -> {ok, signer, n}: the signature and chain, no key needed
  *   isSealed(file)              -> true for a sealed file
  *   makeRecoveryKey()           -> {publicKey, privateJwk}: for an organization, made on its own machine
@@ -53,6 +57,7 @@
  * Also a command line tool for an organization (Node 20+, no network):
  *   node js/gifos-atrest.js keygen <dir>                     writes recovery-public.txt and recovery-private.jwk (0600)
  *   node js/gifos-atrest.js open <file> <private.jwk> <out>  opens a sealed file with the recovery key
+ *   node js/gifos-atrest.js open --partial <file> <private.jwk> <out>  the same for a file that was cut short: what was saved
  *   node js/gifos-atrest.js verify <file>                    checks the signature and the chain
  */
 (function (root) {
@@ -76,6 +81,7 @@
   const fail = (msg, code) => { const e = new Error(msg); e.code = code; return e; };
   const NO_KEY = 'This file cannot be opened with the keys on this device.';
   const BROKEN = 'This file was changed or cut short after it was saved.';
+  const NOTHING = 'This file was cut short before anything was saved in it.';
 
   // ---- bytes -----------------------------------------------------------------------------------------------------
   const b64u = (u8) => GifOS.std.b64u(u8);
@@ -256,7 +262,7 @@
     return {
       size, get at() { return at; },
       async take(len) {
-        if (len < 0 || at + len > size) throw fail(BROKEN, 'broken');
+        if (at + len > size) throw fail(BROKEN, 'cut');
         const part = isBlob ? new Uint8Array(await src.slice(at, at + len).arrayBuffer()) : src.subarray(at, at + len);
         at += len;
         return part;
@@ -273,10 +279,11 @@
     if (!header || header.v !== 1 || !Array.isArray(header.wraps) || !(header.chunk > 0 && header.chunk <= CHUNK)) throw fail('This sealed file is from a newer GifOS.', 'version');
     return { header, hh: await sha(cat(m, hj)) };
   }
-  async function readRecord(r) {
+  async function readRecord(r, header) {
     const h = await r.take(5);
     const len = rd32(h, 1);
-    if (len > MAX_RECORD) throw fail(BROKEN, 'broken');
+    // Judged before the payload is read: a tag or a length no writer makes is a change, never a cut.
+    if (h[0] < TAG.meta || h[0] > TAG.sig || len > (h[0] === TAG.data ? header.chunk + IV + 16 : MAX_RECORD)) throw fail(BROKEN, 'broken');
     return { tag: h[0], payload: await r.take(len), raw: h };
   }
   // The content key, from a device key that matches a wrap, or from the organization's private key.
@@ -311,15 +318,19 @@
     ck.fill(0);
     return { key, via };
   }
-  // walk(src, key|null, onData) -> {n, chain, sig, signer}: reads every record in order, checks the chain, the end
-  // record (when the key is given) and the signature. Any mismatch throws BROKEN.
+  // walk(src, opts, onData) -> {n, chain, signer, cut}: reads every record in order, checks the chain, the end record (when
+  // opts.open gives the key) and the signature. Any mismatch throws BROKEN. A file that simply stops throws code 'cut', or
+  // with opts.partial ends there: the whole records before it stand, each checked in its place, and no signer is named.
   async function walk(src, opts, onData) {
-    const r = reader(src);
-    const { header, hh } = await readHeader(r);
+    const r = reader(src), partial = !!(opts && opts.partial && opts.open);
+    let cut = false;
+    const stops = (e) => { if (!partial || e.code !== 'cut') throw e; cut = true; };
+    const { header, hh } = await readHeader(r).catch((e) => { stops(e); throw fail(NOTHING, 'nothing'); });
     const k = opts && opts.open ? await contentKey(header, opts) : null;
     let chain = hh, n = 0, meta = null, end = null, sig = null;
     while (r.at < r.size) {
-      const rec = await readRecord(r);
+      const rec = await readRecord(r, header).catch(stops);
+      if (cut) break;
       if (end) {
         if (rec.tag !== TAG.sig || sig) throw fail(BROKEN, 'broken');
         sig = rec.payload;
@@ -348,15 +359,20 @@
         n++;
       } else throw fail(BROKEN, 'broken');
     }
-    if (!end || !meta) throw fail(BROKEN, 'broken');
+    const signed = !!header.signer && typeof header.signer.pub === 'string';
+    if (end && !meta) throw fail(BROKEN, 'broken');
+    if (!end || (signed && !sig)) stops(fail(BROKEN, 'cut'));
+    if (cut) {
+      if (!n) throw fail(NOTHING, 'nothing');
+      return { n, chain: hex(chain), signer: null, meta, via: k.via, cut };
+    }
     let signer = null;
-    if (header.signer && typeof header.signer.pub === 'string') {
-      if (!sig) throw fail(BROKEN, 'broken');
+    if (signed) {
       const ok = await ed().verify(unb64u(header.signer.pub), sig, te.encode(SIG_CTX + '\x00' + hex(hh) + '\x00' + n + '\x00' + hex(chain)));
       if (!ok) throw fail(BROKEN, 'broken');
       signer = { pub: header.signer.pub, by: header.signer.by || '' };
     } else if (sig) throw fail(BROKEN, 'broken');
-    return { n, chain: hex(chain), signer, meta, via: k ? k.via : '' };
+    return { n, chain: hex(chain), signer, meta, via: k ? k.via : '', cut };
   }
   async function jwkOf(x) {
     if (!x) return null;
@@ -365,15 +381,15 @@
     if (!j || j.kty !== 'EC' || j.crv !== 'P-256' || typeof j.d !== 'string') throw fail('That is not an organization recovery key.', 'bad-recovery');
     return j;
   }
-  // open(file, {recoveryKey, ring}) -> the clear file and what it says about itself.
+  // open(file, {recoveryKey, ring, partial}) -> the clear file and what it says about itself.
   async function open(file, opts) {
     opts = opts || {};
     const parts = [];
-    const res = await walk(file, { open: true, ring: opts.ring, recoveryJwk: await jwkOf(opts.recoveryKey) }, (plain) => { parts.push(plain); });
+    const res = await walk(file, { open: true, partial: opts.partial === true, ring: opts.ring, recoveryJwk: await jwkOf(opts.recoveryKey) }, (plain) => { parts.push(plain); });
     const m = res.meta || {};
     const type = typeof m.type === 'string' ? m.type.split(';')[0] : '';
     const blob = typeof Blob === 'function' ? new Blob(parts, { type: type || 'application/octet-stream' }) : null;
-    return { blob, bytes: blob ? null : cat(...parts), name: String(m.name || plainName(file && file.name) || 'gifos-file'), type, kind: String(m.kind || ''), at: +m.at || 0, signer: res.signer, via: res.via, n: res.n };
+    return { blob, bytes: blob ? null : cat(...parts), name: String(m.name || plainName(file && file.name) || 'gifos-file'), type, kind: String(m.kind || ''), at: +m.at || 0, signer: res.signer, via: res.via, n: res.n, cut: res.cut };
   }
   async function openBytes(bytes, opts) {
     const o = await open(bytes, opts);
@@ -438,7 +454,8 @@
     const fs = require('fs'), path = require('path');
     if (!root.crypto || !root.crypto.subtle) root.crypto = require('crypto').webcrypto;
     if (!GifOS.ed) require(path.join(__dirname, 'gifos-ed.js'));
-    const [cmd, a, b, c] = process.argv.slice(2);
+    const args = process.argv.slice(2), partial = args.indexOf('--partial') > 0;
+    const [cmd, a, b, c] = args.filter((x) => x !== '--partial');
     const die = (m) => { console.error('gifos-atrest: ' + m); process.exit(2); };
     (async () => {
       if (cmd === 'keygen') {
@@ -450,16 +467,18 @@
         console.log('public key (give this to GifOS for your passes): ' + k.publicKey);
         console.log('private key: ' + privPath + ' (keep it offline; GifOS never needs it)');
       } else if (cmd === 'open') {
-        if (!a || !b || !c) die('usage: open <sealed file> <recovery-private.jwk> <out file>');
-        const o = await openBytes(new Uint8Array(fs.readFileSync(a)), { recoveryKey: fs.readFileSync(b, 'utf8') });
+        if (!a || !b || !c) die('usage: open [--partial] <sealed file> <recovery-private.jwk> <out file>');
+        const o = await openBytes(new Uint8Array(fs.readFileSync(a)), { recoveryKey: fs.readFileSync(b, 'utf8'), partial })
+          .catch((e) => { throw e.code === 'cut' ? fail('The end of this file is missing. To open what was saved: open --partial', 'cut') : e; });
         fs.writeFileSync(c, o.bytes, { flag: 'wx' });
-        console.log('opened ' + o.name + ' (' + o.kind + ', ' + o.bytes.length + ' bytes)' + (o.signer ? ', signed by key ' + o.signer.pub + ' (' + o.signer.by + ')' : ', unsigned') + ' -> ' + c);
+        console.log('opened ' + o.name + ' (' + o.kind + ', ' + o.bytes.length + ' bytes)' + (o.cut ? '' : o.signer ? ', signed by key ' + o.signer.pub + ' (' + o.signer.by + ')' : ', unsigned') + ' -> ' + c);
+        if (o.cut) console.log('The end is missing: this is what was saved before the file was cut short. Its signature is missing too, so nothing shows who made it.');
       } else if (cmd === 'verify') {
         if (!a) die('usage: verify <sealed file>');
         const v = await verify(new Uint8Array(fs.readFileSync(a)));
         console.log(v.ok ? 'OK: ' + v.n + ' parts, ' + (v.signer ? 'signed by key ' + v.signer.pub + ' (' + v.signer.by + ')' : 'unsigned') : 'FAILED: ' + v.error);
         process.exit(v.ok ? 0 : 1);
-      } else die('commands: keygen <dir> | open <file> <private.jwk> <out> | verify <file>');
+      } else die('commands: keygen <dir> | open [--partial] <file> <private.jwk> <out> | verify <file>');
     })().catch((e) => die(e.message));
   }
 })(typeof window !== 'undefined' ? window : globalThis);
