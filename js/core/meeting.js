@@ -15780,8 +15780,9 @@
       hostPwOld = () => !!(av && amAdmin && hostPwNote && hostPwNote.admin === true && !hostPwNote.hpw),
       // 'ask' offer it now | 'old' the Host popup has it | 'moved' it was replaced | '' nothing to say
       hostPwState = () => (!(av && amAdmin) ? '' : nextV() ? 'moved' : !hostPwOld() ? '' : hostPwNote.hpwAsked ? 'old' : 'ask'),
-      // The other host who made the next room, by name; '' when it was made on this device.
-      hostPwNextBy = () => { const n = nextNow(), h = hostPwNote || {}; return h.hpwNext && (!n || h.hpwNext === n.v) ? h.hpwBy || '' : n ? n.by || 'Someone' : ''; },
+      // The other host who made the next room, by name; '' when it is this device's too: made here, or its key is here (another
+      // device of mine made it, js/gifos-identity.js), so I arrive as its host.
+      hostPwNextBy = () => { if (nextV() && localStorage.getItem('gifos_vadm_' + room + '.' + nextV())) return ''; const n = nextNow(), h = hostPwNote || {}; return h.hpwNext && (!n || h.hpwNext === n.v) ? h.hpwBy || '' : n ? n.by || 'Someone' : ''; },
       hostPwLater = () => { if (hostPwOld()) hostPwSay({ hpwAsked: Date.now() }); },
       // The link people get for this room, with the new V in it (the form, the page and a broadcast's start time stay).
       hostPwNextLink = () => (nextV() ? viewerShareUrl().split(String(av)).join(nextV()) : ''),
@@ -15798,7 +15799,7 @@
             hostPwSay({ hpwNext: V, hpwAt: n ? n.at : h.hpwAt, hpwBy: by, hpwOn: 1, hpwAsked: Date.now() });
           }
         } else {
-          hostPwSay({ hpwOn: 1 });
+          hostPwSay(Object.assign({ hpwNext: V, hpwOn: 1, hpwAsked: Date.now() }, n ? { hpwAt: n.at } : {}));
           if (n && mergeNext(Object.assign({}, n, { on: true, by: myName(), byId: myId }))) {
             const here = Array.from(peers.keys()).filter((pid) => !isHeld(pid)), told = waitForFollowAcks(NEXT_LINE + V, here);
             nextApply(); hostFlood();
