@@ -28694,7 +28694,7 @@
       appWhyForTest: () => {
         const d = digLists(), f = d ? d.apps : [], cut = (x) => String(x || '').slice(0, 8), ids = new Set([...statusOf.keys(), ...memberRows.keys(), ...f.map((e) => e.id)]), w = findSharedApp(), by = [];
         for (const id of ids) { const st = statusOf.get(id), r = memberRows.get(id), e = f.find((x) => x.id === id); by.push([cut(id), r ? r.state + '/' + r.why : '-', held(id) ? 'held' : 'not', freshSt(id) ? 'fresh' : 'stale', !st ? 'no-st' : st.app ? 'ad ' + cut(st.app.s) : 'st-no-ad', e ? 'fold ' + cut(e.a && e.a.s) : '-'].join(' ')); }
-        return { me: cut(myId), fold: !!d, n: d ? d.n : null, age: d ? d.age : null, mine: myStatus.app ? cut(myStatus.app.s) : '', win: w ? cut(w.s) : '', key: cut(appKey), section: roomConsentIds().map(cut), by };
+        return { me: cut(myId), fold: !!d, n: d ? d.n : null, age: d ? d.age : null, mine: myStatus.app ? cut(myStatus.app.s) : '', win: w ? cut(w.s) : '', key: cut(appKey), section: roomConsentIds().map(cut), facts: meshNode && meshNode.adFacts ? meshNode.adFacts() : null, by };
       },
       appHidden: () => appHiddenSid,
       appLeading: () => appLeadOn,
