@@ -5,7 +5,7 @@
   "name": "App Store",
   "shortName": "App Store",
   "version": "1.0",
-  "minBuild": 9072,
+  "minBuild": 9131,
   "tagline": "Where more apps come from: browse, read each app's Help, and install.",
   "description": "Tap the icon and the built-in App Store opens. Browse by category or search, read what an app does and what it may use, and tap Install. The new icon lands on your Home Screen.\n\nInstalling writes to your Home Screen, so GifOS opens its own signed page instead of running this app in its sandbox.\n\nEvery Home Screen has the App Store. If you removed it, install it again here.",
   "author": {
@@ -42,7 +42,7 @@
   "bytes": 74315,
   "download": 0,
   "provides": null,
-  "sha256": "fc928f8db3af7f62d9300bea619b9cff7abbeb8b483634110df3144b37871745",
+  "sha256": "dee0c8a7dcb9640e8e5b1445ecf35be02d44f0fb9635ff7800a7abe2a8deeee1",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
