@@ -4,7 +4,7 @@
   "appId": "svg-edit",
   "name": "SVG-Edit",
   "shortName": "SVG-Edit",
-  "version": "7.4.2",
+  "version": "7.4.2.1",
   "minBuild": 947,
   "tagline": "Draw SVG on this device — the file is the save, and one invite is a shared canvas.",
   "description": "A real SVG editor, not a whiteboard and not an optimiser. Paths, rectangles, ellipses, text, layers, source, undo — the drawing is the SVG, and it lives inside this app's GIF. Close it, open it later: the picture is where you left it. Send Invite and everyone who opens the link draws on the same SVG, with no account and no server.\n\nOpen an .svg from this device, export SVG or PNG when you want a copy in your hands. Works on a plane.\n\nAn unofficial port of SVG-Edit (MIT). This copy drops the extra extension suite (shape libraries, connectors, a file-picker that needs the open web) and keeps the drawing tools. Boxy SVG is the paid desktop bar; this is the one that travels as a file.",
@@ -40,14 +40,14 @@
   "cover": "/apps/svg-edit/cover.jpg",
   "screenshots": [],
   "gif": "/apps/svg-edit/svg-edit.gif",
-  "bytes": 1434567,
+  "bytes": 1478311,
   "download": 0,
   "provides": null,
-  "sha256": "c391a3187aa0c76f5829b7b7b5f34b8316955b9bcfb2812f60a942dcaa732308",
+  "sha256": "a66c6352ce681ea9452b78d97101abf03d3dd4a5924ab6b00c75486ea4389176",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

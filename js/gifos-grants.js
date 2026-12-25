@@ -85,7 +85,7 @@
   function entries(provider) {
     const doc = read(), out = [];
     for (const p of Object.keys(doc.list)) {
-      if (provider && p !== provider) continue;
+      if (provider ? p !== provider : p === AB) continue;   // abilities are answered on the app's own sheet, not in the data lists
       for (const k of Object.keys(doc.list[p])) for (const c of Object.keys(doc.list[p][k])) {
         const e = doc.list[p][k][c]; out.push({ provider: p, kind: k, consumer: c, name: e.name || '', appId: e.appId || '', level: e.level, at: e.at || 0 });
       }
@@ -120,6 +120,97 @@
     return { go: 'ask', why: q.level === 'ask' ? 'each-time' : 'new' };
   }
 
-  GifOS.grants = { KEY, ROLES, LEVELS, useStore, read, level, set, revoke, entries, decide, okKind, on: (f) => { listeners.push(f); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; } };
+  // ---- ABILITIES: what an app may do on this device ----------------------------------------------------------------
+  // ONE GATE. Every ability an app's manifest can name goes through ability() (runtime.js abilityOn hands it the
+  // mounted app), and the answers are entries on this same list: provider 'system:abilities', kind = the ability,
+  // consumer = the app's unfakeable key. They are shown and changed on one sheet (js/gifos-perms.js).
+  //   entry     { level, items, no, name, appId, at }. always / never: this person's answer. seen: the sheet was shown
+  //             and closed with no answer. items: what the app asked for when it was answered (AI types, accounts, web
+  //             sites), so an app that later asks for more is asked again. no: web sites switched off one by one.
+  //   declared  is this app asking for it. `sheet`: it has a row on the sheet.
+  //   start     what holds while there is no answer, for an app that came from somebody else (a room or a link):
+  //             '' nothing until they say yes; 'inside' works (it never leaves the app's own frame); 'asks' works
+  //             (GifOS shows its own question each time it is used); 'room' the meeting asks its guests itself.
+  //             An app this person installed, or was given with GifOS, starts with everything it declares.
+  //   frame     given to the app's frame when it loads, so a new yes loads the app once more.
+  const caps = (m) => (m && m.capabilities && typeof m.capabilities === 'object' ? m.capabilities : {});
+  const list = (v) => (Array.isArray(v) ? v.filter(Boolean).map(String) : []);
+  const named = (k) => (m) => !!caps(m)[k];
+  const pins = (m) => (m && Array.isArray(m.assets) ? m.assets.filter((a) => a && a.optional) : []);
+  const ABILITIES = Object.freeze({
+    microphone: { declared: named('microphone') }, camera: { declared: named('camera') },
+    motion: { declared: named('motion'), frame: true },
+    ai: { declared: named('ai') }, api: { declared: (m) => list(caps(m).api).length > 0 }, agent: { declared: named('agent'), frame: true },
+    wasm: { declared: named('wasm'), start: 'inside', frame: true }, gpu: { declared: named('gpu'), start: 'inside', frame: true },
+    pointer: { declared: named('pointer'), frame: true }, fullscreen: { declared: named('fullscreen'), frame: true },
+    links: { declared: named('links'), frame: true },
+    network: { declared: (m) => list(caps(m).network).length > 0 }, pool: { declared: (m) => list(caps(m).pool).length > 0 },
+    pay: { declared: named('pay'), start: 'asks' },
+    assets: { declared: (m) => named('assets')(m) || pins(m).length > 0 },
+    meet: { declared: named('meet') }, remote: { declared: named('remote') }, stage: { declared: named('stage'), start: 'room' },
+    // a capture app files what it captures; an app of this person's own may save a picture it made without naming it
+    library: { declared: (m) => named('library')(m) || named('camera')(m) || named('microphone')(m), ownUnnamed: true },
+    rooms: { declared: named('rooms') }, alarms: { declared: named('alarms') },
+    contacts: { declared: named('contacts'), start: 'asks' }, calendar: { declared: named('calendar'), start: 'asks' },
+    identity: { declared: () => true, start: 'asks' },
+    handoff: { declared: (m) => !!(m && m.handoff && (list(m.handoff.offers).length || list(m.handoff.takes).length)) },
+    remoteAware: { declared: named('remoteAware') },
+  });
+  const AB = 'system:abilities';
+  const row = (cap) => (Object.prototype.hasOwnProperty.call(ABILITIES, cap) ? ABILITIES[cap] : null);
+  const declared = (m, cap) => { const r = row(cap); return !!r && r.declared(m); };
+  const itemsOf = (m, cap) => (cap === 'handoff' ? list(m.handoff.offers).map((x) => 'offers ' + x).concat(list(m.handoff.takes).map((x) => 'takes ' + x)) : list(caps(m)[cap]));
+  const abilityEntry = (key, cap) => ((read().list[AB] || {})[cap] || {})[key] || null;
+  // The answer as it stands for what the app asks now: 'always' | 'never' | 'seen' | '' (none, or it asks for more than was answered).
+  function abilityAnswer(m, cap, key) {
+    const e = key ? abilityEntry(key, cap) : null;
+    if (!e) return '';
+    if (e.level === 'never') return 'never';
+    const had = Array.isArray(e.items) ? e.items : [];
+    if (caps(m)[cap] === true && had.length) return '';   // from a list to "any"
+    return !had.length || itemsOf(m, cap).every((x) => had.indexOf(x) >= 0) ? e.level : '';
+  }
+  /*
+   * ability(manifest, cap, who) -> may this app use it now. who: { key, own, guest } of the mount (runtime.js), or null.
+   * The order is the rule: the app declares it; a No is a No; a yes that covers what it asks now is a yes; with no
+   * answer an app of this person's own may, and an app from somebody else may only what `start` says.
+   */
+  function ability(m, cap, who) {
+    const r = row(cap);
+    if (!declared(m, cap) && !(r && r.ownUnnamed && who && who.own)) return false;
+    const a = who ? abilityAnswer(m, cap, who.key) : '';
+    if (a === 'never') return false;
+    if (a === 'always') return true;
+    if (who && who.own && who.key) return true;
+    return r.start === 'inside' || (!!(who && who.key) && (r.start === 'asks' || (r.start === 'room' && who.guest === true)));
+  }
+  // Write answers: changes { <ability>: { level, items, no } | null (no answer again) }. A No is never dropped to make room.
+  function setAbilities(key, changes, about) {
+    if (!okId(key)) return false;
+    const doc = read(), by = (doc.list[AB] = doc.list[AB] || {});
+    for (const cap of Object.keys(changes)) {
+      if (!row(cap)) continue;
+      const c = changes[cap], at = (by[cap] = by[cap] || {});
+      if (!c) { delete at[key]; if (!Object.keys(at).length) delete by[cap]; continue; }
+      at[key] = { level: c.level, items: list(c.items), name: String((about && about.name) || '').slice(0, 80), appId: String((about && about.appId) || '').slice(0, 80), at: c.at || Date.now() };
+      if (list(c.no).length) at[key].no = list(c.no);
+      const ids = Object.keys(at).filter((k) => k !== key && at[k].level !== 'never');
+      if (Object.keys(at).length > MAX_CONSUMERS && ids.length) { ids.sort((a, b) => ((at[a].level === 'seen' ? 0 : 1) - (at[b].level === 'seen' ? 0 : 1)) || (at[a].at || 0) - (at[b].at || 0)); delete at[ids[0]]; }
+    }
+    if (!Object.keys(by).length) delete doc.list[AB];
+    return write(doc);
+  }
+  // The same file, new code (an unsigned app that was rebuilt or edited has a new key): its later answers come along. A
+  // yes comes only as "seen", so an app from somebody else is asked again.
+  function carryAbilities(from, to, about) {
+    const ch = {};
+    for (const cap of Object.keys(ABILITIES)) {
+      const a = abilityEntry(from, cap), b = abilityEntry(to, cap);
+      if (a && (!b || (a.at || 0) > (b.at || 0))) ch[cap] = { level: a.level === 'never' ? 'never' : 'seen', items: a.items, no: a.no, at: a.at };
+    }
+    return Object.keys(ch).length ? setAbilities(to, ch, about) : false;
+  }
+
+  GifOS.grants = { ABILITIES, declared, itemsOf, ability, abilityAnswer, abilityEntry, setAbilities, carryAbilities, KEY, ROLES, LEVELS, useStore, read, level, set, revoke, entries, decide, okKind, on: (f) => { listeners.push(f); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.grants;
 })(typeof window !== 'undefined' ? window : globalThis);

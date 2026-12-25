@@ -4,7 +4,7 @@
   "appId": "nullboard",
   "name": "Nullboard",
   "shortName": "Nullboard",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minBuild": 5861,
   "tagline": "The board is the file. One invite is the room — no Trello account.",
   "description": "Close it, come back, or hand someone the GIF — the same lists are there. Press Invite in the bar above so a friend lands on this board with you. No account, no cloud, no Trello.\n\nA column of notes is a list. A set of lists is a board. Click a note to type; click outside (or Shift-Enter) when you are done. Drag notes between lists. Hover ≡ — or tap it on a phone — for delete, raw look, and collapse. Ctrl-Z / Ctrl-Y walk the last fifty revisions.\n\nOn a phone the lists swipe sideways and + Note / + List / Undo / Boards sit under your thumbs.\n\nAn unofficial port of Nullboard by Alexander Pankratov. Same compact board, now a file you can keep and a room you can share.",
@@ -41,14 +41,14 @@
   "cover": "/apps/nullboard/cover.jpg",
   "screenshots": [],
   "gif": "/apps/nullboard/nullboard.gif",
-  "bytes": 401261,
+  "bytes": 443380,
   "download": 0,
   "provides": null,
-  "sha256": "a12b95a239b6faa9363757daf90ae61e70eacbcf234bf985aee5d25effefa2cf",
+  "sha256": "6befdd84719b6396620f5b507829418821c1cf65743a537e2a8edc27280ce094",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

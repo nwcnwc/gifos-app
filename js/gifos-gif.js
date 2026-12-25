@@ -1244,6 +1244,8 @@
       mime: type || (wall ? wallMime : 'application/octet-stream'),
       isApp: !wall && isGif && m.isApp === true,
       appId: (!wall && isGif && typeof m.appId === 'string') ? m.appId.slice(0, 200) : null,
+      // it came from somebody else (runtime.js abilityOn): a mark that only takes away, so it is believed
+      arrived: m.arrived === 'room' || m.arrived === 'link' ? m.arrived : undefined,
       accent: (Array.isArray(m.accent) && m.accent.length <= 4 && m.accent.every((v) => typeof v === 'number')) ? m.accent.slice() : null,
     };
   }
