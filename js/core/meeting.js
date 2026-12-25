@@ -1949,8 +1949,8 @@
     lineSeated = function (pid) { lineSince.delete(pid); if (devOf[pid]) lineSince.delete(devOf[pid]); },
     // A listener goes: its door still stands (the mesh's own), or the held connection closes.
     lineCut = function (pid) { doorLines.delete(pid); const p = peers.get(pid); if (p && p.lineHeld === 'out') { p.lineHeld = ''; pcBye(pid, 'fed'); } },
-    // THE DOOR CARRIES THE ROOM'S SOUND TO ITS KNOCKER (L53). A seated seat ships every Stage feed it holds (the audio-only
-    // down copy; full with a screen share) and the strip to the seats that knocked at its door from outside, over the door
+    // THE DOOR CARRIES THE ROOM'S SOUND TO ITS KNOCKER (L53.4). A seated seat speaks the Stage's sound in one voice (ldm: no feed
+    // of one person, no strip, no screen) to the seats that knocked at its door from outside, over the door
     // connection that already stands, for as long as that door stands and its connections are inside its budget. No frame
     // asks for the copy and none ends it. The knocker plays it with no cell, and seated for as long as the door stands;
     // it never hands a door's copy on. Only a knocker this page would let in hears the room: its channel has spoken under
