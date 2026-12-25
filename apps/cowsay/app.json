@@ -1,0 +1,51 @@
+{
+  "catalog": "1.0",
+  "slug": "cowsay",
+  "appId": "cowsay",
+  "name": "Cowsay",
+  "shortName": "Cowsay",
+  "version": "1.0",
+  "minBuild": 9063,
+  "tagline": "A cow that says what you type.",
+  "description": "Type a line and the cow says it, in plain text characters. The speech balloon grows with your words, up to 42 characters.\n\nSelect the drawing and copy it into a chat or a terminal.\n\nCowsay comes with the computer at 0.gifos.app, in its Tools folder. Install it here to have it on yours.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-24",
+  "updated": "2026-12-24",
+  "categories": [
+    "Developer"
+  ],
+  "tags": [
+    "cowsay",
+    "ascii",
+    "text",
+    "terminal"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/cowsay",
+  "accent": [
+    51,
+    255,
+    119
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "network": []
+  },
+  "cover": "/apps/cowsay/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/cowsay/cowsay.gif",
+  "bytes": 50961,
+  "download": 0,
+  "provides": null,
+  "sha256": "bf309de2ea36898948cbe7a92f8b84fc7d5f3a3342ee70aab30d2c911a5ac66e",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}
