@@ -10926,7 +10926,7 @@
       // press in it) puts the bar away at once, whatever holds its own clocks. The mouse, a press or a key on the meeting
       // brings it back. It keeps its place, and nothing makes room for it.
       const appFrame = () => { const b = document.body.classList, f = b.contains('has-app') && !b.contains('app-room') && !b.contains('solo-app') && document.querySelector('#appmount iframe'); return f && f.getClientRects().length ? f : null; };
-      let called = 0, asked = false, onTop = false, overApp = false, giving = false;
+      let called = 0, asked = false, onTop = false, overApp = false;
       const closeBarSheets = () => {
         const tray = document.getElementById('reacttray');
         if (tray && !tray.hidden) document.getElementById('reactbtn').click();
@@ -10944,21 +10944,30 @@
         document.body.classList.add('in-app');
         hideChrome();
       };
-      const toMeeting = (e) => { if (e.target !== appFrame()) document.body.classList.remove('in-app'); };
+      let pageAt = 0;
+      const toMeeting = (e) => {
+        if (e.target === appFrame()) return;
+        if (e.type === 'pointermove' || e.type === 'pointerdown') { overApp = false; pageAt = performance.timeOrigin + e.timeStamp; }
+        document.body.classList.remove('in-app');
+      };
       document.addEventListener('pointerover', (e) => {
         const f = appFrame(), t = e.target;
-        overApp = !!f && t === f;
-        const top = !!(f && !overApp && t && t.closest && t.closest('#tophead, #appbar'));
+        if (t === f) return;
+        const top = !!(f && t && t.closest && t.closest('#tophead, #appbar'));
         if (top && !onTop) asked = f.getBoundingClientRect().width >= window.innerWidth - 8;
+        else if (!top) asked = false;
         onTop = top;
-        if (overApp) { if (asked) call(true); toApp(e.pointerType !== 'mouse'); }
-        else if (bar.contains(t)) call(false);
-        if (!top) asked = false;
+        if (bar.contains(t)) call(false);
       }, true);
-      // The frame took the focus: a press in it (its activation reaches this page), or Tab. An app that takes it by itself is no press.
-      window.addEventListener('blur', () => {
-        const f = appFrame(), ua = navigator.userActivation;
-        if (f && !giving && document.activeElement === f && (!ua || ua.isActive)) toApp(true);
+      // The app's own frame says the hand is in it (runtime.js, `hand`): this page gets no event for that. A word older than what
+      // the hand did here since is dropped, or it would take the bar from under it.
+      window.addEventListener('message', (e) => {
+        const d = e.data, f = appFrame();
+        if (!d || d.ns !== 'gifos' || d.type !== 'hand' || !f || e.source !== f.contentWindow || d.at < pageAt) return;
+        overApp = true; onTop = false;
+        if (asked) { asked = false; call(true); }
+        const ua = navigator.userActivation;
+        toApp(d.press === true && (!ua || ua.isActive));
       });
       for (const ev of ['pointermove', 'pointerdown', 'keydown', 'focusin']) document.addEventListener(ev, toMeeting, { capture: true, passive: true });
       // THE KEYBOARD STAYS WITH THE APP when the mouse presses a meeting button: the button acts, and the next letter is still
@@ -10990,7 +10999,7 @@
         if (!owed) return;
         owed = false;
         if (a && a !== document.body && !a.closest(BTN)) return;
-        giving = true; try { f.focus(); } finally { giving = false; }
+        f.focus();
       };
       document.addEventListener('click', () => setTimeout(settleKeys, 0));
       document.addEventListener('keydown', (e) => { if (e.key === 'Tab') owed = false; else if (e.key === 'Escape') setTimeout(settleKeys, 0); }, true);
