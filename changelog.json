@@ -2,6 +2,28 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.131",
+      "date": "2026-12-25",
+      "headline": "Safer payments, and a meeting bar that stays out of a shared app's way",
+      "critical": true,
+      "features": [
+        "While you use a shared app, the meeting's bar is away; move to the meeting and it comes back.",
+        "Your keyboard stays with the app when you press a meeting button.",
+        "When very many people buy at once, starting a payment still works."
+      ],
+      "fixes": [
+        "One payment is never charged twice, also with two windows open.",
+        "A PayPal payment that did not finish gives no receipt.",
+        "A plan moved to a new device stays moved.",
+        "Behind a strict firewall, joining a meeting tries another way sooner.",
+        "After a reload, a shared app comes back in large meetings too.",
+        "On phones held sideways, permission sheets keep their title and buttons on screen.",
+        "The \"You're the only one here\" card goes as soon as somebody joins, and never covers a shared app.",
+        "All apps fills in as your apps arrive, without tiles jumping.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.130",
       "date": "2026-12-25",
       "headline": "Every default app comes from the App Store, and safer identity, votes and shared apps",
