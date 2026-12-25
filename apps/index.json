@@ -4432,7 +4432,7 @@
       "appId": "io-808",
       "name": "iO-808",
       "shortName": "808",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "A silver 808 on the table. Tap the steps. Share a beat.",
       "author": {
         "name": "vincentriemer",
@@ -4468,7 +4468,7 @@
         0
       ],
       "cover": "/apps/io-808/cover.jpg",
-      "bytes": 247564,
+      "bytes": 89693,
       "download": 0,
       "provides": null,
       "signature": {
@@ -4476,7 +4476,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "8d6691544d49eff75de1656a3399e699991e137ef1cb5dfb5936724162a6e96d"
+      "sha256": "8d40fc32c5a74f06e93ce067bb1250ab2e1ebd6244466cc5f12d7cff5cac1dd0"
     },
     {
       "slug": "io-blobs",
@@ -4532,7 +4532,7 @@
       "appId": "isocity",
       "name": "IsoCity",
       "shortName": "IsoCity",
-      "version": "1.9",
+      "version": "1.9.1",
       "tagline": "Build an isometric city, and invite a friend to build on the same map.",
       "author": {
         "name": "victorqribeiro",
@@ -4567,7 +4567,7 @@
         85
       ],
       "cover": "/apps/isocity/cover.jpg",
-      "bytes": 693922,
+      "bytes": 546623,
       "download": 0,
       "provides": null,
       "signature": {
@@ -4575,7 +4575,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "ff71a940e1f12ae9dd35990ab06bf4221ff7e1e884f8bd22acea3f6196a37b67"
+      "sha256": "cdf09e5664e7444d821ccf45a53f5ce20455828a2ed629dce0dc6552a1888dbf"
     },
     {
       "slug": "jpg-glitch",
@@ -5838,7 +5838,7 @@
       "appId": "mini-photo-editor",
       "name": "Mini Photo Editor",
       "shortName": "Photo",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Crop, rotate and filter a photo — right on your device.",
       "author": {
         "name": "xdadda",
@@ -5873,7 +5873,7 @@
         38
       ],
       "cover": "/apps/mini-photo-editor/cover.jpg",
-      "bytes": 237786,
+      "bytes": 79163,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5881,7 +5881,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "3a094e8c2e5f2f99f91690c5f156addb259a720486e0b6dff641a6298ddcc104"
+      "sha256": "9242422ba365b61221a1aa43cb3e0da3ca908f8454eb736b576c2fb32939da98"
     },
     {
       "slug": "monaco-code",
@@ -7821,7 +7821,7 @@
       "appId": "polygon-shredder",
       "name": "Polygon Shredder",
       "shortName": "Shredder",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "tagline": "Cubes shred into confetti. Twiddle the knobs, save the look.",
       "author": {
         "name": "spite",
@@ -7857,7 +7857,7 @@
         90
       ],
       "cover": "/apps/polygon-shredder/cover.jpg",
-      "bytes": 289483,
+      "bytes": 289456,
       "download": 0,
       "provides": null,
       "signature": {
@@ -7865,7 +7865,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "9e4b2a3bcea7e6bc5c3b05989d1a44c41ce2a4ab4298512ef46f31d3102b1f43"
+      "sha256": "729bba2d7653955a6018a3eaf7b9513e42af55b46e11547939d7dd69775cc227"
     },
     {
       "slug": "pong",
@@ -8695,7 +8695,7 @@
       "appId": "retirement",
       "name": "Retirement Calculator",
       "shortName": "Retirement",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "tagline": "Will your money last? Tested against every real retirement since 1871.",
       "author": {
         "name": "GifOS",
@@ -8725,7 +8725,7 @@
         229
       ],
       "cover": "/apps/retirement/cover.jpg",
-      "bytes": 200022,
+      "bytes": 200001,
       "download": 0,
       "provides": null,
       "signature": {
@@ -8733,7 +8733,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "f14ec52ee2dc31817db28038329121fcbce424d2ba2bf3ed7c06c75c7875d9dd"
+      "sha256": "de6ecee1acdc4d50878b37b30e8667217cd541094949e29512ae967c1aea1d99"
     },
     {
       "slug": "reversi",
