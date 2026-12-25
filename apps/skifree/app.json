@@ -4,7 +4,7 @@
   "appId": "skifree",
   "name": "SkiFree",
   "shortName": "Ski",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 5861,
   "tagline": "SkiFree on a phone: tilt to steer, race a friend's ghost.",
   "description": "Send the Invite in the bar above the slope. A friend opens the link and you both ski your own run — they show up as a ghost, a little ahead or a little behind. Farthest down the mountain wins.\n\nOn your own it is SkiFree. Point where you want to go — mouse, keys, a finger, or tilt the phone — and you go. Trees, rocks, jumps. Crash and get back up. Go far enough and something hungry starts hunting you. Five skiers; when they are gone, that is how far you got. Next run, a ghost of your best skis with you.\n\nOn a phone you drag on the snow, tilt to steer, and tap BOOST to go faster.\n\nYour best distance is saved.\n\nAn unofficial port of SkiFree.js by basicallydan, MIT-licensed. The pictures come from the 1991 PC game. This copy adds the ghosts and the phone. Bugs go to GifOS, not upstream.",
@@ -42,14 +42,14 @@
   "cover": "/apps/skifree/cover.jpg",
   "screenshots": [],
   "gif": "/apps/skifree/skifree.gif",
-  "bytes": 215864,
+  "bytes": 258213,
   "download": 0,
   "provides": null,
-  "sha256": "c918c169f575a04509a7950de5d92a844b4993c7507055168ad8aa897735dc25",
+  "sha256": "62710831dc7fba409c095dbaf0c47a645de2431f66f7335279213b15d4b7d2bf",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
