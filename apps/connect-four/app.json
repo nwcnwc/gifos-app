@@ -4,7 +4,7 @@
   "appId": "connect-four",
   "name": "Connect Four",
   "shortName": "C4",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 5861,
   "tagline": "Play the computer, or send a link and a friend drops the other colour.",
   "description": "The computer thinks here, on this phone. Press Play a friend, send the invite, and they sit the other colour on the same board.\n\nSeven columns. Drop a disc. First to four in a line — across, down, or diagonal — wins. Close it and come back: the board keeps.\n\nOn your own you play the original computer, on this device. Pass the phone for two people in the same room, or send one link.\n\nAn unofficial port of c4 by kenrick95. The computer is the same one that shipped with that game.",
@@ -38,14 +38,14 @@
   "cover": "/apps/connect-four/cover.jpg",
   "screenshots": [],
   "gif": "/apps/connect-four/connect-four.gif",
-  "bytes": 258151,
+  "bytes": 300622,
   "download": 0,
   "provides": null,
-  "sha256": "3c58cbcbce8ba1a48e38f311326754810cec9158042db89cd592ef951f2dff6c",
+  "sha256": "3c4094070190ea8102fb727c7c44ca3e78fb26d24dc352a68b1bf3f1cb0eaef1",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-21"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

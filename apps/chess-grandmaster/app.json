@@ -4,7 +4,7 @@
   "appId": "chess-grandmaster",
   "name": "Chess Grandmaster",
   "shortName": "Chess",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 5861,
   "tagline": "The real Stockfish engine, running on your device — no internet needed.",
   "description": "The real chess engine — Stockfish 18 — running on this device. Not a simplified stand-in: it does not need the network.\n\nPick your level from about 1320 up through Grandmaster, plus a top rung with no handicap at all — stronger than any human alive. Every search can show the engine's win / draw / loss odds and the best line it has found. Turn the coaching off if you just want to play.\n\nHints only ever appear when you press Hint. Take-backs, resign and a promotion picker are all there. Finished games are saved so you can step through any of them move by move, and your game in progress auto-saves — close the tab, come back, resume.\n\nOr press Play a friend and send the invite: the same board, live, on two devices.",
@@ -40,13 +40,13 @@
   "cover": "/apps/chess-grandmaster/cover.jpg",
   "screenshots": [],
   "gif": "/apps/chess-grandmaster/chess-grandmaster.gif",
-  "bytes": 8323447,
+  "bytes": 8367493,
   "download": 0,
   "provides": null,
-  "sha256": "efc94d5a9795e92163d6f74788fef514e0f458a8d6bfeb904f169a03ee6cbe21",
+  "sha256": "3ceed2d1b21d8f3ccffe9e1e2bd36d16c9441f018317d4b5b263f282bff0ebe6",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-21"
+    "ts": "2026-12-25"
   }
 }

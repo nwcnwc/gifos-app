@@ -4,7 +4,7 @@
   "appId": "fend",
   "name": "fend",
   "shortName": "fend",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 947,
   "tagline": "A calculator that speaks units: type 1 ft to cm, get the answer.",
   "description": "Type a line, press Enter: 1 ft to cm, 5 kg in lb, 100 C to F. The last pad comes back the next time you open the app.\n\nOn a phone the keypad has digits and units so you can convert without a keyboard. A line that does not calculate says why. Variables stick: a = 3 then a * 2.\n\nUnofficial port of fend by printfn. Same engine as their calculator.",
@@ -39,14 +39,14 @@
   "cover": "/apps/fend/cover.jpg",
   "screenshots": [],
   "gif": "/apps/fend/fend.gif",
-  "bytes": 594062,
+  "bytes": 637043,
   "download": 0,
   "provides": null,
-  "sha256": "6e2842043bec08beed163f00a2471f9326cf44772c2498166a35da8a605f0eed",
+  "sha256": "48b66bed95d0c82bd98a7bab07e13cd5a40c5b646efceb36858720cc37d9b90c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

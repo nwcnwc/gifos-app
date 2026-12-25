@@ -4,7 +4,7 @@
   "appId": "tanks",
   "name": "Tanks",
   "shortName": "Tanks",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "minBuild": 5861,
   "tagline": "Drive a tank. Friends who open your link drive the rest.",
   "description": "Everyone who opens your invite link lands in the same walled yard.\n\nA top-down tank, a turret, shells. Three hits and you respawn behind a brief shield. Walls and other tanks stop you. On your own, two drones patrol and shoot back; when a friend arrives they stand down.\n\nOn a phone, left thumb drives, right thumb aims; holding the right stick fires. On a computer it is WASD to drive, the mouse to aim, click or space to shoot. Tab (or the tally) opens the scoreboard. Career kills are saved.\n\nAn unofficial port of Realtime Multiplayer in HTML5 by Sven Bergström.",
@@ -39,14 +39,14 @@
   "cover": "/apps/tanks/cover.jpg",
   "screenshots": [],
   "gif": "/apps/tanks/tanks.gif",
-  "bytes": 196419,
+  "bytes": 239583,
   "download": 0,
   "provides": null,
-  "sha256": "cb66fc857456a824953b666c910b896949e743cd572e56c12af20ab85dc9ada9",
+  "sha256": "6f736f9a3e3704a4fc9e2ecae00db14ae2f6e6e85fcf2224b7770bd71a40289f",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
