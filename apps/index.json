@@ -260,6 +260,46 @@
       "sha256": "e00cbb650afb25cf0c7875efda502a3996d38771617df7012f2c1715fc02665f"
     },
     {
+      "slug": "aliens",
+      "appId": "aliens",
+      "name": "Alien Translator",
+      "shortName": "Alien Translator",
+      "version": "1.0",
+      "tagline": "Type in Earthling, read it back in Zorblaxian.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Creativity"
+      ],
+      "tags": [
+        "alien",
+        "cipher",
+        "glyphs",
+        "space"
+      ],
+      "accent": [
+        120,
+        240,
+        160
+      ],
+      "cover": "/apps/aliens/cover.jpg",
+      "bytes": 62195,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "8a9f787f83bd1fb6dca949f7260eddfcc11fd51002be2f40eef063c558549149"
+    },
+    {
       "slug": "alphatab",
       "appId": "alphatab",
       "name": "alphaTab",
@@ -2196,6 +2236,46 @@
         "ts": "2026-10-08"
       },
       "sha256": "ef169b931e6cc6028fa6db583205c5af31c477932fa46f199de454c8882891dd"
+    },
+    {
+      "slug": "cowsay",
+      "appId": "cowsay",
+      "name": "Cowsay",
+      "shortName": "Cowsay",
+      "version": "1.0",
+      "tagline": "A cow that says what you type.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Developer"
+      ],
+      "tags": [
+        "cowsay",
+        "ascii",
+        "text",
+        "terminal"
+      ],
+      "accent": [
+        51,
+        255,
+        119
+      ],
+      "cover": "/apps/cowsay/cover.jpg",
+      "bytes": 50961,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "bf309de2ea36898948cbe7a92f8b84fc7d5f3a3342ee70aab30d2c911a5ac66e"
     },
     {
       "slug": "cron-speak",
@@ -5091,6 +5171,46 @@
       "sha256": "fb82bc6f398a2129757306cb77b0b36b96c52591f460845390f60b35fb17a854"
     },
     {
+      "slug": "lander",
+      "appId": "lander",
+      "name": "Rocket Lander",
+      "shortName": "Rocket Lander",
+      "version": "1.0",
+      "tagline": "Land the rocket softly on the pad before the fuel runs out.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Games"
+      ],
+      "tags": [
+        "lander",
+        "rocket",
+        "space",
+        "arcade"
+      ],
+      "accent": [
+        255,
+        160,
+        60
+      ],
+      "cover": "/apps/lander/cover.jpg",
+      "bytes": 59680,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "3486ff152e885349e49343c091c041fca4282a2fa66ef1ef4a3cda0da41334f2"
+    },
+    {
       "slug": "learn-git-branching",
       "appId": "learn-git-branching",
       "name": "Learn Git Branching",
@@ -7894,6 +8014,46 @@
         "ts": "2026-10-08"
       },
       "sha256": "f611b6cb2361bb08abbd9cfdb9a92b07d5548267cbbe47c3825dcec41da8d78d"
+    },
+    {
+      "slug": "promptlab",
+      "appId": "promptlab",
+      "name": "Prompt Lab",
+      "shortName": "Prompt Lab",
+      "version": "1.0",
+      "tagline": "A scratch pad for picture prompts, kept in the app.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Creativity"
+      ],
+      "tags": [
+        "prompt",
+        "image",
+        "ideas",
+        "notes"
+      ],
+      "accent": [
+        255,
+        92,
+        200
+      ],
+      "cover": "/apps/promptlab/cover.jpg",
+      "bytes": 68294,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "1ef3d1c2042c51bbd532c454852c364310df610317d702fb7031b03a3be193df"
     },
     {
       "slug": "q1k3",
