@@ -211,6 +211,7 @@
       l14Served() { const s = raw(), out = []; if (!s || !s.hasCoord) return out; for (const x of s.l14Served.keys()) { if (!s.l14Serve(x)) continue; const p = P(x); if (p != null && p !== me) out.push(p); } return out; },
       // L53: the knockers at my door that hear the room from me while the door stands; the greeters at whose door I stand (read only).
       doorServed() { const s = raw(), out = []; if (!s || !s.hasCoord || s.state !== 3 || !s.f.fabricDoorServed) return out; for (const x of s.f.fabricDoorServed(s.id)) { const p = P(x); if (p != null && p !== me) out.push(p); } return out; },
+      get doorRoom() { const s = raw(); return !!(s && s.f.fabricDoorRoom && s.f.fabricDoorRoom(s.id)); },   // the pcs I hold are inside my class budget: a knocker gets the strip too
       // L53: a link of my own cell feeds me (the media plane's reading, packet by packet): no newcomer any more.
       get doorNew() { const s = raw(); return !!(s && s.l53New); },
       doorFed(by) { const s = raw(); if (!s || !s.l53New || !s.hasCoord || s.state !== 3) return; s.l53New = false; s.l53At = s.TICK; if (s.trace) s.trace('L53-FED', s.id, s.coord, 'by=%d after=%lld', ids.nid(by), s.TICK - s.seatedAt); },

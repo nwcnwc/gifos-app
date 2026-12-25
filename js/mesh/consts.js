@@ -143,8 +143,7 @@
     COMPACT_SETTLE: 300,   // C++: mesh.cpp:COMPACT_SETTLE  (LAW_COMPACT_SETTLE)
     COMPACT_TTL: 30,   // C++: mesh.cpp:COMPACT_TTL  (LAW_COMPACT_TTL)
     L16_17_DOOR: 10,   // C++: mesh.cpp:L16_17_DOOR  (LAW_L16_17_DOOR)
-    L7_SPREAD_RING: 2,   // C++: mesh.cpp:L7_SPREAD_RING
-    L7_SPREAD_ROW: 1,   // C++: mesh.cpp:L7_SPREAD_ROW
+    get L7_SPREAD() { return byC([2,3,4,5]); },   // C++: mesh.cpp:L7_SPREAD  (C)
     L7_HOLD: 24,   // C++: mesh.cpp:L7_HOLD  (LAW_L7_HOLD)
     ASK_GAP: 2,   // C++: mesh.cpp:ASK_GAP  (LAW_ASK_GAP)
     L5_SETTLE: 16,   // C++: mesh.cpp:L5_SETTLE  (LAW_L5_SETTLE)
@@ -552,6 +551,7 @@
     TIERMIX: 0,   // C++: mesh_link.inc:TIERMIX
     L53_LINES: 64,   // C++: mesh_link.inc:L53_LINES
     L53_LINES_MOBILE: 8,   // C++: mesh_link.inc:L53_LINES_MOBILE
+    L53_LINES_TURN: 2,   // C++: mesh_link.inc:L53_LINES_TURN
     L53EAR_AT: -1,   // C++: mesh_link.inc:L53EAR_AT
     CLOSEDROPS: 0,   // C++: mesh_link.inc:CLOSEDROPS
     ERASEDROPS: 0,   // C++: mesh_link.inc:ERASEDROPS

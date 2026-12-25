@@ -619,6 +619,8 @@
       const s = seats[me];   // a newcomer hands no door's copy on: the page judges that copy by copy (a door's copy is never shipped)
       return !!s && s.hasCoord && s.state === 3 && !(s.coord.pc !== 0 && s.l14Branch() && !(s.l14Up >= 0 && fabricLinkState(me, s.l14Up) === LS_OPEN));
     }
+    // L53.4: the pcs I hold are inside my class budget (L14.1): a knocker gets the strip beside the sound. The page's own; the sim has no strip.
+    function l53Room(me) { return linkHeld(me) - fhCarriers(me) <= pcBudget(me, E.PB_CLASS); }
     // C++: mesh_link.inc:fhCarriers   [fabric: the offer's far page counts the uplinks it serves that friend-hop holds as carriers, L18.8]
     function fhCarriers(x) {
       lEnsure(x); let n = 0;
@@ -804,7 +806,7 @@
       // the pieces the physics and the checks reach
       pcBudget, l14Budget, l16Refuse, l16101Refuse, l16101Full, l23Refused, l23GreetSlot, l23GreetRelease, l23Full, l23Stretch, l1610Full, l1610Held, noteCall, dialHeld, doorEnd, doorHeard, l15Seated, l157Swept, l15Names, l15NamedBy,
       l16Mobile, l16MobBudget, l16Close, l22Release, l23CloseAlone, l23MakeRoom, l23Suspect, l23RealRole, l23Word, l23WordPeek, linkWhy, l22Beside, l18Role, l18Dist, l18NoDial,
-      fabricDoorFrom, linkHeld, l221Sent, l53Serves,
+      fabricDoorFrom, linkHeld, l221Sent, l53Serves, l53Room,
     };
   }
 

@@ -511,9 +511,9 @@
     // C++: mesh_seat.inc:Seat::serveFindSpread
     // serveFind: L7.5 SPREAD HOP, a full child row hands the seeker to a row-mate; true when handed
     serveFindSpread(mm, l33Skip) {
-      // L7.5.2 THE WALK IS AS LONG AS THE GROUP IS WIDE: the ring's diameter is two links, a deep row's is one.
-      const wide = this.coord.pc === 0 ? K.L7_SPREAD_RING : K.L7_SPREAD_ROW;
-      if (mm.tag !== 1 && mm.sh < wide && !(l33Skip)) {   /* L33.6 */
+      // C hops, not the group's width: each seat visited is one more chance of a free place higher up (2/1 hops made
+      // deeper rooms and a longer silence when half the room left; the sim's comment here has the numbers).
+      if (mm.tag !== 1 && mm.sh < K.L7_SPREAD && !(l33Skip)) {   /* L33.6 */
         const ol = ownedLinks(this.coord); const n = ol.length; const peers = [];
         for (let q = 0; q < n; q++) {
           if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */ || this.awayCell(k) /* L3.15.2 */ || this.l4NatOf(x) === E.NAT_TURN /* SUB.13.10.7 */) continue;
