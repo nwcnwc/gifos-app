@@ -457,10 +457,10 @@
   // A record's fields as the pages read them: words are words, members are keys, and it is a small thing. A stranger's record
   // that is not so is left out (a name that is an object stops the page that paints it, at every load).
   const WORDS = ['room', 'v', 'token', 'name', 'label', 'id', 'me', 'mepub', 'pw', 'cpub', 'from', 'ak', 'via'], REC_MAX = 16384;
-  const plain = (v) => WORDS.every((f) => v[f] == null || typeof v[f] === 'string') && ['pubs', 'set'].every((f) => v[f] == null || (Array.isArray(v[f]) && v[f].every((p) => typeof p === 'string'))) && canon(v).length <= REC_MAX;
-  // The key that signed a card I hold (its person's room key: what a call to them looks for; js/meet-myroom.js contactPub), or ''.
+  const plain = (v) => WORDS.every((f) => v[f] == null || typeof v[f] === 'string') && ['pubs', 'set', 'unp'].every((f) => v[f] == null || (Array.isArray(v[f]) && v[f].every((p) => typeof p === 'string'))) && canon(v).length <= REC_MAX;
   // The key a card I hold is bound to (its cpub): the key of mine that rings with it.
   const holderOf = (c) => { try { return String(JSON.parse(JSON.parse(dec(unb64(String(c.token).replace(/-/g, '+').replace(/_/g, '/'))))[0]).cpub || ''); } catch (e) { return ''; } };
+  // The key that signed a card I hold (its person's room key: what a call to them looks for; js/meet-myroom.js contactPub), or ''.
   const signerOf = (c) => { try { const a = JSON.parse(dec(unb64(String(c.token).replace(/-/g, '+').replace(/_/g, '/')))); return typeof a[2] === 'string' ? a[2] : ''; } catch (e) { return ''; } };
   // What another identity's copy may bring here: ONLY rooms, contacts and cards this device does not have and never removed.
   // Never a removal or a changed value; never its sync key (its holder would be in step with this device from then on), its
@@ -486,7 +486,7 @@
       for (const f of ['at', 'last']) if (f in v) v[f] = Math.min(Math.max(+v[f] || 0, 0), now);
       if (c === 'private') {
         if (mine['room/' + keyId(rkOf(v))] || v.pubs.some((p) => known.has(String(p)))) continue;
-        v.set = v.pubs.map(String);
+        v.set = v.pubs.map(String); v.unp = v.set.slice();   // named, not proved (js/meet-myroom.js roomFor)
       }
       n[c] = (n[c] || 0) + 1; out[rid] = { t, w: sh.dev, v };
     }
@@ -629,6 +629,7 @@
     sh.was = back ? {} : Object.assign({}, sh.was, { [sh.id]: now });
     if (back) delete sh.came; else { sh.came = Object.assign({}, sh.came); for (const rid of Object.keys(file)) if (!file[rid].d && out[rid] === file[rid] && !(mine[rid] && !mine[rid].d && rid !== 'mine' && !setKey(rid))) sh.came[rid] = 1; }   // what this device already had (a file merged in before) is not new here
     clockLast = 0;   // this device's clock starts from now again: the other identity's stamps are not its own
+    sh.from = sh.id;   // its file in the store was saved by its person before this (putAside)
     sh.id = theirs.id; sh.born = +theirs.born || sh.born; sh.mk = theirs.mk; sh.slots = Array.isArray(theirs.slots) ? theirs.slots.filter(okSlot) : [];
     delete sh.mineRk; delete sh.saved; delete sh.later;
     settle(sh, out); scan();
@@ -795,6 +796,18 @@
   }
   const packedMark = (sh) => mark(canon([sh.id, sh.st, sh.slots, sh.keep]));
   let syncing = null;
+  // A SEALED FILE THIS DEVICE CANNOT OPEN IS NEVER WRITTEN OVER. The notes (and the key) live in localStorage, the file in
+  // IndexedDB: a browser that lost only the first starts a new identity, and the file beside it is the person's old one,
+  // perhaps the only copy. It is put aside under its own id before the new file is written, and the person is told
+  // (status().kept: [{ id, at, ways, seen? }]). `of` on the stored file says whose it is; a file from before is tried.
+  const KEPT_ID = 'identity_kept_', KEPT_NAME = 'Me & My Contacts (older).gif';
+  async function putAside(st, file, bytes, sh) {
+    if (file.of ? file.of === sh.id || file.of === sh.from : await seal().openGif(bytes, { key: await mkKey(sh.mk) }).then(() => true, () => false)) return;
+    const seen = await look(bytes), id = KEPT_ID + hex(new Uint8Array(await subtle().digest('SHA-256', bytes))).slice(0, 16);
+    await st.putFile({ id, name: KEPT_NAME, bytes, kind: 'gif', isApp: false, appId: MANIFEST.appId, accent: ACCENT, mime: 'image/gif' });
+    const now = shadow(); now.kept = (now.kept || []).filter((k) => k.id !== id).concat([{ id, at: Date.now(), ways: seen ? seen.slots.filter((s) => !s.gone).length : 0 }]); writeShadow(now);
+  }
+  function keptSeen(id) { const sh = shadow(); if (!sh || !sh.kept) return; for (const k of sh.kept) if (k.id === id) k.seen = 1; writeShadow(sh); }
   // sync() -> true when this device holds an identity (made now if there is something to hold). The GIF in the store
   // is rewritten when anything changed since it was last written, or when it is missing.
   function sync() {
@@ -803,13 +816,14 @@
       if (!shadow()) { if (!worth()) return false; begin(); }
       scan();
       const st = GifOS.store, g = GifOS.gif; if (!st || !g || !seal()) return true;
-      let file = null; try { file = await st.getFile(FILE_ID); } catch (e) {}
+      let file = null; try { file = await st.getFile(FILE_ID); } catch (e) { return true; }   // not readable now: it may hold what this device lost
       const sh = shadow(), pm = packedMark(sh);
       if (file && file.bytes && file.packed === pm) return true;   // the mark is on the file itself: whatever tab wrote it last, it says what it holds
       let base = file && file.bytes ? (file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes)) : null;
+      if (base) await putAside(st, file, base, sh);
       if (!base) base = await g.encode({ 'manifest.json': JSON.stringify(MANIFEST) }, { accent: ACCENT, preview: await iconPreview() });
       const bytes = await pack(base);
-      await st.putFile({ id: FILE_ID, name: FILE_NAME, bytes, kind: 'gif', isApp: false, appId: MANIFEST.appId, accent: ACCENT, mime: 'image/gif', packed: pm });
+      await st.putFile({ id: FILE_ID, name: FILE_NAME, bytes, kind: 'gif', isApp: false, appId: MANIFEST.appId, accent: ACCENT, mime: 'image/gif', packed: pm, of: sh.id });
       try { if (typeof root.BroadcastChannel === 'function' && st.syncChannel) { const ch = new root.BroadcastChannel(st.syncChannel); ch.postMessage(1); ch.close(); } } catch (e) {}
       return true;
     })();
@@ -818,10 +832,11 @@
     return syncing;
   }
   // fileBytes() -> the sealed GIF as it is now (what a download carries).
-  async function fileBytes() {
+  // fileBytes(id) -> an older file that was put aside, as it is.
+  async function fileBytes(id) {
     if (rcNo()) throw rcFail();   // THE LOWEST EXPORT LAYER: no identity file leaves this computer over Remote Control
-    await sync();
-    const file = await GifOS.store.getFile(FILE_ID);
+    if (!id || id === FILE_ID) await sync();
+    const file = await GifOS.store.getFile(id || FILE_ID);
     if (!file || !file.bytes) throw fail('No identity on this device.', 'none');
     return file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes);
   }
@@ -847,7 +862,7 @@
     const sh = shadow(); if (!sh) return { exists: false, worth: worth() };
     const c = counts();
     const devs = Object.keys(sh.keep || {}).filter((rid) => classOf(rid) === 'device' && !sh.keep[rid].d).map((rid) => Object.assign({ id: rid.slice(7), here: rid.slice(7) === sh.dev }, sh.keep[rid].v));
-    return { exists: true, id: sh.id, born: sh.born, counts: c, slots: slots().map((s) => ({ id: s.id, kind: s.kind, at: s.at, here: s.w === sh.dev })), saved: sh.saved || null, devices: devs, nudge: nudge() };
+    return { exists: true, id: sh.id, born: sh.born, counts: c, slots: slots().map((s) => ({ id: s.id, kind: s.kind, at: s.at, here: s.w === sh.dev })), saved: sh.saved || null, devices: devs, nudge: nudge(), kept: (sh.kept || []).slice() };
   }
 
   // ---- device to device: the copy code ----------------------------------------------------------------------------
@@ -1056,7 +1071,7 @@
     syncState, syncSet, syncView, SYNC_RID,
     slots, addPassphrase, addPasskey, removeSlot,
     pack, look, open, sync, fileBytes, FILE_ID, FILE_NAME, MANIFEST,
-    noteSaved, noteLater, nudge,
+    noteSaved, noteLater, nudge, keptSeen,
     newCode, tidyCode, showCode, codeKeys, copier, deviceName, bundle,
   };
   finish();   // a change this browser was in the middle of when its page stopped

@@ -1,0 +1,54 @@
+{
+  "catalog": "1.0",
+  "slug": "fortune",
+  "appId": "fortune",
+  "name": "Fortune",
+  "shortName": "Fortune",
+  "version": "1.0",
+  "minBuild": 9072,
+  "tagline": "Crack a cookie for a short piece of advice, and keep the ones you like.",
+  "description": "Tap Crack a cookie to get a new line of advice, and Keep it to add it to your Kept fortunes list at the bottom. The advice comes from adviceslip.com over the internet, and the app never makes up a line. If you are offline, it tells you so.\n\nTap Invite in the bar above the app to share the kept list, so a room can collect fortunes together.\n\nEvery Home Screen has Fortune in its Tools folder. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Social",
+    "Utilities"
+  ],
+  "tags": [
+    "advice",
+    "fortune",
+    "quotes",
+    "fun",
+    "keepsakes"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/fortune",
+  "accent": [
+    255,
+    206,
+    107
+  ],
+  "capabilities": {
+    "db": true,
+    "network": [
+      "api.adviceslip.com"
+    ]
+  },
+  "cover": "/apps/fortune/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/fortune/fortune.gif",
+  "bytes": 75792,
+  "download": 0,
+  "provides": null,
+  "sha256": "16561793b16cc90bb794670a7eec9dc79896a66b8b54668290cf5c555bbe72f4",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}
