@@ -324,7 +324,7 @@
       const rowLive = [], rowSeen = [], rowHeld = [];
       for (let t = 0; t < C; t++) {
         rowLive[t] = (this.coord.r === t); rowSeen[t] = rowLive[t]; rowHeld[t] = false;
-        for (let j = 0; j < C; j++) { const k = ckey({ pc: 0, r: t, i: j }); if (this.s1Fresh(k)) rowLive[t] = true; if (this.s1seen.has(k)) rowSeen[t] = true; if (this.cellReserved(k)) rowHeld[t] = true; }
+        for (let j = 0; j < C; j++) { const k = ckey({ pc: 0, r: t, i: j }); if (this.s1Fresh(k)) rowLive[t] = true; if (this.s1seen.has(k)) rowSeen[t] = true; if (this.cellReserved(k) && !this.l315Cell(k)) rowHeld[t] = true; }   // L3.15.3: a row whose every name said it goes did not die
       }
       for (let t = 0; t < C; t++) {
         // A + H7 (HARDENED 2026-08-02): do NOT start the next S1 row until the previous row is fully OCCUPIED.
