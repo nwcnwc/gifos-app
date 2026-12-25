@@ -308,7 +308,7 @@
       if (L.state === LK_OPEN) linkDeliver(me, m.to, m, L); else if (L.state === LK_DIALING && L.q.length < K.LINK_QCAP) { m.from = me; L.q.push(m); }
     }
     // C++: mesh.cpp:schedL10   [an early frame rides an open link only]
-    function schedL10(from, to, m) { const L = LINKS.get(to); if (!L || L.state !== LK_OPEN) return; linkDeliver(from, to, m, L); }
+    function schedL10(from, to, m) { const L = LINKS.get(to); if (!L || L.state !== LK_OPEN) return; const s = mySeat(); if (s) m.sr = s.sr; linkDeliver(from, to, m, L); }   // SUB.1: every frame carries its sender's door number, the link's own words (L22) too
 
     const pc = PCL.createPcLaws(P);
     greetRelease = (me, holder) => pc.l23GreetRelease(me, holder);
