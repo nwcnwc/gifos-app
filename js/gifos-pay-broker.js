@@ -896,8 +896,7 @@
       // mid-payment still finds the paid line on chain by its nonce; dropped at once on a decline.
       const pk = permLine ? pendKey(perm.scope, perm.word) : null;
       if (pk) {
-        let fromBlock = null; try { fromBlock = await chainRpc('eth_blockNumber', []); } catch (e) {}
-        store.set(pk, { line: permLine, evidence: null, share: String(transfers[0].amount), payTo: transfers[0].to, network, until: 0, fromBlock, at: Date.now() });
+        store.set(pk, { line: permLine, evidence: null, share: String(transfers[0].amount), payTo: transfers[0].to, network, until: 0, at: Date.now() });
       }
       const twice = () => { if (!permLine && x402Unanswered(manifest.appId, sheetData.payingTo, sheetData.sku)) throw new Error(X402_UNCONFIRMED); };
       twice();   // two sheets open for one thing: the second does not pay while the first is unanswered
@@ -909,7 +908,7 @@
         });
         if (busyUi.cancelled()) throw new Error(GifOS.charge.DECLINED);
       } catch (e) { if (pk) store.del(pk); throw e; }
-      if (pk) { const w = store.get(pk); if (w) { w.until = Number((payloads[0] && payloads[0].authorization && payloads[0].authorization.validBefore) || 0); store.set(pk, w); } }
+      if (pk) { const w = store.get(pk); if (w) { const a = (payloads[0] && payloads[0].authorization) || {}; w.until = Number(a.validBefore || 0); w.payer = a.from; store.set(pk, w); } }
       busyUi.say('Settling on ' + chainName() + '…');
       const settleBody = { proof, sku: sheetData.sku || null, amount: String(amount), transfers, payloads, claim: (!permLine && sheetData.claim) || undefined };
       // A half-settled payment (the fee leg moved, the author leg did not) is
@@ -1357,7 +1356,7 @@
   // (gifosMade): GifOS is their maker. Each app reads ITS namespace only, and never a purchase.
   const gifosMade = (payeeId) => typeof payeeId === 'string' && payeeId.toLowerCase() === siteEnv().signer;   // GifOS's own apps (as isGifosSigner)
   // Stores: pay.right:<scope>:<word> -> {line, evidence} (held); pay.rightpend:<scope>:<word> -> a paid line waiting for its
-  // chain read {line, evidence|null, share, payTo, network, until, fromBlock}; pay.holder.seed. None travels (gifos-purse.js).
+  // chain read {line, evidence|null, share, payTo, network, until, payer}; pay.holder.seed. None travels (gifos-purse.js).
   const HOLDER_SEED = 'pay.holder.seed', RIGHT = 'pay.right:', RIGHT_PEND = 'pay.rightpend:';
   const MAX_WORDS = 256;   // words one app may hold on this computer (a hostile signed app cannot fill the store)
   // holderKeys(scope) -> {pub, sign(bytes)}: this person's key for ONE app (an HMAC of a device seed and the app's
@@ -1377,13 +1376,7 @@
   }
   // a maker's files (gifos.key, gifos-revoked.json) are read only from a domain identity, never a mailbox's host
   const DOMAIN_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
-  const chainRpc = async (method, params) => {
-    const net = GifOS.baseNet && GifOS.baseNet.active ? GifOS.baseNet.active() : null;
-    if (!net || !net.rpc) return null;
-    const r = await fetch(net.rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-    const j = r.ok ? await r.json() : null;
-    return j && j.result != null ? j.result : null;
-  };
+  const chain = () => GifOS.baseNet.chain(GifOS.baseNet.active());
   // makerCtx(manifest, who, fixed?) -> the verifier's context from the signed manifest and the verified signer. fixed
   // {share, payTo}: a line paid earlier is checked against what was paid then (a later price or address leaves it held).
   async function makerCtx(manifest, who, fixed) {
@@ -1407,7 +1400,7 @@
         return typeof pr === 'string' && /^[0-9]+$/.test(pr) && payTo ? String(x402Split(payTo, B.of(pr)).rest) : null;
       },
       revoked: await makerRevoked(who, keys),
-      receipt: (tx) => chainRpc('eth_getTransactionReceipt', [tx]),
+      receipt: (tx) => chain().ask('eth_getTransactionReceipt', [tx]),
     };
   }
   const WORD_OK = (w) => typeof w === 'string' && /^[\w.\-]{1,64}$/.test(w);   // a word as js/gifos-app-perm.js names it
@@ -1446,21 +1439,14 @@
       }
     } catch (e) {}
   }
-  // findPaid(line, p) -> the tx whose USDC AuthorizationUsed carries this line's nonce (the indexed topic), searched from
-  // the block the purchase began at: a paid line is found on chain even when the tab closed or the receipt never came.
+  // findPaid(line, p) -> the tx whose USDC AuthorizationUsed carries this line's nonce: a paid line is found on chain even
+  // when the tab closed or the receipt never came. null: it was not paid and can never be any more (the chain's final
+  // word, from two nodes). undefined: not known (nobody could look, or it may still be paid).
   async function findPaid(line, p) {
-    const AP = GifOS.appPerm, leg = usdcLeg();
-    let from = p && /^0x[0-9a-f]+$/i.test(String(p.fromBlock)) ? p.fromBlock : null;
-    if (!from) {   // no block was read at the start: look back ten blocks a second since then (Base made five a second on 2026-12-25)
-      const head = await chainRpc('eth_blockNumber', []);
-      if (!head) return undefined;   // could not look (undefined) is not "not paid" (null)
-      const back = Math.ceil(Math.max(0, Date.now() - Number(p && p.at || 0)) / 100) + 1;
-      from = '0x' + Math.max(0, parseInt(head, 16) - back).toString(16);
-    }
-    const logs = await chainRpc('eth_getLogs', [{ address: leg.asset, fromBlock: from, toBlock: 'latest', topics: [AP.AUTH_USED_TOPIC, null, await AP.nonceHex(line)] }]);
-    if (!Array.isArray(logs)) return undefined;
-    const hit = logs.find((l) => l && /^0x[0-9a-fA-F]{64}$/.test(String(l.transactionHash)));
-    return hit ? String(hit.transactionHash) : null;
+    const life = (GifOS.timings || {}).X402_AUTH_MAX_LIFE_S, at = Math.floor(Number((p && p.at) || 0) / 1000), end = Number(p && p.until);
+    // no end: the wallet was never seen to answer, so nothing should have been sent; the hour after the start is looked through
+    const got = await chain().authUse({ nonce: await GifOS.appPerm.nonceHex(line), payer: p && p.payer, since: (end || at) - life, until: end || at + 4 * life }).catch(() => ({}));
+    return got.tx || (end && got.past >= 2 ? null : undefined);
   }
   // holdLine(manifest, who, x, fixed?) -> true when {line, evidence} is this app's, names this person's key for it, and the
   // evidence verifies; only its typed fields are kept. One app holds at most MAX_WORDS words here.
@@ -1487,8 +1473,7 @@
       if (p.evidence && await holdLine(manifest, who, p, fixed)) { store.del(pk); return null; }
       const tx = await findPaid(p.line, p);
       if (tx && await holdLine(manifest, who, { line: p.line, evidence: { by: 'base-usdc', tx, network: p.network } }, fixed)) { store.del(pk); return null; }
-      // dropped only when the chain was READ and shows no use of this nonce after the authorization's own end
-      if (tx === null && Number(p.until) > 0 && Date.now() / 1000 > Number(p.until)) { store.del(pk); return null; }
+      if (tx === null) { store.del(pk); return null; }   // the chain's final word: this money never moved
     } catch (e) {}
     return p;
   }

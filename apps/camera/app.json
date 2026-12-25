@@ -5,7 +5,7 @@
   "name": "Camera",
   "shortName": "Camera",
   "version": "1.0",
-  "minBuild": 9072,
+  "minBuild": 9131,
   "tagline": "Take photos and short clips, saved straight into My Media.",
   "description": "Tap the shutter to open the camera and shoot a still, or switch modes for video, burst, boomerang, slow-mo or time-lapse. Each shot is saved the moment you take it. Allow the camera and microphone if asked. The film strip shows your latest shots, and My Media opens the full library.\n\nYour library is private. Inviting someone to Camera does not show them your roll; to let a guest see a shot, open it in My Media and turn on Visible to invited guests.\n\nEvery Home Screen has Camera on the Home Screen itself. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 74131,
   "download": 0,
   "provides": null,
-  "sha256": "9de45aab76727307a9305a80c16ed481a0487be78df2b01e4f32482f680ca34c",
+  "sha256": "de938a65726a52e2a7b1ac223d59b2fc1d564534b7e4612169dd9692a8935b1b",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

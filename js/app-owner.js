@@ -114,7 +114,9 @@
     else { seed = new Uint8Array(32); rnd.getRandomValues(seed); }
     const k = await ed().keysFromSeed(seed);
     const pkHex = hex(k.pubRaw);
-    let n = 0;
+    // A key that comes back after a reload goes on counting above every frame it signed before: a verifier that kept
+    // its copy refuses a lower n as stale.
+    let n = seedHex ? Date.now() : 0;
     return {
       pkHex,
       async sign(sid, kind, body) {

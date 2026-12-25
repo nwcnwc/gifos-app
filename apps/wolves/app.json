@@ -5,7 +5,7 @@
   "name": "One Night Wolves",
   "shortName": "One Night Wolves",
   "version": "1.0",
-  "minBuild": 9072,
+  "minBuild": 9131,
   "tagline": "A one-night werewolf game with no moderator: secret roles, night actions, then a vote.",
   "description": "Needs 4 or more players, each on their own phone. Each phone is dealt a secret role such as Werewolf, Seer, Robber, Troublemaker, Insomniac, Villager or Hunter. In silence, each player does their one night action, then Dawn starts a five-minute talk. Everyone votes, with votes hidden until all are in. The village wins if a wolf is voted out.\n\nTap Invite in the bar above the app, then Deal the roles. Hold to peek at your role.\n\nEvery Home Screen has One Night Wolves in its IRL Games folder. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 87201,
   "download": 0,
   "provides": null,
-  "sha256": "7cc2200cd9841a0144ba6bfccd3000eb09a113f8d18d3f5488f906f8f793de08",
+  "sha256": "af642a236e4c3049ed92054e9571c0233a05aeaa8084066f68fa357ae5d57117",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

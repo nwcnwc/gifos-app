@@ -5,7 +5,7 @@
   "name": "One Clue",
   "shortName": "One Clue",
   "version": "1.0",
-  "minBuild": 9072,
+  "minBuild": 9131,
   "tagline": "A co-op word game: write one clue each, matching clues cancel, and one person guesses.",
   "description": "Needs 3 or more players, each on their own phone. Everyone except the guesser sees a secret word and types one clue word. Identical clues cancel before the guesser sees them, and the guesser says a guess out loud. The others mark it Correct, Passed or Wrong. You play 13 words as a team and the guesser rotates.\n\nTap Invite in the bar above the app, wait until people appear, then start the 13 words.\n\nEvery Home Screen has One Clue in its IRL Games folder. If you removed it, install it again here.",
   "author": {
@@ -41,10 +41,10 @@
   "cover": "/apps/oneclue/cover.jpg",
   "screenshots": [],
   "gif": "/apps/oneclue/oneclue.gif",
-  "bytes": 80196,
+  "bytes": 80194,
   "download": 0,
   "provides": null,
-  "sha256": "b07ed3902434c8b4bb5ee0f4b6ff3f792d7604a66b27aa1e0177bca2280c6d2a",
+  "sha256": "5a47b52d90f0ad2a8b4bfbcd0354f8b3262d475867ed2eecf924771968c93b10",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
