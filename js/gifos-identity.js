@@ -36,8 +36,10 @@
  *             passkey or by a passphrase. A file opens with any one of them; the device that wrote it needs none to
  *             write it again. The GIF's pixels and identity.json (the ways to open, no names, no rooms) stay clear.
  *   copy      Device to device: both devices in my personal room; the device that has the identity shows a one-time
- *             code (a QR carries it); the other proves it knows the code; the records cross the meeting's own
- *             end-to-end encrypted channel sealed once more under a key made from the code, both ways (a merge).
+ *             code (a QR carries it); the other proves it knows the code, says which device answered, and only after
+ *             its person's yes the records cross the meeting's own end-to-end encrypted channel, sealed once more
+ *             under a key made from the code. ONE WAY: into a device with no identity yet, or one that already holds
+ *             this same identity. Nothing goes back.
  *
  * Attaches to `GifOS.identity`.
  */
@@ -114,7 +116,7 @@
   }
   const KEEPS = (rid) => rid.indexOf('revoked/') === 0 || rid.indexOf('purchase/') === 0;   // never removed by a merge
   const classOf = (rid) => { const i = rid.indexOf('/'); return i < 0 ? rid : rid.slice(0, i); };
-  const KNOWN = { room: 1, mine: 1, contact: 1, card: 1, revoked: 1, private: 1, device: 1, set: 1 };
+  const KNOWN = Object.assign(Object.create(null), { room: 1, mine: 1, contact: 1, card: 1, revoked: 1, private: 1, device: 1, set: 1 });   // no prototype: an id off a file is looked up in it
 
   // ---- settings that follow me (docs/identity.md, Settings that follow you) -----------------------------------------
   // ONE CONCEPT: a setting about me travels in my identity; a setting about this device stays on it. Each record is the
@@ -125,7 +127,7 @@
   // ones Settings shows, so its screens can say so).
   const AV_MIMES = ['image/gif', 'image/png', 'image/jpeg', 'image/webp'];
   const okAvatar = (t) => { try { const o = JSON.parse(t); return !!o && AV_MIMES.indexOf(o.mime) >= 0 && typeof o.b64 === 'string' && o.b64.length <= 349528 && /^[0-9a-f]{64}$/.test(o.hash || ''); } catch (e) { return false; } };
-  const FOLLOW = {
+  const FOLLOW = Object.assign(Object.create(null), {
     gifos_name: (t) => t.length > 0 && t.length <= 40,                       // my name on my tile
     gifos_avatar: okAvatar,                                                  // my picture (gifos-store.js's own bounds)
     gifos_locale: (t) => t.length <= 200 && /^[\x20-\x7e]*$/.test(t),        // the language I read, my clock style
@@ -135,7 +137,7 @@
     gifos_cc_send: (t) => t === '' || t === 'off',                           // send my captions (a privacy choice)
     gifos_tr_mode: (t) => t === 'keep' || t === 'share' || t === 'off',      // my transcript choice
     gifos_hide_bots: (t) => t === '0' || t === '1',                          // I hide assistants' tiles
-  };
+  });
   const DEVICE_ONLY = ['gifos_sync_status', 'gifos_ui_scale', 'gifos_meet_bar', 'gifos_bar_pos_v1', 'gifos_self_view_v1', 'gifos_mix', 'gifos_vq', 'gifos_myroom_stay', 'gifos_bell',
     'gifos_bell_handles', 'gifos_cc_engine', 'gifos_cc_words', 'gifos_cc_ears', 'gifos_cc_whisper_model', 'gifos_cc_stt_url', 'gifos_pin', 'gifos_channel', 'gifos_home_view', 'gifos_home_widgets'];
   const setKey = (rid) => (rid.indexOf('set/') === 0 ? rid.slice(4) : '');
@@ -372,19 +374,104 @@
     }
     return { recs: out, news };
   }
-  // take(theirs) -> { news, counts }: merge a copy into this device (its storage and its notes).
-  // theirs: { id, born, recs }, with mk and slots when the copy's own seal came with it (a file opened, a device copy).
-  function take(theirs) {
-    if (!theirs || theirs.kind !== 'gifos-identity' || theirs.v !== 1 || !theirs.recs || typeof theirs.recs !== 'object') throw fail('That is not a GifOS identity.', 'not-identity');
+  // WHOSE COPY IS IT? kin(theirs) -> 'new' (this device has no identity and nothing one would hold: it becomes a device of
+  // that one), 'own' (the identity this device already is) or 'other' (somebody's, perhaps mine from another device: it
+  // does not matter, this device cannot tell). What the copy says about itself (its id, when it was `born`) proves
+  // nothing: 'own' is the same id AND the same master key, which only a holder of this identity has.
+  const okSealOf = (x) => /^[0-9a-f]{32}$/.test(String(x.id || '')) && typeof x.mk === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(x.mk);
+  const okCopy = (x) => !!x && x.kind === 'gifos-identity' && x.v === 1 && !!x.recs && typeof x.recs === 'object';
+  function kin(theirs) {
+    const sh = shadow();
+    if (!sh) return okSealOf(theirs) && !worth() ? 'new' : 'other';
+    return theirs.id === sh.id && theirs.mk === sh.mk ? 'own' : 'other';
+  }
+  // A record from outside is kept only when its id is the one its own value gives (contact/<room.v> holds that room's card,
+  // not another's): the pages read values, the merge compares ids, and the two must never differ. A removal has no value.
+  // A kind this version does not know is carried as it is.
+  function honest(rid, r) {
+    if (!/^[a-z]+(\/|$)/.test(rid) || rid.length > 400 || !okRec(r)) return false;
+    const c = classOf(rid), rest = rid.slice(c.length + 1), L = LISTS.find((x) => x.cls === c);
+    if (c === 'room') return RK.test(rest) && keyId(rest) === rest && !RC_ROOM.test(rest) && (r.d === 1 || (typeof r.v === 'string' && r.v.length > 0 && r.v.length <= 256));
+    if (r.d) return true;
+    if (L) { try { return !!r.v && typeof r.v === 'object' && L.ok(r.v) && c + '/' + L.id(r.v).toLowerCase() === rid; } catch (e) { return false; } }
+    if (c === 'mine') return rid === 'mine' && RK.test(rkOf(r.v));
+    if (c === 'revoked') return /^[a-f0-9]{8,64}$/i.test(rest);
+    return true;
+  }
+  const honestRecs = (recs) => { const out = {}; for (const rid of Object.keys(recs)) if (honest(rid, recs[rid])) out[rid] = recs[rid]; return out; };
+  // A record's fields as the pages read them: words are words, members are keys, and it is a small thing. A stranger's record
+  // that is not so is left out (a name that is an object stops the page that paints it, at every load).
+  const WORDS = ['room', 'v', 'token', 'name', 'label', 'id', 'me', 'mepub', 'pw', 'cpub', 'from', 'ak', 'via'], REC_MAX = 16384;
+  const plain = (v) => WORDS.every((f) => v[f] == null || typeof v[f] === 'string') && ['pubs', 'set'].every((f) => v[f] == null || (Array.isArray(v[f]) && v[f].every((p) => typeof p === 'string'))) && canon(v).length <= REC_MAX;
+  // The key that signed a card I hold (its person's room key: what a call to them looks for; js/meet-myroom.js contactPub), or ''.
+  const signerOf = (c) => { try { const a = JSON.parse(dec(unb64(String(c.token).replace(/-/g, '+').replace(/_/g, '/')))); return typeof a[2] === 'string' ? a[2] : ''; } catch (e) { return ''; } };
+  // What another identity's copy may bring here: ONLY rooms, contacts and cards this device does not have and never removed.
+  // Never a removal or a changed value; never its sync key (its holder would be in step with this device from then on), its
+  // devices, its settings, its taken-back cards or a kind this page cannot name to the person; and never which room is my
+  // personal room (its key comes as a hosted room: Rooms has "Use a room I already host"). A private room is not taken for a
+  // room whose key is here (its members would be let in there) or with somebody I already share one with or whose card I hold (a call to them
+  // would go there), and it says nothing about who its members are elsewhere (`set`). What is added is stamped here, now: a
+  // stamp or a "last used" from the future would beat every later change of mine. A full list takes no more.
+  function onlyAdds(sh, mine, theirs) {
+    const out = {}, now = Date.now(), t = tickOf(sh), n = {}, known = new Set();
+    for (const rid of Object.keys(mine)) {
+      const c = classOf(rid); if (mine[rid].d) continue;
+      n[c] = (n[c] || 0) + 1;
+      if (c === 'contact') { const p = signerOf(mine[rid].v); if (p) known.add(p); }
+      if (c === 'private') for (const p of (mine[rid].v.pubs || []).concat(mine[rid].v.set || [])) known.add(String(p));
+    }
+    for (const rid of Object.keys(theirs)) {
+      const c = classOf(rid), b = theirs[rid], L = LISTS.find((x) => x.cls === c);
+      if ((c !== 'room' && !L) || b.d || mine[rid]) continue;
+      if (!L) { out[rid] = { t, w: sh.dev, v: b.v }; continue; }
+      if ((n[c] || 0) >= L.cap || !plain(b.v)) continue;
+      const v = Object.assign({}, b.v);
+      for (const f of ['at', 'last']) if (f in v) v[f] = Math.min(Math.max(+v[f] || 0, 0), now);
+      if (c === 'private') {
+        if (mine['room/' + keyId(rkOf(v))] || v.pubs.some((p) => known.has(String(p)))) continue;
+        v.set = v.pubs.map(String);
+      }
+      n[c] = (n[c] || 0) + 1; out[rid] = { t, w: sh.dev, v };
+    }
+    return out;
+  }
+  // The records of a copy as this device will merge them.
+  const incoming = (whose, sh, mine, theirs) => { const recs = honestRecs(theirs.recs); return whose === 'other' ? onlyAdds(sh, mine, recs) : recs; };
+  // take(theirs, how) -> { news, counts }: merge a copy into this device (its storage and its notes).
+  // theirs: { id, born, recs, mk, slots }: a file opened here, or a device copy. how:
+  //   { copy: true }    a device copy: into a device with no identity, or the same one. Else err.code 'other-identity', nothing touched.
+  //   { synced: true }  records that came sealed under this identity's own sync key (js/gifos-identity-sync.js).
+  // The id, the master key and the ways to open are taken ONLY by a device that has no identity yet.
+  function take(theirs, how) {
+    if (!okCopy(theirs)) throw fail('That is not a GifOS identity.', 'not-identity');
+    how = how || {};
+    const whose = how.synced ? 'own' : kin(theirs);
+    if (how.copy && whose === 'other') throw fail('This device already has its own Me & My Contacts file.', 'other-identity');
+    return allOrNothing(() => join(whose, theirs));
+  }
+  // A write that fails half way (a full storage) leaves this device as it was: never half of somebody's identity.
+  function allOrNothing(f) {
+    const s = store(), was = new Map();
+    if (s) for (let i = 0; i < s.length; i++) { const k = s.key(i); was.set(k, s.getItem(k)); }
+    try { return f(); } catch (e) {
+      if (s) {
+        const now = []; for (let i = 0; i < s.length; i++) now.push(s.key(i));
+        for (const k of now) if (!was.has(k)) s.removeItem(k);
+        for (const [k, v] of was) if (s.getItem(k) !== v) s.removeItem(k);   // room first, then the old values
+        for (const [k, v] of was) if (s.getItem(k) !== v) s.setItem(k, v);
+      }
+      throw e;
+    }
+  }
+  function join(whose, theirs) {
     if (!shadow()) begin();
     scan();
-    const sh = shadow(), cur = collect();
-    const m = mergeRecs(records(sh, cur), theirs.recs);
-    // One identity, one seal: of two identities joined, the one born first keeps its id, master key and ways to open.
-    if (theirs.id && theirs.id !== sh.id && typeof theirs.mk === 'string' && (+theirs.born || Infinity) < sh.born) {
-      sh.id = theirs.id; sh.born = +theirs.born; sh.mk = theirs.mk; sh.slots = Array.isArray(theirs.slots) ? theirs.slots.filter(okSlot) : [];
-      delete sh.saved;
-    } else if (theirs.id === sh.id && Array.isArray(theirs.slots)) {
+    const sh = shadow(), mine = records(sh, collect()), recs = incoming(whose, sh, mine, theirs);
+    if (whose === 'new') for (const rid of Object.keys(mine)) if (setKey(rid) && recs[rid]) delete mine[rid];   // a device becoming one of mine wears my name, not its own
+    const m = mergeRecs(mine, recs);
+    if (whose === 'new') {
+      sh.id = theirs.id; sh.born = +theirs.born || sh.born; sh.mk = theirs.mk; sh.slots = Array.isArray(theirs.slots) ? theirs.slots.filter(okSlot) : [];
+    } else if (whose === 'own' && Array.isArray(theirs.slots)) {
       sh.slots = mergeSlots(sh.slots, theirs.slots.filter(okSlot));
     }
     const known = {}; sh.keep = {};
@@ -403,17 +490,19 @@
     writeShadow(sh);
     return { news: m.news, counts: counts() };
   }
-  // peek(theirs) -> what taking this copy would ADD here, nothing changed: { mine (1 if a personal room), privates, contacts, cards }.
+  // peek(theirs) -> what taking this copy would ADD here, nothing changed: { mine (1 if a personal room), privates, contacts, cards,
+  // rooms (hosted rooms that are neither: their host keys) }.
   function peek(theirs) {
-    if (!theirs || theirs.kind !== 'gifos-identity' || theirs.v !== 1 || !theirs.recs || typeof theirs.recs !== 'object') throw fail('That is not a GifOS identity.', 'not-identity');
+    if (!okCopy(theirs)) throw fail('That is not a GifOS identity.', 'not-identity');
     let m;
-    if (!shadow()) { const recs = {}; for (const rid of Object.keys(theirs.recs)) if (okRec(theirs.recs[rid])) recs[rid] = theirs.recs[rid]; m = { recs, news: Object.keys(recs) }; }
-    else { scan(); m = mergeRecs(records(shadow(), collect()), theirs.recs); }
-    const a = { mine: 0, privates: 0, contacts: 0, cards: 0 };
+    if (!shadow()) { const recs = {}; Object.assign(recs, incoming(kin(theirs), { st: {}, dev: '' }, {}, theirs)); m = { recs, news: Object.keys(recs) }; }
+    else { scan(); const sh = shadow(), mine = records(sh, collect()); m = mergeRecs(mine, incoming(kin(theirs), sh, mine, theirs)); }
+    const a = { mine: 0, privates: 0, contacts: 0, cards: 0, rooms: 0 }, named = new Set();   // named: the rooms the other words stand for (lower case, as a private room's id is)
+    for (const rid of Object.keys(m.recs)) { const r = m.recs[rid]; if (!r.d && classOf(rid) === 'private') named.add(rid.slice(8)); else if (!r.d && rid === 'mine') named.add(rkOf(r.v).toLowerCase()); }
     for (const rid of m.news) {
       const r = m.recs[rid]; if (!r || r.d) continue;
       const c = classOf(rid);
-      if (c === 'mine') a.mine = 1; else if (c === 'private') a.privates++; else if (c === 'contact') a.contacts++; else if (c === 'card') a.cards++;
+      if (c === 'mine') a.mine = 1; else if (c === 'private') a.privates++; else if (c === 'contact') a.contacts++; else if (c === 'card') a.cards++; else if (c === 'room' && !named.has(rid.slice(5).toLowerCase())) a.rooms++;
     }
     return a;
   }
@@ -640,24 +729,27 @@
     const u = unb64(text);
     return JSON.parse(dec(new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12), additionalData: enc(what + '|' + sid) }, keys.box, u.subarray(12)))));
   }
-  // What one device hands the other: the records, and the seal (so files from either device open the same ways).
+  // What one device hands a device with none (or another of its own): the records, and the seal.
   function bundle() { const d = doc(); const sh = shadow(); return Object.assign(d, { mk: sh.mk, slots: sh.slots }); }
 
   // copier(host) -> one meeting's copy part. host: { room(), v(), myId(), owner(), send(pid, frame), peers() (pages I can
   // reach now), now() }. The frames ride the meeting's My Room channel ({k:'mr', op:'id…'}), authenticated and end-to-end
   // encrypted like every My Room frame.
-  //   getter -> giver   {op:'idask', sid, n, p}            "I know the code" (n: this device's name; p: a proof bound to both pages)
-  //   giver  -> getter  {op:'idok', sid, p}                 "so do I", then its copy:
-  //   either -> other   {op:'idpart', sid, w, x, i, of, d}  one share of a sealed copy (w: 'give' or 'back'; x: which sending)
-  //   giver  -> getter  {op:'iddone', sid}                  the way back arrived: both hold the same identity now
+  //   getter -> giver   {op:'idask', sid, p}                "I know the code" (p: a proof bound to both pages)
+  //   giver  -> getter  {op:'idok', sid, n, w, p}           "so do I": this device's name, and w: which identity this is, as a
+  //                                                          mark only a device holding the same one can check. Nothing is used up yet.
+  //   getter -> giver   {op:'idgo', sid, n, p}              its person said yes: copy now (n: the getter's name)
+  //   giver  -> getter  {op:'idpart', sid, x, i, of, d}     one share of the sealed copy (x: which sending)
+  //   getter -> giver   {op:'iddone', sid}                  it is on this device; the giver answers with the same word
   //   giver  -> getter  {op:'idno', sid}                    this code is not good here (wrong, used or run out)
+  // ONE WAY: the getter never sends a record, and the giver never takes one.
   function copier(host) {
     const listeners = [];
     const emit = (ev) => { for (const f of listeners.slice()) { try { f(ev); } catch (e) {} } };
     const rk = () => String(host.room() + '.' + host.v()).toLowerCase();
-    let give = null;   // { code, keys, at, tries, sid?, pid?, state: 'shown' | 'copying' | 'done' }
-    let get = null;    // { keys, sid, at, state: 'asking' | 'copying' | 'done' | 'no', told: Set, pid? }
-    const parts = new Map();   // sid|w -> { of, x, got: [], n }
+    let give = null;   // { code, keys, at, tries, sid?, pid?, state: 'shown' | 'copying' }
+    let get = null;    // { keys, sid, at, n, state: 'asking' | 'found' | 'copying' | 'done', pid?, name?, back? }
+    let pt = null;             // the copy arriving: { x, of, got: [], n }
     let lastDone = null;       // { sid, pid }: the copy that finished here (its other page may not have heard yet)
     async function offer() {
       if (rcNo()) throw rcFail();
@@ -668,111 +760,124 @@
       emit({ type: 'give', state: 'shown', code });
       return code;
     }
-    function stop() { if (give) { give = null; emit({ type: 'give', state: 'off' }); } if (get && get.state !== 'done') { get = null; emit({ type: 'get', state: 'off' }); } }
+    function stop() { if (give) { give = null; emit({ type: 'give', state: 'off' }); } if (get && get.state !== 'done') { get = null; pt = null; emit({ type: 'get', state: 'off' }); } }
     async function ask(code) {
       if (rcNo()) throw rcFail();
       const c = tidyCode(code); if (c.length !== CODE_LEN) throw fail('The code has ' + CODE_LEN + ' letters and digits.', 'short');
-      get = { keys: await codeKeys(c, rk()), sid: hex(rand(8)), at: host.now(), state: 'asking', n: 0 };
+      get = { keys: await codeKeys(c, rk()), sid: hex(rand(8)), at: host.now(), state: 'asking', n: 0 }; pt = null;
       emit({ type: 'get', state: 'asking' });
       tick();
     }
-    async function sendCopy(pid, keys, sid, w) {
+    // go(): the person at this device said yes to the device that answered (state 'found'). Only now is a copy asked for.
+    function go() { if (rcNo()) throw rcFail(); if (!get || get.state !== 'found') return false; get.state = 'copying'; get.n = 0; emit({ type: 'get', state: 'copying' }); sayGo(); return true; }
+    // Which identity this device is, as only another device of the same one can work out (kin's own rule: id and master key).
+    const markOf = (keys, sid, from, to) => { const sh = shadow(); return sh ? proofOf(keys, ['who', sh.id, sh.mk].join('|'), sid, from, to) : Promise.resolve(''); };
+    async function sendCopy(pid, keys, sid) {
       if (rcNo()) return;   // no identity copy is handed out during a Remote Control session, even on a code made before it
-      const text = await boxSeal(keys, w, sid, bundle());
+      const text = await boxSeal(keys, 'give', sid, bundle());
       const of = Math.ceil(text.length / CHUNK), x = hex(rand(4));   // x: this sending (a copy said again is sealed again)
-      for (let i = 0; i < of; i++) host.send(pid, { op: 'idpart', sid, w, x, i, of, d: text.slice(i * CHUNK, (i + 1) * CHUNK) });
+      for (let i = 0; i < of; i++) host.send(pid, { op: 'idpart', sid, x, i, of, d: text.slice(i * CHUNK, (i + 1) * CHUNK) });
     }
     function tick() {
       const now = host.now(), life = T().IDENTITY_CODE_MS || 0;
       if (give && give.state === 'shown' && now - give.at > life) { give = null; emit({ type: 'give', state: 'expired' }); }
       if (!get) return;
-      if (get.state === 'asking') {
+      if (get.state === 'asking' || get.state === 'found') {
         if (now - get.at > life) { get = null; emit({ type: 'get', state: 'expired' }); return; }
-        for (const pid of host.peers()) askOne(pid);
+        if (get.state === 'asking') for (const pid of host.peers()) askOne(pid);
         return;
       }
       // A channel to a door can close in the middle (a held page's channel is short-lived): every third tick the step
       // that is waiting is said again. Each step is safe to repeat.
       if (++get.n % 3) return;
       // Twice the code's life: a copy under way gets that long to finish.
-      if (now - get.at > life + life) { if (get.state === 'copying') { get = null; emit({ type: 'get', state: 'expired' }); } else get = null; return; }
-      if (get.state === 'copying') askOne(get.pid);
-      else if (get.state === 'done' && get.back) sendCopy(get.pid, get.keys, get.sid, 'back').catch(() => {});
+      if (now - get.at > life + life) { if (get.state === 'copying') { get = null; pt = null; emit({ type: 'get', state: 'expired' }); } else get = null; return; }
+      if (get.state === 'copying') sayGo();
+      else if (get.back) host.send(get.pid, { op: 'iddone', sid: get.sid });
     }
     function askOne(pid) {
       if (!get || pid === host.myId()) return;
       const g = get;
-      proofOf(g.keys, 'ask', g.sid, host.myId(), pid).then((p) => { if (get === g && (g.state === 'asking' || g.state === 'copying')) host.send(pid, { op: 'idask', sid: g.sid, n: deviceName(), p }); }, () => {});
+      proofOf(g.keys, 'ask', g.sid, host.myId(), pid).then((p) => { if (get === g && g.state === 'asking') host.send(pid, { op: 'idask', sid: g.sid, p }); }, () => {});
+    }
+    function sayGo() {
+      const g = get, n = deviceName();
+      proofOf(g.keys, 'go|' + n, g.sid, host.myId(), g.pid).then((p) => { if (get === g && g.state === 'copying') host.send(g.pid, { op: 'idgo', sid: g.sid, n, p }); }, () => {});
     }
     // A door holds this page: its channel is open right now, so the ask goes at once.
     function onHeld(pid) { if (get && get.state === 'asking') askOne(pid); }
     async function onMsg(pid, m) {
       if (!m || typeof m.op !== 'string' || typeof m.sid !== 'string' || m.sid.length > 32) return;
       const me = host.myId();
-      if (m.op === 'idask') {
+      if (m.op === 'idask' || m.op === 'idgo') {
         if (!host.owner()) return;
+        const go = m.op === 'idgo', n = go ? String(m.n || '').slice(0, NAME_MAX()) : '';
+        const good = (g) => (go ? proofOk(g.keys, m.p, 'go|' + String(m.n || ''), m.sid, pid, me) : proofOk(g.keys, m.p, 'ask', m.sid, pid, me));
         if (!give) { host.send(pid, { op: 'idno', sid: m.sid }); return; }   // this room's owner shows no code now
         if (give.state !== 'shown') {
           // The same page asking again for the copy under way (its channel closed in the middle): the copy is sent again.
-          if (give.sid === m.sid && give.pid === pid) { if (await proofOk(give.keys, m.p, 'ask', m.sid, pid, me)) { host.send(pid, { op: 'idok', sid: m.sid, p: await proofOf(give.keys, 'ok', m.sid, me, pid) }); await sendCopy(pid, give.keys, m.sid, 'give'); } }
+          if (go && give.sid === m.sid && give.pid === pid) { const g = give; if (await good(g)) await sendCopy(pid, g.keys, m.sid); }
           else host.send(pid, { op: 'idno', sid: m.sid });
           return;
         }
-        if (!(await proofOk(give.keys, m.p, 'ask', m.sid, pid, me))) {
-          if (!give || give.state !== 'shown') return;
-          give.tries++; host.send(pid, { op: 'idno', sid: m.sid });
-          if (give.tries >= 5) { give = null; emit({ type: 'give', state: 'spent' }); }   // a code is not guessed at
+        const g = give;
+        if (!(await good(g))) {
+          if (give !== g || g.state !== 'shown') return;
+          g.tries++; host.send(pid, { op: 'idno', sid: m.sid });
+          if (g.tries >= 5) { give = null; emit({ type: 'give', state: 'spent' }); }   // a code is not guessed at
           return;
         }
-        if (!give || give.state !== 'shown') return;
-        give.state = 'copying'; give.sid = m.sid; give.pid = pid; give.name = String(m.n || '').slice(0, NAME_MAX());
-        emit({ type: 'give', state: 'copying', name: give.name });
-        host.send(pid, { op: 'idok', sid: m.sid, p: await proofOf(give.keys, 'ok', m.sid, me, pid) });
-        await sendCopy(pid, give.keys, m.sid, 'give');
+        if (give !== g || g.state !== 'shown') return;
+        if (!go) {   // who answers, and nothing more: the code is good until a person over there says yes
+          const name = deviceName(), w = await markOf(g.keys, m.sid, me, pid);
+          host.send(pid, { op: 'idok', sid: m.sid, n: name, w, p: await proofOf(g.keys, 'ok|' + name + '|' + w, m.sid, me, pid) });
+          return;
+        }
+        g.state = 'copying'; g.sid = m.sid; g.pid = pid; g.name = n;
+        emit({ type: 'give', state: 'copying', name: g.name });
+        await sendCopy(pid, g.keys, m.sid);
         return;
       }
       if (m.op === 'idok') {
-        if (!get || get.state !== 'asking' || m.sid !== get.sid) return;
-        if (!(await proofOk(get.keys, m.p, 'ok', m.sid, pid, me))) return;
-        if (!get || get.state !== 'asking') return;
-        get.state = 'copying'; get.pid = pid; get.n = 0; emit({ type: 'get', state: 'copying' });
+        const g = get;
+        if (!g || g.state !== 'asking' || m.sid !== g.sid || typeof m.n !== 'string' || typeof m.w !== 'string' || m.n.length > 200 || m.w.length > 100) return;
+        if (!(await proofOk(g.keys, m.p, 'ok|' + m.n + '|' + m.w, m.sid, pid, me))) return;
+        const same = !!m.w && m.w === await markOf(g.keys, g.sid, pid, me);
+        if (get !== g || g.state !== 'asking') return;
+        const name = m.n.slice(0, NAME_MAX());
+        // take()'s own rule, said before anything is asked for: this device has an identity, and it is not that one.
+        if (!same && (exists() || worth())) { get = null; emit({ type: 'get', state: 'other', name }); return; }
+        g.state = 'found'; g.pid = pid; g.name = name; emit({ type: 'get', state: 'found', name, same });
         return;
       }
       // Only a page that holds the room answers at all: its no is the answer (the person checks the code and types it again).
-      if (m.op === 'idno') { if (get && get.state === 'asking' && m.sid === get.sid) { get = null; emit({ type: 'get', state: 'no' }); } return; }
+      if (m.op === 'idno') { if (get && m.sid === get.sid && (get.state === 'asking' || (pid === get.pid && (get.state === 'found' || get.state === 'copying')))) { get = null; pt = null; emit({ type: 'get', state: 'no' }); } return; }
       if (m.op === 'idpart') {
-        const giving = !!(give && give.state === 'copying' && give.sid === m.sid && give.pid === pid && m.w === 'back');
-        const getting = !!(get && get.state === 'copying' && get.sid === m.sid && get.pid === pid && m.w === 'give');
-        if (!giving && !getting) { if (lastDone && lastDone.sid === m.sid && lastDone.pid === pid && m.w === 'back' && m.i === 0) host.send(pid, { op: 'iddone', sid: m.sid }); return; }
+        const g = get;
+        if (!g || g.state !== 'copying' || g.sid !== m.sid || g.pid !== pid) return;
         if (typeof m.d !== 'string' || !(m.of >= 1 && m.of <= Math.ceil(MAX_COPY / CHUNK)) || !(m.i >= 0 && m.i < m.of) || m.d.length > CHUNK) return;
-        const k = m.sid + '|' + m.w; let pt = parts.get(k);
-        if (!pt || pt.of !== m.of || pt.x !== m.x) { pt = { of: m.of, x: m.x, got: [], n: 0 }; parts.set(k, pt); }
+        if (!pt || pt.of !== m.of || pt.x !== m.x) pt = { of: m.of, x: m.x, got: [], n: 0 };
         if (pt.got[m.i] == null) { pt.got[m.i] = m.d; pt.n++; }
         if (pt.n < pt.of) return;
-        parts.delete(k);
-        const keys = giving ? give.keys : get.keys;
-        let theirs; try { theirs = await boxOpen(keys, m.w, m.sid, pt.got.join('')); } catch (e) { return; }
-        if (getting) {
-          // This device has the identity from here on. What it had goes back, so both end with everything; the way
-          // back is said again until the other page says done.
-          const g = get, r = take(theirs);
-          g.state = 'done'; g.back = true; g.n = 0;
-          emit({ type: 'get', state: 'done', counts: r.counts, news: r.news.length });
-          await sendCopy(pid, g.keys, m.sid, 'back');
-        } else {
-          const r = take(theirs);
-          give.state = 'done'; lastDone = { sid: m.sid, pid }; host.send(pid, { op: 'iddone', sid: m.sid });
-          emit({ type: 'give', state: 'done', name: give.name, counts: r.counts, news: r.news.length });
-          give = null;
-        }
+        const text = pt.got.join(''); pt = null;
+        let theirs; try { theirs = await boxOpen(g.keys, 'give', m.sid, text); } catch (e) { return; }
+        if (get !== g || g.state !== 'copying') return;   // stopped, or taken from another sending, while this one opened
+        let r; try { r = take(theirs, { copy: true }); } catch (e) { get = null; emit({ type: 'get', state: e && e.code === 'other-identity' ? 'other' : 'failed', name: g.name }); return; }
+        g.state = 'done'; g.back = true; g.n = 0;   // the word that it arrived is said again until the giver says it too
+        host.send(pid, { op: 'iddone', sid: m.sid });
+        emit({ type: 'get', state: 'done', counts: r.counts, news: r.news.length });
         return;
       }
       if (m.op === 'iddone') {
-        if (!get || get.state !== 'done' || m.sid !== get.sid || pid !== get.pid) return;
-        get.back = false;
+        if (give && give.state === 'copying' && give.sid === m.sid && give.pid === pid) {
+          const name = give.name; give = null; lastDone = { sid: m.sid, pid };
+          host.send(pid, { op: 'iddone', sid: m.sid });
+          emit({ type: 'give', state: 'done', name, counts: counts() });
+        } else if (lastDone && lastDone.sid === m.sid && lastDone.pid === pid) host.send(pid, { op: 'iddone', sid: m.sid });
+        else if (get && get.state === 'done' && m.sid === get.sid && pid === get.pid) get.back = false;
       }
     }
-    return { on: (f) => { listeners.push(f); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; }, offer, ask, stop, tick, onMsg, onHeld, state: () => ({ give: give ? { state: give.state, code: give.code, name: give.name || '' } : null, get: get ? { state: get.state, back: !!get.back } : null }) };
+    return { on: (f) => { listeners.push(f); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; }, offer, ask, go, stop, tick, onMsg, onHeld, state: () => ({ give: give ? { state: give.state, code: give.code, name: give.name || '' } : null, get: get ? { state: get.state, back: !!get.back, name: get.name || '' } : null }) };
   }
 
   // Files saved encrypted on this device (js/gifos-atrest.js): the identity's master key gives a device key and a
@@ -800,7 +905,7 @@
     useStore, collect, put, canon, mergeRecs,
     dropHostPw,
     FOLLOW: Object.keys(FOLLOW), DEVICE_ONLY: DEVICE_ONLY.slice(), follows: (k) => !!FOLLOW[k],
-    exists, worth, begin, scan, doc, take, peek, counts, status,
+    exists, worth, begin, scan, doc, take, peek, kin, counts, status,
     syncState, syncSet, syncView, SYNC_RID,
     slots, addPassphrase, addPasskey, removeSlot,
     pack, look, open, sync, fileBytes, FILE_ID, FILE_NAME, MANIFEST,

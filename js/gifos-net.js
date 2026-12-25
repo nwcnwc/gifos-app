@@ -635,6 +635,9 @@
   // lookalike-free alphabet are 89 bits, out of reach. Still typed by hand (never handed out): three groups of six.
   // Unbiased (a byte of 248 or more is drawn again); no crypto means no password, never a predictable one.
   const HOST_PW_GROUPS = 3, HOST_PW_GROUP = 6;
+  // Is this one of hostPassword()'s own? Its shape says so: three groups of six from its alphabet (the lobby's old
+  // suggestion was three words and a number; a person's own words are no 89 bits).
+  const hostPasswordOk = (p) => { const g = String(p || '').split('-'); return g.length === HOST_PW_GROUPS && g.every((x) => x.length === HOST_PW_GROUP && Array.from(x).every((c) => CODE_ALPHABET.indexOf(c) >= 0)); };
   function hostPassword() {
     const want = HOST_PW_GROUPS * HOST_PW_GROUP, lim = 256 - (256 % CODE_ALPHABET.length);
     const out = [];
@@ -1228,7 +1231,7 @@
     ICE_SERVERS, hasP2P, holdSessionLock,
     steadySocket, relayTicket, warmTicket, solvePow, proxyFetch, BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
     FRAG_PART, FRAG_BUDGET, FRAG_PER_SENDER, FRAG_PARTIALS, FRAG_IDLE_MS, sendChunked, chunk, makeDefrag,
-    shortCode, hostPassword, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
+    shortCode, hostPassword, hostPasswordOk, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
     deriveMeet, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
     edKeysFromSeedHex, edSign, edVerify, edProven,
     seal, open, isSealed, makeChain,

@@ -280,6 +280,21 @@
     writeJson(KEY.mine, { room, v, at: Date.now() });
     return true;
   }
+  // moveMine(room, v, v2): my personal room got a new host password, so a new verifier (js/core/meeting.js
+  // renewHostPassword): the new room, whose key this device holds, is My Room now. A pair room from before member keys
+  // knew me by the old room's key: that key is written into its record as my member key there, so it still opens.
+  // Resolves how many cards and invites I gave name the old room (they do not open the new one), or null when it is not mine;
+  // rejects when this browser could not keep it (My Room is then the old one still).
+  async function moveMine(room, v, v2) {
+    if (!isMine(room, v)) return null;
+    const was = await myKey();
+    if (!was) return null;
+    // The pair rooms first: once My Room is the new one, a record without its member key would open with the wrong key.
+    for (const x of privates()) if (!x.me) patchPrivate(x.room, x.v, { me: was.seed, mepub: was.pub });
+    if (privates().some((x) => !x.me) || !adopt(room, v2) || !isMine(room, v2)) throw new Error('storage');
+    const off = revoked();
+    return issued().filter((x) => roomKey(x.room, x.v) === roomKey(room, v) && off.indexOf(x.id) < 0 && !(x.inv && x.used)).length;
+  }
   // The hosted rooms this device holds the host key for (what adopt can pick from). Remote Control's own rooms
   // (RC_ROOM) are left out.
   function hosted() {
@@ -1481,7 +1496,7 @@
 
   GifOS.meetMyRoom = {
     KEY, make, mint, mintFor, check, parseToken, expandShort, prove, proofOk, myKey, keyWord, keyWordOk, sealLabel, openLabel, readCard, renew,
-    mine, isMine, create, createHosted, adopt, hosted, stayOn, setStay,
+    mine, isMine, create, createHosted, adopt, moveMine, hosted, stayOn, setStay,
     contacts, contactFor, keep, forget, rename, issued, revoke, revoked, missed, noteMissed, clearMissed, cardLink, roomKey,
     privName, privates, privFor, pairWith, keepPrivate, mintPrivate, contactPub, issuedTo, cutPrivate, cardIn, memberOf, signWord, wordOk,
     roomFor, roomForMint, setBt, myBt, freshCalls, isFresh, blindTo, touchPrivate, useStore, dropMine, invite, ensureMine, viaInvite, updateIssued, seatRoles,
