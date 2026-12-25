@@ -22321,10 +22321,10 @@
         if (!bestPid || t > bestTs || (t === bestTs && String(pid) < bestPid)) { bestPid = String(pid); bestTs = t; }
       };
       if (myId) take(myId, myStatus.app, myStatus.app && myStatus.app.ts);
-      for (const [pid, st] of statusOf) if (st && held(pid) && !memberGone(pid)) take(pid, st.app, st.app && st.app.ts);
+      for (const [pid, st] of statusOf) if (st && appStSpeaks(pid)) take(pid, st.app, st.app && st.app.ts);
       const dg = typeof digLists === 'function' ? digLists() : null;
       if (dg) for (const e of dg.apps) {
-        if (!e.id || e.id === myId || memberGone(e.id) || held(e.id)) continue;
+        if (!e.id || e.id === myId || memberGone(e.id) || appStSpeaks(e.id)) continue;
         take(e.id, e.a, e.a && (e.a.ts || e.k));
       }
       return bestPid;
@@ -25791,6 +25791,9 @@
     // ONE app wins everywhere, deterministically: the newest AUTHORIZED ad
     // (timestamp, then peer id) that isn't tombstoned. Every phone computes
     // this identically, so the room can never split between two shares.
+    // WHOSE WORD NAMES A MEMBER'S APP (LAW ST.6): their status while it reaches me, else the fold. A member of another section
+    // can be held here (a link of the tree, a door) and their status still never come: held alone does not silence the fold.
+    const appStSpeaks = (pid) => held(pid) && !memberGone(pid) && (!digLists() || freshSt(pid));
     function findSharedApp() {
       let best = null, bestPid = '';
       const consider = (pid, ad) => {
@@ -25803,10 +25806,10 @@
       // A dead owner's ad must not haunt the room: only a member the Seat still holds
       // carries a live ad. Without this a closed tab's ad sat in statusOf forever and owner-away never fired.
       // A confirmed departure (a gone member row) kills the ad at once.
-      for (const [pid, st] of statusOf) if (st && st.app && held(pid) && !memberGone(pid)) consider(pid, st.app);
+      for (const [pid, st] of statusOf) if (st && st.app && appStSpeaks(pid)) consider(pid, st.app);
       // Beyond my section the room's app ads arrive folded — the newest K (G9).
       const dgA = digLists();
-      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || held(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
+      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || appStSpeaks(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
       // Remember WHOSE ad won — and WHEN — retained across null returns: when
       // the ad later vanishes, ownerAway() must ask whether that owner's SEAT
       // is gone or only their STATUS PATH, and by then the ad that named them
@@ -25884,7 +25887,7 @@
         if (r.why === 'kick' || r.why === 'refused') return 'ended';
       } else {
         const st = statusOf.get(pid);
-        if (st) return (!st.app || (!appWasGone && !appAllowed(pid))) ? 'ended' : 'here';
+        if (st && (!digLists() || freshSt(pid))) return (!st.app || (!appWasGone && !appAllowed(pid))) ? 'ended' : 'here';
         // past my section the fold names its people and their apps: the owner is there and the app is not
         if (r && r.state === 'live' && digLists() && appAwayAt && Date.now() - appAwayAt > SUCC_STEP_MS) return 'ended';
       }
@@ -25924,9 +25927,11 @@
       }
       if (!appGoneAt) return;
       if (!keep) { appThaw(); appClear('ad-gone'); return; }
-      const cands = canIRunApp() ? [String(myId)] : [];
-      for (const pid of roomConsentIds()) if (pid !== myId && held(pid) && appAllowed(pid)) cands.push(String(pid));
-      cands.sort();
+      // The line is the ROOM's, not my section's: first the people the fold names (the same few on every page), lowest id
+      // first, then the ones only I know first-hand. A room within one section has no fold to read: everyone is first-hand.
+      const may = (pid) => (pid === myId ? canIRunApp() : pid !== appOwnerPid && !memberGone(pid) && appAllowed(pid));
+      const named = digLists() ? [...new Set(farPeople().flatMap((d) => d.people.map((p) => p.id)))].filter((pid) => pid && may(pid)).sort() : [];
+      const cands = named.concat([myId].concat(roomConsentIds().filter((pid) => pid !== myId && held(pid))).filter((pid) => may(pid) && !named.includes(pid)).map(String).sort());
       if (!pinned && now - appGoneAt > (cands.length + 5) * SUCC_STEP_MS) { appThaw(); appClear('no-successor'); return; }
       const rank = cands.indexOf(String(myId));
       if (rank < 0 || now - Math.max(appGoneAt, appAwayAt + SUCC_STEP_MS) < rank * SUCC_STEP_MS) return;
