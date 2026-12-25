@@ -7538,13 +7538,16 @@
     // meeting never mints a room.
     // ALONE IN A MEETING (the line's named state 'alone', seated): a card says
     // so and offers one action, Invite people (the header's Invite sheet). It
-    // leaves the moment someone else is here. A broadcast, an app room and a
-    // solo app have their own first screens.
+    // leaves the moment someone else is here: the one count says so, not the
+    // line, which can hold an older word for as long as the sound is held back.
+    // It never lies over a shared app (Invite stays on the top line). A
+    // broadcast, an app room and a solo app have their own first screens.
     function paintAloneCard() {
       const card = document.getElementById('alonecard');
       if (!card) return;
       const inv = document.getElementById('appinvite');
-      const on = !aloneCardShut && !!(statusEl.dataset && statusEl.dataset.state === 'alone') && __C.model.net.seated()
+      const on = !aloneCardShut && !!(statusEl.dataset && statusEl.dataset.state === 'alone') && __C.model.members.count() < 2 && __C.model.net.seated()
+        && !document.body.classList.contains('has-app')
         && !__C.model.room.BROADCAST() && !__C.model.apps.ROOM().solo && __C.model.apps.ROOM().kind !== 'app' && !document.body.classList.contains('app-room')
         && !!inv && inv.style.display !== 'none' && !__C.model.door.leftDialogUp();
       if (card.hidden === on) card.hidden = !on;
@@ -12586,6 +12589,7 @@
       document.getElementById('appname').textContent = name || 'App';
       document.getElementById('appwho').textContent = who || '';
       paintInviteSlot();
+      paintAloneCard();
       paintHelpTip();
       // ONE RUNTIME: app-PINNED rooms never show unmount affordances — the room
       // IS the app (belt for updateAppButtons' braces; that runs on beats).

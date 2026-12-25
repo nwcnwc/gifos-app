@@ -6132,6 +6132,7 @@
     function soundHeldNow() { return typeof __M.soundHeld === 'function' && !!(0, /*()*/__M.soundHeld)(); }
     function updateStatus() {
       changed('transcript');
+      changed('paintAloneCard');                  // who is here does not wait for the line: a held message (sound held back, a notice) keeps its old words
       if (bannedOut) return;                      // the ban notice is permanent
       if (Date.now() < statusHoldUntil) return;   // an explicit message is showing
       if (typeof __M.soundHeld === 'function' && (0, /*()*/__M.soundHeld)()) return; // held sound (a refused play, a stopped ear context) stays on the line until it plays
