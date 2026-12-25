@@ -1920,6 +1920,8 @@
     // may stand (L16.3): a page with only the link cannot keep my ear. Then its voice goes, the page shows that it still waits, and another door may speak.
     lineTold = new Map(),
     lineLong = function (pid) { return !!meshNode && lineTold.has(pid) && !seatProvedCh(pid) && Date.now() - lineTold.get(pid) > __G.meshConsts.consts.L16_GW_IDLE * meshNode.tickMs(); },
+    // A new wait has a new time: I sat since (and hold no door's voice any more); or I slept, or my network was away: no time to sit was mine.
+    lineAnew = function (back) { if (back) for (const k of lineTold.keys()) lineTold.set(k, Date.now()); else if (!mosIn.has('ldm')) lineTold.clear(); },
     // Its proof that it holds the seat key came: what I said under the door key it may have had to refuse (it held the key by then). Once more.
     lineAgain = function (pid) { const p = peers.get(pid), j = mosJobs.get('ldm>' + pid); if (p && j) dcSend(p, { k: 'mx', key: 'ldm', streamId: j.streamId, ids: (j.meta || {}).ids }); },
     // My own cell fed me before the door's word came: I take no voice now, and say so, or the door would hold a place for me.
@@ -3175,7 +3177,7 @@
       if (leaving || bannedOut || !peers.size) return;
       if (darkSince(at)) return;
       if (at - wakeLastAt < WAKE_PROBE_MS * 2) return; // one probe per wake (the beat and the online edge can both see it)
-      wakeLastAt = at;
+      wakeLastAt = at; lineAnew(true);
       let asked = 0;
       for (const p of peers.values()) {
         if (!p.pc) continue;
@@ -21419,6 +21421,7 @@
       }
       // L53: a newcomer is one no longer once a link of its own cell feeds it (a claim that plays, from a seat my cell names)
       if (s.doorNew) { for (const [rk, e] of mosIn) if (rk !== 'ldm' && e && e.stream && !e.deadAt && seatLinks(e.via)) { s.doorFed(e.via); if (!mosIn.has('ldm')) lineFed(); break; } }   // L53.4: the lines I still hold end
+      if (s.hasCoord && s.state === 3) lineAnew(false);
       const stagers = stageIds();
       const amStager = stagers.includes(myId);
       const heldStg = [...mosIn.keys()].filter((k) => k.indexOf('stg:') === 0 && !stgEnded(k) && !doorFrom(mosIn.get(k).via));   // L53: a door's copy is never handed on
