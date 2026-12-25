@@ -12,9 +12,10 @@
  *     again in the SAME meeting (a reload, a re-share) it keeps its seats; in another meeting a saved seat stays only
  *     with a holder this meeting's room hears (the owner herself, a player who came along): every other saved seat
  *     is open from the moment the owner knows which meeting it is in. The game (turn, round) carries on.
- *   - A holder the room stops hearing is "away" and keeps the seat for exactly as long as the roster keeps them; the
- *     seat frees in the same pass as the roster lets them go.
- *   - A freed seat goes to the first person in line; the turn stays with the seat.
+ *   - A holder the room stops hearing (a reload, a sleep, a lost network) is "away" and keeps the seat, as a person in
+ *     line keeps their place, for exactly as long as the roster keeps them: the meeting holds their place there. The
+ *     seat frees in the same pass as the roster lets them go, or says they left.
+ *   - A freed seat goes to the first person in line who is here; the turn stays with the seat.
  *   - turns "order": the turn rests only on a held seat. It passes to the next HELD seat in seat order, skipping open
  *     seats; if the holder of the turn leaves and nobody is in line, it moves on at once. With only ONE held seat (a
  *     player waiting for company) it goes round to the next seat as it always did, open or not, so whoever sits
@@ -128,9 +129,9 @@
       if (!(sp.joinLate || !s.moved)) return;
       for (const seat of s.seats) {
         if (seat.k) continue;
-        while (s.line.length && !roster.has(s.line[0].k)) s.line.shift();
-        if (!s.line.length) break;
-        const p = s.line.shift();
+        const i = s.line.findIndex((x) => roster.has(x.k) && roster.get(x.k).here !== 'away');   // somebody away keeps their place in line, but nobody waits for them
+        if (i < 0) break;
+        const p = s.line.splice(i, 1)[0];
         seat.k = p.k; seat.nm = nameOf(p.k) || p.nm; seat.h = 'here';
       }
     }
@@ -176,10 +177,12 @@
       savedK.clear();
     }
 
-    // The roster the owner's page hears: [{ k, name, admin, here: 'here' | 'away' }], the room type and the meeting.
-    function tick(ros, roomKind, now, mt) {
+    // The roster the owner's page hears: [{ k, name, admin, here: 'here' | 'away' }], the room type, the meeting, and who
+    // left it (keys): a saved seat of somebody the room knows is gone is not held.
+    function tick(ros, roomKind, now, mt, left) {
       roster = new Map();
       for (const r of ros || []) if (r && typeof r.k === 'string' && r.k) { roster.set(r.k, { k: r.k, name: str(r.name, 40), admin: !!r.admin, here: r.here === 'away' ? 'away' : 'here' }); heard.add(r.k); }
+      for (const k of left || []) heard.add(k);
       kind = roomKind === 'admin' ? 'admin' : 'open';
       const before = copy(s);
       meet(mt);

@@ -25942,6 +25942,10 @@
     // Each person is named by the room id their OWN status carries (rk): a person whose status this page does not
     // hold, or whose status names no room id, is nobody the app can seat. The runtime hands this page the room id of
     // its own person key; it rides this page's status from then on. here = the Seat says live; away = late.
+    // A player who reloads, sleeps or loses the network is still that player: roomPlaces remembers each person the roster had
+    // (by meeting id: their room id and name) and, once the roster has let them go, keeps naming them, away, while the meeting
+    // holds their place (placeHeld). A place let go is told once as `left`, so no app holds a seat for somebody gone.
+    const roomPlaces = new Map();   // pid -> { k, name, at: last on the roster, gone: when their place was let go, 0 }
     window.__gifosRoom = (op, args) => {
       if (op !== 'roster') return { on: false };
       const k = args && typeof args.k === 'string' && /^[0-9a-f]{16}$/.test(args.k) ? args.k : '';
@@ -25952,14 +25956,25 @@
       for (const pid of rosterIds) {
         if (!pid || seen.has(pid)) continue;
         seen.add(pid);
-        const st = statusOf.get(pid);
-        if (!st || typeof st.rk !== 'string' || !/^[0-9a-f]{16}$/.test(st.rk)) continue;
-        const p = peers.get(pid);
-        people.push({ k: st.rk, pid, name: (p && p.name) || rosterNames[pid] || '', admin: admins.includes(pid), here: memberState(pid) === 'live' ? 'here' : 'away', me: false });   // LAW M / ST.6: a quiet member is here while live (no status clock)
+        const st = statusOf.get(pid), was = roomPlaces.get(pid);
+        const says = !!st && typeof st.rk === 'string' && /^[0-9a-f]{16}$/.test(st.rk);
+        const rk = says ? st.rk : was ? was.k : '';   // back from a reload, their app not up yet: the person they were, still away
+        if (!rk) continue;
+        const p = peers.get(pid), name = (p && p.name) || rosterNames[pid] || (was && was.name) || '';
+        roomPlaces.set(pid, { k: rk, name, at: Date.now(), gone: 0 });
+        people.push({ k: rk, pid, name, admin: admins.includes(pid), here: says && memberState(pid) === 'live' ? 'here' : 'away', me: false });   // LAW M / ST.6: a quiet member is here while live (no status clock)
+      }
+      const left = [], named = new Set(people.map((x) => x.k));
+      for (const [pid, h] of roomPlaces) {
+        if (seen.has(pid)) continue;
+        if (named.has(h.k)) { roomPlaces.delete(pid); continue; }   // here again under another meeting id
+        if (!h.gone && placeHeld(pid, h.at)) { people.push({ k: h.k, pid, name: h.name, admin: admins.includes(pid), here: 'away', me: false }); continue; }
+        if (!h.gone) h.gone = Date.now();
+        if (Date.now() - h.gone > __G.timings.APP_ROOM_RESUME_MS) roomPlaces.delete(pid); else left.push(h.k);   // told for as long as a session taken over could still hold their saved seat
       }
       // meeting: the meeting key of the room's link (startMesh), the same across a reload or a rejoin of this meeting;
       // the runtime ties an app session's seats to it (js/app-room.js), so another meeting starts with open seats.
-      return { on: true, kind: hasAdminRoom() ? 'admin' : 'open', admin: !!amAdmin, me: myId, meeting: (carryBoot && carryBoot.mk) || '', people: people.filter((x) => x.k) };
+      return { on: true, kind: hasAdminRoom() ? 'admin' : 'open', admin: !!amAdmin, me: myId, meeting: (carryBoot && carryBoot.mk) || '', people: people.filter((x) => x.k), left };
     };
     yield 3328;
     // Put a GIF app on this device: { fileId, name } or { error }.
@@ -30106,6 +30121,20 @@
     // ---- LAW M in the Core: the member row is the only record of who is gone (functions: hoisted, read from every step) ----
     // THE ONE DEPARTED READ: the member row says gone. Nothing else in the Core records who is gone.
     function memberGone(pid) { const r = memberRows.get(pid); return !!r && r.state === 'gone'; }
+    // IS THE PLACE OF A MEMBER WHO IS NOT HERE STILL THEIRS? A closed tab and a reload say the same thing (L3.11): the mesh holds
+    // the cell for the return and lets the goodbye land when none came, so the row reads 'reload' and then 'bye'. Leave, a
+    // vote-off and a refusal let the place go at once. A silence has no such word (some pages call it gone after 19 s, others say
+    // nothing, and a row's 'silent' can come before the lease is out): the place is remembered for the lease (SEAT_MEM_MS), on an AWAKE clock from when the member was last there.
+    // The caller keeps a "no": a goodbye's row does not stay.
+    function placeHeld(pid, seenAt) {
+      const r = memberRows.get(pid);
+      if (r && r.state === 'gone') {
+        if (r.why === 'reload') return true;
+        if (r.why === 'kick' || r.why === 'refused') return false;
+        if (r.why === 'bye') { const s = meshSeat(); return !!(r.said && s && s.hasCoord && s.state === 3); }   // said by this page this instant: the Seat's next tick says which goodbye it is
+      }
+      return Date.now() - seenAt - starveDebtSince(seenAt) <= __G.timings.SEAT_MEM_MS;
+    }
     function seatTickNow() { const s = meshSeat(); return s && typeof s.TICK === 'number' ? s.TICK : -1; }
     function seatTickMs() { let ms = 0; try { ms = meshNode && typeof meshNode.tickMs === 'function' ? meshNode.tickMs() : 0; } catch (e) { ms = 0; } return ms > 0 ? ms : 500; }
     // When a gone row's word was said, on my wall clock: the row's own `at` (the Seat's tick of the word) read through the
