@@ -10946,28 +10946,23 @@
       };
       // KEYS A PERSON BROUGHT TO THE MEETING STAY THERE for one quiet spell. An app may take the focus by itself, at any time and as often
       // as it likes; Tab out of it would then lead nowhere. So within the spell a focus that goes to the app with neither a press in it
-      // nor Tab behind it goes back to where the person had it, and the app can take none until the spell is over (inert) or the
-      // person's own pointer comes to it. The press that moved the focus is heard a moment after it: two frames are waited for it.
-      let keysAt = 0, keysEl = null, tabbed = false, moving = false, shut = null, shutT = 0;
-      const open = () => { clearTimeout(shutT); if (shut) shut.inert = false; shut = null; };
-      const shutFor = () => { clearTimeout(shutT); shutT = setTimeout(open, CHROME_IDLE_MS); };
-      const keysHere = (e) => { if (moving) return; keysAt = performance.now(); tabbed = e.type === 'keydown' && e.key === 'Tab'; if (e.type === 'focusin') keysEl = e.target; if (shut) shutFor(); };
-      const giveApp = () => { const f = appFrame(); keysAt = 0; open(); if (f) f.focus(); };
+      // nor Tab behind it goes back to where the person had it. The press that moved it can be heard a moment later: the first time, two
+      // frames are waited for that; an app found grabbing loses it at once from then on. (A browser gives no way to refuse the focus: an
+      // app that grabs without a pause still gets some of the keys. The pointer and a finger always reach the bar.)
+      let keysAt = 0, keysEl = null, tabbed = false, moving = false, grabs = false;
+      const keysHere = (e) => { if (moving) return; if (performance.now() - keysAt > CHROME_IDLE_MS) grabs = false; keysAt = performance.now(); tabbed = e.type === 'keydown' && e.key === 'Tab'; if (e.type === 'focusin') keysEl = e.target; };
+      const giveApp = () => { const f = appFrame(); keysAt = 0; grabs = false; if (f) f.focus(); };
+      const stray = (f) => !!f && document.activeElement === f && !tabbed && performance.now() - keysAt <= CHROME_IDLE_MS;
+      const takeKeys = (f) => { moving = true; grabs = true; try { window.focus(); if (keysEl && keysEl.isConnected && keysEl !== f) keysEl.focus({ preventScroll: true }); else f.blur(); } finally { moving = false; } };
       window.addEventListener('blur', () => {
         const f = appFrame(), at = keysAt;
-        if (!f || document.activeElement !== f || tabbed || performance.now() - at > CHROME_IDLE_MS) return;
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (keysAt !== at || appFrame() !== f || document.activeElement !== f) return;
-          moving = true;
-          try { shut = f; f.inert = true; shutFor(); window.focus(); if (keysEl && keysEl.isConnected) keysEl.focus({ preventScroll: true }); else f.blur(); } finally { moving = false; }
-        }));
+        if (!stray(f)) return;
+        if (grabs) takeKeys(f);
+        else requestAnimationFrame(() => requestAnimationFrame(() => { if (keysAt === at && stray(appFrame())) takeKeys(f); }));
       });
-      // The pointer comes to an app that is shut: it is the app's again (a finger's first press opens it, a mouse opens it on the way in).
-      const atShut = (e) => { if (!shut || (e.type !== 'pointermove' && e.type !== 'pointerdown')) return false; const r = shut.getBoundingClientRect(), over = document.elementFromPoint(e.clientX, e.clientY);
-        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom || !over || !over.contains(shut)) return false; open(); keysAt = 0; toApp(e.type === 'pointerdown'); return true; };
       let pageAt = 0;
       const toMeeting = (e) => {
-        if (moving || e.target === appFrame() || atShut(e)) return;
+        if (moving || e.target === appFrame()) return;
         pageAt = performance.timeOrigin + e.timeStamp;
         if (e.type === 'pointermove' || e.type === 'pointerdown') overApp = false;
         if (e.type !== 'pointermove') keysHere(e);
@@ -10990,7 +10985,7 @@
         if (e.target !== appFrame() || !(d.at >= pageAt)) return;
         overApp = true; onTop = false;
         if (asked) { asked = false; call(true); }
-        if (d.press) keysAt = 0;
+        if (d.press) { if (grabs) giveApp(); keysAt = 0; }
         toApp(d.press);
       });
       for (const ev of ['pointermove', 'pointerdown', 'keydown', 'focusin']) document.addEventListener(ev, toMeeting, { capture: true, passive: true });
