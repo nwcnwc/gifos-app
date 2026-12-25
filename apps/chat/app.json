@@ -1,0 +1,56 @@
+{
+  "catalog": "1.0",
+  "slug": "chat",
+  "appId": "chat",
+  "name": "Chat",
+  "shortName": "Chat",
+  "version": "1.0",
+  "minBuild": 9131,
+  "tagline": "A live room for text, photos and files.",
+  "description": "Type and tap Send, or tap a quick emoji. The paperclip attaches a photo or file; attachments are limited to 256 KB. The sparkle button drafts a reply with your own AI into the box for you to edit, and never sends it. It needs a model set up in Settings.\n\nYour own lines show whether they have arrived, and you can tap to resend one that did not. Tap Invite in the bar above the app and send the link, and friends share one thread.\n\nEvery Home Screen has Chat in its Social folder. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Social"
+  ],
+  "tags": [
+    "chat",
+    "messages",
+    "photos",
+    "files",
+    "room"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/chat",
+  "accent": [
+    92,
+    220,
+    180
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "ai": [
+      "cheapest",
+      "smartest"
+    ],
+    "network": []
+  },
+  "cover": "/apps/chat/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/chat/chat.gif",
+  "bytes": 82157,
+  "download": 0,
+  "provides": null,
+  "sha256": "b857eacc35eccc8c371f30fe58f4903dea6d872857ab6723efbf7a8d80b9939d",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}

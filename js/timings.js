@@ -131,6 +131,8 @@
     CC_GATE_TAIL_MS: 900,   // ms
     CC_LOCAL_LOAD_STALL_MS: 30000,   // ms
     CC_SPOT_CLIPS: 3,   // count
+    CHAIN_ASK_MS: 5000,   // ms
+    CHAIN_PAST_S: 60,   // s
     CHAT_PER_10S: 20,   // count
     CHAT_SLOW_LAG_MS: 30000,   // ms
     CHAT_SLOW_MS: 10000,   // ms
@@ -233,7 +235,9 @@
     HEAR_WIN_MS: 543,   // ms
     HOLD_MAX_MS: 5000,   // ms
     HOLD_SECONDS: 60,   // s
+    HOME_DEFAULT_CHECK_MS: 86400000,   // ms
     HOME_HOLD_MS: 500,   // ms
+    HOME_SETUP_WAIT_MS: 4400,   // ms
     HOME_TV_REFRESH_MS: 600000,   // ms
     HOME_UNDO_MS: 8000,   // ms
     HOSTBOT_ACK_MS: 700,   // ms
@@ -313,6 +317,8 @@
     PASS_S: 14400,   // s
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
+    PAY_BUSY_FOR_MS: 180000,   // ms
+    PAY_CANCEL_TIMEOUT_MS: 10800,   // ms
     PAY_CONFIRM_ARM_MS: 500,   // ms
     PAY_FETCH_TIMEOUT_MS: 2800,   // ms
     PINCH_DOUBLE_TAP_MS: 300,   // ms
@@ -408,11 +414,11 @@
     ROW_STEP: 4,   // count
     RZ_DEBOUNCE_MS: 120,   // ms
     "SCALE.HB": 4000,   // ms
-    SEAT_GONE_MS: 60000,   // ms
     SEAT_LOCK_MAX_MS: 1500,   // ms
     SEAT_MEM_MS: 110000,   // ms
     SEED_QUIET_MS: 1500,   // ms
     SERVE_SLOT: 90,   // ms
+    SETTLE_RESUME_BLOCKS: 10000,   // count
     SGA_FAST_TRIES: 30,   // count
     SGA_PEND_TTL: 30000,   // ms
     SGA_WANT_TTL: 30000,   // ms
@@ -508,6 +514,8 @@
     VERSION_ASK_MS: 1900,   // ms
     VERSION_FIRST_ASK_MS: 3900,   // ms
     VIEW_FPS: 30,   // count
+    VOTE_LIVE_MS: 180000,   // ms
+    VOTE_SIGN_MS: 60000,   // ms
     VOUCH_MS: 180000,   // ms
     VP8_PLI_GAP_MS: 500,   // ms
     WAKE_PROBE_MS: 1500,   // ms
@@ -528,6 +536,7 @@
     WSP_STARVE_WIN: 30000,   // ms
     WSP_TICK_MS: 250,   // ms
     X2_KEEP_MS: 15000,   // ms
+    X402_AUTH_MAX_LIFE_S: 900,   // s
     X402_RESUME_MS: 6000,   // ms
     X402_RESUME_TRIES: 3,   // count
     XV_BENIGN_MARGIN: 0.1,   // ratio

@@ -60,9 +60,9 @@
   function chainNow() {
     if (GifOS.baseNet && typeof GifOS.baseNet.active === 'function') {
       const n = GifOS.baseNet.active();
-      return { caip: n.caip, chainId: n.chainId, hex: n.hex, name: n.name, rpc: n.rpc, explorer: n.explorer };
+      return { caip: n.caip, chainId: n.chainId, hex: n.hex, name: n.name, rpcs: n.rpcs, explorer: n.explorer };
     }
-    return { caip: CHAIN_CAIP, chainId: CHAIN_ID, hex: CHAIN_HEX, name: 'Base Sepolia', rpc: 'https://sepolia.base.org', explorer: 'https://sepolia.basescan.org' };
+    return { caip: CHAIN_CAIP, chainId: CHAIN_ID, hex: CHAIN_HEX, name: 'Base Sepolia', rpcs: ['https://sepolia.base.org'], explorer: 'https://sepolia.basescan.org' };
   }
   // USDC's EIP-712 domain. The name differs per chain ("USDC" on Base
   // Sepolia, "USD Coin" on Base mainnet), so it comes from gifos-base-net.js.
@@ -220,7 +220,7 @@
           params: [{
             chainId: chain.hex, chainName: chain.name,
             nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-            rpcUrls: [chain.rpc],
+            rpcUrls: chain.rpcs.slice(),
             blockExplorerUrls: [chain.explorer],
           }],
         });

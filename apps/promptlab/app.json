@@ -1,0 +1,51 @@
+{
+  "catalog": "1.0",
+  "slug": "promptlab",
+  "appId": "promptlab",
+  "name": "Prompt Lab",
+  "shortName": "Prompt Lab",
+  "version": "1.0",
+  "minBuild": 9131,
+  "tagline": "A scratch pad for picture prompts, kept in the app.",
+  "description": "Write the prompt for the picture you have in mind, tap Save prompt, and it is there the next time you open the app. The last one you saved is the one you see.\n\nYour prompts are private: Invite does not show them to anyone. Prompt Lab does not make pictures and sends nothing anywhere; copy the text into the image tool you use.\n\nPrompt Lab comes with the computer at imagine.gifos.app, in its Studio folder. Install it here to have it on yours.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-24",
+  "updated": "2026-12-24",
+  "categories": [
+    "Creativity"
+  ],
+  "tags": [
+    "prompt",
+    "image",
+    "ideas",
+    "notes"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/promptlab",
+  "accent": [
+    255,
+    92,
+    200
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "network": []
+  },
+  "cover": "/apps/promptlab/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/promptlab/promptlab.gif",
+  "bytes": 68294,
+  "download": 0,
+  "provides": null,
+  "sha256": "7070832e6c92b909ce77ac8a9691cb8a862a3f664af5865be0b98ad3eddcc129",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}

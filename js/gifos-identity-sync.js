@@ -186,7 +186,7 @@
       const recs = {}; let n = 0;
       for (const rid of Object.keys(m.r)) { if (++n > MAX_MAP) break; recs[rid] = m.r[rid]; }
       ID().scan();
-      const r = ID().take({ kind: 'gifos-identity', v: 1, recs });
+      const r = ID().take({ kind: 'gifos-identity', v: 1, recs }, { synced: true });
       stats.took += r.news.length;
       lastSync = host.now();
       log('SYNC took ' + r.news.length + ' from ' + pid.slice(0, 6));
@@ -205,6 +205,7 @@
         if (a.n < a.of) return;
         asm.delete(ak); stats.got++;
         let msg; try { msg = await openMsg(key.k, key.gen, f.from, f.id, a.got.join('')); } catch (e) { stats.bad++; return; }   // not sealed under this key
+        const k1 = host.key(); if (!k1 || k1.k !== key.k || k1.gen !== key.gen) { stats.bad++; return; }   // this device became another identity's while it opened
         const p = peers.get(pid); if (p && !p.dev) p.dev = f.from;
         if (msg && msg.t === 'hello') await onHello(pid, Object.assign({ dev: f.from }, msg));
         else if (msg && msg.t === 'recs') await onRecs(pid, msg);
@@ -256,7 +257,7 @@
     async function open() {
       const s = sk(); if (!s.on || run || !GifOS.meetHost) return;
       const d = await derive(s.k, s.gen);
-      const r = run = { id: '', el: null, room: d.room, v: d.v, at: Date.now(), gen: s.gen };
+      const r = run = { id: '', el: null, room: d.room, v: d.v, at: Date.now(), k: s.k, gen: s.gen };
       const link = root.location.origin + GifOS.link.pageFor(root.location.pathname, 'meet') + '#' + GifOS.link.hash({ room: d.room, v: d.v });
       lg('SYNC open data room ' + d.room.slice(0, 8));
       const fr = doc.querySelectorAll('iframe[data-gifos-meet]');
@@ -285,6 +286,7 @@
     async function tick() {
       const s = sk();
       if (!s.on) { if (run) close('sync off'); set({ here: 0, waiting: false, others: 0, at: 0, on: false }); return; }
+      if (run && (run.k !== s.k || run.gen !== s.gen)) { close('another sync key'); backoff = 0; nextAt = 0; }   // that room is another key's: its devices are not mine to tell
       if (!standing) return;
       const vw = ID().syncView() || { devices: [], dev: '' };
       const others = vw.devices.filter((d) => d !== vw.dev).length;

@@ -296,7 +296,8 @@
     // C++: mesh.cpp:Seat::wireDig
     wireDig(d) { const o = dig.cloneDig(d); const st = d.rx >= 0 ? d.rx : d.at; o.ag = st >= 0 ? Math.max(0, this.LT() - st) : 0; o.rx = -1; return o; },
     // C++: mesh.cpp:Seat::rxDig
-    rxDig(d) { if (this.w.lv.DIG_ABS) { d.rx = d.at; return; } const a = d.ag < 0 ? 0 : (d.ag > (1 << 20) ? (1 << 20) : d.ag); d.rx = this.LT() - a; },
+    rxDig(d) { if (this.w.lv.HOSTED_ROOM) dig.kStrip(d);   /* L27.13: every report enters here, so none carries a vote further */
+      if (this.w.lv.DIG_ABS) { d.rx = d.at; return; } const a = d.ag < 0 ? 0 : (d.ag > (1 << 20) ? (1 << 20) : d.ag); d.rx = this.LT() - a; },
     // C++: mesh.cpp:Seat::rng
     rng() {
       const s = this.rs = (this.rs + 0x6d2b79f5) >>> 0;

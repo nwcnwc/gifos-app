@@ -262,7 +262,7 @@
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
       members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st), roomHeadCount: () => roomHeadCount() })),
       roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key), cardFor: (pid) => cardFor(pid) })),
-      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp() })),
+      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp(), hostPwState: () => hostPwState(), hostPwNextLink: () => hostPwNextLink(), hostPwNextBy: () => hostPwNextBy(), movedLink: () => movedLink() })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
@@ -387,8 +387,8 @@
       inviteFromSolo: () => inviteFromSolo(),
       fetchGif: (raw) => fetchGifFromUrl(raw),
       installRunApp: (d) => installRunApp(d),
-      runApp: (fileId, name) => runApp(fileId, name),
-      importGif: (bytes, rawName) => importGif(bytes, rawName),
+      runApp: (fileId, name, keep) => runApp(fileId, name, { keep: keep === true }),
+      importGif: (bytes, rawName, arrived) => importGif(bytes, rawName, arrived),
       stopRoomApp: (ad) => stopRoomApp(ad),
       stopApp: () => stopApp(),
       rbStop: (why) => rbStop(why),
@@ -436,6 +436,11 @@
       roomPwReveal: () => roomPwReveal(),
       mintHostedRoom: (chosen, pass, guestPw) => mintHostedRoom(chosen, pass, guestPw),
       mintHostPassword: () => mintHostPassword(),
+      // an old host password (hostPwState): the host's answer to the offer, the new one, and the way into the new room
+      renewHostPassword: () => renewHostPassword(),
+      hostPwLater: () => hostPwLater(),
+      hostPwOpenNext: () => hostPwOpenNext(),
+      followMeetLink: (link) => followMeetLink(link),   // a Join link in the chat, the moved room's Join
       lobbyPw: (kind, r, a, pw) => lobbyPwHandOver(kind, r, a, pw),
       lobbyPwJoin: () => lobbyPwJoin(),
       // REMOTE CONTROL: a frame to the other seat of the session; a voice, a camera or a screen this surface made itself
@@ -2953,7 +2958,7 @@
         hand: myStatus.hand || 0, stage: myStatus.stg || 0,
         sf: (myStatus.sing ? 1 : 0) | (myStatus.scr ? 2 : 0) | (a ? 4 : 0),
         app: a ? (a.ts || 0) : 0,
-        ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio } : null,
+        ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio, keep: !!a.keep, from: a.from || '' } : null,
         muted: !!leafSt.muted, camOff: !!leafSt.camOff, bot: !!myStatus.bot,   // SUB.11.1: what my status beat says, for the people my beat does not reach
         host: !!(amAdmin && roleSigW && hasAdminRoom()), r: amAdmin && hasAdminRoom() ? roleSigW : null,   // my host role: the claim on my own name in the room's fold, and the signed statement that proves it
         away: !!myStatus.away, talk: !!leafTalk, vup: myStatus.vup || [], vdn: myStatus.vdn || [], vab: myStatus.vab || [] });
@@ -3744,6 +3749,7 @@
           if (!mine[field] || inc.at > mine[field].at) { mine[field] = inc; took = true; if (field === 'dadm' && inc.on) { try { meshNode.doorForgive(target); } catch (e) {} try { const s5 = meshSeat(); if (s5 && s5.recheckEntry) s5.recheckEntry([target]); } catch (e) {} try { linkAskAgain(target); } catch (e) {} if (Array.from(heldSaidAt.keys()).some((k) => k === target || k.indexOf(target + ' ') === 0)) sayLetIn(target);   /* my door told that page to wait: it tells it the wait is over */ } }
         }
       }
+      const next = incoming && incoming['*'] && incoming['*'].next; if (next && mergeNext(next)) took = true;   // the room's next room: the first one made stands (hostPwNext), not the latest word
       if (took) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
     }
     // A DEPARTURE VERDICT CAN BE WRONG, AND THE ORDERS MUST OUTLIVE IT.
@@ -4445,7 +4451,7 @@
       try { stopRoomClocks(); } catch (e) {}
       for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} } if (typeof clearRosterTiles === 'function') clearRosterTiles();
       try { releaseAudioContext(); } catch (e) {}
-      changed('showClosedDialog');
+      changed('showClosedDialog');   // it names the next room when a host made one (movedLink)
     }
     // One path whether the admin never came or has left: `admins` is adminsNow(),
     // the proven hosts the mesh holds live or late, not from the
@@ -6473,6 +6479,7 @@
       if (signed && signed.then) signed.then(modFlood, modFlood); else modFlood();
     }
     function applyHostOrders() {
+      try { nextApply(); } catch (e) {}
       // An admin back from a reload picks its own switch up again from the table the guests carried.
       try { const dh = (modTable['*'] || {}).dhold; if (dh && dh.on && !holdDoor && amAdmin && hasAdminRoom()) { holdDoor = true; changed('waitPaint'); } } catch (e) {}
       // A rename order is this room's: the name shows here (myName reads the meeting's name first) and never becomes
@@ -11086,7 +11093,7 @@
           const at = Math.min(+atIn || Date.now(), Date.now() + MOD_AHEAD_MS);
           const by = String(byIn || '').slice(0, NAME_MAX);
           const cur = appStops.get(sid);
-          if (!cur || at > cur.at) appStops.set(sid, { at, by });
+          if (!cur || at > cur.at) appStops.set(sid, { at, by, w: msg.w });
           if (appKey === sid && !(myStatus.app && myStatus.app.s === sid)) setStatus('🧩 ' + (by || 'Someone') + ' stopped the shared app.');
           reconcileApp();
         };
@@ -13892,7 +13899,9 @@
     // half is the honest fix; until then the admin retypes the password once).
     const MEET_STATE_PREFIX = 'meet::';
     const MIRROR_AT_PFX = 'gifos_vmirror_';
-    let mirrorQ = Promise.resolve(); // one writer at a time — bans and epochs land together
+    let mirrorQ = Promise.resolve(), // one writer at a time — bans and epochs land together
+      NEXT_LINE = 'next-', MOVE_WORDS = 'I moved this meeting to a room I run — follow me:',   // the follow-me line: its id for a next room (nextLine), its words
+      hostPwNote = null;             // this room's record as last read or written here: only its host-password words (OLD HOST PASSWORDS, below)
     function mirrorRoomState(patch, base) {
       const st = __G.store;
       if (!st || !patch) return Promise.resolve();
@@ -13923,6 +13932,7 @@
       const base = r + '.' + a;
       const read = st.getState(MEET_STATE_PREFIX + base).then((rec) => {
         if (!rec || rec.v !== 1 || rec.collections) return false;
+        hostPwNote = Object.assign({}, rec, hostPwNote); if (hostPwOld()) changed('applyAdminUi');   // the read may land after the boot stopped waiting for it
         let localAt = 0; try { localAt = parseInt(localStorage.getItem(MIRROR_AT_PFX + base), 10) || 0; } catch (e) {}
         const newer = (rec.updatedAt || 0) > localAt;
         try {
@@ -14105,7 +14115,9 @@
     function seatMemSave() {
       const ck = meshNode && meshNode.myCell ? meshNode.myCell() : -1;
       if (!myIdentitySeed || ck < 0 || EMBED) return;   // an embed keeps no seat memory: two players of one room in a tab share sessionStorage
-      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, at: Date.now() })); } catch (e) {}
+      // my share is held as long as my seat is: the same record, erased by the same Leave (appShareBack)
+      const app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined;
+      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, at: Date.now(), app })); } catch (e) {}
     }
     function seatMemErase() { try { sessionStorage.removeItem(seatMemKey()); } catch (e) {} }
     function seatMemRead() {
@@ -14321,6 +14333,7 @@
       if (bootGen !== meshBootGen) return;   // superseded while the identity was minting
       booted = true; meshBootRetry = 0; clearTimeout(bootWatch);
       myId = identity.peerId; // S4: peer id = H(pubkey), unforgeable
+      appShareBack();   // before the first status goes out: the room hears its app with me
       if (myIdReadyResolve) { const resolveId = myIdReadyResolve; myIdReadyResolve = null; resolveId(); }
       try { tryBroadcastStage(); } catch (e) {}
       pwReasserted = false;  // a fresh socket re-asserts the admin's door lock once
@@ -15432,7 +15445,7 @@
       // adminWatch rides the SAME beat: a host the mesh reads gone leaves `admins` here,
       // so the absence grace/countdown must be armed here too — a roster
       // frame alone never reaches a quiet or socketless member.
-      if (hasAdminRoom()) { refreshRoleSig(); const hadAdm = admins.join(); admins = adminsNow(); if (admins.join() !== hadAdm) scheduleRoomReact(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
+      if (hasAdminRoom()) { refreshRoleSig(); const hadAdm = admins.join(); admins = adminsNow(); if (admins.join() !== hadAdm) scheduleRoomReact(); nextSay(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
       reactStageSelf(); // staged (gossiped stageIds) ⇒ my MAIN senders park; step-down restores them
       reactStageVotes(); // room majorities move ME (self-owned): voted up ⇒ step up, voted down ⇒ step down
       reactStageLost();  // a step-up the room's arithmetic excludes (cap, grant) disarms instead of lurking
@@ -15694,21 +15707,150 @@
     const mintHostedRoom = async (chosen, pass, guestPw) => {
         const K = await deriveAdminKey(chosen, pass);
         const V = (await net.edKeysFromSeedHex(K)).verifier; // V commits to the PUBLIC key K seeds (§9) — 96-bit, short link, preimage-safe
-        try { localStorage.setItem('gifos_vadm_' + chosen + '.' + V, K); } catch (e) {}
-        mirrorRoomState({ admin: true }, chosen + '.' + V);
-        if (guestPw) { try { localStorage.setItem('gifos_vpw_' + chosen + '.' + V, guestPw); localStorage.setItem('gifos_vpwat_' + chosen + '.' + V, String(Date.now())); } catch (e) {} } // stamp the store's clock (§LOCK expiry)
+        // Both or none: a room whose key was not kept has no host, and one whose room password was not kept would stand open.
+        try {
+          localStorage.setItem('gifos_vadm_' + chosen + '.' + V, K);
+          if (guestPw) { localStorage.setItem('gifos_vpw_' + chosen + '.' + V, guestPw); localStorage.setItem('gifos_vpwat_' + chosen + '.' + V, String(Date.now())); } // stamp the store's clock (§LOCK expiry)
+        } catch (e) { dropHostedRoom(chosen, V); throw e; }
+        mirrorRoomState({ admin: true, hpw: 1 }, chosen + '.' + V);
         return V;
       },
+      // A room's record as it is now, after every write of mine (another tab may have written it since the boot).
+      readRoomRecord = (base) => mirrorQ.then(() => (__G.store ? __G.store.getState(MEET_STATE_PREFIX + base) : null)).catch(() => null),
+      dropHostedRoom = (r, V) => { for (const k of ['gifos_vadm_', 'gifos_vpw_', 'gifos_vpwat_']) { try { localStorage.removeItem(k + r + '.' + V); } catch (e) {} } },   // a room just made here that did not come to be
       hostSignIn = async (pass) => {
         let K;
         try { K = await deriveAdminKey(room, pass); } catch (err) { return { err: (err && err.name) || 'Error' }; }
         if (!(await adoptAdmKey(K))) return { wrong: true };
         try { localStorage.setItem(admStoreKey(), admKey); } catch (e2) {}
-        mirrorRoomState({ admin: true });
+        hostPwSaid(pass);
         return { ok: true };
       },
       roomPwReveal = () => roomPw || '',
       mintHostPassword = () => net.hostPassword(),   // the host password the lobby offers a new hosted room (js/gifos-net.js: 89 bits, typed by hand)
+      // OLD HOST PASSWORDS. V is public, and before 0.9.28.128 the lobby offered a host password of about 20 bits: whoever has
+      // such a room's link can work the password out. No page can make that room safe (its name includes V), so its host is
+      // offered a new password once: the same room name with a new V, a new room and a new link.
+      // WHICH ROOMS: the room's record on this computer (mirrorRoomState). `admin` is written only where a host password was
+      // typed or minted (never for a room made from a random key: a personal room, a private room), and `hpw` beside it only
+      // from this version on: when a room is made, or when the password typed to sign in has the new generator's shape. So
+      // `admin` without `hpw` is a room whose password MAY be an old one; the page cannot tell more, and the words say so.
+      //   hpwAsked  the host answered the offer (it is not made again; the Host popup still has it)
+      //   hpwNext   the V of the room that replaced this one
+      hostPwSay = (patch) => { hostPwNote = Object.assign({}, hostPwNote, patch); mirrorRoomState(patch); },
+      hostPwSaid = (pass) => hostPwSay(net.hostPasswordOk(pass) ? { admin: true, hpw: 1 } : { admin: true }),
+      // ONE NEXT ROOM, SAID BY A HOST. The new room is one more room-wide order in the hosts' signed table: modTable['*'].next =
+      // { v: its V, on, at: when it was made, by, byId }. Every page checks the table's signature under this room's host key
+      // (takeMod), so nobody but a host can say it, and each page builds the link itself from its own address and that V.
+      // Made: the order goes out with on:false. The other hosts here stop being offered a room of their own; guests see nothing.
+      // Opened: on:true, and everyone here gets the follow-me line. The password is never in it.
+      // TWO HOSTS AT ONCE: the room made first stands (`at`, then the lower V), on every page alike, whichever word came first.
+      // Another host's word changes nothing kept on this device: whoever worked an old password out is a host here too, and must
+      // not undo the new room its real host just made. This device takes another host's room when its person opens it, not before.
+      //   hpwAt, hpwOn   when the next room was made; it was opened    hpwBy   the host who made it, when it was not this device
+      nextOk = (n) => !!(av && n && typeof n === 'object' && typeof n.v === 'string' && /^[a-f0-9]{24}$/.test(n.v) && n.v !== String(av).toLowerCase() && +n.at > 0 && Number.isFinite(+n.at)),
+      nextNow = () => { const n = modTable['*'] && modTable['*'].next; return nextOk(n) ? n : null; },
+      mergeNext = (inc) => {
+        if (!nextOk(inc)) return false;
+        const cur = nextNow();
+        if (cur && (cur.v === inc.v ? (cur.on || !inc.on) : (cur.at < +inc.at || (cur.at === +inc.at && cur.v < inc.v)))) return false;
+        (modTable['*'] = modTable['*'] || {}).next = { v: inc.v, on: !!inc.on, at: +inc.at, by: String(inc.by || '').slice(0, NAME_MAX), byId: String(inc.byId || '') };
+        return true;
+      },
+      nextV = () => { const n = nextNow(); return n ? n.v : (hostPwNote && hostPwNote.hpwNext) || ''; },
+      // A host back in the old room says it again, as it was made: the table lives only in the pages that are here.
+      nextSay = () => { const h = hostPwNote; if (amAdmin && myId && h && h.hpwNext && h.hpwAt && mergeNext({ v: h.hpwNext, on: !!h.hpwOn, at: h.hpwAt, by: h.hpwBy || myName(), byId: myId })) nextApply(); },
+      nextApply = () => {
+        const n = nextNow(); if (!n) return;
+        if (n.on) nextLine(n);
+        changed('applyAdminUi'); changed('tickAdminClose');
+      },
+      // The follow-me line, made by each page from the order it proved, never taken from a chat frame (takeChat refuses the id).
+      nextLine = (n) => {
+        const id = NEXT_LINE + n.v; if (chat.has(id)) return;
+        for (const k of Array.from(chat.keys())) if (String(k).startsWith(NEXT_LINE)) chat.delete(k);
+        const m = { id, by: n.by || 'Someone', byId: n.byId, at: Date.now(), hs: Date.now(), text: MOVE_WORDS, link: hostPwNextLink(), host: 1 };
+        chat.set(id, m); changed('renderChat');
+        if (n.byId === myId) return;
+        chatUnseen(m); changed('countClosedChat', m);
+        sendChatAck(id, n.byId);
+      },
+      // Where the people still here go: the room's next room, once it is open or once no host is left here to open it.
+      movedLink = () => { const n = nextNow(); return n && (n.on || !admins.length) ? hostPwNextLink() : ''; },
+      hostPwOld = () => !!(av && amAdmin && hostPwNote && hostPwNote.admin === true && !hostPwNote.hpw),
+      // 'ask' offer it now | 'old' the Host popup has it | 'moved' it was replaced | '' nothing to say
+      hostPwState = () => (!(av && amAdmin) ? '' : nextV() ? 'moved' : !hostPwOld() ? '' : hostPwNote.hpwAsked ? 'old' : 'ask'),
+      // The other host who made the next room, by name; '' when it is this device's too: made here, or its key is here (another
+      // device of mine made it, js/gifos-identity.js), so I arrive as its host.
+      hostPwNextBy = () => { if (nextV() && localStorage.getItem('gifos_vadm_' + room + '.' + nextV())) return ''; const n = nextNow(), h = hostPwNote || {}; return h.hpwNext && (!n || h.hpwNext === n.v) ? h.hpwBy || '' : n ? n.by || 'Someone' : ''; },
+      hostPwLater = () => { if (hostPwOld()) hostPwSay({ hpwAsked: Date.now() }); },
+      // The link people get for this room, with the new V in it (the form, the page and a broadcast's start time stay).
+      hostPwNextLink = () => (nextV() ? viewerShareUrl().split(String(av)).join(nextV()) : ''),
+      // Open it. The host who made it tells the room first and waits until the people here have it (the follow-me wait). Another
+      // host goes there as a guest (its password is theirs to give), and only then does this device keep it as the next room.
+      hostPwOpenNext = async () => {
+        const V = nextV(), n = nextNow(), by = hostPwNextBy(); if (!V || hostPwOpenNext.busy) return;
+        hostPwOpenNext.busy = true;
+        if (by) {
+          const h = hostPwNote || {}, mine = h.hpwBy ? '' : h.hpwNext, M = __G.meetMyRoom;
+          if (!(mine && h.hpwOn)) {   // a room of my own that I opened already stays mine
+            moveLinks(String(av), V);
+            if (mine && mine !== V) { moveLinks(mine, V); if (!(M && M.isMine && M.isMine(room, mine))) dropHostedRoom(room, mine); }
+            hostPwSay({ hpwNext: V, hpwAt: n ? n.at : h.hpwAt, hpwBy: by, hpwOn: 1, hpwAsked: Date.now() });
+          }
+        } else {
+          hostPwSay(Object.assign({ hpwNext: V, hpwOn: 1, hpwAsked: Date.now() }, n ? { hpwAt: n.at } : {}));
+          if (n && mergeNext(Object.assign({}, n, { on: true, by: myName(), byId: myId }))) {
+            const here = Array.from(peers.keys()).filter((pid) => !isHeld(pid)), told = waitForFollowAcks(NEXT_LINE + V, here);
+            nextApply(); hostFlood();
+            await told;
+          }
+        }
+        await mirrorQ;
+        enterHostedRoom(room, V);
+      },
+      // A link to a hosted room on this site, pressed here: this page goes there. Only the fragment differs from this page's own
+      // address, so the page has to be loaded again or nothing happens.
+      followMeetLink = (link) => {
+        if (!followMoveLink(link)) return;
+        const u = new URL(String(link), location.origin), r = LINKS.read(u.pathname, '', u.hash);
+        enterHostedRoom(r.room, r.v, u.hash.slice(1));
+      },
+      moveLinks = (from, to) => {
+        for (const k of ['gifos_meet_history', 'gifos_cast_history', 'gifos_meet_bookmarks', 'gifos_cast_bookmarks']) {
+          const l = loadList(k), n = l.map((e) => { const p = e && e.url ? parseMeetInput(e.url) : null; return p && p.room === room && String(p.av || '').toLowerCase() === from ? Object.assign({}, e, { url: e.url.split(p.av).join(to) }, e.av ? { av: to } : {}) : e; });
+          if (JSON.stringify(n) !== JSON.stringify(l)) saveList(k, n);
+        }
+      },
+      // Makes it. This meeting goes on as it is. What is the host's moves to the new room: the room password, the saved and
+      // recent links, a broadcast's start time, the personal room. Nothing is deleted: this room's key stays, so the host can still
+      // open the old link and tell people there. Resolves { pass, link, cards } (pass: shown once, kept nowhere).
+      renewHostPassword = async () => {
+        if (!hostPwOld() || nextV() || hostPwNote.busy) return null;
+        hostPwNote.busy = true;
+        try {
+          const was = String(av), rec = await readRoomRecord(room + '.' + was);
+          if (rec && rec.hpwNext) { hostPwNote = Object.assign({}, hostPwNote, { hpwNext: rec.hpwNext, hpwAt: rec.hpwAt, hpwBy: rec.hpwBy, hpwOn: rec.hpwOn }); return null; }   // another tab made it: one new room, not two
+          const pass = mintHostPassword(), V = await mintHostedRoom(room, pass, roomPw || '');   // not kept: it throws, the old room stands, nothing moved
+          if (nextNow()) { dropHostedRoom(room, V); return null; }   // another host's came while this one was being made
+          const M = __G.meetMyRoom; let cards = 0;
+          try { cards = M && M.moveMine ? (await M.moveMine(room, was, V)) || 0 : 0; } catch (e) { dropHostedRoom(room, V); throw e; }
+          for (const k of ['gifos_bcat_', 'gifos_ag_hide:']) { const x = localStorage.getItem(k + room + '.' + was); if (x) localStorage.setItem(k + room + '.' + V, x); }
+          moveLinks(was, V);
+          const at = Date.now();
+          hostPwSay({ hpwNext: V, hpwAt: at, hpwAsked: at });
+          hostPwNote.busy = false;
+          mergeNext({ v: V, on: false, at, by: myName(), byId: myId }); nextApply();   // an earlier one heard meanwhile stands: this device takes it
+          hostFlood();
+          return nextV() === V ? { pass, link: hostPwNextLink(), cards } : null;
+        } finally { hostPwNote.busy = false; }
+      },
+      // Leave this room for a hosted room: loaded fresh. With its key on this device I arrive as its host.
+      enterHostedRoom = (r, V, hash) => {   // hash: the link's own, with what rides beside the room (a broadcast's start time)
+        location.replace(MEET_PATH + '#' + (hash || LINKS.hash({ room: r, v: V })));
+        doorLeft = 'admin-room';   // this seat leaves the room it was in
+        __G.host.reload('admin-room');
+      },
       hasRoomPw = () => !!roomPw;
     // Is this participant forging? Decided in whoHeard, once, and kept: their
     // device presented a relay statement that cannot be genuine (verifyIpAtt),
@@ -16530,7 +16672,7 @@
         return null;
       }).then((row) => {
         try { changed('paintInviteSlot'); } catch (e) {}
-        if (!row || appPaneOn) return !!row;
+        if (!row || appPaneOn || myStatus.app) return !!row;   // on screen, or coming back with my seat (appShareBack)
         const waitMyId = () => {
           if (myId) return Promise.resolve();
           const timeout = __G.std.sleep(10000);
@@ -18194,7 +18336,7 @@
       });
     }
     function takeChat(m, backfill, opts) { // backfill: a 'hi' replay — bounded by its frame, not by the live limiter
-      if (!m || !m.id || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
+      if (!m || !m.id || String(m.id).startsWith('next-') /* NEXT_LINE: made here, never taken */ || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
       const kept = chatTombs.get(m.id);
       if (kept && (!kept.ownBy || m.byId === kept.ownBy)) return false;
       // History off drops the replay. A question still lands: it is the Questions sheet, not the log.
@@ -22179,10 +22321,10 @@
         if (!bestPid || t > bestTs || (t === bestTs && String(pid) < bestPid)) { bestPid = String(pid); bestTs = t; }
       };
       if (myId) take(myId, myStatus.app, myStatus.app && myStatus.app.ts);
-      for (const [pid, st] of statusOf) if (st && held(pid) && !memberGone(pid)) take(pid, st.app, st.app && st.app.ts);
       const dg = typeof digLists === 'function' ? digLists() : null;
+      for (const [pid, st] of statusOf) if (st && appStSpeaks(pid, dg)) take(pid, st.app, st.app && st.app.ts);
       if (dg) for (const e of dg.apps) {
-        if (!e.id || e.id === myId || memberGone(e.id) || held(e.id)) continue;
+        if (!e.id || e.id === myId || memberGone(e.id) || appStSpeaks(e.id, dg)) continue;
         take(e.id, e.a, e.a && (e.a.ts || e.k));
       }
       return bestPid;
@@ -24510,7 +24652,7 @@
     // at this instant hears the line from the room's gossip replay, not from
     // the door, and its ack is what this wait is listening for.
     async function postMoveNotice(newLink) {
-      const m = { id: __G.pure.uid('m'), by: myName(), byId: myId, at: Date.now(), text: 'I moved this meeting to a room I run — follow me:', link: newLink, ackReq: true };
+      const m = { id: __G.pure.uid('m'), by: myName(), byId: myId, at: Date.now(), text: MOVE_WORDS, link: newLink, ackReq: true };
       const needAck = Array.from(peers.keys());
       chat.set(m.id, m); sendAll({ k: 'chat', m }); changed('renderChat');
       await flushOutbound(600); // seals queued, channels drained, never longer than 600 ms
@@ -24907,9 +25049,7 @@
         ? location.origin + '/meet#' + LINKS.hash({ room: chosen, v: V })
         : location.origin + MEET_PATH + '#' + LINKS.hash({ room: chosen, v: V, rest: { relay } });
       if (postToChat && peers.size > 0) await postMoveNotice(newLink);
-      location.replace(MEET_PATH + '#' + LINKS.hash({ room: chosen, v: V }));
-      doorLeft = 'admin-room';   // this seat leaves the room it was in
-      __G.host.reload('admin-room'); // load the new admin room fresh — I arrive as its admin
+      enterHostedRoom(chosen, V);
     }
 
     // The viewer link only. A password, if the room has one, stays out of the
@@ -25340,7 +25480,7 @@
     myStatus.app = null;     // { s, k, relay, name, ts, byName } while THIS phone shares
     // Room-wide stop tombstones: sid -> { at, by }. An ad older than its stop
     // is dead everywhere; a deliberate re-share (fresh ts) walks right back in.
-    const appStops = new Map();
+    const appStops = new Map();   // w: the signed statement, said again to a sharer who comes back still showing the app (appStopTell)
 
     // Who may put an app on this room's stage?
     function appAllowed(pid) {
@@ -25396,8 +25536,47 @@
     // torn-down iframe's in-flight bridge replies crash on a null
     // contentWindow. Freeze reconciliation while a host boot is in flight;
     // reconcile once, with MY fresh ad in play, the moment it settles.
-    let appBooting = false;
-    async function runApp(fileId, name) {
+    let appBooting = false, appShareFid = '', appBackOnce = false, appStopToldAt = 0,
+      // The S4 id lands a beat after the page, and a hosted room's host is proved a moment after that: ask until I may run an app.
+      whenICanRun = (go, giveUp) => {
+        let tries = 0;
+        const t = setInterval(() => {
+          if (canIRunApp()) { clearInterval(t); go(); }
+          else if (++tries > 120) { clearInterval(t); if (giveUp) giveUp(); } // ~24s ceiling
+        }, 200);
+      },
+      // MY SHARE COMES BACK WITH MY SEAT. A page that returns to its held seat (seat memory: the same key, the same id) puts
+      // its own ad back before its first status, dated as it was, and boots the app under it: the same session, the same
+      // owner key, so every copy in the room simply goes on. The old date is what keeps a stop: a stop said meanwhile still
+      // outranks it, and so does an app somebody shared since.
+      appShareBack = () => {
+        if (appBackOnce) return; appBackOnce = true;
+        const b = seatMemNow && seatMemNow.seed === myIdentitySeed && seatMemNow.app;
+        if (!b || !b.fid || !b.ad || !b.ad.s || myStatus.app || BROADCAST) return;
+        appShareFid = String(b.fid); myStatus.app = b.ad; appBooting = true;
+        appEv('share-back', { s: String(b.ad.s).slice(0, 8) });
+        const drop = () => { appBooting = false; if (myStatus.app === b.ad) { myStatus.app = null; appShareFid = ''; broadcastStatus(); } reconcileApp(); };
+        whenICanRun(() => { if (myStatus.app === b.ad) runApp(appShareFid, b.ad.name, { back: b.ad }).then(() => { if (appMode !== 'host') drop(); }, drop); else drop(); }, drop);   // refused (locked, blocked here): the ad goes too
+      },
+      // A stop names a share. It ends that share and one that took over from it (from): the taker had not heard the stop.
+      appStopped = (ad) => { const stop = appStops.get(ad.s); return !!(stop && (ad.ts || 0) <= stop.at) || !!(ad.from && appStops.has(ad.from)); },
+      // WHOSE WORD NAMES A MEMBER'S APP (LAW ST.6): their status while it reaches me, else the fold. A member of another section
+      // can be held here (a link of the tree, a door) and their status still never come: held alone does not silence the fold.
+      appStSpeaks = (pid, fold = digLists()) => held(pid) && !memberGone(pid) && (!fold || freshSt(pid)),   // a walk of many reads the fold once
+      // A sharer who was away when the app was stopped comes back still showing it: whoever is linked to them says the signed
+      // stop again, so the app does not run on alone at their end.
+      appStopTell = () => {
+        const now = Date.now(); if (!appStops.size || now - appStopToldAt < 6 * seatTickMs()) return;
+        for (const [pid, st] of statusOf) {
+          const ad = st && st.app, sid = ad && appStopped(ad) ? (appStops.has(ad.s) ? ad.s : ad.from) : '', stop = sid ? appStops.get(sid) : null;
+          if (!stop || !stop.w || !peers.has(pid) || !held(pid)) continue;
+          appStopToldAt = now; sendSig(pid, { kind: 'appstop', s: sid, at: stop.at, by: stop.by, w: stop.w });
+        }
+      };
+    // how: { keep } the sharer's choice (a friend may keep it going), { from } the share this one takes over (succession),
+    // { back } my own ad from before a reload.
+    async function runApp(fileId, name, how) {
+      const back = how && how.back, keep = !!(back ? back.keep : how && how.keep);
       await afterApp(() => null);   // the app runtime is among the meeting page's last scripts: a tap before they arrive waits for them
       if (!__G.runtime || !__G.store) return;
       if (!canIRunApp()) { setStatus(__G.pure.uiText('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
@@ -25434,7 +25613,7 @@
         // noRelay: a meeting-hosted app rides the mesh Stage DATA lane
         // (attachStageBus below) — never open even a transient relay
         // app-session for it (docs/app-mesh-unification.md "Changes OUTSIDE").
-        const r = (ctl && ctl.becomeHost) ? await ctl.becomeHost({ lifetime: 'forever', resilient: true, lead, noRelay: true }) : null;
+        const r = (ctl && ctl.becomeHost) ? await ctl.becomeHost({ lifetime: back ? undefined : 'forever', session: back ? back.s : undefined, resilient: true, lead, noRelay: true }) : null;
         const sess = await __G.store.getState(fileId + '::session');
         if (!sess || !sess.sid) throw new Error('app session did not start');
         appKey = sess.sid;
@@ -25471,8 +25650,10 @@
         const keepAudio = !!(myStatus.app && myStatus.app.audio);
         // h / id: the app GIF's SHA-256 and appId, so anyone here can report or block exactly this app (never the room).
         myStatus.app = { s: sess.sid, k: sess.lsec, relay: sess.relay, name: name, mesh: meshBus, pk: meshPk,
-          ts: Math.max(Date.now(), ((appStops.get(sess.sid) || {}).at || 0) + 1), byName: myName(), audio: keepAudio,
+          ts: back ? back.ts : Math.max(Date.now(), ((appStops.get(sess.sid) || {}).at || 0) + 1), byName: myName(), audio: keepAudio,
+          keep: keep ? 1 : 0, from: back ? (back.s === sess.sid ? back.from || '' : back.s) : (how && how.from) || '',
           h: appH || '', id: (appInstall && appInstall.appId) || '' };
+        appShareFid = String(fileId); seatMemSave();
         broadcastStatus();
         try { changed('refreshAudioBtn'); } catch (e) {}
         recWarnApp(); // a tiles recording won't capture the app I just shared
@@ -25512,7 +25693,7 @@
             // keep the teardown so a later clear/takeover unsubscribes the lane;
             // if this mount was already superseded while booting, stop it now.
             if (!c || typeof c.stop !== 'function') return;
-            if (appMode === 'client' && appKey === sidNow) { appClientStop = c.stop; appClientCtl = c; window.__appClientCtl = c; /* suite probe */ }
+            if (appMode === 'client' && appKey === sidNow) { appClientStop = c.stop; appClientCtl = c; window.__appClientCtl = c; /* suite probe */ if (appFrozen && c.setFrozen) c.setFrozen(true); }
             else { try { c.stop(); } catch (e) {} }
           }).catch(() => {});
         }
@@ -25524,7 +25705,7 @@
     function stopApp() { // withdraw MY OWN share
       const wasHost = appMode === 'host' || !!myStatus.app;
       if (myStatus.app && myStatus.app.s) stageData.drop(myStatus.app.s);
-      myStatus.app = null;
+      myStatus.app = null; seatMemSave();
       appLeadSet = null; appLeadable = false; appLeadOn = false;
       appClear('stop-app');
       if (wasHost) broadcastStatus(); // tell the room the shared app is gone
@@ -25534,6 +25715,7 @@
     // reversible (the sharer can just re-share); admin rooms — admins only,
     // verified receiver-side by the admin's SIGNATURE (§9).
     function stopRoomApp(ad) {
+      ad = ad || appNow(); if (!ad) return;   // none advertised: the one on screen, paused while its sharer is away
       const at = Math.max(Date.now(), (ad && ad.ts) || 0);   // the stop names the ad it saw: a sharer's clock a little ahead of mine still stops
       appStops.set(ad.s, { at, by: myName() });
       // My own ad can still be advertised when this runs. The outbid host
@@ -25571,6 +25753,7 @@
         if (dg) for (const e of dg.apps) if (e.id && e.id !== myId && e.a && e.a.s === ad.s && (e.a.ts || e.k) <= at && !memberGone(e.id) && out.indexOf(e.id) < 0) out.push(e.id);
         return out;
       };
+      const keepW = (w) => { const s = appStops.get(ad.s); if (s) s.w = w; };
       let flooded = false;
       const fan = (w) => {
         const tgts = new Set(gossipIds());
@@ -25585,8 +25768,8 @@
         if (tries <= 0 || !adCarriers().length) return;
         fan(w); refan(w, tries - 1);
       }, 3000);
-      if (hasAdminRoom()) admSigned('appstop', { s: ad.s, at }).then((w) => { fan(w); refan(w, 10); });   // the stop's time is signed: receivers take it from the order
-      else appStopSign(ad.s, at).then((w) => { fan(w); refan(w, 10); });   // an open room: signed by me, so the name on it is mine
+      if (hasAdminRoom()) admSigned('appstop', { s: ad.s, at }).then((w) => { keepW(w); fan(w); refan(w, 10); });   // the stop's time is signed: receivers take it from the order
+      else appStopSign(ad.s, at).then((w) => { keepW(w); fan(w); refan(w, 10); });   // an open room: signed by me, so the name on it is mine
       setStatus(__G.pure.uiText('stYouStoppedTheSharedApp', '🧩 You stopped the shared app for everyone here.'));
       reconcileApp();
     }
@@ -25616,27 +25799,27 @@
       const consider = (pid, ad) => {
         if (!ad || !ad.s || !appAllowed(pid)) return;
         if ((ad.ts || 0) > Date.now() + __G.timings.MOD_AHEAD_MS) return;   // dated past the room's skew bound: no stop could ever reach it
-        const stop = appStops.get(ad.s);
-        if (stop && (ad.ts || 0) <= stop.at) return;
+        if (appStopped(ad)) return;
         if (!best || (ad.ts || 0) > (best.ts || 0) || ((ad.ts || 0) === (best.ts || 0) && String(pid) < bestPid)) { best = ad; bestPid = String(pid); }
       };
       if (myStatus.app && myId) consider(myId, myStatus.app);
       // A dead owner's ad must not haunt the room: only a member the Seat still holds
       // carries a live ad. Without this a closed tab's ad sat in statusOf forever and owner-away never fired.
       // A confirmed departure (a gone member row) kills the ad at once.
-      for (const [pid, st] of statusOf) if (st && st.app && held(pid) && !memberGone(pid)) consider(pid, st.app);
-      // Beyond my section the room's app ads arrive folded — the newest K (G9).
       const dgA = digLists();
-      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || held(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
+      for (const [pid, st] of statusOf) if (st && st.app && appStSpeaks(pid, dgA)) consider(pid, st.app);
+      // Beyond my section the room's app ads arrive folded — the newest K (G9).
+      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || appStSpeaks(e.id, dgA)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
       // Remember WHOSE ad won — and WHEN — retained across null returns: when
       // the ad later vanishes, ownerAway() must ask whether that owner's SEAT
       // is gone or only their STATUS PATH, and by then the ad that named them
       // is gone.
-      if (best) { appOwnerPid = bestPid; appOwnerSeenAt = Date.now(); }
+      if (best) { appOwnerPid = bestPid; appOwnerAd = best; appOwnerSeenAt = Date.now(); }
       return best;
     }
     yield 3300;
     function reconcileApp() {
+      appStopTell();
       sgaPromoteSnaps(); // a snap that raced the successor's ad
       sgaEdgeSync();     // a neighbour I did not have: the frames I may have missed while my edges moved
       if (appBooting) return; // a host boot is settling — runApp reconciles when it lands
@@ -25645,7 +25828,7 @@
       // my authority was revoked — withdraw the ad instead of fighting.
       if (myStatus.app && (!want || want.s !== myStatus.app.s)) {
         const mine = myStatus.app;
-        myStatus.app = null;
+        myStatus.app = null; seatMemSave();
         appLeadSet = null; appLeadable = false; appLeadOn = false;
         if (appKey === mine.s) appClear(want ? 'my-ad-lost-race' : 'my-ad-stopped');
         broadcastStatus();
@@ -25669,120 +25852,106 @@
         appMode = null;
         appKey = null;
       } else if (!want && appKey && appMode === 'client') {
-        // ONE RUNTIME (docs/one-runtime.md): in an app-PINNED room the app
-        // never unmounts — the room IS the app. The ad vanishing means the
-        // OWNER is away: freeze writes honestly, and in a resilient room run
-        // deterministic SUCCESSION. Meetings keep today's behavior (the app
-        // was furniture; it clears).
-        if (ROOM.appPinned) ownerAway();
-        else appClear('ad-gone'); // the sharer stopped or left, or their authority went
-      } else if (want && ROOM.appPinned && appFrozen) {
+        // The ad is gone and nobody shares another: the owner stopped it, or is away (ownerAway tells which).
+        if (appKey === appHiddenSid) appClear('hidden'); else ownerAway();
+      } else if (want && appFrozen) {
         // the owner (or a successor) is back — thaw
-        appFrozen = false;
-        succSince = 0;
-        if (succT) { clearTimeout(succT); succT = null; }
-        if (appClientCtl && appClientCtl.setFrozen) appClientCtl.setFrozen(false);
-        changed('paintAppWho', '· shared with the room' + (want.byName ? ' by ' + want.byName : ''));
+        appThaw();
+        changed('paintAppWho', ROOM.appPinned ? '· shared with the room' + (want.byName ? ' by ' + want.byName : '')
+          : want.byName ? __G.pure.uiText('appWhoSharedBy', '· shared with the meeting by ') + want.byName : __G.pure.uiText('appWhoShared', '· shared with the meeting'));
       }
       changed('updateAppButtons', want);
     }
-    // Owner-away in an app-pinned room. OWNED rooms: freeze until the owner
-    // returns — the brand's trust anchor never silently transfers. RESILIENT
-    // rooms: every member computes the SAME successor (lowest present S4 peer
-    // id — unforgeable, docs/one-runtime.md); the successor adopts the app
-    // from its owner-verified mirror (a snapshot GIF saved to its own
-    // desktop — the copy is genuinely theirs now) and re-hosts. The fresh ad
-    // (newer ts) wins findSharedApp everywhere and the room thaws.
-    let appFrozen = false, succT = null;
-    let appOwnerPid = '';    // whose ad we are mounted on (findSharedApp keeps it)
-    let appOwnerSeenAt = 0;  // when that ad was last actually seen
-    let succSince = 0;       // when the ad vanished INTO A CONTRADICTION (owner still seated)
-    // THE SEAT, NOT THE STATUS PATH. one-runtime.md (Ownership and succession):
-    // succession fires "when the owner's seat is CONFIRMED GONE (the mesh's own
-    // departure detection + a grace period)" — and healing-laws D: only a peer
-    // unreachable on EVERY path for the settled window is confirmed dead. The
-    // ad vanishing proves none of that: the status path went quiet while the
-    // room can still be saying "2 in the meeting". Confirmed gone is what confirmGone() leaves behind.
-    // How long an ABSENT statusOf entry must stay absent, on an AWAKE clock,
-    // before absence alone counts as departure. This is only the fallback for
-    // deaths that never earned a verdict: a REAL departure gets a gone member
-    // row within seconds and seizes promptly through the row's door
-    // above. The fallback must outlast the worst HONEST
-    // transport blip (sweeper detect 12s + 30s kick throttle + renegotiation
-    // + a status beat), so a blip is re-proven before this fires.
-    const SEAT_GONE_MS = __G.timings.SEAT_GONE_MS;
-    const ownerSeatGone = () => {
-      const pid = appOwnerPid;
-      if (!pid || pid === String(myId)) return true;  // no known owner to defer to
-      if (memberGone(pid)) return true;                  // the member row says gone
-      if (statusOf.has(pid)) return false;            // seated: presence still vouches
-      // ABSENCE OF THE ENTRY IS NOT CONFIRMATION. confirmGone() deletes it —
-      // but so does dropPeer() on ANY transport teardown, rebuilds included
-      // (caught by e2e-starved-judge's first run: the host honestly kicked a
-      // silent guest, the guest's dropPeer erased the host's entry, and this
-      // gate read a link blip as a death). A real departure STAYS absent; a
-      // blip is re-proven by the next status within seconds. So the absence
-      // must last SEAT_GONE_MS on an AWAKE clock before it counts.
-      return Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > SEAT_GONE_MS;
-    };
+    // THE OWNER IS AWAY: one rule for an app room and for an app shared in a meeting. The app stays on screen and pauses
+    // while the owner's SEAT IS HELD, so a reload or a phone that slept gets its own app back and nobody sees it close.
+    // When the seat is let go, the owner's choice decides. "Only I can host it": an app room stays paused until they
+    // return (the room is the app), a meeting lets the app go. "Let a friend keep it going": every member computes the
+    // SAME successor (lowest present S4 peer id — unforgeable, docs/one-runtime.md) among those who may run apps here; it
+    // adopts the app from its owner-verified mirror, which holds only what the owner's copy showed the room, and
+    // re-hosts. The next in line waits a step longer, so one that cannot (it hid the app, its copy never loaded) is passed.
+    let appFrozen = false, succT = null, succBusy = false;
+    let appOwnerPid = '', appOwnerAd = null, appOwnerSeenAt = 0;   // whose ad we are mounted on, the ad itself (the choice it carries, the share a stop names), when it was last seen
+    let appAwayAt = 0, appGoneAt = 0, succSince = 0,   // when this pause began, when their seat was seen let go (kept: a goodbye's row does not stay), when the ad vanished INTO A CONTRADICTION (owner still seated)
+      appWasGone = '';   // the word their row was gone by in this pause (a returner's rights are proved a moment after its status)
+    // THE SEAT, NOT THE FIRST DEATH WORD: GifOS.pure.placeHeld, the one rule for a place whose member is not here. One wait is shorter:
+    // where a friend may keep the app going, a silence the mesh has called gone is held as long as a closed tab is
+    // (RELOAD_HOLD_MS): a lost phone must not stop the game for two minutes.
+    const appKept = () => (ROOM.appPinned ? !(ROOM.join && ROOM.join.owned) : !!(appOwnerAd && appOwnerAd.keep));   // the owner's choice: a friend may keep it going
+    function ownerWhere() {   // 'here' (seated, the ad is not) | 'held' | 'gone' | 'ended' (stopped, removed, not allowed)
+      const pid = appOwnerPid, ad = appOwnerAd;
+      if (ad && appStopped(ad)) return 'ended';
+      if (!pid || pid === String(myId)) return 'gone';
+      const r = memberRows.get(pid);
+      if (r && r.state === 'gone') {
+        appWasGone = r.why;
+        if (r.why === 'kick' || r.why === 'refused') return 'ended';
+      } else {
+        const st = statusOf.get(pid);
+        if (st && (!digLists() || freshSt(pid))) return (!st.app || (!appWasGone && !appAllowed(pid))) ? 'ended' : 'here';
+        // past my section the fold names its people and their apps: the owner is there and the app is not
+        if (r && r.state === 'live' && digLists() && appAwayAt && Date.now() - appAwayAt > SUCC_STEP_MS) return 'ended';
+      }
+      const seat = meshSeat(), away = Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt);
+      // a silence, and a friend may keep it going: waited for as long as a closed tab (the word is kept: its row does not stay)
+      if (appWasGone && appWasGone !== 'reload' && appWasGone !== 'bye' && appKept() && away > __G.timings.RELOAD_HOLD_MS) return 'gone';
+      return __G.pure.placeHeld(r, !!(seat && seat.hasCoord && seat.state === 3), away, __G.timings.SEAT_MEM_MS) ? 'held' : 'gone';
+    }
     // How long a live contradiction (stale status path, seated owner) may hold
     // the room frozen before we seize anyway. Past the Seat's own death and the transport blip this file already waits out.
     const SUCC_CONTRADICTION_MS = __G.timings.SUCC_CONTRADICTION_MS;
-    let succBusy = false;
+    const SUCC_STEP_MS = 6000; // grace: a blip must not trigger a takeover; and the step to the next in line
+    function appThaw() {
+      appFrozen = false; appWasGone = ''; appAwayAt = appGoneAt = succSince = 0;
+      if (succT) { clearTimeout(succT); succT = null; }
+      if (appClientCtl && appClientCtl.setFrozen) appClientCtl.setFrozen(false);
+    }
     function ownerAway() {
+      const pinned = !!ROOM.appPinned, now = Date.now();
+      let at = ownerWhere();
+      if (at === 'ended') { if (!pinned) { appThaw(); appClear('ad-gone'); return; } at = memberGone(appOwnerPid) ? 'gone' : 'here'; }
       if (!appFrozen) {
-        appEv('owner-away-freeze');
-        appFrozen = true;
+        appEv('owner-away-freeze', { at });
+        appFrozen = true; appAwayAt = now;
         if (appClientCtl && appClientCtl.setFrozen) appClientCtl.setFrozen(true);
-        changed('paintAppWho', '⏸ paused — the host is away');
+        changed('paintAppWho', pinned ? '⏸ paused — the host is away' : __G.pure.uiText('appWhoAway', '⏸ paused — {name} is away').split('{name}').join((appOwnerAd && appOwnerAd.byName) || __G.pure.uiText('appWhoAwaySharer', 'the person sharing it')));
       }
-      if (ROOM.join && ROOM.join.owned) return; // owned room: freeze is the whole story
-      if (succT || succBusy || myStatus.app) return;
-      const cands = [String(myId)];
-      for (const pid of roomConsentIds()) if (pid !== myId && held(pid)) cands.push(String(pid));
-      cands.sort();
-      if (cands[0] !== String(myId)) return; // someone else is the deterministic successor
-      succT = setTimeout(function reprobe() {
-        succT = null;
-        if (findSharedApp() || !appFrozen) { succSince = 0; return; } // the owner made it back — stand down
-        // THE SEIZE DECIDES ON THE STATE AT FIRE TIME, never on what was true
-        // when the timer was armed — a seat that flapped between arm and fire
-        // fell through an arm-time-stamped hold branch straight into the
-        // seize (caught by e2e-starved-judge run 3). Presence vouching NOW
-        // holds the freeze, stamps the contradiction if new, and re-probes;
-        // the moment the seat is confirmed gone (30s of awake absence, or a
-        // tombstone) the very next probe seizes — the 6s grace has already
-        // been served. A contradiction outliving SUCC_CONTRADICTION_MS
-        // seizes anyway and says so in the event log.
-        if (!ownerSeatGone()) {
-          if (!succSince) { succSince = Date.now(); appEv('owner-away-contradiction'); }
-          if (Date.now() - succSince < SUCC_CONTRADICTION_MS) {
-            succT = setTimeout(reprobe, 3000);
-            return;
-          }
-          appEv('succession-after-contradiction');
-        } else {
-          // Say WHICH door confirmed the seat gone — a wrong verdict here is
-          // a different bug depending on the door, and the guard reads this.
-          appEv('seat-gone', { door: memberGone(appOwnerPid) ? 'tombstone' : (!appOwnerPid || appOwnerPid === String(myId)) ? 'no-owner' : 'absence' });
-        }
-        succSince = 0;
-        const ctl = appClientCtl;
-        if (!ctl || !ctl.snapshot) return;
-        const nm = appPaneName || 'App';
-        succBusy = true; // succT is spent and the app not yet mine: without this the next beat arms a second seize, two files and two runApp on one mount
-        ctl.snapshot().then((bytes) => {
-          const fid = __G.store.uid('file');
-          return __G.store.putFile({ id: fid, name: nm + '.gif', bytes: bytes, kind: 'gif', isApp: true, mime: 'image/gif' })
-            .then(() => {
-              appEv('succession');
-              setStatus('🧩 The host left — you are keeping ' + nm + ' going from your copy.');
-              ROOM.fileId = fid;
-              appFrozen = false;
-              return runApp(fid, nm);
-            });
-        }).catch(() => {}).then(() => { succBusy = false; });
-      }, 6000); // grace: a blip must not trigger a takeover
+      const keep = appKept();
+      if (pinned && !keep) return; // owned room: freeze is the whole story
+      if (succBusy || myStatus.app) return;
+      if (!succT) succT = setTimeout(() => { succT = null; reconcileApp(); }, 2 * seatTickMs());   // a quiet room has no beat to look again on
+      if (at !== 'here') succSince = 0;
+      else if (!succSince) { succSince = now; appEv('owner-away-contradiction'); }
+      if (!appGoneAt && (at === 'gone' || (succSince && now - succSince > SUCC_CONTRADICTION_MS))) {
+        appGoneAt = now;
+        appEv(at === 'gone' ? 'seat-gone' : 'succession-after-contradiction', { why: (memberRows.get(appOwnerPid) || {}).why || 'absence' });
+      }
+      if (!appGoneAt) return;
+      if (!keep) { appThaw(); appClear('ad-gone'); return; }
+      // The line is the ROOM's, not my section's: first the people the fold names (the same few on every page), lowest id
+      // first, then the ones only I know first-hand. A room within one section has no fold to read: everyone is first-hand.
+      const may = (pid) => (pid === myId ? canIRunApp() : pid !== appOwnerPid && !memberGone(pid) && appAllowed(pid));
+      const named = digLists() ? [...new Set(farPeople().flatMap((d) => d.people.map((p) => p.id)))].filter((pid) => pid && may(pid)).sort() : [];
+      const cands = named.concat([myId].concat(roomConsentIds().filter((pid) => pid !== myId && held(pid))).filter((pid) => may(pid) && !named.includes(pid)).map(String).sort());
+      if (!pinned && now - appGoneAt > (cands.length + 5) * SUCC_STEP_MS) { appThaw(); appClear('no-successor'); return; }
+      const rank = cands.indexOf(String(myId));
+      if (rank < 0 || now - Math.max(appGoneAt, appAwayAt + SUCC_STEP_MS) < rank * SUCC_STEP_MS) return;
+      const ctl = appClientCtl, was = appOwnerAd;
+      if (!ctl || !ctl.snapshot) return;
+      const nm = appPaneName || 'App';
+      succBusy = true; // the app is not yet mine: without this the next beat arms a second seize, two files and two runApp on one mount
+      ctl.snapshot().then((bytes) => {
+        if (findSharedApp() || !appFrozen || (was && appStopped(was))) return; // the owner made it back, another took it, or a host stopped it meanwhile
+        const fid = __G.store.uid('file');
+        return __G.store.putFile({ id: fid, name: nm + '.gif', bytes: bytes, kind: 'gif', isApp: true, mime: 'image/gif', arrived: 'room' })
+          .then(() => {
+            appEv('succession', { rank });
+            setStatus(pinned ? '🧩 The host left — you are keeping ' + nm + ' going from your copy.'
+              : __G.pure.uiText('appKeepGoing', '🧩 {name} left — you are keeping {app} going from your copy.').split('{name}').join((was && was.byName) || __G.pure.uiText('appKeepSharer', 'The person sharing it')).split('{app}').join(nm));
+            if (pinned) ROOM.fileId = fid;
+            appThaw();
+            return runApp(fid, nm, { keep: true, from: was ? was.s : '' });
+          });
+      }).catch(() => {}).then(() => { succBusy = false; });
     }
     yield 3317;
     let appStageWant = [], appStageAt = 0, appStaged = false, appStageGranted = [], appStageTimer = 0;
@@ -25808,7 +25977,7 @@
         const d = new Uint8Array(await crypto.subtle.digest('SHA-256', b instanceof Uint8Array ? b : new Uint8Array(b)));
         return __G.std.hex(d);
       },
-      appNow = () => { const w = findSharedApp(); return w && appKey && w.s === appKey ? w : (myStatus.app && appKey === myStatus.app.s ? myStatus.app : null); },
+      appNow = () => { const w = findSharedApp(); return w && appKey && w.s === appKey ? w : (myStatus.app && appKey === myStatus.app.s ? myStatus.app : appFrozen && appOwnerAd && appOwnerAd.s === appKey ? appOwnerAd : null); },   // paused: the ad it was mounted from
       appReportMail = () => {
         const a = appNow(); if (!a) return '';
         const name = String(a.name || 'App').slice(0, 80), id = String(a.id || '').slice(0, 80), h = /^[0-9a-f]{64}$/.test(a.h || '') ? a.h : '';
@@ -25829,6 +25998,7 @@
         // the owner's own mount ends with the share as a guest's does (its listener, meetings and calendar doors)
         if (appHostCtl && typeof appHostCtl.stop === 'function') { try { appHostCtl.stop(); } catch (e) {} }
         appClientStop = null; appClientCtl = null; appHostCtl = null; appMode = null; appKey = null;
+        if (appFrozen) appThaw();
       },
       // THE CORE CLEARS ITS OWN APP STATE, then says so: a host with no view (core mode, cast, embed) has no painter to echo
       // clearAppView back, and its old lane stayed mounted under the next one. The view only paints the clear.
@@ -25887,7 +26057,11 @@
     // Each person is named by the room id their OWN status carries (rk): a person whose status this page does not
     // hold, or whose status names no room id, is nobody the app can seat. The runtime hands this page the room id of
     // its own person key; it rides this page's status from then on. here = the Seat says live; away = late.
-    window.__gifosRoom = (op, args) => {
+    // A player who reloads, sleeps or loses the network is still that player: roomPlaces remembers each person the roster had
+    // (by meeting id: their room id and name) and, once the roster has let them go, keeps naming them, away, while the meeting
+    // holds their place (pure.js placeHeld). A place let go is told once as `left`, so no app holds a seat for somebody gone.
+    // roomPlaces: pid -> { k, name, at: last on the roster, gone: when their place was let go, 0 }
+    window.__gifosRoom = ((roomPlaces) => (op, args) => {
       if (op !== 'roster') return { on: false };
       const k = args && typeof args.k === 'string' && /^[0-9a-f]{16}$/.test(args.k) ? args.k : '';
       if (k && myStatus.rk !== k) { myStatus.rk = k; try { broadcastStatus(); } catch (e) {} }
@@ -25897,18 +26071,29 @@
       for (const pid of rosterIds) {
         if (!pid || seen.has(pid)) continue;
         seen.add(pid);
-        const st = statusOf.get(pid);
-        if (!st || typeof st.rk !== 'string' || !/^[0-9a-f]{16}$/.test(st.rk)) continue;
-        const p = peers.get(pid);
-        people.push({ k: st.rk, pid, name: (p && p.name) || rosterNames[pid] || '', admin: admins.includes(pid), here: memberState(pid) === 'live' ? 'here' : 'away', me: false });   // LAW M / ST.6: a quiet member is here while live (no status clock)
+        const st = statusOf.get(pid), was = roomPlaces.get(pid);
+        const says = !!st && typeof st.rk === 'string' && /^[0-9a-f]{16}$/.test(st.rk);
+        const rk = says ? st.rk : was ? was.k : '';   // back from a reload, their app not up yet: the person they were, still away
+        if (!rk) continue;
+        const p = peers.get(pid), name = (p && p.name) || rosterNames[pid] || (was && was.name) || '';
+        roomPlaces.set(pid, { k: rk, name, at: Date.now(), gone: 0 });
+        people.push({ k: rk, pid, name, admin: admins.includes(pid), here: says && memberState(pid) === 'live' ? 'here' : 'away', me: false });   // LAW M / ST.6: a quiet member is here while live (no status clock)
+      }
+      const left = [], named = new Set(people.map((x) => x.k)), seat = meshSeat();
+      for (const [pid, h] of roomPlaces) {
+        if (seen.has(pid)) continue;
+        if (named.has(h.k)) { roomPlaces.delete(pid); continue; }   // here again under another meeting id
+        if (!h.gone && __G.pure.placeHeld(memberRows.get(pid), !!(seat && seat.hasCoord && seat.state === 3), Date.now() - h.at - starveDebtSince(h.at), __G.timings.SEAT_MEM_MS)) { people.push({ k: h.k, pid, name: h.name, admin: admins.includes(pid), here: 'away', me: false }); continue; }
+        if (!h.gone) h.gone = Date.now();
+        if (Date.now() - h.gone > __G.timings.APP_ROOM_RESUME_MS) roomPlaces.delete(pid); else left.push(h.k);   // told for as long as a session taken over could still hold their saved seat
       }
       // meeting: the meeting key of the room's link (startMesh), the same across a reload or a rejoin of this meeting;
       // the runtime ties an app session's seats to it (js/app-room.js), so another meeting starts with open seats.
-      return { on: true, kind: hasAdminRoom() ? 'admin' : 'open', admin: !!amAdmin, me: myId, meeting: (carryBoot && carryBoot.mk) || '', people: people.filter((x) => x.k) };
-    };
+      return { on: true, kind: hasAdminRoom() ? 'admin' : 'open', admin: !!amAdmin, me: myId, meeting: (carryBoot && carryBoot.mk) || '', people: people.filter((x) => x.k), left };
+    })(new Map());
     yield 3328;
     // Put a GIF app on this device: { fileId, name } or { error }.
-    async function importGif(bytes, rawName) {
+    async function importGif(bytes, rawName, arrived) {   // arrived: 'link', the app came from a link somebody passed on (runtime.js abilityOn)
       const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       if (!(buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46)) return { error: 'That isn’t a GIF file.' };
       let archive = null; try { archive = await __G.gif.decode(buf); } catch (e) {}
@@ -25917,7 +26102,7 @@
       const name = (rawName || m.name || m.appId || 'App').replace(/\.gif$/i, '');
       const fileId = __G.store.uid('file');
       try {
-        await __G.store.putFile({ id: fileId, name: name + '.gif', bytes: buf, kind: 'gif', isApp: true, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif' });
+        await __G.store.putFile({ id: fileId, name: name + '.gif', bytes: buf, kind: 'gif', isApp: true, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif', arrived: arrived || undefined });
         // Keep it (filed under Stolen Apps, which the desktop creates on load) so
         // it's not an orphan — same home as an app opened via a /?run= link.
         await __G.store.putItem({ id: __G.store.uid('item'), kind: 'file', fileId, name: name + '.gif', parent: 'sys_stolen', x: 16, y: 16, iconSize: 64 });
@@ -25943,13 +26128,12 @@
       return { slug: null, url: gh ? 'https://raw.githubusercontent.com/' + gh[1] + '/' + gh[2] + '/' + gh[3] : v };
     }
     // S5 (Nathan 2026-11-17): the Run picker always offers these, first, even on a device that never opened GifOS Home.
-    // Picking one that is not on the device puts it here, then runs it. Take Turns is built from this site's starter
-    // code (sample-apps.js, loaded only then). Survey and Whiteboard are App Store GIFs on this site.
-    const RUN_DEFAULTS = [{ appId: 'taketurns', name: 'Take Turns', from: 'sample' }, { appId: 'survey', name: 'Survey', from: 'store' }, { appId: 'whiteboard', name: 'Whiteboard', from: 'store' }];
+    // Picking one that is not on the device puts it here, then runs it: each is an App Store GIF on this site.
+    const RUN_DEFAULTS = [{ appId: 'taketurns', name: 'Take Turns' }, { appId: 'survey', name: 'Survey' }, { appId: 'whiteboard', name: 'Whiteboard' }];
     yield 3334;
     const scriptOnce = {};
     function loadScriptOnce(src) {
-      // a script file the meeting needs late (icons, the sample apps), once per address, through the host's own loader
+      // a script file the meeting needs late, once per address, through the host's own loader
       // (a page adds a script tag; a host with no page answers false): a failure is forgotten, so the next ask tries again
       if (!scriptOnce[src]) scriptOnce[src] = Promise.resolve(__G.host.loadScript(src)).then((ok) => { if (!ok) { delete scriptOnce[src]; throw new Error('load ' + src); } });
       return scriptOnce[src];
@@ -25979,17 +26163,6 @@
     async function installRunApp(d) {
       // A host with no App Store (the GifOS Meet phone apps set GifOS.noAppStore) runs only the apps it carries.
       if (__G.noAppStore === true) return { error: 'no-store' };
-      if (d.from === 'sample') {
-        try { await loadScriptOnce('js/gifos-icons.js'); } catch (e) {}   // its tile art; a plain tile without it
-        await loadScriptOnce('js/sample-apps.js');
-        const seed = await __G.samples.build({ only: [d.appId] });
-        const all = [].concat(seed.loose || []);
-        const walk = (g) => { for (const a of g.apps || []) all.push(a); for (const s2 of g.sub || []) walk(s2); };
-        for (const g of seed.folders || []) walk(g);
-        const a = all.find((x) => x.appId === d.appId);
-        if (!a) return { error: 'missing' };
-        return importGif(a.bytes, d.name);
-      }
       let r = await fetchGifFromUrl(location.origin + '/apps/' + d.appId + '/' + d.appId + '.gif');
       if (r.error && location.hostname !== __G.env.host) r = await fetchGifFromUrl(__G.env.origin + '/apps/' + d.appId + '/' + d.appId + '.gif');
       if (r.error) return r;
@@ -26058,11 +26231,7 @@
     (function () {
       const wantApp = params.get('app');
       if (!wantApp) return;
-      let tries = 0;
-      const t = setInterval(() => {
-        if (canIRunApp()) { clearInterval(t); runApp(wantApp); }
-        else if (++tries > 120) clearInterval(t); // ~24s ceiling, then give up quietly
-      }, 200);
+      whenICanRun(() => { if (!myStatus.app) runApp(wantApp); });   // else my share came back with my seat
     })();
 
     // The bot's people list is the People list (rosterRows, the one count's people): one list, never a second roster walk.
@@ -26846,7 +27015,7 @@
       let fileId = f ? f.id : null, name = f ? String(f.name || f.appId || id).replace(/\.gif$/i, '') : '';
       if (!fileId) {
         if (SYSTEM_APPS[id] || !/^[a-z0-9][a-z0-9-]{0,63}$/i.test(id)) return agentFail('There is no app "' + id + '" on this device or in the App Store.');
-        const d = RUN_DEFAULTS.find((x) => x.appId === id.toLowerCase()) || { appId: id.toLowerCase(), name: id, from: 'store' };
+        const d = RUN_DEFAULTS.find((x) => x.appId === id.toLowerCase()) || { appId: id.toLowerCase(), name: id };
         let r = null;
         try { r = await installRunApp(d); } catch (e) { r = { error: String(e && e.message || e) }; }
         if (!r || r.error || !r.fileId) return agentFail('The app "' + id + '" could not be fetched from the App Store.');
@@ -26980,7 +27149,7 @@
               const K = await deriveAdminKey(room, pw);
               if (!(await adoptAdmKey(K))) { sayState('adminWrong'); return no('That host password did not sign the bot in.'); }
               try { localStorage.setItem(admStoreKey(), admKey); } catch (e) {}
-              mirrorRoomState({ admin: true });
+              hostPwSaid(pw);
               sayState('adminSignedIn');
               try { changed('applyAdminUi'); } catch (e) {}
               broadcastStatus();   // the next signed heartbeat announces my adminship to every peer
@@ -28521,6 +28690,12 @@
       mix: () => Object.assign({}, mix),
       setMix: (bus, v) => setMix(bus, v),
       appWinner: () => { const w = findSharedApp(); return w ? w.s : null; },
+      // what this page reads of every member's app ad: its member row, its held status, the fold (a DEBUG probe)
+      appWhyForTest: () => {
+        const d = digLists(), f = d ? d.apps : [], cut = (x) => String(x || '').slice(0, 8), ids = new Set([...statusOf.keys(), ...memberRows.keys(), ...f.map((e) => e.id)]), w = findSharedApp(), by = [];
+        for (const id of ids) { const st = statusOf.get(id), r = memberRows.get(id), e = f.find((x) => x.id === id); by.push([cut(id), r ? r.state + '/' + r.why : '-', held(id) ? 'held' : 'not', freshSt(id) ? 'fresh' : 'stale', !st ? 'no-st' : st.app ? 'ad ' + cut(st.app.s) : 'st-no-ad', e ? 'fold ' + cut(e.a && e.a.s) : '-'].join(' ')); }
+        return { me: cut(myId), fold: !!d, n: d ? d.n : null, age: d ? d.age : null, mine: myStatus.app ? cut(myStatus.app.s) : '', win: w ? cut(w.s) : '', key: cut(appKey), section: roomConsentIds().map(cut), by };
+      },
       appHidden: () => appHiddenSid,
       appLeading: () => appLeadOn,
       canRunApp: () => canIRunApp(),
@@ -29576,7 +29751,10 @@
       if (cat === 'copyright' && notice && typeof notice === 'object') body.notice = { work: String(notice.work || '').slice(0, 1000), where: String(notice.where || '').slice(0, 500), email: String(notice.email || '').slice(0, 254), name: String(notice.name || '').slice(0, 120), good: notice.good === true, accurate: notice.accurate === true };
       if (typeof ref === 'string' && /^https?:\/\/[^\s#?]{1,290}$/.test(ref)) body.ref = ref;
       try {
-        const r = await fetch(base + '/gifos/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), referrerPolicy: 'no-referrer', credentials: 'omit' });
+        const seen = 'gifos_reported:' + c + ':' + (body.cat || 'illegal');   // on this device only: a second report of the same host is not a second reporter
+        try { if (localStorage.getItem(seen)) body.again = true; } catch (e) {}
+        const r = await __G.net.payFetch(base, '/gifos/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), referrerPolicy: 'no-referrer', credentials: 'omit' });
+        if (r.ok) { try { localStorage.setItem(seen, '1'); } catch (e) {} }
         return r.ok ? 'sent' : 'failed';
       } catch (e) { return 'failed'; }
     }
@@ -30158,7 +30336,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2035, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2035, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

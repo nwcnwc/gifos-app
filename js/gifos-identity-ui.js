@@ -10,6 +10,8 @@
  *   Save            download the sealed GIF; the first time, choose how the file opens (a passphrase, or a passkey
  *                   where the device can seal with one)
  *   Open a file     a dropped or picked identity GIF: ask for its passphrase or passkey, merge it into this device
+ *   One of mine     a file of another identity, opened with its passphrase or a passkey of this device: this device may become a device of it
+ *                   (becomeOf: whose file it says it is, what this device gives up, its own file saved first)
  *   Copy            device to device, in my personal room: the device that has the identity shows a code and a QR;
  *                   the other scans, or opens the room and types the code
  *   the note        "keep your identity file", after the first private room and when the kept file falls behind
@@ -80,18 +82,27 @@
     doc.body.appendChild(bg);
     return { el: bg, close, done, q: (sel) => bg.querySelector(sel) };
   }
+  // Cancel holds the focus while a question is up: the page under it (the door's own card) may move the focus meanwhile, and
+  // the shared dialog shape moves the buttons once, just after the sheet is up.
+  function cancelHolds(s) {
+    const hold = () => { if (s.el.isConnected && !s.el.contains(doc.activeElement)) { try { s.q('[data-act="cancel"]').focus(); } catch (e) {} } };
+    s.el.addEventListener('focusout', () => root.requestAnimationFrame(hold)); hold(); root.requestAnimationFrame(hold);
+    return s;
+  }
   const say = (title, text) => sheet('say', '<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>', [['close', 'OK', true]]).done;
 
   // ---- words -------------------------------------------------------------------------------------------------------
   // What a file would add, in words: "your personal room, 3 contacts, 1 private room" (bold for the sheet).
-  function addWords(a) {
+  function addText(a) {
     const out = [];
-    if (a.mine) out.push(esc(tx('mine', 'your personal room')));
-    if (a.privates) out.push(esc(tx('rooms', plural(a.privates, 'private room', 'private rooms'), { n: a.privates })));
-    if (a.contacts) out.push(esc(tx('contacts', plural(a.contacts, 'contact', 'contacts'), { n: a.contacts })));
-    if (a.cards) out.push(esc(tx('cards', plural(a.cards, 'card you gave', 'cards you gave'), { n: a.cards })));
+    if (a.mine) out.push(tx('mine', 'your personal room'));
+    if (a.privates) out.push(tx('rooms', plural(a.privates, 'private room', 'private rooms'), { n: a.privates }));
+    if (a.rooms) out.push(tx('hosted', plural(a.rooms, 'room you host', 'rooms you host'), { n: a.rooms }));
+    if (a.contacts) out.push(tx('contacts', plural(a.contacts, 'contact', 'contacts'), { n: a.contacts }));
+    if (a.cards) out.push(tx('cards', plural(a.cards, 'card you gave', 'cards you gave'), { n: a.cards }));
     return out.join(', ');
   }
+  const addWords = (a) => esc(addText(a));
   function holds(c) {
     const a = [];
     if (c.mine) a.push('your personal room <b>' + esc(c.mine) + '</b>');
@@ -105,6 +116,22 @@
     const more = st.devices.length > 1 ? ' ' + tx('noteDevices', 'It is also on ' + plural(st.devices.length - 1, 'other device', 'other devices') + ' of yours.', { n: st.devices.length - 1 }) : '';
     if (n.kind === 'more') return tx('noteMore', 'You have {rooms} that the file you saved on {day} does not hold. Save it again, so a lost or cleared browser cannot lose them.', { rooms: tx('rooms', plural(n.privates, 'private room', 'private rooms'), { n: n.privates }), day: dayOf(n.since) }) + more;
     return tx('noteFirst', 'Your private rooms live only in this browser. Save your Me & My Contacts file: if this browser\'s data is cleared or the device is lost, the file is the only way back to them.') + more;
+  }
+
+  // An older file this browser can no longer open by itself (js/gifos-identity.js putAside): it was kept, and the person is
+  // told once, with the way to open it. One with no passphrase or passkey opens nowhere: said plainly.
+  const keptNow = (st) => (st.exists && (st.kept || []).find((k) => !k.seen)) || null;
+  const keptWords = (k) => (k.ways ? tx('keptNote', 'Part of this browser\'s data was cleared, so this device started a new Me & My Contacts file. Your older file is still here. Open it to get your rooms and contacts back.')
+    : tx('keptNoWay', 'Part of this browser\'s data was cleared, so this device started a new Me & My Contacts file. Your older file is still here, but it was never given a passphrase or passkey, so it can\'t be opened. If another device has your file, copy it from there.'));
+  const keptHtml = (k) => esc(keptWords(k)) + '<div class="idn-row">' + (k.ways ? '<button type="button" class="ok lob-ghost" id="idn-kept-open">' + esc(tx('keptOpen', 'Open my older file')) + '</button><button type="button" class="lob-ghost" id="idn-kept-no">' + esc(tx('later', 'Later')) + '</button>' : '<button type="button" class="ok lob-ghost" id="idn-kept-no">OK</button>') + '</div>';
+  async function openOlder(id) {
+    try { if (await openFile(await ID().fileBytes(id))) { ID().keptSeen(id); paintAll(); } } catch (e) { say('Could not open the file', (e && e.message) || 'The file is damaged.'); }
+  }
+  const saveOlder = async (id) => download(await ID().fileBytes(id), 'Me & My Contacts (older).gif');
+  function keptWire(k) {
+    const open = $('idn-kept-open'), no = $('idn-kept-no');
+    if (open) open.onclick = () => openOlder(k.id);
+    if (no) no.onclick = () => { ID().keptSeen(k.id); paintAll(); };
   }
 
   // ---- save: download the sealed GIF -------------------------------------------------------------------------------
@@ -186,20 +213,71 @@
     }
     const had = ID().exists() ? ID().counts() : null;
     // Say what the file would add, and ask, before anything is merged.
-    const add = ID().peek(copy), list = addWords(add);
+    const add = ID().peek(copy), list = addWords(add), whose = ID().kin(copy);
     const go = await sheet('confirm', '<h3>' + esc(had ? tx('mergeTitle', 'Merge in this file?') : tx('restoreTitle', 'Restore from this file?')) + '</h3>' +
       '<p>' + (list ? tx('adds', 'This file would add: {list}.', { list: '\u0001' }).split('\u0001').map(esc).join('<b>' + list + '</b>') : esc(tx('nothing', 'Nothing in this file is new to this device.'))) + '</p>' +
-      '<p>' + esc(had ? tx('mergeLead', 'Nothing here is replaced or deleted.') : tx('restoreLead', 'Your personal room and your private rooms will open from here as they did before.')) + '</p>',
-      [['yes', had ? tx('doMerge', 'Merge it in') : tx('doRestore', 'Restore'), true], ['no', tx('cancel', 'Cancel')]]).done;
+      '<p>' + esc(had ? (whose === 'own' ? tx('mergeOwn', 'This is a saved copy of the file this device already uses. Anything newer in it, removals too, applies here.') : tx('mergeOther', 'This is a different Me & My Contacts file. Only what this device doesn\'t have is added; nothing here is replaced or deleted, and this device keeps its own file.')) : tx('restoreLead', 'Your personal room and your private rooms will open from here as they did before.')) + '</p>',
+      [['yes', had ? tx('doMerge', 'Merge it in') : tx('doRestore', 'Restore'), true]].concat(had && ID().canBecome(copy) ? [['become', tx('becomeBtn', 'Make this device one of mine…'), false, tx('becomeNote', 'Only if this file is yours, from another device of yours. This device then uses that file, and the two can sync.')]] : []).concat([['no', tx('cancel', 'Cancel')]])).done;
+    if (go === 'become') return becomeOf(copy);
     if (go !== 'yes') return false;
-    const r = ID().take(copy);
-    ID().noteSaved(Object.keys(copy.recs).filter((rid) => rid.indexOf('private/') === 0 && !copy.recs[rid].d).length);   // the person holds this file: it is their kept copy
+    let r; try { r = ID().take(copy); } catch (e) { await notChanged(e); return false; }
+    if (whose !== 'other') ID().noteSaved(Object.keys(copy.recs).filter((rid) => rid.indexOf('private/') === 0 && !copy.recs[rid].d).length);   // the person holds this file: it is their kept copy
     await ID().sync();
     try { if (root.navigator.storage && root.navigator.storage.persist) root.navigator.storage.persist().catch(() => {}); } catch (e) {}
     paintAll();
     const c = r.counts;
     await sheet('opened', '<h3>' + (had ? 'The file was merged in' : 'Me & My Contacts is on this device') + '</h3><p>It holds ' + holds(c) + '.</p>' +
-      (had ? '<p>Nothing on this device was lost: what the file had and what this device had are both here now.</p>' : '<p>Your personal room and your private rooms open from here as they did before.</p>'), [['close', 'Done', true]]).done;
+      (had ? (whose === 'own' ? '' : '<p>Nothing on this device was lost: what the file had and what this device had are both here now.</p>') : '<p>Your personal room and your private rooms open from here as they did before.</p>'), [['close', 'Done', true]]).done;
+    return true;
+  }
+  const notChanged = (e) => say(tx('unchangedTitle', 'Nothing was changed'), e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED') ? tx('fullText', 'This browser has no room left to keep it. Everything here is as it was.')
+    : e && e.code === 'too-many' ? tx('tooMany', 'Together the two files hold too many contacts, private rooms or cards. Remove some on this device first. Everything here is as it was.')
+    : e && e.code === 'offline' ? tx('offlineText', 'Part of this page could not load. Check the connection and try again. Everything here is as it was.')
+    : tx('busyText', 'Another tab changed something at the same moment. Everything here is as it was. Try again.'));
+  // MAKE THIS DEVICE ONE OF MINE. The passphrase says nothing about whose file it is: whoever made the file knows it too, and
+  // may have sent both. So the person is told whose it says it is, what this device gives up and what it hands over, with
+  // Cancel first both times; and this device's own file is saved, under a passphrase, before anything changes: the way back.
+  async function becomeOf(copy) {
+    const a = ID().about(copy), c = ID().counts(), my = root.localStorage.getItem('gifos_name') || '', none = tx('becomeNoName', 'no name');
+    const li = (k, fb, v) => '<li>' + tx(k, fb, { x: '\u0001' }).split('\u0001').map(esc).join('<b>' + esc(v) + '</b>') + '</li>', p = (t) => '<p>' + esc(t) + '</p>';
+    const cancelFirst = (s) => cancelHolds(s).done;
+    const ok = await cancelFirst(sheet('become', '<h3>' + esc(tx('becomeTitle', 'Make this device one of mine?')) + '</h3>' +
+      '<p><b>' + esc(tx('becomeWarn', 'Did someone send you this file or its passphrase? Choose Cancel. If you go on, they get your rooms and contacts, and can act as you.')) + '</b></p>' +
+      (ID().openedBy(copy) === 'passkey' ? p(tx('becomeKey', 'This file opened with a passkey that this device has. If you share passkeys with someone, such as your family, or share a password manager, the file may be theirs.')) : '') +
+      p(tx('becomeWhose', 'What the file says about itself:')) + '<ul class="idn-list">' + li('becomeName', 'Name: {x}', a.name || none) + li('becomeRoom', 'Personal room: {x}', a.mine || none) +
+      li('becomeDevices', 'Devices: {x}', a.devices.slice(0, 6).join(', ') || none) + (a.born > 0 && a.born < Date.now() + 86400000 ? li('becomeBorn', 'Started: {x}', dayOf(a.born)) : '') + li('becomeHolds', 'Holds: {x}', addText({ privates: a.privates, rooms: a.rooms, contacts: a.contacts }) || '0') + '</ul>' +
+      p(tx('becomeWhat', 'This device ({name}) then becomes a device of that file:', { name: my || none })) + '<ul class="idn-list">' +
+      '<li>' + esc(tx('becomeWear', 'Your name, picture and settings change to the ones in the file, also in meetings that are open now.')) + '</li>' +
+      (c.mine && a.mine && !a.sameRoom ? li('becomeOldRoom', 'Your personal room changes. You can still open and host {x}, but people who only have a card for it can no longer call you there.', c.mine) : '') +
+      '<li>' + esc(a.back ? tx('becomeBack', 'You used this file here before. What came from the other file leaves this device. What you had or made here stays.') : tx('becomeKeeps', 'Your rooms, contacts, private rooms and saved recordings stay here and still work. Your private-room contacts still know you.')) + '</li>' +
+      '<li>' + esc(tx('becomeGives', 'Your other devices with that file get this device\'s rooms and contacts too.')) + '</li>' +
+      '<li>' + esc(tx('becomeOthers', 'Devices that share this device\'s present file no longer sync with it.')) + '</li></ul>',
+      [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('becomeGo', 'The file is mine. Go on')]]));
+    if (ok !== 'go') return false;
+    // The way back: this device's own file, opened by a passphrase (a passkey alone would not bring it back here).
+    let r;
+    try {
+      if (!ID().slots().some((s) => s.kind === 'passphrase')) {
+        const go = await cancelFirst(sheet('becomepass', '<h3>' + esc(tx('becomeSaveTitle', 'First, keep this device\'s own file')) + '</h3>' + p(tx('becomeSavePass', 'It is your way back. Choose a passphrase for it, then it is saved to your downloads.')), [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('becomeSaveGo', 'Choose a passphrase')]]));
+        if (go !== 'go' || !(await setPassphrase())) return false;
+      }
+      const name = 'My-Contacts-before-' + new Date().toISOString().slice(0, 10) + '.gif';   // no spaces: every browser keeps this name as it is
+      download(await ID().fileBytes(), name); ID().noteSaved();
+      const last = await cancelFirst(sheet('becomelast', '<h3>' + esc(tx('becomeSavedTitle', 'Is your own file saved?')) + '</h3>' +
+        '<p>' + tx('becomeSaved', 'Look for {x} in your downloads. It opens with the passphrase you chose for this device\'s file.', { x: '\u0001' }).split('\u0001').map(esc).join('<b>' + esc(name) + '</b>') + '</p>' +
+        p(tx('becomeWayBack', 'To go back: open that file here, type its passphrase and choose "{btn}" again. What your other devices already got stays there.', { btn: tx('becomeBtn', 'Make this device one of mine…') })) +
+        p(tx('becomeForgot', 'Don\'t have the file, or don\'t know the passphrase? Choose Cancel.')), [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('becomeDo', 'Make this device one of mine')]]));
+      if (last !== 'go') return false;
+      if (!GifOS.atRest) await new Promise((res, no) => { const x = doc.createElement('script'); x.src = 'js/gifos-atrest.js'; x.onload = res; x.onerror = () => no(Object.assign(new Error('offline'), { code: 'offline' })); doc.head.appendChild(x); });
+      r = await ID().become(copy, a.here);
+    } catch (e) { await notChanged(e); return false; }
+    // From here on this device is the file's: nothing below may say otherwise.
+    try { ID().noteSaved(a.privates); } catch (e) {}
+    await ID().sync().catch(() => {});
+    try { if (GifOS.identitySync) GifOS.identitySync.wake(true); } catch (e) {}
+    paintAll();
+    await sheet('became', '<h3>' + esc(tx('becameTitle', 'Done. This device now uses that file')) + '</h3><p>' + esc(tx('becameHolds', 'It holds: {x}.', { x: addText({ mine: r.counts.mine ? 1 : 0, privates: r.counts.privates, contacts: r.counts.contacts, cards: r.counts.cards }) || '0' })) + '</p>' +
+      p(syncOn() ? tx('becameSync', 'It syncs with your other devices while GifOS is open on both.') : tx('becameNoSync', 'Sync across my devices is off in that file. To turn it on: switch it on on your other device, save the file there, and open it here.')), [['close', tx('done', 'Done'), true]]).done;
     return true;
   }
   function pickFile() {
@@ -290,7 +368,7 @@
     const s = doc.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = draw; doc.head.appendChild(s);
   }
   let part = null;          // this meeting's copy part (made by the My Room part)
-  let giveSheet = null, getSheet = null;
+  let giveSheet = null, getSheet = null, linkSheet = null;
   const waitPart = (ms) => new Promise((res) => {
     const t0 = Date.now();
     const look = () => { const p = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.identity; if (p) return res(p); if (Date.now() - t0 > ms) return res(null); root.setTimeout(look, T().IDENTITY_LOOK_MS); };
@@ -311,7 +389,7 @@
     const linkCode = absUrl(meetUrl(h.room, h.v, { copy: code })), linkAsk = absUrl(meetUrl(h.room, h.v, { copy: 'ask' }));
     const mins = Math.round((T().IDENTITY_CODE_MS || 0) / 1000 / 60);
     giveSheet = sheet('give', '<h3>' + esc(tx('copyOut', 'Copy to another device')) + '</h3>' +
-      '<p>Scan this with the other device\'s camera. Both devices end up with everything, and nothing leaves them: the copy goes straight from this page to that one, encrypted.</p>' +
+      '<p>Scan this with the other device\'s camera. It gets a copy of everything in your file, straight from this page to that one, encrypted. Nothing comes back from it. It works on a device that has no Me & My Contacts file yet, or already has this one.</p>' +
       '<div class="idn-qr" id="idn-qr"></div>' +
       '<p>No camera? Open your room on the other device (<i>Copy room link</i>), then type this code there:</p>' +
       '<div class="idn-code" id="idn-code">' + esc(ID().showCode(code)) + '</div>' +
@@ -322,46 +400,61 @@
     qrInto(giveSheet.q('#idn-qr'), linkCode);
     giveSheet.done.then((act) => { if (act === 'stop') { sset(GIVE, ''); if (part) part.stop(); } giveSheet = null; });
   }
+  // A CODE IN A LINK IS NOT THIS DEVICE'S YES. Anyone can send the link a code rides in (the QR the other device shows),
+  // as an ordinary meeting invitation. The page only finds out who answers to it (state 'found', nothing copied yet), names
+  // that device and asks, Cancel first. A code the person typed here is that yes already (typed).
+  let typed = false;
   async function startGet(word) {
     const p = part || await waitPart(20000); if (!p) return;
-    if (ID().tidyCode(word).length === ID().CODE_LEN) return askLink(word);
+    typed = false;
+    if (ID().tidyCode(word).length === ID().CODE_LEN) return askWith(word);
     getSheet = sheet('getcode', '<h3>' + esc(tx('copyFrom', 'Copy from another device')) + '</h3><p>Type the code your other device shows under <i>' + esc(tx('copyOut', 'Copy to another device')) + '</i>.</p>' +
       '<input type="text" id="idn-code-in" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
       '<div class="idn-err" id="idn-get-err" hidden></div>', [['go', tx('copyFrom', 'Copy from another device'), true], ['cancel', 'Cancel']]);
     const go = getSheet.q('[data-act="go"]'); go.setAttribute('data-stay', '1');
     const s = getSheet;
     s.done.then((act) => { if (act === 'cancel') sset(COPY, ''); });
-    const run = () => { const v = s.q('#idn-code-in').value; if (ID().tidyCode(v).length !== ID().CODE_LEN) { const er = s.q('#idn-get-err'); er.hidden = false; er.textContent = 'The code has ' + ID().CODE_LEN + ' letters and digits.'; return; } sset(COPY, ID().tidyCode(v)); s.close('go'); askWith(v); };
+    const run = () => { const v = s.q('#idn-code-in').value; if (ID().tidyCode(v).length !== ID().CODE_LEN) { const er = s.q('#idn-get-err'); er.hidden = false; er.textContent = 'The code has ' + ID().CODE_LEN + ' letters and digits.'; return; } sset(COPY, ID().tidyCode(v)); s.close('go'); typed = true; askWith(v); };
     go.onclick = run;
     s.q('#idn-code-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
     try { s.q('#idn-code-in').focus(); } catch (e) {}
   }
-  // A CODE IN A LINK IS NOT THIS DEVICE'S YES. Anyone can send the link a code rides in (the QR the other device shows),
-  // as an ordinary meeting invitation. So before anything crosses, this device asks, Cancel first, and says both ways:
-  // it takes the other device's file and sends back everything it holds. A code typed here is that yes already.
-  function askLink(code) {
-    const st = ID().status();
-    const back = st.exists ? tx('getLinkBack', 'and this device sends everything it holds back to that device: your personal room and its key, your private rooms and their keys, your contacts and cards.') : tx('getLinkBackNone', 'and both devices end up with everything.');
-    sheet('getlink', '<h3>' + esc(tx('getLinkTitle', 'Copy from another device?')) + '</h3>' +
-      '<p>' + esc(tx('getLinkWhat', 'This link copies a Me & My Contacts file onto this device from the device that shows the code below,')) + ' ' + esc(back) + '</p>' +
-      '<div class="idn-code">' + esc(ID().showCode(ID().tidyCode(code))) + '</div>' +
+  function askLink(name, same) {
+    const s = sheet('getlink', '<h3>' + esc(tx('getLinkTitle', 'Copy from another device?')) + '</h3>' +
+      '<p>' + tx('getLinkWho', 'The device that shows the code below calls itself {name}.', { name: '\u0001' }).split('\u0001').map(esc).join('<b>' + esc(name || tx('getLinkNoName', 'a device with no name')) + '</b>') + '</p>' +
+      '<div class="idn-code">' + esc(ID().showCode(ID().tidyCode(sget(COPY)))) + '</div>' +
+      '<p>' + esc(same ? tx('getLinkSame', 'It uses the same Me & My Contacts file as this device. What is newer there, removals too, is copied here. Nothing is sent back.')
+        : tx('getLinkNew', 'If you go on, its Me & My Contacts file becomes this device\'s own: its personal room, private rooms, contacts and settings. Nothing is sent back.')) + '</p>' +
       '<p>' + esc(tx('getLinkOnly', 'Go on only if that device is yours, it is beside you, and it shows this same code. If someone sent you this link, choose Cancel.')) + '</p>',
-      [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('copyFrom', 'Copy from another device')]]).done.then((act) => { if (act === 'go') askWith(code); else sset(COPY, ''); });
+      [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('copyFrom', 'Copy from another device')]]);
+    cancelHolds(s);
+    s.done.then((act) => { if (linkSheet === s) linkSheet = null; if (act === 'go') { getting(); part.go(); } else if (act === 'cancel') { sset(COPY, ''); part.stop(); } });
+    linkSheet = s;
   }
-  async function askWith(code) {
+  function getting() {
     getSheet = sheet('getting', '<h3>Copying from your other device</h3><div class="idn-state" id="idn-get-state">Looking for your other device in this room…</div>', [['cancel', 'Cancel']]);
     getSheet.done.then((act) => { if (act === 'cancel') { sset(COPY, ''); if (part) part.stop(); } });
+  }
+  async function askWith(code) {
+    getting();
     try { await part.ask(code); } catch (e) { getSheet.close(); say('Check the code', (e && e.message) || 'That code is not right.'); }
   }
   function onCopy(ev) {
     if (ev.type === 'give') {
       const el = giveSheet && giveSheet.q('#idn-give-state');
       if (ev.state === 'copying' && el) el.textContent = 'Copying to ' + (ev.name || 'your other device') + '…';
-      if (ev.state === 'done') { sset(GIVE, ''); if (giveSheet) giveSheet.close(); paintAll(); ID().sync().catch(() => {}); sheet('gave', '<h3>Done</h3><p>' + esc(ev.name || 'Your other device') + ' now has your Me & My Contacts file' + (ev.news ? ', and what it had is here too' : '') + '. It holds ' + holds(ev.counts) + '.</p>', [['close', 'Done', true]]); }
+      if (ev.state === 'done') { sset(GIVE, ''); if (giveSheet) giveSheet.close(); paintAll(); ID().sync().catch(() => {}); sheet('gave', '<h3>Done</h3><p>' + esc(ev.name || 'Your other device') + ' now has your Me & My Contacts file' + '. It holds ' + holds(ev.counts) + '.</p>', [['close', 'Done', true]]); }
       if (ev.state === 'expired' || ev.state === 'spent') { sset(GIVE, ''); if (giveSheet) giveSheet.close(); say(ev.state === 'spent' ? 'That code was stopped' : 'The code ran out', ev.state === 'spent' ? 'Too many wrong tries. Nothing was copied. Start again for a new code.' : 'Nothing was copied. Start again for a new code.'); }
     }
     if (ev.type === 'get') {
       const el = getSheet && getSheet.q('#idn-get-state');
+      if (ev.state !== 'found' && linkSheet) linkSheet.close();   // the question is over (it ran out, or the code was used)
+      if (ev.state === 'found') { if (typed) part.go(); else { if (getSheet) getSheet.close(); askLink(ev.name, ev.same); } }
+      if (ev.state === 'other' || ev.state === 'failed') {
+        sset(COPY, ''); if (getSheet) getSheet.close();
+        if (ev.state === 'failed') say(tx('getFailTitle', 'Nothing was copied'), tx('getFail', 'What the other device sent could not be read. Start again there for a new code.'));
+        else say(tx('getOtherTitle', 'This device has its own file'), tx('getOther', 'Nothing was copied: this device already has its own Me & My Contacts file. If {name} is yours and you want what it has here too, choose Save this file on it, then open that file on this device.', { name: ev.name || tx('getLinkNoName', 'a device with no name') }));
+      }
       if (ev.state === 'copying' && el) el.textContent = 'Found it. Copying…';
       if (ev.state === 'no') { sset(COPY, 'ask'); if (getSheet) getSheet.close(); sheet('getno', '<h3>That code did not work</h3><p>Check the code on your other device and type it again. A code works once and for a few minutes.</p>', [['again', 'Type the code again', true], ['close', 'Close']]).done.then((a) => { if (a === 'again') startGet('ask'); else sset(COPY, ''); }); }
       if (ev.state === 'expired') { sset(COPY, ''); if (getSheet) getSheet.close(); say('Could not find your other device', 'Open your personal room on the device that has your file, choose Copy to another device there, and try again.'); }
@@ -380,27 +473,32 @@
     css();
     const st = ID().status();
     let h = '<div class="lob-hist-h">Me & My Contacts</div>';
+    const kept = keptNow(st);
     if (st.exists) {
-      if (st.nudge) h += '<div class="idn-note" id="idn-nudge">' + esc(noteWords(st.nudge, st)) + '<div class="idn-row"><button type="button" id="idn-nudge-save" class="lob-ghost">' + esc(tx('save', 'Save this file')) + '</button><button type="button" id="idn-nudge-later" class="lob-ghost">Later</button></div></div>';
+      if (kept) h += '<div class="idn-note" id="idn-kept">' + keptHtml(kept) + '</div>';
+      else if (st.nudge) h += '<div class="idn-note" id="idn-nudge">' + esc(noteWords(st.nudge, st)) + '<div class="idn-row"><button type="button" id="idn-nudge-save" class="lob-ghost">' + esc(tx('save', 'Save this file')) + '</button><button type="button" id="idn-nudge-later" class="lob-ghost">Later</button></div></div>';
       h += '<div class="mr-mine"><span class="li-name lob-quiet">' + (st.devices.length > 1 ? 'On ' + st.devices.length + ' devices. ' : '') + (st.saved ? 'File saved ' + esc(dayOf(st.saved.at)) + '.' : 'File not saved yet.') + '</span>' +
         '<button type="button" id="idn-open" class="lob-ghost">Me & My Contacts</button><button type="button" id="idn-copy" class="lob-ghost">' + esc(tx('copyOut', 'Copy to another device')) + '</button></div>';
     } else {
       h += '<div class="mr-mine"><span class="li-name lob-quiet">Already have a room on another device?</span><button type="button" id="idn-get" class="lob-ghost">' + esc(tx('copyFrom', 'Copy from another device')) + '</button></div>';
     }
-    { const seg = $('lob-contacts-seg'); if (seg) seg.classList.toggle('has-note', !!(st.exists && st.nudge)); }   // a dot on the tab: the note inside is waiting
+    { const seg = $('lob-contacts-seg'); if (seg) seg.classList.toggle('has-note', !!(st.exists && (st.nudge || kept))); }   // a dot on the tab: the note inside is waiting
     if (box.getAttribute('data-h') === h) return;
     box.setAttribute('data-h', h); box.innerHTML = h;
     const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
     on('idn-open', manage); on('idn-copy', copyOut); on('idn-get', getFrom);
+    if (kept) keptWire(kept);
     on('idn-nudge-save', save); on('idn-nudge-later', () => { ID().noteLater(); paintLobby(); });
   }
   function paintHome() {
     if (onMeet() || !doc.querySelector('#desktop, .desktop, #surface')) return;
-    const st = ID().status(), n = st.exists && st.nudge;
+    const st = ID().status(), n = st.exists && st.nudge, kept = keptNow(st);
     let el = $('idn-home-note');
-    if (!n) { if (el) el.remove(); return; }
+    if (!n && !kept) { if (el) el.remove(); return; }
     css();
     if (!el) { el = doc.createElement('div'); el.id = 'idn-home-note'; el.className = 'idn-note idn-home-note'; doc.body.appendChild(el); }
+    if (kept) { if (el.getAttribute('data-kept') !== kept.id) { el.setAttribute('data-kept', kept.id); el.innerHTML = keptHtml(kept); keptWire(kept); } return; }
+    el.removeAttribute('data-kept');
     el.innerHTML = esc(noteWords(n, st)) + '<div class="idn-row"><button type="button" class="ok" id="idn-home-save">' + esc(tx('save', 'Save this file')) + '</button><button type="button" id="idn-home-later">Later</button></div>';
     $('idn-home-save').onclick = save;
     $('idn-home-later').onclick = () => { ID().noteLater(); paintHome(); };
@@ -450,7 +548,7 @@
     scopeRows(); new root.MutationObserver(scopeRows).observe(m, { childList: true, subtree: true });
   }
 
-  GifOS.identityUI = { manage, save, openFile, pickFile, copyOut, getFrom, paint: paintAll };
+  GifOS.identityUI = { manage, save, openOlder, saveOlder, openFile, pickFile, copyOut, getFrom, paint: paintAll };
   const go = () => { try { watchScopes(); } catch (e) {} start().catch((e) => { try { console.error('identity: ' + (e && e.stack || e)); } catch (x) {} }); };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', go); else go();
 })(typeof window !== 'undefined' ? window : globalThis);

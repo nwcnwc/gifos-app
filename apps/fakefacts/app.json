@@ -1,0 +1,53 @@
+{
+  "catalog": "1.0",
+  "slug": "fakefacts",
+  "appId": "fakefacts",
+  "name": "Fake Facts",
+  "shortName": "Fake Facts",
+  "version": "1.0",
+  "minBuild": 9131,
+  "tagline": "Everyone invents a lie, the truth hides among them, and you vote for the real one.",
+  "description": "Needs 3 or more players, each on their own phone. In About Us mode, one player is the subject and types the true answer while everyone else types a fake. In Weird But True mode you all invent believable lies for real trivia. Lock in an answer of up to 60 characters, then read the options aloud and tap the one you think is true.\n\nYou score for spotting the truth, and extra if someone picks your lie. Tap Invite in the bar above the app and send the link; friends appear as chips and you pick a mode to start.\n\nEvery Home Screen has Fake Facts in its IRL Games folder. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Games",
+    "Social"
+  ],
+  "tags": [
+    "party game",
+    "bluffing",
+    "trivia",
+    "phones",
+    "group"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/fakefacts",
+  "accent": [
+    212,
+    112,
+    61
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "network": []
+  },
+  "cover": "/apps/fakefacts/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/fakefacts/fakefacts.gif",
+  "bytes": 91101,
+  "download": 0,
+  "provides": null,
+  "sha256": "fd64ccb556a872d86d4fbdaf6a994c091fd9e0b25d2aac3fa391ab1355d379db",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}

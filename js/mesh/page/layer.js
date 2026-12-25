@@ -43,7 +43,7 @@
   // ---- the leaf beside the sim's leaf (G9 display facts) ---------------------------------------------------------
   // 0.9.24 js/mesh.js:253-261 (run.html's myStatus.app shape)
   const STR = (x, n) => typeof x === 'string' && x.length <= n;
-  const AD_STR = ['s', 'k', 'relay', 'name', 'pk', 'byName'], AD_BOOL = ['mesh', 'audio'];
+  const AD_STR = ['s', 'k', 'relay', 'name', 'pk', 'byName', 'from'], AD_BOOL = ['mesh', 'audio', 'keep'];   // an ad with a field not named here is refused whole: name each field pushLeaf (js/core/meeting.js) sends
   const saneAd = (a) => !!a && typeof a === 'object' && !Array.isArray(a)
     && Object.keys(a).every((k) => AD_STR.indexOf(k) >= 0 || AD_BOOL.indexOf(k) >= 0 || k === 'ts')
     && AD_STR.every((k) => a[k] === undefined || a[k] === null || STR(a[k], 256))
@@ -610,7 +610,7 @@
       const want = Array.from(new Set((list || []).map(ids.nid).filter((x) => x >= 0 && x !== s.id))).sort((a, b) => a - b);
       const cur = Array.from(s.kyes || []).sort((a, b) => a - b);
       if (want.length === cur.length && want.every((x, i) => x === cur[i])) return;
-      s.kyes.length = 0; for (const x of want) s.kyes.push(x); s.kver = (s.kver | 0) + 1;
+      s.kyes.length = 0; for (const x of want) s.kyes.push(x); s.kver = Math.max((s.kver | 0) + 1, s.TICK + 1);   // ver is the signing time (L27.1), so it still rises after a reload
     }
     // kickTally(): the seat's decision fold (rootDec.kick) as peers: {tally: {peer: up}, need: {peer: n}, me: bool}
     // with the seat's own threshold (route.js kOver); `me` is true when the fold votes ME off.

@@ -19,21 +19,20 @@
  * A theme folder holds (all optional; omit one and the base file is used):
  *   theme.js      — calls GifOS.setTheme({ name, pack, chrome:{cssVar:value} })
  *   icons.js      — the icon-art pack (registers with GifOS.iconPacks)
- *   eggs.js       — bonus seed apps for THIS computer only: GifOS.addEggs([...])
  *   wallpaper.js  — a live background (e.g. a WebGL canvas) for THIS computer.
  *                   Drop the file in and the cascade loads it — no per-theme
  *                   injection. It should self-guard duplicates, honour
  *                   prefers-reduced-motion, pause when hidden, and sit behind the
  *                   icons (a fixed canvas at z-index 0, pointer-events:none).
  *
- * All themes seed the SAME default apps (from sample-apps.js), automatically
- * dressed in the theme — icons.js draws their animated icons in-style and the
- * chrome vars colour their HTML. eggs.js is the seam for extras that exist on
- * one digit only; the seeder files each into a named folder (Games, Tools, …).
+ * All themes get the SAME default apps (store apps, gifos-install.js), dressed
+ * in the theme: icons.js draws their icons on this Home Screen where the pack
+ * has the app, and the chrome vars colour them as they open. An extra app for
+ * one computer only is a store app too: an entry with `on` in gifos-install.js.
  *
  * Loading is a parser-blocking base-then-override document.write, so chrome
  * lands BEFORE first paint (no flash) and a missing override file just 404s and
- * leaves the base in place. icons.js + eggs.js + wallpaper.js are only pulled on
+ * leaves the base in place. icons.js + wallpaper.js are only pulled on
  * the DESKTOP, never on the meeting/app pages (art is baked into GIFs there, and
  * a wallpaper behind an occluded call would just burn battery). wallpaper.js is
  * also OVERRIDE-only — there is no default wallpaper, so the base themes/ folder
@@ -46,7 +45,7 @@
  * flash). So the entry pages now include this file TWICE: once in <head>
  * (before the stylesheet — writes ONLY theme.js, so chrome vars truly land
  * before any paint), and the desktop pages again at the end of <body>, after
- * gifos-icons.js (writes ONLY the art: icons/eggs/wallpaper). The passes are
+ * gifos-icons.js (writes ONLY the art: icons/wallpaper). The passes are
  * told apart by GifOS._themePass; a page that includes the file just once —
  * every frozen /versions/ snapshot, or a plain single include after
  * gifos-icons.js — still gets the original single-pass behaviour, because the
@@ -64,7 +63,6 @@
     cfg = cfg || {};
     if (cfg.name) GifOS.theme.name = cfg.name;
     if (cfg.pack) GifOS.theme.pack = cfg.pack;
-    if (cfg.eggs) GifOS.theme.eggs = cfg.eggs;
     if (cfg.chrome) {
       if (root.document) {
         const prev = GifOS.theme.ui || {};
@@ -75,11 +73,48 @@
     }
   };
 
-  // eggs.js files call this to add bonus seed apps for their computer. It
-  // ACCUMULATES (base eggs + the override's), so a subdomain's extras stack on
-  // any shared ones. Each egg: { name, appId, accent:[r,g,b], html, folder }.
-  GifOS.addEggs = function (list) {
-    if (list && list.length) GifOS.theme.eggs = (GifOS.theme.eggs || []).concat(list);
+  // THE OS LOOK ON AN APP: GifOS.theme.appHtml(html, mode) gives an app's document this computer's palette. The
+  // recurring "chrome" hexes map to CSS variables (their old value kept as the fallback, so an app reads the same
+  // without a palette), and the palette is written in as a :root block. The runtime applies it when it opens an app whose manifest asks
+  // for it ("theme": "full" | "accent" | "vars"), so a store app, the default ones included, wears the look of the
+  // computer it runs on.
+  //   'full'   remap the shared chrome hexes (chrome apps);
+  //   'accent' only recolour the highlights, so a game keeps the board/piece palette it was drawn for;
+  //   'vars'   the app references the variables by hand: only the palette is written in.
+  // Rewrites touch ONLY <style> blocks, never <script>, where a canvas fillStyle can't take a var().
+  const FULL_MAP = [
+    ['#0a0a0f', 'var(--bg,#0a0a0f)'], ['#faf9ff', 'var(--bg,#faf9ff)'],
+    ['#14141f', 'var(--surface,#14141f)'], ['#1c1c2b', 'var(--surface,#1c1c2b)'],
+    ['#2a2a3f', 'var(--border,#2a2a3f)'], ['#e0e0f0', 'var(--text,#e0e0f0)'],
+    ['#8888aa', 'var(--muted,#8888aa)'],
+    ['#7b5cff', 'var(--accent,#7b5cff)'], ['#ff5caa', 'var(--accent2,#ff5caa)'],
+    ['color:#fff', 'color:var(--onaccent,#fff)'], ['background:#fff', 'background:var(--surface,#fff)'],
+    // IRL party-game shell (the IRL games' shared STYLE): cream paper + ink outline. These hexes are used only there, so mapping
+    // them recolours every IRL game's shared chrome and per-game extras in one place.
+    ['#faf7ef', 'var(--bg,#faf7ef)'], ['#2b2440', 'var(--text,#2b2440)'], ['#7a7391', 'var(--muted,#7a7391)'],
+  ];
+  const ACCENT_MAP = [
+    ['#7b5cff', 'var(--accent,#7b5cff)'], ['#ff5caa', 'var(--accent2,#ff5caa)'],
+    ['color:#fff', 'color:var(--onaccent,#fff)'],
+  ];
+  function themeVars(ui) {
+    const v = (k, d) => ui[k] || d;
+    return '<style>:root{' +
+      '--bg:' + v('bg', '#0a0a0f') + ';--surface:' + v('surface', '#14141f') +
+      ';--border:' + v('border', '#2a2a3f') + ';--text:' + v('text', '#e0e0f0') +
+      ';--muted:' + v('muted', '#8888aa') + ';--accent:' + v('accent', '#7b5cff') +
+      ';--accent2:' + v('accent2', '#ff5caa') + ';--onaccent:' + v('onaccent', '#fff') + '}</style>';
+  }
+  GifOS.theme.appHtml = function (html, mode) {
+    const ui = GifOS.theme && GifOS.theme.ui;
+    if (!ui || typeof html !== 'string' || (mode !== 'full' && mode !== 'accent' && mode !== 'vars')) return html;
+    const map = mode === 'vars' ? [] : mode === 'accent' ? ACCENT_MAP : FULL_MAP;
+    const out = map.length ? html.replace(/<style>[\s\S]*?<\/style>/g, (block) => {
+      let b = block; for (const p of map) b = b.split(p[0]).join(p[1]); return b;
+    }) : html;
+    return out.includes('<meta charset="utf-8">')
+      ? out.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + themeVars(ui))
+      : themeVars(ui) + out;
   };
 
   // Which folder overrides the base? The SUBDOMAIN label — 0.gifos.app →
@@ -101,6 +136,7 @@
 
   const dirs = ['themes'];
   if (override && /^[a-z0-9-]{1,32}$/i.test(String(override))) dirs.push('themes/' + override);
+  GifOS.theme.computer = dirs[1] ? String(override) : '';   // its extra apps are store apps: gifos-install.js `on`
 
   // Only the desktop loads gifos-icons.js first (so GifOS.iconPacks exists);
   // the meeting/app pages skip the art packs entirely.
@@ -125,7 +161,6 @@
       if (!artPassOnly) d.write('<scr' + 'ipt src="' + base + dirs[i] + '/theme.js"></scr' + 'ipt>');
       if (wantIcons) {
         d.write('<scr' + 'ipt src="' + base + dirs[i] + '/icons.js"></scr' + 'ipt>');
-        d.write('<scr' + 'ipt src="' + base + dirs[i] + '/eggs.js"></scr' + 'ipt>');
         // A live background is a per-computer thing (no default), so only an
         // override folder is asked for one — and only on the desktop.
         if (dirs[i] !== 'themes') d.write('<scr' + 'ipt src="' + base + dirs[i] + '/wallpaper.js"></scr' + 'ipt>');

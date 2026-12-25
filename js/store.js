@@ -1053,6 +1053,14 @@
         remembered[m.appId] = fid;
         await store.setState('sys::store-installs', remembered).catch(() => {});
       };
+      // A DEFAULT APP (gifos-install.js `defaults`) is filed as the site's own app (isDefault: the flag the Calendar's rooms,
+      // alarms and contacts and a system launcher's page answer to): an update of the Home's own copy, and a default the
+      // person deleted and gets back here. Only with this site's own signature on the bytes, as the Home's install requires.
+      const asDefault = async (own) => {
+        const I = GifOS.install;
+        const ok = own && I && I.firstPartyOk && await I.firstPartyOk(bytes).then(() => true, () => false);
+        return ok ? { isDefault: true, system: typeof m.system === 'string' ? m.system : null } : null;
+      };
       // A live copy always takes the UPDATE path, whatever button was showing
       // — installing a second copy of the same app next to the first would
       // fork its data for no reason anyone ever wants from a store.
@@ -1063,10 +1071,11 @@
       if (into) {
         // Same fileId, same NAME (the player may have renamed their copy) —
         // new bytes. No placement hand-off: the icon already lives somewhere.
+        const was = (await store.allFileMeta().catch(() => [])).find((f) => f && f.id === into.id);
         await chooseBigWrite();
-        await store.putFile({ id: into.id, name: into.name || (app.name + '.gif'), bytes, kind: 'gif',
+        await store.putFile(Object.assign({ id: into.id, name: into.name || (app.name + '.gif'), bytes, kind: 'gif',
           isApp: true, appId: m.appId, accent: m.accent || app.accent || null, mime: 'image/gif',
-          storeSha: app.sha256 || null, storeMeta: storeSnapshot(app) });
+          storeSha: app.sha256 || null, storeMeta: storeSnapshot(app) }, await asDefault(!!(was && was.isDefault === true))));
         await rememberInstall(into.id);
         await fetchAssets(into.id);
         await refreshInstalled();
@@ -1082,9 +1091,10 @@
       const past = remembered[m.appId];
       if (past && !(await store.getFile(past).catch(() => null))) fileId = past;
       await chooseBigWrite();
-      await store.putFile({ id: fileId, name: app.name + '.gif', bytes, kind: 'gif',
+      const mine = GifOS.install && GifOS.install.homeDefault(m.appId);
+      await store.putFile(Object.assign({ id: fileId, name: app.name + '.gif', bytes, kind: 'gif',
         isApp: true, appId: m.appId, accent: m.accent || app.accent || null, mime: 'image/gif',
-        storeSha: app.sha256 || null, storeMeta: storeSnapshot(app) });
+        storeSha: app.sha256 || null, storeMeta: storeSnapshot(app) }, await asDefault(!!mine && mine.slug === app.slug)));
       await rememberInstall(fileId);
       await fetchAssets(fileId);
       // Hand the placement to desktop.js's saveItem — the only writer of items.

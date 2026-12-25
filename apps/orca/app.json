@@ -41,10 +41,10 @@
   "cover": "/apps/orca/cover.jpg",
   "screenshots": [],
   "gif": "/apps/orca/orca.gif",
-  "bytes": 313362,
+  "bytes": 313548,
   "download": 0,
   "provides": null,
-  "sha256": "e4d25a4cac02a0905e8329d717496575b77648994f8322d5f3b7b71df1113046",
+  "sha256": "d78f0584e02175eb3b0bee69670c65c5f121e61226282c85173d961d9f29d424",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

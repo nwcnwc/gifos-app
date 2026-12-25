@@ -490,14 +490,32 @@
   // (header x-gifos-jt-refused, never an upstream 401) drops it and the
   // request goes once more with a fresh one.
   const PROXY_SID = 'cors-proxy';
-  const proxyTix = new Map();   // proxy base -> { dev, t }
-  async function proxyFetch(base, target, init, fetchFn) {
+  const PAY_SID = 'pay';
+  const tried = new Set();  // pay tickets already sent (payTicket)
+  const tix = new Map();   // service base + '|' + sid -> { dev, t }
+  // A request that carries a service's own ticket (x-gifos-jt): one ticket machine per service, one device tag per page,
+  // the ticket reused until it runs out or the service asks for another (x-gifos-jt-refused names why, and may name the
+  // bits the next one must pay). send(ticket) makes the request.
+  // onRaise(bits): the service asked for more work than the ticket had.
+  async function ticketed(base, sid, send, onRaise) {
     base = String(base || '').replace(/\/+$/, '');
-    const f = fetchFn || ((u, i) => root.fetch(u, i));
-    let p = proxyTix.get(base);
-    if (!p) { p = { dev: randHex(8), t: relayTicket({ relayBase: base, sid: PROXY_SID }) }; proxyTix.set(base, p); }
+    const key = base + '|' + sid;
+    let p = tix.get(key);
+    if (!p) { p = { dev: randHex(8), t: relayTicket({ relayBase: base, sid }) }; tix.set(key, p); }
     for (let tries = 0; ; tries++) {
       await p.t.prepare(p.dev);
+      const jt = p.t.token(p.dev);
+      const r = await send(jt);
+      const why = r && r.headers && r.headers.get('x-gifos-jt-refused');
+      if (!why || tries >= POW_ASKS) return r;
+      if (onRaise && /needs \d+ bits/.test(why)) onRaise();
+      if (p.t.token(p.dev) === jt) p.t.drop(why);   // another request may have renewed it already
+    }
+  }
+  function proxyFetch(base, target, init, fetchFn) {
+    base = String(base || '').replace(/\/+$/, '');
+    const f = fetchFn || ((u, i) => root.fetch(u, i));
+    return ticketed(base, PROXY_SID, (jt) => {
       // The proxy's own headers are set here and only here: a caller's header
       // that differs only in case would otherwise ride beside them (and fetch
       // joins same-name headers), moving the target to a host of its choosing.
@@ -505,12 +523,54 @@
       const given = (init && init.headers) || {};
       for (const k in given) if (Object.prototype.hasOwnProperty.call(given, k) && !/^x-gifos-/i.test(k)) headers[k] = given[k];
       headers['x-gifos-target'] = String(target);
-      const jt = p.t.token(p.dev);
       if (jt) headers['x-gifos-jt'] = jt;
-      const r = await f(base + '/', Object.assign({}, init, { headers }));
-      if (tries === 0 && r && r.headers && r.headers.get('x-gifos-jt-refused')) { p.t.drop(); continue; }
-      return r;
+      return f(base + '/', Object.assign({}, init, { headers }));
+    });
+  }
+  // THE PAYMENT SERVICE'S TICKET (gifos pay/src/line.js): every call that starts something at a provider (a checkout, a
+  // subscription, a plan move, a report) carries one. A service without /t reads as 'off' and is called bare. When the
+  // service says its line is full ({busy}, nothing was taken) the call waits as long as it says and asks again, for
+  // PAY_BUSY_FOR_MS at most; the same ticket takes part each time.
+  // o.own: a call that finishes or reads a payment already started. It carries the payment's own proof (the claim or the
+  //   signed token its start answered with) and earns no ticket.
+  // o.withinMs: each request's own time limit (it starts when the request is sent, never while the ticket is earned).
+  // o.onBusy(): said once, when the service has more to do than it can: the work is harder now, or the call waits.
+  const PAY_BUSY_TEXT = 'Many people are paying right now. We keep trying; this can take a few minutes. Nothing has been taken.';
+  async function payFetch(base, path, init, o) {
+    base = String(base || '').replace(/\/+$/, '');
+    const withinMs = (o && o.withinMs) || 0;
+    let own = !!(o && o.own), told = false;
+    const busy = () => { if (told) return; told = true; if (o && o.onBusy) { try { o.onBusy(); } catch (e) {} } };
+    const until = Date.now() + TM.PAY_BUSY_FOR_MS;
+    const go = (send) => (own ? send('') : ticketed(base, PAY_SID, send, busy));
+    for (;;) {
+      const r = await go((jt) => {
+        if (jt) tried.add(jt);
+        const q = Object.assign({}, init, { headers: Object.assign({}, init && init.headers, jt ? { 'x-gifos-jt': jt } : {}) });
+        if (withinMs > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) q.signal = AbortSignal.timeout(withinMs);
+        return root.fetch(base + path, q);
+      });
+      if (own && r.headers && r.headers.get('x-gifos-jt-refused')) { own = false; continue; }   // that proof has aged out: a ticket instead
+      const wait = r.status === 503 && r.headers && r.headers.get('retry-after') ? Number(r.headers.get('retry-after')) * 1000 : 0;
+      if (!(wait > 0) || Date.now() + wait > until) return r;
+      busy();
+      await GifOS.std.sleep(wait);
     }
+  }
+  // The ticket earned ahead: a request that signs its own time is signed after this, so the work never makes it stale.
+  const payReady = (base) => ticketed(base, PAY_SID, async () => null);
+  // A ticket never sent before, for a page about to leave for the service (Restore with PayPal is a navigation, which
+  // cannot ask again): it pays what that start costs right now. '' if the service gives none.
+  async function payTicket(base, path) {
+    base = String(base || '').replace(/\/+$/, '');
+    let jt = '', fresh = false, bits = 0;
+    try { const r = await root.fetch(base + '/t/price?for=' + encodeURIComponent(path), { cache: 'no-store', credentials: 'omit' }); bits = r.ok ? Number((await r.json()).bits) || 0 : 0; } catch (e) {}
+    await ticketed(base, PAY_SID, async (t) => {
+      fresh = !tried.has(t); tried.add(t); jt = t;
+      if (t && !fresh) return { headers: { get: () => (bits ? 'join token needs ' + bits + ' bits' : 'already used') } };
+      return t && bits > (Number((GifOS.std.jwtPayload(t) || {}).b) || 0) ? { headers: { get: () => 'join token needs ' + bits + ' bits' } } : null;
+    });
+    return jt;
   }
 
   // ---- transport fragmentation ----------------------------------------------
@@ -635,6 +695,9 @@
   // lookalike-free alphabet are 89 bits, out of reach. Still typed by hand (never handed out): three groups of six.
   // Unbiased (a byte of 248 or more is drawn again); no crypto means no password, never a predictable one.
   const HOST_PW_GROUPS = 3, HOST_PW_GROUP = 6;
+  // Is this one of hostPassword()'s own? Its shape says so: three groups of six from its alphabet (the lobby's old
+  // suggestion was three words and a number; a person's own words are no 89 bits).
+  const hostPasswordOk = (p) => { const g = String(p || '').split('-'); return g.length === HOST_PW_GROUPS && g.every((x) => x.length === HOST_PW_GROUP && Array.from(x).every((c) => CODE_ALPHABET.indexOf(c) >= 0)); };
   function hostPassword() {
     const want = HOST_PW_GROUPS * HOST_PW_GROUP, lim = 256 - (256 % CODE_ALPHABET.length);
     const out = [];
@@ -770,6 +833,9 @@
     return Promise.all([dsHash('meet-sid', base), dsHash('meet-tok', base), deriveMeetKey(roomCode, av, pw || '')])
       .then(([sid, tok, key]) => ({ sid: sid.slice(0, 20) + (av ? '.' + av : ''), tok: tok.slice(0, 24), key }));
   }
+  // The verifier a session id was built with ('' for an open room): whether a room is hosted is a fact of the id its
+  // people share, never a flag somebody sends. The shape is the link's (js/core/link.js, v=).
+  function sidVerifier(sid) { const m = /\.([a-f0-9]{16,64})$/.exec(String(sid || '')); return m ? m[1] : ''; }
   // The room password never reaches the relay either: the relay only ever
   // compares occupants' PROOFS for equality. Room-salted so equal passwords
   // in different rooms leave different proofs.
@@ -1226,10 +1292,10 @@
     RELAY_TYPES, RELAY_PLAIN_BYTES, RELAY_IV_B64_LEN, RELAY_CT_B64_LEN, RELAY_MAX_FRAME_LEN, RELAY_SHAPES, relayFrameOk, relayVerbOk, fitsFixed, sansPad, sealFixed, relayNameFit, referralFrames, referralJoin,
     bootOf, bootOk, fpOk, sdpOfBoot, iceOf, candOfIce,
     ICE_SERVERS, hasP2P, holdSessionLock,
-    steadySocket, relayTicket, warmTicket, solvePow, proxyFetch, BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
+    steadySocket, relayTicket, warmTicket, solvePow, proxyFetch, payFetch, payReady, payTicket, BUSY_TEXT, PAY_BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
     FRAG_PART, FRAG_BUDGET, FRAG_PER_SENDER, FRAG_PARTIALS, FRAG_IDLE_MS, sendChunked, chunk, makeDefrag,
-    shortCode, hostPassword, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
-    deriveMeet, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
+    shortCode, hostPassword, hostPasswordOk, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
+    deriveMeet, sidVerifier, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
     edKeysFromSeedHex, edSign, edVerify, edProven,
     seal, open, isSealed, makeChain,
     SCALE, topo,

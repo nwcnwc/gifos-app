@@ -68,28 +68,40 @@
   const textToBytes = (s) => enc.encode(s);
   const bytesToText = (b) => dec.decode(b);
 
-  // ---- LZW image data (uncompressed-GIF technique) ------------------------
-  // We never need real compression: the payload rides in the extension block,
-  // so the image frame is tiny. Periodic clear codes keep the code width fixed
-  // at minCodeSize+1, which is trivially valid for every GIF decoder.
+  // ---- LZW image data -----------------------------------------------------
+  // An icon is 192x192 and up to 16 frames, so the picture is most of a small
+  // app's bytes: written with real LZW (codes grow to 12 bits, a clear code
+  // when the dictionary is full) it is about a fifth of its raw size. The same
+  // pixels in every GIF decoder.
   function lzwImageData(minCodeSize, indices) {
-    const clearCode = 1 << minCodeSize;
-    const eoiCode = clearCode + 1;
-    const codeSize = minCodeSize + 1;
-    const maxRun = clearCode - 3; // clear before the dictionary would widen
+    const clearCode = 1 << minCodeSize, eoiCode = clearCode + 1, mask = clearCode - 1;
+    // child[(prefix << minCodeSize) | pixel] = the code of that longer run, 0 = not seen since the last clear
+    const child = new Uint16Array(4096 << minCodeSize);
     const bytes = [];
-    let acc = 0, nbits = 0;
+    let acc = 0, nbits = 0, size = minCodeSize + 1, next = eoiCode + 1;
     const put = (code) => {
       acc |= code << nbits;
-      nbits += codeSize;
-      while (nbits >= 8) { bytes.push(acc & 0xff); acc >>= 8; nbits -= 8; }
+      nbits += size;
+      while (nbits >= 8) { bytes.push(acc & 0xff); acc >>>= 8; nbits -= 8; }
     };
     put(clearCode);
-    let run = 0;
-    for (let i = 0; i < indices.length; i++) {
-      if (run === maxRun) { put(clearCode); run = 0; }
-      put(indices[i] & (clearCode - 1));
-      run++;
+    if (indices.length) {
+      let run = indices[0] & mask;
+      for (let i = 1; i < indices.length; i++) {
+        const px = indices[i] & mask, at = (run << minCodeSize) | px;
+        if (child[at]) { run = child[at]; continue; }
+        put(run);
+        if (next < 4096) {
+          child[at] = next;
+          if (next === (1 << size)) size++;   // the decoder is one entry behind: it widens after reading this many
+          next++;
+        } else {
+          put(clearCode);
+          child.fill(0); size = minCodeSize + 1; next = eoiCode + 1;
+        }
+        run = px;
+      }
+      put(run);
     }
     put(eoiCode);
     if (nbits > 0) bytes.push(acc & 0xff);
@@ -1232,6 +1244,8 @@
       mime: type || (wall ? wallMime : 'application/octet-stream'),
       isApp: !wall && isGif && m.isApp === true,
       appId: (!wall && isGif && typeof m.appId === 'string') ? m.appId.slice(0, 200) : null,
+      // it came from somebody else (runtime.js abilityOn): a mark that only takes away, so it is believed
+      arrived: m.arrived === 'room' || m.arrived === 'link' ? m.arrived : undefined,
       accent: (Array.isArray(m.accent) && m.accent.length <= 4 && m.accent.every((v) => typeof v === 'number')) ? m.accent.slice() : null,
     };
   }

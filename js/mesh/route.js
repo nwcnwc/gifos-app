@@ -176,7 +176,8 @@
   // ---- L27: the mesh vote-off ------------------------------------------------------------------------------
   // C++: mesh_seat.inc:kOver
   // The targets a complete, fresh fold carries over the bar.
-  function kOver(R, now, self, on = []) {   // fills and returns `on` (FREE.kOver form)
+  function kOver(hosted, R, now, self, on = []) {   // fills and returns `on` (FREE.kOver form)
+    if (hosted) return on;   // L27.13: in a hosted room the host's ban decides; no fold is a verdict
     if (R.at < 0 || R.part || R.rx < 0 || now - R.rx > K.DIG_TTL) return on;   // a partial or stale fold says nothing
     const pop = dig.digBarPop(R);   // a mover whose count waits is still a member
     for (const e of R.kick) { const base = pop - R.kabs - e.dn; const need = Math.max(2, Math.trunc(base / 2) + 1); if (e.up >= need && e.tgt !== self) on.push(e.tgt); }
@@ -245,6 +246,7 @@
     kVerify(m, sure) {
       const TICK = this.TICK;
       const k = m.kv;
+      if (this.w.lv.HOSTED_ROOM) return 4;   // L27.13: I fold nobody's statement
       if (!sure || m.routing) return 1;
       if (!k.good || k.signer !== k.voter) return 2;
       if (k.voter !== m.id) return 3;
@@ -301,7 +303,7 @@
     kTakePush(m) {
       const id = this.id, TICK = this.TICK;
       if (this.kIgnore || !this.hasCoord || this.state !== 3 || !(this.linkIs(m, m.id) || (m.sig && m.id >= 0))) return;
-      const R = dig.cloneDig(m.dgRoot); this.rxDig(R); const on = []; kOver(R, this.LT(), id, on); this.trace('KICK-PUSHIN', id, this.coord, 'by=%d over=%d part=%d age=%lld', m.id, on.length, R.part ? 1 : 0, this.LT() - R.rx); if (on.length === 0) return;
+      const R = dig.cloneDig(m.dgRoot); this.rxDig(R); const on = []; kOver(this.w.lv.HOSTED_ROOM, R, this.LT(), id, on); this.trace('KICK-PUSHIN', id, this.coord, 'by=%d over=%d part=%d age=%lld', m.id, on.length, R.part ? 1 : 0, this.LT() - R.rx); if (on.length === 0) return;
       const fromBackup = this.u2Id >= 0 && m.id === this.u2Id;
       const mate = m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && this.occGet(ckey(m.coord)) === m.id;
       let e2src = false;
@@ -321,7 +323,7 @@
       if (this.kIgnore || !this.hasCoord || this.state !== 3) return;
       const R = this.rootDec;
       if (R.at < 0 || R.part || R.rx < 0 || this.LT() - R.rx > K.DIG_TTL) return;   // a partial or stale fold changes nothing: neither a new verdict nor a lift
-      const on = []; kOver(R, this.LT(), this.id, on);
+      const on = []; kOver(this.w.lv.HOSTED_ROOM, R, this.LT(), this.id, on);
       for (const tgt of Array.from(this.vban.keys())) {
         const still = on.includes(tgt); if (still) { this.kLow.delete(tgt); continue; }
         const lw = this.kLow.get(tgt); if (lw === undefined) { this.kLow.set(tgt, TICK); continue; }   // a lift needs the majority gone from every complete fold for KICK_LIFT
@@ -379,7 +381,7 @@
     kTakeConf(m) {
       const TICK = this.TICK;
       if (!this.hasCoord || this.state !== 3 || m.id < 0 || (m.id !== this.bkId && m.id !== this.sbId)) return;   // only the seats my head named, and only over the channel I dialled
-      const R = dig.cloneDig(m.dgRoot); this.rxDig(R); const on = []; kOver(R, this.LT(), this.id, on);
+      const R = dig.cloneDig(m.dgRoot); this.rxDig(R); const on = []; kOver(this.w.lv.HOSTED_ROOM, R, this.LT(), this.id, on);
       for (const t of on) if (this.kUpLink(t) && !this.kConfirmed(t)) { this.kConfAt.set(t, TICK); this.trace('KICK-CONF', this.id, this.coord, 'tgt=%d by=%d', t, m.id); }
     },
     // C++: mesh_seat.inc:Seat::kIntake

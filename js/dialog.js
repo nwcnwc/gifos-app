@@ -24,6 +24,8 @@
  * mouse, a finger or a pen, or the arrow keys on the head once it has focus, so a
  * popup never has to cover what a person wants to see beside it.
  *
+ * Every card in a backdrop is marked as a modal dialog (role, aria-modal), and open() says whether one is on screen.
+ *
  * This is the one popup library: a popup is a .dlg-box (or one of the older
  * pairs in CARDS), never a hand-made overlay.
  * Layer: Views.
@@ -314,7 +316,25 @@
     if (root.visualViewport) root.visualViewport.addEventListener('resize', again);
   }
 
-  function take(card) { shape(card); movable(card); }
+  // A card in a backdrop is a modal dialog, and says so (aria-modal) on itself or on its backdrop, whoever built it. A
+  // .dlg-box alone over the page says for itself which it is.
+  const isDialog = (el) => /^(alert)?dialog$/.test(el.getAttribute('role') || '');
+  function mark(card) {
+    const bg = card.matches(BACKDROPS) ? card : card.parentElement && card.parentElement.matches(BACKDROPS) ? card.parentElement : null;
+    if (!bg) return;
+    const el = isDialog(bg) ? bg : card;
+    if (!isDialog(el)) el.setAttribute('role', 'dialog');
+    if (!el.hasAttribute('aria-modal')) el.setAttribute('aria-modal', 'true');
+  }
+  // Is a modal dialog on screen? The one answer for the page (the meeting's bar neither tucks nor fades under one).
+  function open() {
+    for (const el of doc.querySelectorAll('[aria-modal="true"]')) {
+      if (el.getClientRects().length && root.getComputedStyle(el).visibility !== 'hidden') return true;
+    }
+    return false;
+  }
+
+  function take(card) { shape(card); movable(card); mark(card); }
   function shapeIn(node) {
     if (!node || node.nodeType !== 1) return;
     if (node.matches(CARDS)) take(node);
@@ -339,7 +359,7 @@
   }
 
   root.GifOS = root.GifOS || {};
-  root.GifOS.dialog = { shape: shape, CARDS: CARDS, BACKDROPS: BACKDROPS, place: place, reset: reset, POS_KEY: POS_KEY };
+  root.GifOS.dialog = { shape: shape, open: open, CARDS: CARDS, BACKDROPS: BACKDROPS, place: place, reset: reset, POS_KEY: POS_KEY };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
 })(typeof window !== 'undefined' ? window : globalThis);

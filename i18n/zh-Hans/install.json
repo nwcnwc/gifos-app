@@ -16,5 +16,6 @@
   "install.progress.checking": "正在检查 {name}…",
   "install.error.notOffered": "此站点不提供 {slug}。",
   "install.error.notPinned": "此站点将 {slug} 固定在与商店所列不同的版本。未安装任何内容。",
-  "install.error.unsignedHere": "此站点只安装由 {signers} 签名的应用。"
+  "install.error.unsignedHere": "此站点只安装由 {signers} 签名的应用。",
+  "install.error.notFirstParty": "此应用未由 {signer} 签名。没有安装任何内容。"
 }

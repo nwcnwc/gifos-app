@@ -9,7 +9,7 @@
  *   PROOF_IN    recv's frame line is the fabric's w.proofRecv (set when MESH_PROOF is on); the tapes are not ported.
  *   gate()      the sim's gate-measurement hook is left out.
  *   CurGuard    w.L13CUR is set for the rest of the call and restored on every exit (try / finally).
- *   kOver       (static free function, mesh_seat.inc, S6) is called as FREE.kOver(dig, now, self) and returns the
+ *   kOver       (static free function, mesh_seat.inc, S6) is called as FREE.kOver(hosted, dig, now, self) and returns the
  *               `on` array; it, fabricDoorHeard (f.fabricDoorHeard(me, x, ep)) and the other callees are other units'.
  *   framesInT   indexed by the message type's position in MT_NAMES (the C++ enum order).
  *   counters    L26_REFUSED, HM_BIG_TAKEN are w.lv counters; stDrop, kRx, framesIn are seat fields.
@@ -93,7 +93,7 @@
       if (m.t === 'AUDITQ') {
         if (this.hasCoord && this.state === 3 && m.asker >= 0 && m.asker !== id) {
           if (m.tag === 27) {   // L27.10
-            if (!this.kIgnore) { const on = FREE.kOver(this.rootDec, this.LT(), id); if (on.length) { const a = newMsg('AUDITA'); a.tag = 27; a.id = id; a.coord = this.coord; a.dgRoot = this.wireDig(this.rootDec); a.dgRoot.kl = []; this.f.fabricAudit(id, m.asker, a); } }
+            if (!this.kIgnore) { const on = FREE.kOver(this.w.lv.HOSTED_ROOM, this.rootDec, this.LT(), id); if (on.length) { const a = newMsg('AUDITA'); a.tag = 27; a.id = id; a.coord = this.coord; a.dgRoot = this.wireDig(this.rootDec); a.dgRoot.kl = []; this.f.fabricAudit(id, m.asker, a); } }
             return;
           }
           if (this.kEvil === 12) return;
