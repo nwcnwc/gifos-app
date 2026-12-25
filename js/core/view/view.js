@@ -57,7 +57,6 @@
         capSourceOpen,
         chatTrace,
         clearAdminClose,
-        paintMoved,
         clearAppView,
         closeFsView,
         closeMoreForWait,
@@ -2017,14 +2016,8 @@
       if (v && e.target === v) exitPip();
     }, true);
     yield 463;
-    const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-    function clearAdminClose() {
-      const el = document.getElementById('admcount');   // the core stopped its clocks (adminCloseOff)
-      if (el && !paintMoved()) el.style.display = 'none';
-    }
-    // The host made a new room for this meeting (the core proved it): where the "No host present" line stands, a line that
-    // says so with the way there. True when it is up.
-    function paintMoved() {
+    const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
+    paintMoved = () => {   // the host made a new room for this meeting (the core proved it): where the "No host present" line stands, the way there. True when it is up
       const el = document.getElementById('admcount'), link = __C.model.door.movedLink(); if (!el) return false;
       if (!link) { if (el.dataset.moved) { delete el.dataset.moved; el.textContent = ''; el.style.display = 'none'; } return false; }
       if (el.dataset.moved !== link) {
@@ -2034,9 +2027,14 @@
       }
       el.style.display = '';
       return true;
+    };
+    function clearAdminClose() {
+      const el = document.getElementById('admcount');   // the core stopped its clocks (adminCloseOff)
+      if (el && !paintMoved()) el.style.display = 'none';
     }
     function tickAdminClose() {
       const el = document.getElementById('admcount'); if (!el || paintMoved()) return;
+      if (!__C.model.door.admDeadline()) { el.style.display = 'none'; return; }   // nothing is counting
       const left = __C.model.door.admDeadline() - Date.now();
       // A caller waiting in someone's room (My Room, js/meet-myroom.js) reads who it waits for, not an alarm.
       let call = null; try { const st = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.state(); call = st && st.call && st.call.state !== 'answered' ? st.call : null; } catch (e) { call = null; }
@@ -6465,12 +6463,12 @@
     document.getElementById('pw-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('pw-save').click(); });
 
     // ---- admin UI --------------------------------------------------------------
-    let hpwShown = null;   // the new password's dialog, while it is up for a room that moved: what closes it
     const admModal = document.getElementById('adm-modal'),
+    hpwShown = { end: null },   // the new password's dialog, while it is up for a room that moved: what closes it
     // THE OFFER, once per old room: a card in the host's own meeting, beside everything else (nothing waits for it).
     paintHostPwOffer = () => {
       // My new password is on screen and another host's room, made a moment before mine, is the one that stands: this one hosts nothing people will be in.
-      if (hpwShown && __C.model.door.hostPwNextBy()) { hpwShown(); showAdmModal(); }
+      if (hpwShown.end && __C.model.door.hostPwNextBy()) { hpwShown.end(); showAdmModal(); }
       const ask = __C.model.door.hostPwState() === 'ask'; let card = document.getElementById('hpw-offer');
       document.body.classList.toggle('hpw-ask', ask);
       if (!ask) { if (card) card.remove(); return; }
@@ -6609,13 +6607,13 @@
       try { val.focus(); val.select(); } catch (e) {}
       return new Promise((resolve) => {
         const end = () => {
-          ok.onclick = open.onclick = null; hpwShown = null;
+          ok.onclick = open.onclick = null; hpwShown.end = null;
           val.value = '';
           box.style.display = 'none';
           resolve();
         };
         ok.onclick = end;
-        hpwShown = moved ? end : null;
+        hpwShown.end = moved ? end : null;
         open.onclick = () => { end(); __C.act.hostPwOpenNext(); };
       });
     }
@@ -8071,7 +8069,7 @@
     };
     document.getElementById('chatlog').addEventListener('click', (e) => {
       const go = e.target.closest('a[data-follow]');
-      if (go && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); __C.act.followMeetLink(go.href); return; }
+      if (go && !e.ctrlKey && !e.metaKey && !e.shiftKey && go.pathname === location.pathname) { e.preventDefault(); __C.act.followMeetLink(go.href); return; }   // another page of this site: the browser follows it
       const replyBtn = e.target.closest('[data-reply]');
       if (replyBtn) {
         const id = replyBtn.getAttribute('data-reply');

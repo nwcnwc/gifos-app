@@ -3749,7 +3749,7 @@
           if (!mine[field] || inc.at > mine[field].at) { mine[field] = inc; took = true; if (field === 'dadm' && inc.on) { try { meshNode.doorForgive(target); } catch (e) {} try { const s5 = meshSeat(); if (s5 && s5.recheckEntry) s5.recheckEntry([target]); } catch (e) {} try { linkAskAgain(target); } catch (e) {} if (Array.from(heldSaidAt.keys()).some((k) => k === target || k.indexOf(target + ' ') === 0)) sayLetIn(target);   /* my door told that page to wait: it tells it the wait is over */ } }
         }
       }
-      if (incoming && incoming['*'] && mergeNext(incoming['*'].next)) took = true;   // the room's next room: the first one made stands (hostPwNext), not the latest word
+      const next = incoming && incoming['*'] && incoming['*'].next; if (next && mergeNext(next)) took = true;   // the room's next room: the first one made stands (hostPwNext), not the latest word
       if (took) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
     }
     // A DEPARTURE VERDICT CAN BE WRONG, AND THE ORDERS MUST OUTLIVE IT.
@@ -15760,7 +15760,7 @@
       nextApply = () => {
         const n = nextNow(); if (!n) return;
         if (n.on) nextLine(n);
-        changed('applyAdminUi'); changed('paintMoved');
+        changed('applyAdminUi'); changed('tickAdminClose');
       },
       // The follow-me line, made by each page from the order it proved, never taken from a chat frame (takeChat refuses the id).
       nextLine = (n) => {
@@ -15809,9 +15809,8 @@
       // address, so the page has to be loaded again or nothing happens.
       followMeetLink = (link) => {
         if (!followMoveLink(link)) return;
-        const u = new URL(String(link), location.origin);
-        if (u.pathname !== location.pathname) { location.assign(u.href); return; }
-        location.replace(u.pathname + u.hash); doorLeft = 'admin-room'; __G.host.reload('admin-room');
+        const u = new URL(String(link), location.origin), r = LINKS.read(u.pathname, '', u.hash);
+        enterHostedRoom(r.room, r.v, u.hash.slice(1));
       },
       moveLinks = (from, to) => {
         for (const k of ['gifos_meet_history', 'gifos_cast_history', 'gifos_meet_bookmarks', 'gifos_cast_bookmarks']) {
@@ -15842,9 +15841,9 @@
           return nextV() === V ? { pass, link: hostPwNextLink(), cards } : null;
         } finally { hostPwNote.busy = false; }
       },
-      // Leave this room for a hosted room this device holds the key of: loaded fresh, I arrive as its host.
-      enterHostedRoom = (r, V) => {
-        location.replace(MEET_PATH + '#' + LINKS.hash({ room: r, v: V }));
+      // Leave this room for a hosted room: loaded fresh. With its key on this device I arrive as its host.
+      enterHostedRoom = (r, V, hash) => {   // hash: the link's own, with what rides beside the room (a broadcast's start time)
+        location.replace(MEET_PATH + '#' + (hash || LINKS.hash({ room: r, v: V })));
         doorLeft = 'admin-room';   // this seat leaves the room it was in
         __G.host.reload('admin-room');
       },
@@ -18333,7 +18332,7 @@
       });
     }
     function takeChat(m, backfill, opts) { // backfill: a 'hi' replay — bounded by its frame, not by the live limiter
-      if (!m || !m.id || String(m.id).startsWith(NEXT_LINE) || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
+      if (!m || !m.id || String(m.id).startsWith('next-') /* NEXT_LINE: made here, never taken */ || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
       const kept = chatTombs.get(m.id);
       if (kept && (!kept.ownBy || m.byId === kept.ownBy)) return false;
       // History off drops the replay. A question still lands: it is the Questions sheet, not the log.
