@@ -10923,13 +10923,15 @@
       // press in it) puts the bar away at once, whatever holds its own clocks. The mouse, a press or a key on the meeting
       // brings it back. It keeps its place, and nothing makes room for it.
       const appFrame = () => { const b = document.body.classList, f = b.contains('has-app') && !b.contains('app-room') && !b.contains('solo-app') && document.querySelector('#appmount iframe'); return f && f.getClientRects().length ? f : null; };
-      let called = 0, overApp = false, giving = false;
+      let called = 0, asked = false, onTop = false, overApp = false, giving = false;
       const closeBarSheets = () => {
         const tray = document.getElementById('reacttray');
         if (tray && !tray.hidden) document.getElementById('reactbtn').click();
         foldSheet(); camCtl.close(); micCtl.close(false); closePick(false);
       };
-      // A press on bare meeting asks for the bar: for one quiet spell the mouse may cross an app that fills the screen to reach it.
+      // Asked for on purpose, the bar outlasts the mouse crossing the app towards it, for one quiet spell; a press in the app still
+      // puts it away. Asking is a press on bare meeting or, where the app is as wide as the window and there is no way round it,
+      // the mouse going up to the top line. A press on a button there (Full screen, Help) was for that button.
       const call = (on) => { clearTimeout(called); called = on ? setTimeout(() => { called = 0; if (overApp) toApp(false); }, CHROME_IDLE_MS) : 0; };
       const toApp = (press) => {
         if (!appFrame() || !callOpen()) return;
@@ -10941,9 +10943,14 @@
       };
       const toMeeting = (e) => { if (e.target !== appFrame()) document.body.classList.remove('in-app'); };
       document.addEventListener('pointerover', (e) => {
-        overApp = !!e.target && e.target === appFrame();
-        if (overApp) toApp(e.pointerType !== 'mouse');
-        else if (bar.contains(e.target)) call(false);
+        const f = appFrame(), t = e.target;
+        overApp = !!f && t === f;
+        const top = !!(f && !overApp && t && t.closest && t.closest('#tophead, #appbar'));
+        if (top && !onTop) asked = f.getBoundingClientRect().width >= window.innerWidth - 8;
+        onTop = top;
+        if (overApp) { if (asked) call(true); toApp(e.pointerType !== 'mouse'); }
+        else if (bar.contains(t)) call(false);
+        if (!top) asked = false;
       }, true);
       // The frame took the focus: a press in it (its activation reaches this page), or Tab. An app that takes it by itself is no press.
       window.addEventListener('blur', () => {
@@ -10959,7 +10966,7 @@
       document.addEventListener('pointerdown', (e) => {
         mouse = e.pointerType === 'mouse';
         const b = e.target && e.target.closest && e.target.closest(BTN);
-        if (!b) owed = false;
+        if (b) asked = false; else owed = false;
         call(!b && !!(e.target && e.target.closest) && !e.target.closest('.bar, input, textarea, select, a'));
       }, true);
       document.addEventListener('mousedown', (e) => {
