@@ -4,7 +4,7 @@
   "appId": "besogo",
   "name": "BesoGo",
   "shortName": "BesoGo",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 5861,
   "tagline": "A Go board. Two seats. Tap to place a stone.",
   "description": "A wooden board. Black and white take turns putting a stone down. Surround a group and it comes off the board. Black goes first.\n\nPlay another person on the same screen, passing the device between you. Or press Play a friend and send the invite: the same board, live, on two devices. Black sits one side, white the other. Tap an empty point to place. You can pass, take back the stone you just put down as long as the other person has not answered yet, or resign. Two passes in a row end the game.\n\nPick a small 9-by-9 board, a 13-by-13, or a full 19-by-19.\n\nAn unofficial port of BesoGo by yewang.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/yewang/besogo"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/besogo/cover.jpg",
   "screenshots": [],
   "gif": "/apps/besogo/besogo.gif",
-  "bytes": 220646,
+  "bytes": 263789,
   "download": 0,
   "provides": null,
-  "sha256": "bcd647d20ffb7bd375dfa321466d306df9a96398de77733b239871ce4537800d",
+  "sha256": "47ab0c5df32dbd283e3e90378286edcfd30a5619d8f6f021145b74041c4d229d",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-21"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

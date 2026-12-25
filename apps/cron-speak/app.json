@@ -4,7 +4,7 @@
   "appId": "cron-speak",
   "name": "Cron Speak",
   "shortName": "Cron",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 947,
   "tagline": "Paste a cron expression, read it back in plain English.",
   "description": "Type a five-field schedule. The app says it in English, names each field, and lists the next times it fires.\n\nThe last expression you typed comes back the next time you open the app. Press Invite (the GifOS bar) and the same sentence shows up, read-only, for everyone in a meeting.\n\nAn unofficial port of cRonstrue by bradymholt. English only.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/bradymholt/cRonstrue"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Developer",
     "Utilities"
@@ -39,14 +39,14 @@
   "cover": "/apps/cron-speak/cover.jpg",
   "screenshots": [],
   "gif": "/apps/cron-speak/cron-speak.gif",
-  "bytes": 207966,
+  "bytes": 250779,
   "download": 0,
   "provides": null,
-  "sha256": "c70c578094996e8bfaeb018c266b3d30796c43369e6bea2a26a7a1e59200da32",
+  "sha256": "a19d9c24d1f65f1c3972fca4faaff89ede2cedea1336457670f611bbb72ef319",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

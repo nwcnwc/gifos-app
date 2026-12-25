@@ -4,7 +4,7 @@
   "appId": "hexahedral",
   "name": "Hexahedral",
   "shortName": "Hexahedral",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 947,
   "tagline": "Drag the green cube through thirty puzzle levels.",
   "description": "Close it on level 18 and it opens on level 18 — the level you reached and your best moves are saved.\n\nYou are the green cube. Pink blocks are up, blue are down, beige are broken. Step onto a neighbour and it toggles. Push every pink down before you run out of moves. Drag the cube on a phone and it slides along the isometric faces; tap a neighbour; arrows work on a laptop. Undo if you step wrong.\n\nEasy, medium, and hard — ten Global Game Jam levels each. Finish one and the next is waiting.\n\nAn unofficial port of Hexahedral by mminer. Same thirty puzzles.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/mminer/hexahedral"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -38,14 +38,14 @@
   "cover": "/apps/hexahedral/cover.jpg",
   "screenshots": [],
   "gif": "/apps/hexahedral/hexahedral.gif",
-  "bytes": 192507,
+  "bytes": 235114,
   "download": 0,
   "provides": null,
-  "sha256": "c498edcb175f92a25937980fdf46b73d41ac3861e26c9533144845209eb0c842",
+  "sha256": "93cb455031e83cb5bcc24b25323c014366b645a164196814635af909375c1e79",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

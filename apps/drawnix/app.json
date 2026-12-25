@@ -4,7 +4,7 @@
   "appId": "drawnix",
   "name": "Drawnix",
   "shortName": "Drawnix",
-  "version": "0.4.0",
+  "version": "0.4.0.1",
   "minBuild": 947,
   "tagline": "Freehand, mind maps and flowcharts on one infinite canvas — saved on this device.",
   "description": "A whiteboard that holds a mind map, a flowchart and a pencil sketch on the same infinite canvas, so you do not have to open three tools to finish one thought.\n\nDraw boxes and arrows, grow a mind map from the keyboard, or just scribble. Undo, redo, copy, paste, zoom and pan all work the way a board should. Drop in a picture. Export a PNG, an SVG or a Drawnix file when you want a copy in your hands. Paste a text flowchart and it becomes boxes and arrows; paste a Markdown outline and it becomes a mind map.\n\nThe board auto-saves on this device — there is no cloud copy. Close the window, open it later, the canvas is where you left it.\n\nAn unofficial port of Drawnix by plait-board, MIT-licensed.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/plait-board/drawnix"
   },
   "releaseDate": "2026-08-22",
-  "updated": "2026-08-22",
+  "updated": "2026-12-25",
   "categories": [
     "Creativity",
     "Productivity"
@@ -41,14 +41,14 @@
   "cover": "/apps/drawnix/cover.jpg",
   "screenshots": [],
   "gif": "/apps/drawnix/drawnix.gif",
-  "bytes": 2234099,
+  "bytes": 2276462,
   "download": 0,
   "provides": null,
-  "sha256": "2bef5bcd32570eeb6dbfc5c1b0182fad35cb6d0d258899f0d5311907224672d8",
+  "sha256": "98a569eff8894df7a097cf7e9da1ec005253eda77923a5c10ee4753234f92c4e",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
