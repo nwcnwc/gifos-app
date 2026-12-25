@@ -153,6 +153,7 @@
       "rcSealed": { get: function () { return rcSealed; }, enumerable: true, configurable: true },
       "reactRoomState": { get: function () { return reactRoomState; }, enumerable: true, configurable: true },
       "reapJobs": { get: function () { return reapJobs; }, enumerable: true, configurable: true },
+      "recMark": { get: function () { return recMark; }, set: function (v) { recMark = v; }, enumerable: true, configurable: true },
       "recRoomWord": { get: function () { return recRoomWord; }, enumerable: true, configurable: true },
       "recSrcGen": { get: function () { return recSrcGen; }, set: function (v) { recSrcGen = v; }, enumerable: true, configurable: true },
       "reconcileMain": { get: function () { return reconcileMain; }, enumerable: true, configurable: true },
@@ -1516,11 +1517,7 @@
         tracks: () => ({ video: (localStream && localStream.getVideoTracks()[0]) || null, audio: (localStream && localStream.getAudioTracks()[0]) || null }),
         recOn: () => !!myStatus.rec,
         // The recording chip is the consent: this seat's rec shows while either recorder runs (the meeting's or the bodycam's).
-        setRec(on) {
-          myStatus.rec = !!on || recOn();
-          try { updateTile('me'); broadcastStatus(); } catch (e) {}
-          try { changed('paintRoomTrust'); } catch (e) {}
-        },
+        setRec: (on) => recMark('bodycam', on),
         // A van seat records the meeting it is in, with the meeting's own recorder, into the bodycam's own storage (sink).
         meetingRec(on, sink) {
           if (on) return Promise.resolve(recStartGated({ scope: 'all', quality: 'low', matchMix: true, keep: true, sink }));
@@ -1806,7 +1803,10 @@
     // stage and nothing else (not run apps, not share), and it lapses unless the
     // granting page renews it: an admin who leaves abruptly leaves no grant behind.
     const stageGrantLive = (id) => { const g = modOf(id).stg; return !!(g && g.on && Date.now() - (+g.at || 0) < __G.timings.APP_STAGE_GRANT_TTL_MS); };
-    const canStage = (id) => !hasAdminRoom() || admins.includes(id) || !!(modOf(id).app && modOf(id).app.on) || stageGrantLive(id);
+    const canStage = (id) => !hasAdminRoom() || admins.includes(id) || !!(modOf(id).app && modOf(id).app.on) || stageGrantLive(id),
+      // A BROADCAST'S WATCHER (no host's word that it may be on the Stage) IS NOT SEEN by the other watchers: its picture
+      // never leaves its device (sendAvatarTo), and no seat draws one that arrives anyway (takeAvatar).
+      bcWatcherSeat = (id) => BROADCAST && !(av && canStage(id));
     // SCREEN SHARE IS ITS OWN GRANT, NOT THE STAGE GRANT. In an admin room a
     // guest cannot share until an admin allows it, and allowing apps or the
     // stage does not allow the screen. Two signed orders, both off until an
@@ -2071,14 +2071,29 @@
         if (m.on) { if (BROADCAST && bcHostStored()) bcKeepUserStop = true; (0, /*()*/__M.order)('recStop'); return 'stopped'; }
         return 'options';
       },
+      // THE RECORDING MARK (myStatus.rec: this seat's chip and the room's REC): up while any recorder of this seat runs, each
+      // named here (the meeting's own recorder 'meeting', a recording bot's 'speakers', the 'bodycam'), so one that stops
+      // never takes the mark from one that still records. A recorder raises it before it keeps its first sample.
+      recMarks = new Set(),
+      recMark = (who, on) => {
+        if (on) recMarks.add(who); else recMarks.delete(who);
+        const up = recMarks.size > 0;
+        if (!!myStatus.rec === up) return;
+        myStatus.rec = up;
+        try { updateTile('me'); broadcastStatus(); } catch (e) {}
+        try { changed('paintRoomTrust'); } catch (e) {}
+      },
       // WHO MAY RECORD is the core's app policy, asked before the plane is told to start (every start: the sheet, a bot, a
       // watcher, a van seat, a kept service). A care site's monitoring room records only when its agency allowed it (the
       // host's monitorRecord: monitorRoomNoRecord from the room's line items, js/care-monitor.js profile); the Remote Control
-      // surface opens no capture of its own; at a care site only roles that record (caregiver, admin) may. The refusal is the
-      // sentence the sheet keeps on screen.
+      // surface opens no capture of its own; at a care site only roles that record (caregiver, admin) may. Where the host has
+      // ordered a recorder in, a bot (a declared one, or any seat an app drives) records only if the order names it. The
+      // refusal is the sentence the sheet keeps on screen.
       recRefusal = () => {
         if (__G.monitorRoomNoRecord === true) return 'Recording is off in this monitoring room. The care agency can turn it on.';
         if (rcSealed()) return 'Recording is not available over Remote Control.';
+        const o = hostRecOrder();
+        if (o && (myStatus.bot || params.get('mb') === '1') && __G.pure.cleanName(o.bot, NAME_MAX) !== myName()) return 'The host chose another bot to record this meeting.';
         return (__G.care ? __G.care.allow('record', 'recording') : null) || null;
       },
       recStartGated = (o) => {
@@ -4831,7 +4846,10 @@
         if (isMe) {
           const mine = (__G.store.identity() || {}).avatar;
           changed('paintAvatarImg', t.avatar, mine && mine.url, mine && mine.hash);
-        } else changed('paintAvatarImg', t.avatar, t.avatarUrl || '', t.avatarHash || '', t.avatarNote || '');
+        } else {
+          takeAvatar(t);
+          changed('paintAvatarImg', t.avatar, t.avatarUrl || '', t.avatarHash || '', t.avatarNote || '');
+        }
         changed('tileLetter', id, __G.pure.nameInitial(isMe ? myName() : (hostRename(id) || displayName(id))));
       }
       if (BROADCAST) changed('paintBroadcastIdent');
@@ -8175,7 +8193,9 @@
     function sendAvatarTo(p) {
       if (!p || !p.dc || p.dc.readyState !== 'open' || !__G.avatar || rcBlocks(p)) return Promise.resolve();   // Remote Control: only the proven seat
       const ident = __G.store.identity();
-      const hash = (ident.avatar && ident.avatar.hash) || '';
+      // A seat that only watches (a broadcast's viewer, an embed that has not joined) sends no picture; one that stops
+      // being on air takes back the picture it had sent.
+      const hash = (!(BC_SEAT && !bcMayPublishAv()) && ident.avatar && ident.avatar.hash) || '';
       // The picture goes at my own blur (a camera that is off sends no video; the avatar is a still under the same
       // rule as my camera): a new blur level sends it again.
       let lvl = 0;
@@ -8223,20 +8243,31 @@
       }, () => finish(false));
     }
     yield 1093;
+    // m: a piece of the picture as it arrives; none: the host's word for this seat may have changed (every tile update asks).
     function takeAvatar(p, m) {
       if (!p || !__G.avatar) return;
-      let ib = avInboxes.get(p.id);
-      if (!ib) { ib = __G.avatar.makeInbox(); avInboxes.set(p.id, ib); }
-      const box = ib.push(m);
-      if (!box) return;
-      if (box.clear) {
+      const off = () => {
         p.avatarUrl = '';
         p.avatarHash = '';
         changed('paintAvatarImg', p.avatar, '', '');
         changed('refreshAvatarSurfaces');
-        return;
+      };
+      if (m) {
+        let ib = avInboxes.get(p.id);
+        if (!ib) { ib = __G.avatar.makeInbox(); avInboxes.set(p.id, ib); }
+        const got = ib.push(m);
+        if (!got) return;
+        if (got.clear) { p._avBox = null; off(); return; }
+        if (got.error || !got.done) return;
+        p._avBox = got; p._avTried = null;
       }
-      if (box.error || !box.done) return;
+      // A broadcast's watcher: kept, not drawn (the host's word for a seat may land after its picture); one drawn while the
+      // seat was a Stage guest goes when the word is taken back.
+      if (bcWatcherSeat(p.id)) { p._avTried = null; if (p.avatarUrl) off(); return; }
+      const box = p._avBox;
+      if (!box || p._avTried === box) return;
+      if (!BROADCAST) p._avBox = null;   // only a broadcast asks again
+      p._avTried = box;   // one check per picture, whatever it finds (a new send, or a new word from the host, asks again)
       // ONE CHECK AT A TIME PER SENDER, THE NEWEST PICTURE NEXT: a picture that lands while that sender's last one is
       // still being checked waits in one slot (a newer one replaces it), so a burst of pictures costs this page two checks.
       if (p._avBusy) { p._avNext = box; return; }
@@ -8258,6 +8289,7 @@
             if (v.why === 'error' || v.why === 'unsupported') return;   // not judged here: the letter shows
             if (!v.ok) { url = await G.blurredUrl(bytes, mime); note = G.words('blurred'); if (!url) return; }
           }
+          if (bcWatcherSeat(p.id)) return;   // stepped off while it was checked
           p.avatarUrl = url;
           p.avatarHash = h;
           p.avatarNote = note;
@@ -26504,22 +26536,26 @@
           return { on: true, inRoom, bot: o.bot, tok: o.tok, by: o.by || '', byId: o.byId || '', at: o.at || 0, hostHere: !!(o.byId && peers.has(o.byId)), people: roomPeople().filter((x) => !x.me && !x.bot).length };
         },
         speakers(msg) {
-          const on = !!(msg && msg.on);
-          if (!on) {
+          // The recorder stops: its last clip is cut, and the mark goes down once nothing is being recorded.
+          const stop = () => {
             const r = spkRec; spkRec = null;
             window.__gifosRecBot = false;
-            if (!r) return { on: false, held: spkDone ? spkDone.held() : 0 };
+            if (!r) return Promise.resolve();
             spkDone = r;
-            return r.stop().then(() => ({ on: false, held: r.held() }));
-          }
+            const down = () => { if (!spkRec) recMark('speakers', false); };
+            return Promise.resolve(r.stop()).then(down, down);
+          };
+          if (!(msg && msg.on)) return stop().then(() => ({ on: false, held: spkDone ? spkDone.held() : 0 }));
           if (!(__G.speakerRec)) return { on: false, error: 'This page cannot record speakers.' };   // fail closed without meet-host.js
-          const no = recRefusal();   // WHO MAY RECORD (recStartGated): a monitoring room with recording off, Remote Control, a care role that does not record
-          if (no) { if (spkRec) { const r = spkRec; spkRec = null; spkDone = r; try { r.stop(); } catch (e) {} } window.__gifosRecBot = false; return { on: false, error: no }; }
-          window.__gifosRecBot = true;
+          const no = recRefusal();   // WHO MAY RECORD, the same rule as every recorder (recStartGated)
+          if (no) { stop(); return { on: false, error: no }; }
           if (!spkRec) {
+            recMark('speakers', true);   // everyone is told first, then the first sample is kept
+            window.__gifosRecBot = true;
             // every voice in the room gets its own clips: a declared bot is a person on the Stage (bots are people)
-            spkRec = __G.speakerRec.start(() => {
+            const voices = () => {
               const out = [];
+              if (spkRec && recRefusal()) { stop(); return out; }   // the rule changed while it records (the host named another bot)
               for (const [pid, p] of peers) {
                 const m = meters.get(pid);
                 const st = statusOf.get(pid) || {};
@@ -26527,7 +26563,8 @@
                 out.push({ id: pid, name: (p && p.name) || rosterNames[pid] || '', lang: __G.pure.trLangOf(st.lang || st.dl), stream: new MediaStream([m.track]) });
               }
               return out;
-            });
+            };
+            try { spkRec = __G.speakerRec.start(voices); } catch (e) { stop(); recMark('speakers', false); throw e; }
           }
           return { on: true, speakers: spkRec.speakers() };
         },
@@ -30377,7 +30414,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2040, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2040, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recMark":0,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

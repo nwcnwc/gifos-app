@@ -410,17 +410,39 @@
     }
     // the page that framed this player may make room for a meeting (embed.js grows the box while joined); nothing else is said
     function tell(mode) { try { if (root.parent && root.parent !== root) root.parent.postMessage({ gifos: 'embed', mode: mode }, '*'); } catch (e) {} }
-    // SEEN, NOT STAGED: a device turns on only from a confirm this frame shows in plain view. It must have been up for
-    // EMBED_DEV_CONFIRM_MS, so a tap meant for something else cannot land on it; where the browser can tell
-    // (IntersectionObserver v2), a confirm covered, moved or see-through refuses the tap.
-    var dev = { kind: '', at: 0, seen: null }, devOk = { mic: false, cam: false }, devIo = null;
+    // SEEN, NOT STAGED: a microphone or camera turns on, the first time and every time after, only from a control this
+    // frame shows in plain view (devOn, the one gate). The control must have been up for EMBED_DEV_CONFIRM_MS, so a tap
+    // meant for something else cannot land on it. Where the browser can tell (IntersectionObserver v2) a control that is
+    // covered, moved or see-through is not in view; elsewhere one that is outside the visible page or cut off is not.
+    // The first turn-on of each device asks in a card; so does any later one whose button was not in plain view.
+    var dev = { kind: '' }, devOk = { mic: false, cam: false }, sight = new Map(), devIo = null;   // sight: control -> since when it is in plain view (0: it is not)
+    var V2 = !!(root.IntersectionObserverEntry && 'isVisible' in root.IntersectionObserverEntry.prototype);
     try {
-      if (root.IntersectionObserver && root.IntersectionObserverEntry && 'isVisible' in root.IntersectionObserverEntry.prototype) {
-        devIo = new root.IntersectionObserver(function (es) { es.forEach(function (e) { dev.seen = !!e.isVisible; }); }, { trackVisibility: true, delay: 100 });
-      }
+      devIo = new root.IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          var s = sight.get(e.target), on = e.isIntersecting && (V2 ? !!e.isVisible : e.intersectionRatio >= 0.99);
+          if (!s) return;
+          if (!on) s.at = 0; else if (!s.at) s.at = s.first ? s.from : Date.now();
+          s.first = false;
+        });
+      }, V2 ? { trackVisibility: true, delay: 100, threshold: [0, 0.99] } : { threshold: [0, 0.99] });
     } catch (e) { devIo = null; }
+    // Watch a control from now on. from: the moment its view counts from when it is in plain view at the first look (a
+    // menu opened by a button already in view goes on from that button).
+    function devWatch(el, from) {
+      if (!devIo || !el) return;
+      sight.set(el, { at: 0, from: from || Date.now(), first: true });
+      devIo.unobserve(el); devIo.observe(el);
+    }
+    function devInView(el) { var s = sight.get(el); return !!(s && s.at && Date.now() - s.at >= GifOS.timings.EMBED_DEV_CONFIRM_MS); }
+    // THE ONE GATE for off to on. el: the control the person pressed; act: what turns the device on.
+    function devOn(kind, el, act) {
+      if (devOk[kind] && devAllowed(kind) && devInView(el)) { act(); return true; }
+      askDev(kind);
+      return false;
+    }
     function askDev(kind) {
-      dev.kind = kind; dev.at = Date.now(); dev.seen = devIo ? false : null;
+      dev.kind = kind;
       var mic = kind === 'mic', allowed = devAllowed(kind);
       $('emb-dev-title').textContent = mic ? tr('devMicTitle', 'Turn on your microphone?') : tr('devCamTitle', 'Turn on your camera?');
       $('emb-dev-hint').textContent = mic ? tr('devMicHint', 'People in the meeting will hear you.') : tr('devCamHint', 'People in the meeting will see you, blurred as you choose next.');
@@ -433,32 +455,39 @@
         perm.appendChild(a); perm.appendChild(document.createTextNode('.'));
       }
       $('emb-dev-card').hidden = false;
-      if (devIo) { try { devIo.disconnect(); devIo.observe($('emb-dev-card')); } catch (e) {} }
+      devWatch($('emb-dev-card'));
       try { (allowed ? $('emb-dev-go') : $('emb-dev-later')).focus(); } catch (e) {}
       paint();
     }
     function devConfirmed() {
       var kind = dev.kind;
       if (!kind || $('emb-dev-card').hidden) return;
-      if (Date.now() - dev.at < GifOS.timings.EMBED_DEV_CONFIRM_MS || dev.seen === false) return;   // not on screen long enough, or not plainly in view
+      if (!devInView($('emb-dev-card'))) return;   // not on screen long enough, or not plainly in view
       $('emb-dev-card').hidden = true;
-      if (devIo) { try { devIo.disconnect(); } catch (e) {} }
       devOk[kind] = true;
-      if (kind === 'mic') micCtl.click(); else camCtl.tap();
+      if (kind === 'mic') micCtl.click(); else camOpen($('emb-dev-card'));
       paint();
     }
     function micTap() {
       if (!joined()) return;
       var muted = !!C.model.me.myStatus().muted;
-      if (muted && (!devOk.mic || !devAllowed('mic'))) { askDev('mic'); return; }
+      if (muted) { devOn('mic', $('emb-mic'), micCtl.click); return; }
       micCtl.click();   // the meeting's own Mic tap (act.mic): the first one opens the microphone, later ones mute and unmute
     }
     function camTap() {
       if (!joined()) return;
       var off = !!C.model.me.myStatus().camOff;
-      if (off && (!devOk.cam || !devAllowed('cam'))) { askDev('cam'); return; }
-      camCtl.tap();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
+      if (off && !camCtl.isOpen()) { devOn('cam', $('emb-cam'), function () { camOpen($('emb-cam')); }); return; }
+      camCtl.tap();   // its choice open: closes it; the camera on: turns it off
     }
+    // The meeting's own "how you appear" choice (Max blur, Min blur, No blur): the pick turns the camera on, so it passes the
+    // same gate. It is in view since the control that opened it was.
+    function camOpen(by) {
+      var s = sight.get(by);
+      camCtl.tap();
+      if (camCtl.isOpen()) devWatch($('camchooser'), s && s.at);
+    }
+    function camMayOn() { return !C.model.me.myStatus().camOff || devOn('cam', $('camchooser'), function () {}); }
     // A popup stays inside the visible frame: the shared placement rule (js/core/view/view.js placeDockPopover): above the
     // control when it fits, else below, else the larger side with its height capped (it scrolls inside); sideways centred
     // on the control and kept inside the frame. The frame is the visual viewport.
@@ -483,7 +512,7 @@
     }
     // the meeting's camera choice (viewKit.camControls; this player has no Camera button of the meeting's: its own
     // controls call tap), placed by this player's own camera button
-    var camCtl = K.camControls(C, null, { B: B, place: function (el) { return placeNear(el, $('emb-cam')); } });
+    var camCtl = K.camControls(C, null, { B: B, may: camMayOn, place: function (el) { return placeNear(el, $('emb-cam')); } });
     addEventListener('resize', function () { var c = $('camchooser'); if (c && !c.hidden) placeNear(c, $('emb-cam')); });
 
     // ---- SELF VIEW AND THE ROW'S TILES (joined seat) ----------------------------------------------------------------
@@ -1346,6 +1375,7 @@
     $('emb-leave').onclick = leaveNow;
     $('emb-mic').onclick = micTap;
     $('emb-cam').onclick = camTap;
+    devWatch($('emb-mic')); devWatch($('emb-cam'));
     $('emb-hand').onclick = handTap;
     $('emb-people').onclick = function () { setPanel(panel === 'people' ? null : 'people'); };
     $('emb-people-close').onclick = function () { setPanel(null, true); };
