@@ -473,7 +473,7 @@
         var go = bg.querySelector('#perm-go');
         if (go) {
           go.onclick = function () { goAfterPaint(); close(true); };
-          bg.querySelector('#perm-plain').onclick = function () { close(!ab.arrived); };   // it answers the link; what an app from somebody else may do is another question
+          bg.querySelector('#perm-plain').onclick = function () { close(!ab.arrived); if (ab.arrived && unasked().length) openModal(); };   // it answers the link; what an app from somebody else may do is the next question
         } else bg.querySelector('.done').onclick = function () { close(true); };
         bg.addEventListener('click', function (ev) { if (ev.target === bg) close(); });
       }

@@ -913,8 +913,8 @@
     };
   }
   // The bot app's file has new code and so a new key (runtime.js noteAppKey): the record follows the file.
-  function hbRekey(from, to) { var r = hbGet(); if (r && r.key && r.key === from) hbSet(Object.assign({}, r, { key: to })); }
-  root.GifOS.hostBot = { get: hbGet, set: hbSet, rekey: hbRekey, summon: hbSummon, takeNote: hbTakeNote, listen: hbListen,
+  function hbFollow(from, to) { var r = hbGet(); if (r && r.key && r.key === from) hbSet(Object.assign({}, r, { key: to })); }
+  root.GifOS.hostBot = { get: hbGet, set: hbSet, follow: hbFollow, summon: hbSummon, takeNote: hbTakeNote, listen: hbListen,
     results: hbResults, done: hbDone, jobs: hbJobs, pool: hbPool,
     // the hosted parts, for the unit checks
     hosted: { readPool: hbReadPool, order: hbOrder, seal: hbSeal, build: hbBuild, walk: hbWalk, summon: hbSummonHosted, reply: hbReply, resultKey: hbResultKey } };

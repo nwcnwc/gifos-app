@@ -545,7 +545,7 @@
       if (was && was.signed && was.sha === sha) return was.key;
       let signed = false;
       return signedKey().then((k) => { signed = !!k; return k || codeKey(); }).catch(() => 'code:?|' + app).then(short).then((k) => {
-        if (was && was.key !== k) { if (G()) G().carryAbilities(was.key, k, { name: appLabel(manifest), appId: manifest.appId }); try { if (GifOS.hostBot && GifOS.hostBot.rekey) GifOS.hostBot.rekey(was.key, k); } catch (e) {} }
+        if (was && was.key !== k) { if (G()) G().carryAbilities(was.key, k, { name: appLabel(manifest), appId: manifest.appId }); try { if (GifOS.hostBot && GifOS.hostBot.follow) GifOS.hostBot.follow(was.key, k); } catch (e) {} }
         if (sha && (!was || was.key !== k || was.sha !== sha)) store.setState(slot, { key: k, sha, signed }).catch(() => {});
         return k;
       });
