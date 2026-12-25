@@ -469,6 +469,12 @@
       }
       for (const d of framesDigs(m)) eachName(d, (x) => { const f = facts.get(x); if (f) { if (f.seen !== Infinity) f.seen = t; } else if (Number.isFinite(x)) want(from, x); },
         (x) => { const g = tags.get(x); if (g) g.seen = t; else if (Number.isFinite(x)) want(from, 't' + x); });
+      // AN OLD FACT IS A LACK TOO. The digest names an app with its ad's time (k): a fact without that ad, or with an older one, is out of date, and the
+      // sender may believe I have the new one (a page that reloads keeps its id). Ask, and again when an answer is overdue (stAckT).
+      for (const d of framesDigs(m)) for (const l of [d].concat(arr(d.rows))) for (const e of arr(l && l.apps)) {
+        const f = e && facts.get(e.id); if (!f || f.seen === Infinity || (f.a && f.a.ts >= e.k) || (f.ask !== undefined && t - f.ask < stAckT())) continue;
+        f.ask = t; want(from, e.id);
+      }
     }
     function factsSweep(t) {   // nobody's digest has named them for two leases
       const old = 2 * KC().LEASE_T;
