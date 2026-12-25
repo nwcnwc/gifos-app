@@ -31,6 +31,7 @@
   "identity.cancel": "Abbrechen",
   "identity.mine": "dein persönlicher Raum",
   "identity.rooms": "{n, plural, one {# privater Raum} other {# private Räume}}",
+  "identity.hosted": "{n, plural, one {# Raum, den Sie hosten} other {# Räume, die Sie hosten}}",
   "identity.contacts": "{n, plural, one {# Kontakt} other {# Kontakte}}",
   "identity.cards": "{n, plural, one {# Karte, die du gegeben hast} other {# Karten, die du gegeben hast}}",
   "identity.getTitle": "Von einem anderen Gerät kopieren",

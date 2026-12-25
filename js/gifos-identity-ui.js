@@ -88,6 +88,7 @@
     const out = [];
     if (a.mine) out.push(esc(tx('mine', 'your personal room')));
     if (a.privates) out.push(esc(tx('rooms', plural(a.privates, 'private room', 'private rooms'), { n: a.privates })));
+    if (a.rooms) out.push(esc(tx('hosted', plural(a.rooms, 'room you host', 'rooms you host'), { n: a.rooms })));
     if (a.contacts) out.push(esc(tx('contacts', plural(a.contacts, 'contact', 'contacts'), { n: a.contacts })));
     if (a.cards) out.push(esc(tx('cards', plural(a.cards, 'card you gave', 'cards you gave'), { n: a.cards })));
     return out.join(', ');

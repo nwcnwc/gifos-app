@@ -31,6 +31,7 @@
   "identity.cancel": "取消",
   "identity.mine": "你的个人房间",
   "identity.rooms": "{n, plural, other {# 个私人房间}}",
+  "identity.hosted": "{n, plural, other {# 个由你主持的房间}}",
   "identity.contacts": "{n, plural, other {# 位联系人}}",
   "identity.cards": "{n, plural, other {# 张你发出的名片}}",
   "identity.getTitle": "从另一台设备复制",
