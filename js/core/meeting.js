@@ -27380,8 +27380,8 @@
                 rights: rights,
                 subs_on: !!subsOn(),
                 // the room's clear right as this seat reads it, the same readout the browser page gives guard.noblur: mode '' (none),
-                // 'stage' or 'all'; level is what this seat sends (0 clear); order: a host's blur order is on this seat
-                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me'), out: outboundKindNow(), blur: __G.pure.blurLevel(myStatus.blur),
+                // 'stage' or 'all'; level is what this seat sends (0 clear; with the camera off its card's, as sendAvatarTo); order: a host's blur order is on this seat
+                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me', true), out: outboundKindNow(), blur: __G.pure.blurLevel(myStatus.blur),
                   cam_off: !!myStatus.camOff, order: !!(myId && modOf(myId).blur && modOf(myId).blur.on) },
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
                 mute_guests: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsMuted() },
@@ -27425,7 +27425,7 @@
               // counts, 'repick'). There is no chooser here and no camera to cycle: the seat's own pick is the same call the agent
               // camera's pick makes, and it stands for the camera whenever it is on.
               setPersonalBlur(0, true);
-              return yes({ picked: __G.pure.blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me') });
+              return yes({ picked: __G.pure.blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me', true) });
             }
             case 'guard.mute_guests': {
               if (!amAdmin) return no('Only a host can mute guests.');
@@ -29230,8 +29230,9 @@
       camOff: () => myStatus.camOff,
       // effective blur SHOWN on a tile: the ME tile is WYSIWYG (its source is
       // the pre-blurred outbound, no CSS class), so report its effective level;
-      // remote tiles carry the receiver-side CSS blur class.
-      blurClassOf: (id) => { if (id === 'me') return blurLevelFor('me'); const t = peers.get(id); if (!t) return null; return faceShownOf(t.video); },
+      // remote tiles carry the receiver-side CSS blur class. asIfCamOn: with the camera off my tile and every viewer show my
+      // letter or picture, at the level sendAvatarTo sends it (a camera that is off would read Min for good, whatever I picked).
+      blurClassOf: (id) => { if (id === 'me') return blurLevelFor('me', true); const t = peers.get(id); if (!t) return null; return faceShownOf(t.video); },
       // what this browser actually SENDS: 'blurred' (canvas) vs 'raw' (camera)
       outboundKind: () => outboundKindNow(),
       voteNeed: () => voteNeed,
