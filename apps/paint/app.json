@@ -1,0 +1,52 @@
+{
+  "catalog": "1.0",
+  "slug": "paint",
+  "appId": "paint",
+  "name": "Paint",
+  "shortName": "Paint",
+  "version": "1.0",
+  "minBuild": 9072,
+  "tagline": "A sketch pad you can draw on together.",
+  "description": "Drag to paint with the brush. The bar has an eraser, a fill tool and an eyedropper, plus colour swatches and a brush size slider. Undo and Redo step through your strokes, and Clear wipes the page after asking you first.\n\nEvery stroke is saved in the app. Tap Invite in the bar above the app and a friend draws on the same page, with their strokes appearing as they draw.\n\nEvery Home Screen has Paint in its Studio folder. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Creativity"
+  ],
+  "tags": [
+    "drawing",
+    "sketch",
+    "paint",
+    "art",
+    "together"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/paint",
+  "accent": [
+    255,
+    92,
+    170
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "network": []
+  },
+  "cover": "/apps/paint/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/paint/paint.gif",
+  "bytes": 79668,
+  "download": 0,
+  "provides": null,
+  "sha256": "667bd0ca100585dc111b2f4573b201548120a590338e14b3f90be1fd089b81f2",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}
