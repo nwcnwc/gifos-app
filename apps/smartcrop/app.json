@@ -4,7 +4,7 @@
   "appId": "smartcrop",
   "name": "Smartcrop",
   "shortName": "Smartcrop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 947,
   "tagline": "Content-aware crop on this device — faces stay in the frame.",
   "description": "The crop runs on this device. Open a picture or take a still — nothing is uploaded. Pick a frame the size of a profile square, a wide banner, a story — the box jumps to the faces and the interesting bits, not the empty sky. Download the JPEG.\n\nThis is not a manual crop tool. You do not drag the handles: the picture tells it where to cut, and you can tap a runner-up if you prefer that frame.\n\nThe last picture and the last frame come back the next time you open the app, inside this file.\n\nAn unofficial port of smartcrop.js by Jonas Wagner.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/jwagner/smartcrop.js"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Creativity"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/smartcrop/cover.jpg",
   "screenshots": [],
   "gif": "/apps/smartcrop/smartcrop.gif",
-  "bytes": 201571,
+  "bytes": 244878,
   "download": 0,
   "provides": null,
-  "sha256": "74b789a1655ab426fc6228ad2a78a859f7a53864bcd285776ffae6a544b675f5",
+  "sha256": "832f168b252ee7b937d3276d669b19eb3b42f66c067ab8612ba3b7547f57cad8",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

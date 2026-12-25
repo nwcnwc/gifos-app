@@ -4,7 +4,7 @@
   "appId": "yoinks",
   "name": "yoinks",
   "shortName": "yoinks",
-  "version": "0.3.1",
+  "version": "0.3.1.1",
   "minBuild": 2154,
   "tagline": "yoink any video. paste. yoink. done. YouTube, X, Instagram, TikTok and twenty more sites.",
   "description": "Paste a link, pick a resolution (or audio-only mp3), and your browser saves the file. No popups, no fake download buttons, no sketchy redirects. The screen is the terminal one: the pixel logo, the framed paste box, the Download panel, the hints along the bottom. Arrow keys, j/k or number keys choose, Enter yoinks, Esc goes back, and everything is clickable too. Your last fifty links come back with the up arrow. Three themes: auto follows your computer, light and dark are a keypress away.\n\nThe downloading is done by a cobalt instance, the same open-source media downloader behind cobalt.tools. There is no public instance baked in: the public ones ask browsers to pass a bot check this app cannot, so you name your own in Settings, either one you run (a single Docker container) or one whose owner gave you an API key. The instance address and key stay on this device.\n\nAn unofficial port of yoinks by Pablo Stanley. The original is a terminal app driven by yt-dlp; this one keeps its screens and swaps the engine for a cobalt instance. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/pablostanley/yoinks"
   },
   "releaseDate": "2026-09-29",
-  "updated": "2026-09-29",
+  "updated": "2026-12-25",
   "categories": [
     "Media",
     "Utilities"
@@ -47,14 +47,14 @@
   "cover": "/apps/yoinks/cover.jpg",
   "screenshots": [],
   "gif": "/apps/yoinks/yoinks.gif",
-  "bytes": 144192,
+  "bytes": 186966,
   "download": 0,
   "provides": null,
-  "sha256": "f1f6e949b2f9da6f283927c82c793da8055cd1312075687b7334365a2d96c11e",
+  "sha256": "fd2861d0e35b639215d2a8b0d78ee05596bb5b63e691f97a141ec7085c10679d",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

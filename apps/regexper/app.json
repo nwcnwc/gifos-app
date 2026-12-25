@@ -4,7 +4,7 @@
   "appId": "regexper",
   "name": "Regexper",
   "shortName": "Regexper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 947,
   "tagline": "Type a regular expression, see it as a railroad diagram.",
   "description": "Type a regular expression and press Display. You get a picture of what it matches: a railroad diagram, with boxes for the letters, loops for things that repeat, and branches where there is a choice. That is often easier to read than the punctuation.\n\nYou can save it as an SVG or a PNG.\n\nAn unofficial port of Regexper by javallone. He did not endorse this listing. Same diagrams.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/javallone/regexper-static"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Developer",
     "Utilities"
@@ -38,14 +38,14 @@
   "cover": "/apps/regexper/cover.jpg",
   "screenshots": [],
   "gif": "/apps/regexper/regexper.gif",
-  "bytes": 297557,
+  "bytes": 340431,
   "download": 0,
   "provides": null,
-  "sha256": "02333d5bf92cbc86a4eeec3edf9d4c3ecf4fb3db53a66e5a95c8a70f6b5a91d3",
+  "sha256": "3883be134be280bd4ce50d85924e7f0b924507ef661836479cca4a2d0460e9be",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

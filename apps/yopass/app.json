@@ -4,7 +4,7 @@
   "appId": "yopass",
   "name": "Yopass",
   "shortName": "Yopass",
-  "version": "1.0",
+  "version": "1.1",
   "minBuild": 947,
   "tagline": "Share a secret face to face: it goes device to device, not a server.",
   "description": "Type a password, a note, an API token. It is encrypted on this device and does not touch a server in the clear. Press Invite in the bar above the app: whoever opens the link is in the one-time room and can read it. Optionally burn it after the first look, optionally a passphrase they still have to type, optionally a 1 hour / 1 day / 1 week timer.\n\nThe encrypted text stays in your copy of the app, and in the room only while people are connected.\n\nAn unofficial port of Yopass by Johan Haals. Same job — share a secret without putting it in a chat in the clear. Not their backend, and not their OpenPGP bytes.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/jhaals/yopass"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/yopass/cover.jpg",
   "screenshots": [],
   "gif": "/apps/yopass/yopass.gif",
-  "bytes": 256943,
+  "bytes": 299740,
   "download": 0,
   "provides": null,
-  "sha256": "ba962c0b119fa22dccc3717b091b03a1ba4fcbd27c35e79838fb38ce2eeacd48",
+  "sha256": "b4797da151fd7b235030a5021a52ad1a7ed2dc47430bf10bd24ee2ab6dcee51a",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

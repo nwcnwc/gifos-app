@@ -4,7 +4,7 @@
   "appId": "svgomg",
   "name": "SVGOMG",
   "shortName": "SVGOMG",
-  "version": "1.0",
+  "version": "1.1",
   "minBuild": 947,
   "tagline": "Make SVG files smaller. Watch the bytes fall as you tune.",
   "description": "Drop an SVG and it comes back smaller. Turn clean-up steps on and off, watch the picture and the file size change, then download. Paste the markup if you would rather not pick a file. A sample picture is included so you can try it straight away.\n\nAn unofficial port of SVGOMG by jakearchibald. The picture you drop in stays on this device.\n\nWhat you choose — which clean-up steps, how many decimal places — stays in the app so the next picture starts where you left off.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/jakearchibald/svgomg"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/svgomg/cover.jpg",
   "screenshots": [],
   "gif": "/apps/svgomg/svgomg.gif",
-  "bytes": 508983,
+  "bytes": 552593,
   "download": 0,
   "provides": null,
-  "sha256": "d24c8062a5f8d1c902a6300f15b6b936eaa2f03c8320f158bca31aadf8e3ee17",
+  "sha256": "6b7f2bd215143cc2b260bd5ff52c656cffeaae244e936754c067687355017350",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
