@@ -5433,13 +5433,13 @@
   // where nothing is assigned yet.
   const storeDefaultsState = { ran: false, results: {} };
   // A lock granted while window.open() is making a tab is dropped: Chrome pauses this page for that moment and refuses
-  // the callback ("no longer runnable"). Its work never began, so the lock is asked for again once the page runs; refused
+  // the callback ("no longer runnable"). Its work never began, so the lock is asked for again (this runs after the pause); refused
   // twice, the work runs without one, as in a browser that has no locks.
   async function withTabLock(name, fn) {
     for (let i = 0; navigator.locks && navigator.locks.request && i < 2; i++) {
       let began = false;
       try { return await navigator.locks.request(name, () => { began = true; return fn(); }); }
-      catch (e) { if (began) throw e; await new Promise((r) => setTimeout(r, 0)); }
+      catch (e) { if (began) throw e; }
     }
     return fn();
   }
