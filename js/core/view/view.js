@@ -10879,7 +10879,9 @@
       }, true);
       document.addEventListener('click', (e) => {
         if (wakeOnClick) { wakeOnClick = false; showChrome(); }
-        if (swallowClick) {
+        // The waking touch's own click, and no other: that click comes from a pointer (detail 1 and up). A press that comes with no
+        // touch (a screen reader, a switch, a key: detail 0) is a real one: a touch that gave no click left it to be eaten.
+        if (swallowClick && e.detail) {
           swallowClick = false;
           try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
           return;
