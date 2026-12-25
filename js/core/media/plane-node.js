@@ -2007,7 +2007,6 @@
     def('blockLive', blockLive);
     def('overlayTiny', overlayTiny);
     def('mixReady', mixReady);
-    def('lineWarm', () => true);   // L53.4: the agent's ear reads the tracks themselves, no element has to start
     def('mosHeld', mosHeld);
     def('xvSync', xvSync);
     def('xvState', xvState);
