@@ -721,6 +721,11 @@
       if (!it) { await saveItem({ id: IDENTITY_ITEM, kind: 'file', fileId: ID.FILE_ID, name: 'Me & My Contacts', iconSize: 64 }, { into: IDENTITY_FOLDER }); changed = true; }
       else if (it.name !== 'Me & My Contacts') { it.name = 'Me & My Contacts'; await saveItem(it); changed = true; }   // the file was called "My identity" before
       if (it && it.parent === TRASH_ID) { await saveItem(it, { into: IDENTITY_FOLDER }); changed = true; }
+      // An older file this browser can no longer open by itself (identity.js putAside): kept beside the present one.
+      for (const k of ID.status().kept || []) {
+        if (items.some((i) => i.fileId === k.id) || !(await store.getFile(k.id).catch(() => null))) continue;
+        await saveItem({ id: 'sys_' + k.id, kind: 'file', fileId: k.id, name: 'Me & My Contacts (older)', iconSize: 64 }, { into: IDENTITY_FOLDER }); changed = true;
+      }
       if (changed) { await load(); render(); }
     } finally { placingIdentity = false; }
   }
@@ -2038,6 +2043,7 @@
     // after any await, which is why double-tap and "Open" did nothing on iPhone.
     // (render() stashed it._isApp so we don't need to read the file first here.)
     if (it._sysPage) { root.open(it._sysPage, '_blank'); return; }
+    if (it._identity && GifOS.identityUI && it.fileId !== GifOS.identity.FILE_ID) { GifOS.identityUI.openOlder(it.fileId); return; }   // put aside by this browser: asks for its passphrase
     if (it._identity && GifOS.identityUI) { GifOS.identityUI.manage(); return; }   // My identity: its own sheet, nothing to run
     if (it._receipt) { root.open('receipt.html#id=' + encodeURIComponent(it.fileId) + nsParam('&db='), '_blank'); return; }
     if (it._isApp) {
@@ -2304,7 +2310,7 @@
     // The identity file leaves only through its own export layer (GifOS.identity.fileBytes: the sealed file as it is now,
     // refused over Remote Control), never as raw stored bytes, a folder bundle included.
     if (fileId === (GifOS.identity && GifOS.identity.FILE_ID) || isIdentityFile(file)) {
-      try { return GifOS.identity ? { bytes: await GifOS.identity.fileBytes(), file } : null; } catch (e) { return null; }
+      try { return GifOS.identity ? { bytes: await GifOS.identity.fileBytes(fileId), file } : null; } catch (e) { return null; }
     }
     let bytes = file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes);
     const locked = !!(opts && opts.locked);
@@ -2361,7 +2367,7 @@
   // Downloading a FOLDER packs a self-contained bundle: the folder's own GIF
   // with every child inside it (apps carrying their live state), recursively.
   async function downloadItem(it) {
-    if ((it.id === IDENTITY_ITEM || it._identity) && GifOS.identityUI) { await GifOS.identityUI.save(); return; }   // the sealed file; the first time it asks how it should open
+    if ((it.id === IDENTITY_ITEM || it._identity) && GifOS.identityUI) { await (it.fileId === GifOS.identity.FILE_ID ? GifOS.identityUI.save() : GifOS.identityUI.saveOlder(it.fileId)); return; }   // the sealed file; the first time it asks how it should open
     if (it.kind === 'folder') {
       // Ask once when anything inside carries saved data; the answer covers every child.
       let clean = false;
