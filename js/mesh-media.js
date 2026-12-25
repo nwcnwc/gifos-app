@@ -1084,6 +1084,17 @@
     if (limiter) { bus.connect(limiter); limiter.connect(trim); trim.connect(master); } else bus.connect(master);
     master.connect(dest);
     bus.connect(tap);
+    // A MIX OF NOBODY IS SILENCE, SENT (L29.5). With no source in it a stream destination stops: no packet at all (Chromium,
+    // WebKit). Receivers read an owed copy by its arrival, so a row head whose mix lost its last voice (the only person of the
+    // other row left) read as mute and was moved while it spoke. A zero source keeps the empty mix flowing: DTX, a few packets
+    // a second. It ends with the fold (clear), so a dropped fold is not kept alive by it.
+    let floor = null;
+    function floorOn() {
+      if (floor || typeof ac.createConstantSource !== 'function') return;
+      floor = ac.createConstantSource(); floor.offset.value = 0; floor.connect(bus); floor.start();
+    }
+    function floorOff() { const f = floor; floor = null; if (f) { try { f.stop(); f.disconnect(); } catch (e) {} } }
+    floorOn();
     const srcs = new Map(); // key -> { src, gain }
     const waiting = new Map(); // key -> { stream, fn } until an audio track exists
     function dropWait(key) {
@@ -1116,6 +1127,7 @@
       const t = liveAudioTrack(stream);
       if (!t) return false;
       try {
+        floorOn();
         const g = ac.createGain(); g.gain.value = gain == null ? 1 : gain;
         g.connect(bus);
         const rec = { src: null, gain: g, track: t, onUnmute: null };
@@ -1254,7 +1266,7 @@
       // Drive a folded source's gain in place. 0 silences it and the node stays.
       // An unknown key is a no-op.
       setGain(key, v) { const s = srcs.get(key); if (s && s.gain.gain.value !== v) s.gain.gain.value = v; },
-      clear() { for (const k of new Set([...srcs.keys(), ...waiting.keys()])) this.remove(k); },
+      clear() { for (const k of new Set([...srcs.keys(), ...waiting.keys()])) this.remove(k); floorOff(); },
       keys: () => [...srcs.keys()],
       // Debug meters: a source's gain node (its level as the fold plays it). Read-only use; null for an unknown key.
       gainOf: (key) => { const s = srcs.get(key); return s ? s.gain : null; },
