@@ -1173,7 +1173,7 @@
       "appId": "blockly-games",
       "name": "Blockly Games",
       "shortName": "Blockly",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Puzzle, Maze, Turtle — offline, your stars live in the file, an invite opens the same level.",
       "author": {
         "name": "Google",
@@ -1211,7 +1211,7 @@
         92
       ],
       "cover": "/apps/blockly-games/cover.jpg",
-      "bytes": 602718,
+      "bytes": 440922,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1219,7 +1219,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "30d353fcef15c29309859922639f85a24042c8a18b21c9febc8fb9c12bfed75e"
+      "sha256": "ac168dad104bf59b99836daebd121f242dc7f2980ff564a7ccee0753eabb5e19"
     },
     {
       "slug": "bodycam",
@@ -2431,7 +2431,7 @@
       "appId": "cube-composer",
       "name": "Cube Composer",
       "shortName": "Cubes",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Stack and transform the cubes. Race a friend on the same puzzles.",
       "author": {
         "name": "sharkdp",
@@ -2466,7 +2466,7 @@
         65
       ],
       "cover": "/apps/cube-composer/cover.jpg",
-      "bytes": 215983,
+      "bytes": 78295,
       "download": 0,
       "provides": null,
       "signature": {
@@ -2474,7 +2474,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "bc6a0212e0f01edf4def358388630ec111da5d2014c815f9844234040810e196"
+      "sha256": "2f04c3896ef72b0255c5683050a53f02a84692da7e8e77b5208e852b6f294f8d"
     },
     {
       "slug": "cyberchef",
@@ -3807,7 +3807,7 @@
       "appId": "grid-garden",
       "name": "Grid Garden",
       "shortName": "Garden",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Write CSS grid, grow carrots — offline, and one invite shares the garden.",
       "author": {
         "name": "Thomas Park",
@@ -3844,7 +3844,7 @@
         73
       ],
       "cover": "/apps/grid-garden/cover.jpg",
-      "bytes": 467403,
+      "bytes": 339016,
       "download": 0,
       "provides": null,
       "signature": {
@@ -3852,7 +3852,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "e0ae5000771e0480024d9e1b0d0a25f547df6b663604fb356a9f89bc14778ef1"
+      "sha256": "ca610c074058b0bb9582afbafe3976e5afa37f67436849926287a020c8c5a52f"
     },
     {
       "slug": "guestbook",
@@ -5215,7 +5215,7 @@
       "appId": "learn-git-branching",
       "name": "Learn Git Branching",
       "shortName": "Git",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "The git trainer that lives in a GIF — close it, come back, still on the same commit.",
       "author": {
         "name": "pcottle",
@@ -5229,7 +5229,7 @@
         "name": "Learn Git Branching",
         "blessed": false
       },
-      "minBuild": 947,
+      "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
       "updated": "2026-12-25",
@@ -5250,7 +5250,7 @@
         216
       ],
       "cover": "/apps/learn-git-branching/cover.jpg",
-      "bytes": 251677,
+      "bytes": 144245,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5258,7 +5258,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "fe541116053d545469e9ccf9764caf20fc14ee1c5f182fa2ca78f41519dc841b"
+      "sha256": "05b100294f277409ef58f8131f4b96800b290e1f660dccf7cae49bfa3e7979ec"
     },
     {
       "slug": "lost-in-cyberspace",
@@ -5413,7 +5413,7 @@
       "appId": "math-race",
       "name": "Math Race",
       "shortName": "Math Race",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Same equation on every phone — first correct answer scores.",
       "author": {
         "name": "iloire",
@@ -5448,7 +5448,7 @@
         154
       ],
       "cover": "/apps/math-race/cover.jpg",
-      "bytes": 242658,
+      "bytes": 89111,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5456,7 +5456,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "0f3fc32a9e9e7c98b9eba847d27e7fc53ea4f359f3eed9d5b95ab0b58502d799"
+      "sha256": "151ef0a383e3530468a8e407deedcc983eadbb65fa1d269d87dbf451400355a2"
     },
     {
       "slug": "matter-sandbox",
@@ -11237,7 +11237,7 @@
       "appId": "v86",
       "name": "v86",
       "shortName": "v86",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "A PC inside a GIF — FreeDOS boots offline, and the floppy is the save.",
       "author": {
         "name": "copy / v86 contributors",
@@ -11273,7 +11273,7 @@
         96
       ],
       "cover": "/apps/v86/cover.jpg",
-      "bytes": 2274417,
+      "bytes": 2112783,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11281,7 +11281,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "2eb363d134d023fe353fdbdc1f21616363297dc0d0ba444c5fb1c73908e33130"
+      "sha256": "b88151f7c19b1b4a0e5d44bfd28f5c86a9c8e6ab4fbfeaeb5521844cc9ef0e66"
     },
     {
       "slug": "vintage-poker",
