@@ -1879,27 +1879,27 @@
     // its stage word lands, and claimMos skips a slot whose owner is off the stage; waiting for the 2 s sweep left the slot
     // announced, live and unasked (no claim, no demand) for up to a sweep at the step-up, and every seat below it with it.
     const stageIdsNow = () => { const r = stageRead(); stageRecord(r); const sk = r.ids.slice().sort().join(','); if (sk !== stageIdsNow.sk) { stageIdsNow.sk = sk; try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} } return r.ids; };
+    const stageSeats = () => stageRead().ids,
     // L53.4 A PAGE SPEAKS TO ITS KNOCKER UNTIL THE KNOCKER'S OWN CELL DOES. A door that opens makes its knocker a listener of mine; the door's
     // close (it is handed to a seat) takes the mesh link only: the connection stays, idle but for the Stage's sound, until a link of the
     // knocker's own cell feeds it (it says so by closing), its budget of listeners or its life ends. Both ends agree on the goodbye itself
     // (`ln`): the end that does not want the line closes, as every door did before.
     //   doorLines   greeter: my listeners, pid → when the door opened
     //   p.lineHeld  'out' (I speak to it) or 'in' (I hear it): the mesh sees no link on this connection
-    const doorLines = new Map(), LINE_BYES = new Set(['door', 'handed', 'unneeded']);
+    doorLines = new Map(), LINE_BYES = new Set(['door', 'handed', 'unneeded']),
     // Who may hear the room: its channel has spoken under the room's key as it stands, and it is not barred, voted out, waiting or unverified.
-    const lineMay = (pid, p) => p.keyOk === roomE2E && !pwShut(pid) && !meetWait.blocks(pid) && mediaOk(pid) !== false;
-    function lineKeep(pid, p, why) {
+    lineMay = function (pid, p) { return p.keyOk === roomE2E && !pwShut(pid) && !meetWait.blocks(pid) && mediaOk(pid) !== false; },
+    lineKeep = function (pid, p, why) {
       if (!p || !p.connected || !p.dc || p.dc.readyState !== 'open' || !LINE_BYES.has(why)) return '';
       if (doorLines.has(pid)) return lineMay(pid, p) ? 'out' : '';
       const s = meshSeat(); if (!p.wasDoor || !s || (s.hasCoord && s.state === 3 && !s.doorNew)) return '';
       for (const q of peers.values()) if (q !== p && q.lineHeld === 'in') return '';   // one line is enough
       return 'in';
-    }
+    },
     // My own cell feeds me now: the lines I still hold end.
-    function lineFed() { for (const [pid, p] of peers) if (p.lineHeld === 'in') { p.lineHeld = ''; pcBye(pid, 'fed'); } }
+    lineFed = function () { for (const [pid, p] of peers) if (p.lineHeld === 'in') { p.lineHeld = ''; pcBye(pid, 'fed'); } },
     // A listener goes: its door still stands (the mesh's own), or the held connection closes.
-    function lineCut(pid) { doorLines.delete(pid); const p = peers.get(pid); if (p && p.lineHeld === 'out') { p.lineHeld = ''; pcBye(pid, 'fed'); } }
-    const stageSeats = () => stageRead().ids,
+    lineCut = function (pid) { doorLines.delete(pid); const p = peers.get(pid); if (p && p.lineHeld === 'out') { p.lineHeld = ''; pcBye(pid, 'fed'); } },
     // THE DOOR CARRIES THE ROOM'S SOUND TO ITS KNOCKER (L53). A seated seat ships every Stage feed it holds (the audio-only
     // down copy; full with a screen share) and the strip to the seats that knocked at its door from outside, over the door
     // connection that already stands, for as long as that door stands and its connections are inside its budget. No frame
@@ -6761,8 +6761,7 @@
       return pc;
     }
     let directPath = 'pending'; // 'pending' | 'ok' | 'strict' | 'blocked' | 'unknown' — this network's verdict
-    let udpOut = false;   // SUB.2.8: the running probe heard a STUN answer: this network lets UDP out
-    let directPathRun = 0, reprobeAt = 0, reprobeGap = 0, reprobeT = null;   // reprobe*: L8.54.14 (6), startDirectPathProbe
+    let udpOut = false /* SUB.2.8: the running probe heard a STUN answer: this network lets UDP out */, directPathRun = 0, reprobeAt = 0, reprobeGap = 0, reprobeT = null;   // reprobe*: L8.54.14 (6), startDirectPathProbe
     // L4.1.1: a firewall that blocks UDP drops it silently, so 'blocked' at the probe's limit (REACH_PROBE_MS) IS the verdict every
     // law reads (the seat's kind, the blocked seeker's entry, the TURN client end); an answer that comes later corrects it (remeasure).
     let directMeasured = true;   // kept for the status line and the test API only: false while 'blocked' means no STUN word yet (was: the seat's NAT kind (L4.1) is measured, and a slow answer measures nothing)
