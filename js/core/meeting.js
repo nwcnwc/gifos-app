@@ -25791,8 +25791,10 @@
     // THE SEAT, NOT THE FIRST DEATH WORD. A closed tab and a reload say the same thing (L3.11): the mesh holds the cell for
     // the return and lets the goodbye land when none came, so the row reads 'reload' and then 'bye'. A silence has no such
     // word: some pages call it gone after 19 s, others say nothing (a phone asleep for 25 s closed its game on half the
-    // room). Its seat is remembered for the lease (SEAT_MEM_MS), counted on an AWAKE clock from when their ad was last seen.
-    const SEAT_MEM_AWAY_MS = __G.timings.SEAT_MEM_MS;
+    // room). Where a friend may keep it going, a silence the mesh has called gone is held as long as a closed tab is
+    // (RELOAD_HOLD_MS): a lost phone must not stop the game for two minutes. Otherwise the seat is remembered for the
+    // lease (SEAT_MEM_MS). Both on an AWAKE clock, from when their ad was last seen.
+    const appKept = () => (ROOM.appPinned ? !(ROOM.join && ROOM.join.owned) : !!(appOwnerAd && appOwnerAd.keep));   // the owner's choice: a friend may keep it going
     function ownerWhere() {   // 'here' (seated, the ad is not) | 'held' | 'gone' | 'ended' (stopped, removed, not allowed)
       const pid = appOwnerPid, ad = appOwnerAd;
       if (ad && appStopped(ad)) return 'ended';
@@ -25810,7 +25812,7 @@
         // past my section the fold names its people and their apps: the owner is there and the app is not
         if (r && r.state === 'live' && digLists() && appAwayAt && Date.now() - appAwayAt > SUCC_STEP_MS) return 'ended';
       }
-      return Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > SEAT_MEM_AWAY_MS ? 'gone' : 'held';
+      return Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > (r && r.state === 'gone' && appKept() ? __G.timings.RELOAD_HOLD_MS : __G.timings.SEAT_MEM_MS) ? 'gone' : 'held';
     }
     // How long a live contradiction (stale status path, seated owner) may hold
     // the room frozen before we seize anyway. Past the Seat's own death and the transport blip this file already waits out.
@@ -25831,7 +25833,7 @@
         if (appClientCtl && appClientCtl.setFrozen) appClientCtl.setFrozen(true);
         changed('paintAppWho', pinned ? '⏸ paused — the host is away' : __G.pure.uiText('appWhoAway', '⏸ paused — {name} is away').split('{name}').join((appOwnerAd && appOwnerAd.byName) || __G.pure.uiText('appWhoAwaySharer', 'the person sharing it')));
       }
-      const keep = pinned ? !(ROOM.join && ROOM.join.owned) : !!(appOwnerAd && appOwnerAd.keep);
+      const keep = appKept();
       if (pinned && !keep) return; // owned room: freeze is the whole story
       if (succBusy || myStatus.app) return;
       if (!succT) succT = setTimeout(() => { succT = null; reconcileApp(); }, 2 * seatTickMs());   // a quiet room has no beat to look again on
