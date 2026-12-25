@@ -4,7 +4,7 @@
   "appId": "monaco-code",
   "name": "Monaco Code",
   "shortName": "Monaco",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 1178,
   "tagline": "VS Code’s editor, in a file. One invite is a pair session.",
   "description": "The buffers live in this file — close it, come back, your TypeScript is still there, and it works on a plane. Press Invite in the bar above and a friend types in the same editor. No account, no server, no pastebin.\n\nThis is the real Monaco editor from VS Code, not a JSON form: IntelliSense for JavaScript and TypeScript, JSON validation as you type, Markdown, a file tree, Find, format, a minimap. On a phone the files sit behind one tap and the keyboard still leaves room to edit.\n\nAn unofficial port of the Monaco Editor by Microsoft. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/microsoft/monaco-editor"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Developer",
     "Utilities"
@@ -45,14 +45,14 @@
   "cover": "/apps/monaco-code/cover.jpg",
   "screenshots": [],
   "gif": "/apps/monaco-code/monaco-code.gif",
-  "bytes": 4321224,
+  "bytes": 4363326,
   "download": 0,
   "provides": null,
-  "sha256": "f22af705b70ad3f6733f3ff1ccc9871f162d8f25b377c15f12c653416acdb924",
+  "sha256": "6ae3b03cc81eaf2390198454d54a2c013f575021c2007a68f07fe20df13b8057",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

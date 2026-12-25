@@ -4240,7 +4240,7 @@
       "appId": "hextris",
       "name": "Hextris",
       "shortName": "Hextris",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Race a friend from the same falling hexes — your high score lives in the GIF.",
       "author": {
         "name": "Logan Engstrom, Garrett Finucane, Noah Moroze, Michael Yang",
@@ -4257,7 +4257,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -4275,22 +4275,22 @@
         60
       ],
       "cover": "/apps/hextris/cover.jpg",
-      "bytes": 346089,
+      "bytes": 356802,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-22"
+        "ts": "2026-12-25"
       },
-      "sha256": "d4b2e5c83fd1652bdaff874f5ca30137d8e861621dea105a8534bf8d0545d651"
+      "sha256": "0c312d85c2fe7ccf63f996db6cb5d9029da3149a3a7a8d7b48fce5dff29b4e85"
     },
     {
       "slug": "hydra",
       "appId": "hydra",
       "name": "Hydra",
       "shortName": "Hydra",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "The patch lives in the GIF. Invite jams the same synth — no account, no server.",
       "author": {
         "name": "Olivia Jack",
@@ -4307,7 +4307,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -4326,15 +4326,15 @@
         122
       ],
       "cover": "/apps/hydra/cover.jpg",
-      "bytes": 230916,
+      "bytes": 272975,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-22"
+        "ts": "2026-12-25"
       },
-      "sha256": "c68db2f0f9c263a084873287d63c6dcfea0d439afa6686a03241ad004c3a3d29"
+      "sha256": "701483953a9818a380bec591637031dfb895c583da99daaf79947dc6b4902af8"
     },
     {
       "slug": "imposter",
@@ -4383,7 +4383,7 @@
       "appId": "invaderz",
       "name": "InvaderZ",
       "shortName": "InvaderZ",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "tagline": "Space Invaders where every friend who joins gets another cannon.",
       "author": {
         "name": "victorqribeiro",
@@ -4400,7 +4400,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -4417,22 +4417,22 @@
         186
       ],
       "cover": "/apps/invaderz/cover.jpg",
-      "bytes": 197452,
+      "bytes": 239955,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "e34266bcfd4458725d4f4c92aaedb5027b18d0654b38eaf62b349a7f57c2167c"
+      "sha256": "0d537b2c1d71f5557089c435b5260ecdff96ba91b71b6558de3afb02384b86e0"
     },
     {
       "slug": "io-808",
       "appId": "io-808",
       "name": "iO-808",
       "shortName": "808",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "A silver 808 on the table. Tap the steps. Share a beat.",
       "author": {
         "name": "vincentriemer",
@@ -4449,7 +4449,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity",
         "Media"
@@ -4468,22 +4468,22 @@
         0
       ],
       "cover": "/apps/io-808/cover.jpg",
-      "bytes": 204776,
+      "bytes": 247564,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "9831e453ff007afec85799a7b7139e0191bd9e3d32968b774ab1ec099591da5d"
+      "sha256": "8d6691544d49eff75de1656a3399e699991e137ef1cb5dfb5936724162a6e96d"
     },
     {
       "slug": "io-blobs",
       "appId": "io-blobs",
       "name": "IO Blobs",
       "shortName": "Blobs",
-      "version": "1.2",
+      "version": "1.3",
       "tagline": "An agar-style arena. Everyone who opens your link swims in it with you.",
       "author": {
         "name": "vzhou842",
@@ -4500,7 +4500,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -4517,22 +4517,22 @@
         168
       ],
       "cover": "/apps/io-blobs/cover.jpg",
-      "bytes": 203958,
+      "bytes": 246180,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "c168e21e4d97725e4ab939ad6f1e27cfc4ae14836e36565666fdea88c520443a"
+      "sha256": "b0f397a44d8cdd5c822d8157535989efd3b2f85ac789bc100aae3384e75dfabd"
     },
     {
       "slug": "isocity",
       "appId": "isocity",
       "name": "IsoCity",
       "shortName": "IsoCity",
-      "version": "1.8",
+      "version": "1.9",
       "tagline": "Build an isometric city, and invite a friend to build on the same map.",
       "author": {
         "name": "victorqribeiro",
@@ -4549,7 +4549,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -4567,22 +4567,22 @@
         85
       ],
       "cover": "/apps/isocity/cover.jpg",
-      "bytes": 650319,
+      "bytes": 693922,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "a4593c370259f5398a735912f4978f9b9acf90ca515351d5ab79e4e722b67b7f"
+      "sha256": "ff71a940e1f12ae9dd35990ab06bf4221ff7e1e884f8bd22acea3f6196a37b67"
     },
     {
       "slug": "jpg-glitch",
       "appId": "jpg-glitch",
       "name": "JPG Glitch",
       "shortName": "Glitch",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Glitch a photo on your device and save the result.",
       "author": {
         "name": "snorpey",
@@ -4599,7 +4599,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -4617,22 +4617,22 @@
         160
       ],
       "cover": "/apps/jpg-glitch/cover.jpg",
-      "bytes": 190599,
+      "bytes": 233946,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "ac57eb4bd5b1212b099994eef43017eab9a2563fe72c52737102b4e49c8f93e3"
+      "sha256": "b2461a6183bc11cb6022f72510423b935d2de9091564ca48f8ddd0042cbf230e"
     },
     {
       "slug": "js-gauntlet",
       "appId": "js-gauntlet",
       "name": "Dungeon Party",
       "shortName": "Dungeon",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Gauntlet: four classes, one dungeon, friends join from one invite.",
       "author": {
         "name": "Jake Gordon",
@@ -4649,7 +4649,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -4665,22 +4665,22 @@
         3
       ],
       "cover": "/apps/js-gauntlet/cover.jpg",
-      "bytes": 1145819,
+      "bytes": 1189211,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-22"
+        "ts": "2026-12-25"
       },
-      "sha256": "c400c5956a3441fcbdd45b88bf8f6aac42f864b44bc5761de74f9d4dc89bbe83"
+      "sha256": "7a058a80755394fcdadbe7b94aa780223c7ef96933af9f54f0eba26aea2696df"
     },
     {
       "slug": "jsnes",
       "appId": "jsnes",
       "name": "jsnes",
       "shortName": "jsnes",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "The ROM and the save live in this file. Invite is player two.",
       "author": {
         "name": "Ben Firshman",
@@ -4697,7 +4697,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -4715,22 +4715,22 @@
         56
       ],
       "cover": "/apps/jsnes/cover.jpg",
-      "bytes": 316464,
+      "bytes": 359228,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "933f9e2f992987e3ca22ec078c809ac08a430369c743e93b343b3ec425c661ab"
+      "sha256": "6e1d1366ae2458dd4d8ebce2edc122afd7a92675d0bbeca8d2f103252a4e0769"
     },
     {
       "slug": "json-crack",
       "appId": "json-crack",
       "name": "JSON Crack",
       "shortName": "JSON",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Paste JSON, see it as a graph. Your data stays on your device.",
       "author": {
         "name": "Aykut Saraç",
@@ -4747,7 +4747,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Developer",
         "Utilities"
@@ -4766,22 +4766,22 @@
         241
       ],
       "cover": "/apps/json-crack/cover.jpg",
-      "bytes": 199865,
+      "bytes": 242115,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "78da68168570d887cf8a4b289c0892f52eb4446cbc8cb8c30c16522c00a2f27b"
+      "sha256": "06613eb66df6e438737f835e9fb81e172f995af0b96afe6e24342e32bce83edb"
     },
     {
       "slug": "json-diff",
       "appId": "json-diff",
       "name": "JSON Diff",
       "shortName": "Diff",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Paste two JSON documents, see exactly what changed.",
       "author": {
         "name": "benjamine",
@@ -4798,7 +4798,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Developer"
       ],
@@ -4815,15 +4815,15 @@
         90
       ],
       "cover": "/apps/json-diff/cover.jpg",
-      "bytes": 245446,
+      "bytes": 288362,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "ba8204791563a053d1edc390e0b002671031478d7f1b7034675b829d345daf8a"
+      "sha256": "d2d0fd42ee9d66b878fcabb2dbf11690520dc2373f4a92f929df6db57296d9f0"
     },
     {
       "slug": "json-editor",
@@ -4931,7 +4931,7 @@
       "appId": "jungle",
       "name": "Jungle",
       "shortName": "Jungle",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Jungle chess. Play the computer, or a friend from one link.",
       "author": {
         "name": "GifOS",
@@ -4940,7 +4940,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -4957,15 +4957,15 @@
         70
       ],
       "cover": "/apps/jungle/cover.jpg",
-      "bytes": 201378,
+      "bytes": 244314,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "fc13210b08fab3aab819618e080e4a22a2cb3723821f6951b92b14404f6880a0"
+      "sha256": "a4f841923a6f4f4f171949af51e3b912a4b48d844bb87914e127b736f99cee3c"
     },
     {
       "slug": "jupyterlite",
@@ -5024,7 +5024,7 @@
       "appId": "kana-quiz",
       "name": "Kana Quiz",
       "shortName": "Kana",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "tagline": "Learn hiragana and katakana. Quiz yourself, or race a friend.",
       "author": {
         "name": "anzzstuff",
@@ -5041,7 +5041,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Learning"
       ],
@@ -5060,15 +5060,15 @@
         88
       ],
       "cover": "/apps/kana-quiz/cover.jpg",
-      "bytes": 203443,
+      "bytes": 246957,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "521048f3ee72cca90908cb706c5321cdbe578f8952ebcf57dc26a81867ee4093"
+      "sha256": "7c3da01d9cd229c5420bb31594705757c0456ab703c355df21a13a0bae3ef30f"
     },
     {
       "slug": "keeweb",
@@ -5126,7 +5126,7 @@
       "appId": "koil",
       "name": "Koil",
       "shortName": "Koil",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "A mint-green corridor, a handful of keys, and whoever walks in with you.",
       "author": {
         "name": "tsoding",
@@ -5143,7 +5143,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -5160,15 +5160,15 @@
         176
       ],
       "cover": "/apps/koil/cover.jpg",
-      "bytes": 275695,
+      "bytes": 318103,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "fb82bc6f398a2129757306cb77b0b36b96c52591f460845390f60b35fb17a854"
+      "sha256": "5b80666805050ab5115471bdcef2847be11b32688b65454c35050068fc17b97a"
     },
     {
       "slug": "lander",
@@ -5215,7 +5215,7 @@
       "appId": "learn-git-branching",
       "name": "Learn Git Branching",
       "shortName": "Git",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "The git trainer that lives in a GIF — close it, come back, still on the same commit.",
       "author": {
         "name": "pcottle",
@@ -5232,7 +5232,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Learning",
         "Developer"
@@ -5250,22 +5250,22 @@
         216
       ],
       "cover": "/apps/learn-git-branching/cover.jpg",
-      "bytes": 207651,
+      "bytes": 251677,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "f9d0b9570a172752a3f8fe01eccec63edfc19903bbe105434728529d0b61d822"
+      "sha256": "fe541116053d545469e9ccf9764caf20fc14ee1c5f182fa2ca78f41519dc841b"
     },
     {
       "slug": "lost-in-cyberspace",
       "appId": "lost-in-cyberspace",
       "name": "Lost in Cyberspace",
       "shortName": "Cyberspace",
-      "version": "1.2",
+      "version": "1.3",
       "tagline": "One of you is lost in the network; the other reads the codes. Talk fast.",
       "author": {
         "name": "Bartek Szopka & Zofia Korcz",
@@ -5282,7 +5282,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -5300,15 +5300,15 @@
         204
       ],
       "cover": "/apps/lost-in-cyberspace/cover.jpg",
-      "bytes": 210974,
+      "bytes": 254616,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "59f15af1b4d3f69b94743f062260e1071e7c44aa35d8aa1135680f3d2d023973"
+      "sha256": "dcc91c80e0e4c0d2e5428db991b038494e60630b08bbd3ee66d86a3ff9feede3"
     },
     {
       "slug": "lrc-maker",
@@ -5413,7 +5413,7 @@
       "appId": "math-race",
       "name": "Math Race",
       "shortName": "Math Race",
-      "version": "1.1.4",
+      "version": "1.2.0",
       "tagline": "Same equation on every phone — first correct answer scores.",
       "author": {
         "name": "iloire",
@@ -5430,7 +5430,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games",
         "Learning"
@@ -5448,22 +5448,22 @@
         154
       ],
       "cover": "/apps/math-race/cover.jpg",
-      "bytes": 199515,
+      "bytes": 242658,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "dff34266fc2d81cbfbc57fd8d7cc6394cbce4cf2ddbbdf56e571c009f7fd5f4e"
+      "sha256": "0f3fc32a9e9e7c98b9eba847d27e7fc53ea4f359f3eed9d5b95ab0b58502d799"
     },
     {
       "slug": "matter-sandbox",
       "appId": "matter-sandbox",
       "name": "Matter Sandbox",
       "shortName": "Matter",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "A 2D physics toy box. The pile lives in the GIF; one invite is the same room.",
       "author": {
         "name": "Liam Brummitt",
@@ -5480,7 +5480,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity",
         "Games"
@@ -5501,15 +5501,15 @@
         72
       ],
       "cover": "/apps/matter-sandbox/cover.jpg",
-      "bytes": 312759,
+      "bytes": 314371,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "2ab0b5fda218cdc580ae79f49041e4182f08dcc19d05b00d85b204aceaa1dd99"
+      "sha256": "b222fee5bf6de6e844225541bfccd0d238037cac630c2168f1e8b92252de28fc"
     },
     {
       "slug": "meet",
@@ -5558,7 +5558,7 @@
       "appId": "meeting-bot",
       "name": "Meeting Bot",
       "shortName": "Meet Bot",
-      "version": "0.9.28.5",
+      "version": "0.9.28.6",
       "tagline": "A meeting bot you drive from another device.",
       "author": {
         "name": "GifOS",
@@ -5567,7 +5567,7 @@
       "minBuild": 2723,
       "offline": true,
       "releaseDate": "2026-10-14",
-      "updated": "2026-10-14",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -5583,15 +5583,15 @@
         255
       ],
       "cover": "/apps/meeting-bot/cover.jpg",
-      "bytes": 112845,
+      "bytes": 114139,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "d50dce36c2f8bbec9d8b8ebaab1f790e0630ca0cccb8d299da59138560e6119b"
+      "sha256": "bdb40ce0df1d237b0bd5b6ce17e5ca98cc49c8192bba9726ebf3266b53ce99da"
     },
     {
       "slug": "memory",
@@ -5838,7 +5838,7 @@
       "appId": "mini-photo-editor",
       "name": "Mini Photo Editor",
       "shortName": "Photo",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Crop, rotate and filter a photo — right on your device.",
       "author": {
         "name": "xdadda",
@@ -5855,7 +5855,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -5873,22 +5873,22 @@
         38
       ],
       "cover": "/apps/mini-photo-editor/cover.jpg",
-      "bytes": 194864,
+      "bytes": 237786,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "4900f712fcf8a62f99871c2f14e06d7cfbbaa28bc687c58bebb3996f0927a74e"
+      "sha256": "3a094e8c2e5f2f99f91690c5f156addb259a720486e0b6dff641a6298ddcc104"
     },
     {
       "slug": "monaco-code",
       "appId": "monaco-code",
       "name": "Monaco Code",
       "shortName": "Monaco",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "VS Code’s editor, in a file. One invite is a pair session.",
       "author": {
         "name": "Microsoft",
@@ -5905,7 +5905,7 @@
       "minBuild": 1178,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Developer",
         "Utilities"
@@ -5927,15 +5927,15 @@
         204
       ],
       "cover": "/apps/monaco-code/cover.jpg",
-      "bytes": 4321224,
+      "bytes": 4363326,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "f22af705b70ad3f6733f3ff1ccc9871f162d8f25b377c15f12c653416acdb924"
+      "sha256": "6ae3b03cc81eaf2390198454d54a2c013f575021c2007a68f07fe20df13b8057"
     },
     {
       "slug": "monitor",
@@ -6083,7 +6083,7 @@
       "appId": "mykonos",
       "name": "Mykonos",
       "shortName": "Mykonos",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "White houses, a blue dome, and a little island to walk.",
       "author": {
         "name": "boona13",
@@ -6100,7 +6100,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -6118,15 +6118,15 @@
         168
       ],
       "cover": "/apps/mykonos/cover.jpg",
-      "bytes": 199793,
+      "bytes": 242233,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "1fdd89d047e6835d486c8488de63c57bfd58e2353e43e97a37e83a1e4084e9f5"
+      "sha256": "3d9d1a271d07a82f4851e6ea3720ff94705a7dc3d85f94730647edfdbed1edaa"
     },
     {
       "slug": "mymedia",
@@ -6175,7 +6175,7 @@
       "appId": "nonogram",
       "name": "Nonogram",
       "shortName": "Picross",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Picross. Paint the squares from the numbers. Race a friend on the same puzzle.",
       "author": {
         "name": "HandsomeOne",
@@ -6192,7 +6192,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -6210,15 +6210,15 @@
         255
       ],
       "cover": "/apps/nonogram/cover.jpg",
-      "bytes": 242279,
+      "bytes": 243717,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "70adfa04a4dacf46856afb617feecddca57c9877d51326716a6b6fee372e9f69"
+      "sha256": "ef46c6610d279b03ccfff911e03589be33c05a7a8134785c119b0ef6f0ebfc6a"
     },
     {
       "slug": "notes",
@@ -6316,7 +6316,7 @@
       "appId": "nxn-cube",
       "name": "NxN Cube",
       "shortName": "NxN Cube",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "A colourful cube. Drag a face to turn it. Race the same scramble.",
       "author": {
         "name": "pengfeiw",
@@ -6333,7 +6333,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -6351,15 +6351,15 @@
         54
       ],
       "cover": "/apps/nxn-cube/cover.jpg",
-      "bytes": 407992,
+      "bytes": 450846,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "e58177e336acf6c5e013fc46229d41b77affaea3756db131bf7f725518dd2ca4"
+      "sha256": "d59944bc394f77ad75a275065a709ed094dd6d081f8c8736d32a97e32f4b0878"
     },
     {
       "slug": "offline-bible-study",
@@ -6410,7 +6410,7 @@
       "appId": "offline-llm-bitnet",
       "name": "Offline Cheap Text LLM BitNet",
       "shortName": "BitNet LLM",
-      "version": "0.9",
+      "version": "0.10",
       "tagline": "EXPERIMENTAL, and SLOW — minutes per answer, not seconds. Microsoft's BitNet, running entirely on your device.",
       "author": {
         "name": "GifOS",
@@ -6419,7 +6419,7 @@
       "minBuild": 1205,
       "offline": true,
       "releaseDate": "2026-08-09",
-      "updated": "2026-08-09",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -6439,7 +6439,7 @@
         180
       ],
       "cover": "/apps/offline-llm-bitnet/cover.jpg",
-      "bytes": 10227611,
+      "bytes": 10271211,
       "download": 1105874048,
       "provides": {
         "ai": [
@@ -6449,16 +6449,16 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "d936e853e82b77259ed33f16a5d0e1eeb2b903fe12277ba8350a6fae5f2c3ca0"
+      "sha256": "8ac786318102ad591a4b8e56143f6496a666dd50b5d1d29ba29adf455ea4facc"
     },
     {
       "slug": "offline-llm-gemma",
       "appId": "offline-llm-gemma",
       "name": "Offline Cheap Text LLM Gemma 3",
       "shortName": "Gemma 3 LLM",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "EXPERIMENTAL, and SLOW — minutes per answer, not seconds. Google's Gemma 3, running entirely on your device.",
       "author": {
         "name": "GifOS",
@@ -6467,7 +6467,7 @@
       "minBuild": 1205,
       "offline": true,
       "releaseDate": "2026-08-09",
-      "updated": "2026-08-09",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -6488,7 +6488,7 @@
         247
       ],
       "cover": "/apps/offline-llm-gemma/cover.jpg",
-      "bytes": 10227858,
+      "bytes": 10271693,
       "download": 806058240,
       "provides": {
         "ai": [
@@ -6498,16 +6498,16 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "a5ddfc604ca4d46def43fe6abbbefe1539c0b4d6551c6f33390cc2190c4d4f6c"
+      "sha256": "75f4835b5da1875a06eed1c530d444b32ad773945e314fc0a7e668ea68ebbcec"
     },
     {
       "slug": "offline-llm-gemma4",
       "appId": "offline-llm-gemma4",
       "name": "Offline Cheap Text LLM Gemma 4",
       "shortName": "Gemma 4 LLM",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "EXPERIMENTAL, and the SLOWEST of the three — many minutes per answer. Google's Gemma 4, entirely on your device.",
       "author": {
         "name": "GifOS",
@@ -6516,7 +6516,7 @@
       "minBuild": 1205,
       "offline": true,
       "releaseDate": "2026-08-09",
-      "updated": "2026-08-09",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -6539,7 +6539,7 @@
         250
       ],
       "cover": "/apps/offline-llm-gemma4/cover.jpg",
-      "bytes": 10228651,
+      "bytes": 10272560,
       "download": 1875742368,
       "provides": {
         "ai": [
@@ -6549,16 +6549,16 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "9b71fc548981afd3dd9697d369789c977a0e9859fb8f850cc3e5e07366d86aa9"
+      "sha256": "4c19496d04e171da0cec1ee53b8d5b573d88bfaa20e6f57261e9927adb3b4edc"
     },
     {
       "slug": "offline-stt-whisper",
       "appId": "offline-stt-whisper",
       "name": "Offline Captions (Whisper)",
       "shortName": "Whisper",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "Captions and speech-to-text for every app, in 99 languages, entirely on your device.",
       "author": {
         "name": "GifOS",
@@ -6567,7 +6567,7 @@
       "minBuild": 2349,
       "offline": true,
       "releaseDate": "2026-10-02",
-      "updated": "2026-10-02",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -6589,7 +6589,7 @@
         255
       ],
       "cover": "/apps/offline-stt-whisper/cover.jpg",
-      "bytes": 13156560,
+      "bytes": 13199800,
       "download": 0,
       "optionalCount": 4,
       "optionalDownload": 117738860,
@@ -6601,16 +6601,16 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "3902d713d195e65c8df9213f3b729c553635abb6ad2bad9b62fb29d7003666d3"
+      "sha256": "43322de71cce0a4f007b35b3a60afbb48513fd04e985db1e3570a50e76191dbd"
     },
     {
       "slug": "offline-tts",
       "appId": "offline-tts",
       "name": "Offline Text to Speech",
       "shortName": "Offline TTS",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "tagline": "Give your computer a voice — offline text-to-speech that serves every app, no key, no cloud.",
       "author": {
         "name": "GifOS",
@@ -6619,7 +6619,7 @@
       "minBuild": 1177,
       "offline": true,
       "releaseDate": "2026-08-09",
-      "updated": "2026-10-26",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -6637,7 +6637,7 @@
         255
       ],
       "cover": "/apps/offline-tts/cover.jpg",
-      "bytes": 1639087,
+      "bytes": 1682146,
       "download": 0,
       "provides": {
         "ai": [
@@ -6647,16 +6647,16 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-26"
+        "ts": "2026-12-25"
       },
-      "sha256": "fd51555963a0ce14d8d4f162460c72c6d15c95af37f16e59c7ead8a6ad420e36"
+      "sha256": "74a109be5e26e988ae956841a33afe93df2d739e7f8f8a7b5795be7d72c515e5"
     },
     {
       "slug": "offline-tts-kokoro",
       "appId": "offline-tts-kokoro",
       "name": "Offline Neural TTS (Kokoro, GPU)",
       "shortName": "Kokoro TTS",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "A higher-quality natural voice for every app — faster on a graphics chip, no key, no cloud.",
       "author": {
         "name": "GifOS",
@@ -6665,7 +6665,7 @@
       "minBuild": 1250,
       "offline": true,
       "releaseDate": "2026-08-11",
-      "updated": "2026-08-11",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -6686,7 +6686,7 @@
         255
       ],
       "cover": "/apps/offline-tts-kokoro/cover.jpg",
-      "bytes": 18537457,
+      "bytes": 18579945,
       "download": 163234740,
       "provides": {
         "ai": [
@@ -6696,16 +6696,16 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "06241b8e3d3392ab60b1af70468dbebc2b6c116582c58e2424594417aeba8802"
+      "sha256": "2dbf05d2e787fb4642bd37259015c0920ff1d315195c5193a3c02f8647079a40"
     },
     {
       "slug": "offline-tts-neural",
       "appId": "offline-tts-neural",
       "name": "Offline Neural Text to Speech",
       "shortName": "Neural TTS",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "A natural-sounding voice for every app on your computer — offline, no key, no cloud.",
       "author": {
         "name": "GifOS",
@@ -6714,7 +6714,7 @@
       "minBuild": 1205,
       "offline": true,
       "releaseDate": "2026-08-11",
-      "updated": "2026-08-11",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -6733,7 +6733,7 @@
         76
       ],
       "cover": "/apps/offline-tts-neural/cover.jpg",
-      "bytes": 12423427,
+      "bytes": 12465584,
       "download": 24369971,
       "provides": {
         "ai": [
@@ -6743,9 +6743,9 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "f832f577153403d8decd2b0162d98725bf8ed84bfbdfe0722766b12044591b5f"
+      "sha256": "ad7d67487548a7b82cec8984bb886c84ec08dea4787900b7cae4a85741218fe6"
     },
     {
       "slug": "one-stroke",
@@ -6836,7 +6836,7 @@
       "appId": "onoff",
       "name": "OnOff",
       "shortName": "OnOff",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Twenty-five puzzle rooms where flipping a switch flips the world.",
       "author": {
         "name": "Daniel Marino and Brad Dunbar",
@@ -6853,7 +6853,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -6869,22 +6869,22 @@
         232
       ],
       "cover": "/apps/onoff/cover.jpg",
-      "bytes": 208841,
+      "bytes": 252026,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "50e53d7cf0823b622514f3a233b6d64ecbac8bcec66c3fa5e38afa4ec3ea7532"
+      "sha256": "a723b0cab089f0a42ed7fbd72b308bdad56ad71e8bd9ea74d954c23a13bbe11e"
     },
     {
       "slug": "openjscad",
       "appId": "openjscad",
       "name": "OpenJSCAD",
       "shortName": "JSCAD",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "Write JavaScript, get a 3D solid — the script lives in the file.",
       "author": {
         "name": "JSCAD Organization",
@@ -6901,7 +6901,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities",
         "Developer"
@@ -6920,15 +6920,15 @@
         52
       ],
       "cover": "/apps/openjscad/cover.jpg",
-      "bytes": 292891,
+      "bytes": 335870,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "681cba84a214bace615de56243c36eefcd447451983e66ba376b7279c24c092f"
+      "sha256": "33de600deff89148a619d0d505a450df43dd3c5248672f7f5222b8f0ce2916a0"
     },
     {
       "slug": "orca",
@@ -6986,7 +6986,7 @@
       "appId": "otpauth",
       "name": "OTP Auth",
       "shortName": "OTP",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "Authenticator codes that live in this file. Works on a plane. Nothing is uploaded.",
       "author": {
         "name": "Héctor Molinero Fernández",
@@ -7003,7 +7003,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -7022,15 +7022,15 @@
         180
       ],
       "cover": "/apps/otpauth/cover.jpg",
-      "bytes": 231809,
+      "bytes": 274799,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "78108df9049fb6a0bce1114b140d74e50feade9ac36a48edd8ed818ace47c444"
+      "sha256": "a6201ced6a4b018d0b5408a147737a22173f8c0ef9facea9a8e5e585dbfc977f"
     },
     {
       "slug": "pacman",
@@ -7177,7 +7177,7 @@
       "appId": "parable-of-polygons",
       "name": "Parable of the Polygons",
       "shortName": "Polygons",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "Nicky Case’s Schelling explorable, offline — last sliders stay, one invite shares the town.",
       "author": {
         "name": "Vi Hart & Nicky Case",
@@ -7194,7 +7194,7 @@
       "minBuild": 2154,
       "offline": true,
       "releaseDate": "2026-08-31",
-      "updated": "2026-08-31",
+      "updated": "2026-12-25",
       "categories": [
         "Learning"
       ],
@@ -7212,22 +7212,22 @@
         24
       ],
       "cover": "/apps/parable-of-polygons/cover.jpg",
-      "bytes": 240123,
+      "bytes": 283032,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "144ccc4bb911b98e883a04e9d8989d98444a094bf8f4079f05a357ce57a4c4d9"
+      "sha256": "8e10a73281f54c67db6cc2642f9cb2c5cb304d7c13679dff1e4ffa58ec44b917"
     },
     {
       "slug": "particle-life",
       "appId": "particle-life",
       "name": "Particle Life",
       "shortName": "Life",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Watch particles form little creatures. Share the jar with a friend.",
       "author": {
         "name": "hunar4321",
@@ -7244,7 +7244,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity",
         "Games"
@@ -7263,22 +7263,22 @@
         204
       ],
       "cover": "/apps/particle-life/cover.jpg",
-      "bytes": 194736,
+      "bytes": 237342,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "5cd57efffc286d21f95bcb596500d345e79722007dcdacf72df017877c9226b0"
+      "sha256": "fe29a457a9d6c06ecab31b5f90aca32e23528015d6e75af015d2e42f06ec6ea1"
     },
     {
       "slug": "pdf-read-aloud",
       "appId": "pdf-read-aloud",
       "name": "Read Aloud",
       "shortName": "Read Aloud",
-      "version": "1.1.7",
+      "version": "1.2.0",
       "tagline": "Read a PDF, pasted text, or an image of text aloud. The file stays on this device.",
       "author": {
         "name": "GifOS",
@@ -7287,7 +7287,7 @@
       "minBuild": 1381,
       "offline": true,
       "releaseDate": "2026-10-11",
-      "updated": "2026-10-26",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -7307,7 +7307,7 @@
         42
       ],
       "cover": "/apps/pdf-read-aloud/cover.jpg",
-      "bytes": 2334350,
+      "bytes": 2377520,
       "download": 0,
       "optionalCount": 1,
       "optionalDownload": 15400601,
@@ -7315,9 +7315,9 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-26"
+        "ts": "2026-12-25"
       },
-      "sha256": "fa6196b6ac53a40ed2562579fb27ac3605496061162e48b020a6bb4df4f2f1c7"
+      "sha256": "8fe100f8efd052aec81cfe8188813707a5b1dd58a1bf3fdd0a8c55f4e832c420"
     },
     {
       "slug": "pdf-reader",
@@ -7419,7 +7419,7 @@
       "appId": "pdf-tables-ocr",
       "name": "Scanned PDF Tables → Excel",
       "shortName": "Scanned PDF Tables",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "Scanned or text, a PDF's tables come out as Excel — OCR runs on your device.",
       "author": {
         "name": "GifOS",
@@ -7428,7 +7428,7 @@
       "minBuild": 1250,
       "offline": true,
       "releaseDate": "2026-08-12",
-      "updated": "2026-08-12",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -7451,22 +7451,22 @@
         235
       ],
       "cover": "/apps/pdf-tables-ocr/cover.jpg",
-      "bytes": 27920807,
+      "bytes": 27963497,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "91302f146127ec3adf8430ee2c4eff70928d66ffca98d860fcbc925121d9fbcf"
+      "sha256": "e26f426e64248efb9044686f853649099ce055a95b5fe78924dd291bc4c01111"
     },
     {
       "slug": "periodic-table",
       "appId": "periodic-table",
       "name": "Periodic Table",
       "shortName": "Table",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "All 118 elements, and a quiz you can race a friend on.",
       "author": {
         "name": "calebephrem",
@@ -7483,7 +7483,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Learning"
       ],
@@ -7501,15 +7501,15 @@
         60
       ],
       "cover": "/apps/periodic-table/cover.jpg",
-      "bytes": 219792,
+      "bytes": 221241,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "382f25f1f68a1723baa661386e362a803b15dd198a26d073e9c07e22a967dfb8"
+      "sha256": "1f0cd334f5d7941c11266903b3e5146c1b6ff1a699e4434323fe03a034babbe7"
     },
     {
       "slug": "piano-trainer",
@@ -7566,7 +7566,7 @@
       "appId": "pickr",
       "name": "Pickr",
       "shortName": "Pickr",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "A color picker you can actually use. Copy the code.",
       "author": {
         "name": "simonwep",
@@ -7583,7 +7583,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -7601,15 +7601,15 @@
         108
       ],
       "cover": "/apps/pickr/cover.jpg",
-      "bytes": 200875,
+      "bytes": 244430,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "4741d9a97d6ab2b0a0cd50475fa771944126de10e893d3ff30ad4a32de66e6fe"
+      "sha256": "b467d1929e9c7c678ff9a8148a319b4bed78cf785b9b6ef6fc319b1e153d98b1"
     },
     {
       "slug": "piskel",

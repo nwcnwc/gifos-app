@@ -4,7 +4,7 @@
   "appId": "isocity",
   "name": "IsoCity",
   "shortName": "IsoCity",
-  "version": "1.8",
+  "version": "1.9",
   "minBuild": 5861,
   "tagline": "Build an isometric city, and invite a friend to build on the same map.",
   "description": "Press Share the map, then Invite in the bar above the app, and send the link. Everyone paints on the same city. The city you built is saved with the app.\n\nOn your own it is IsoCity, on a city sixteen tiles on a side. Pick a tile — a road, a tree, a house, a tower — and tap to put it down. Drag to pan, pinch to zoom. There is no budget and no score. Close it, come back, the streets are where you left them.\n\nPress Compare cities and each of you keeps your own, and you can peek at the others.\n\nAn unofficial port of IsoCity by victorqribeiro. The pictures are Kenney's. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/victorqribeiro/isocity"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/isocity/cover.jpg",
   "screenshots": [],
   "gif": "/apps/isocity/isocity.gif",
-  "bytes": 650319,
+  "bytes": 693922,
   "download": 0,
   "provides": null,
-  "sha256": "a4593c370259f5398a735912f4978f9b9acf90ca515351d5ab79e4e722b67b7f",
+  "sha256": "ff71a940e1f12ae9dd35990ab06bf4221ff7e1e884f8bd22acea3f6196a37b67",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
