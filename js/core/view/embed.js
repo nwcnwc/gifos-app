@@ -420,7 +420,7 @@
     try {
       devIo = new root.IntersectionObserver(function (es) {
         es.forEach(function (e) {
-          var s = sight.get(e.target), on = e.isIntersecting && (V2 ? !!e.isVisible : e.intersectionRatio >= 0.99);
+          var s = sight.get(e.target), on = e.isIntersecting && e.intersectionRatio >= 0.99 && (!V2 || !!e.isVisible);
           if (!s) return;
           if (!on) s.at = 0; else if (!s.at) s.at = (s.first && s.from) || e.time;
           s.first = false;

@@ -106,7 +106,7 @@ body.emb-has-share #embedui .emb-cap { right: calc(20px + max(96px, min(30vmin, 
 body.emb-has-share.emb-stage-folded #embedui .emb-cap { right: 12px; }
 
 /* The password card: typed here, inside the gifos.app frame, so the page around it never sees it. */
-.emb-card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2147483647; width: min(320px, 86vw);
+.emb-card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2147483647; width: min(320px, 86vw); max-height: 100vh; overflow-y: auto;
   box-sizing: border-box; padding: 16px; border-radius: 8px; background: var(--emb-panel-bg); color: var(--emb-panel-fg);
   font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 4px 24px rgba(0,0,0,.5); }
 .emb-card h3 { margin: 0 0 6px; font-size: 17px; }
