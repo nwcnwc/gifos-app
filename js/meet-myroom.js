@@ -345,7 +345,7 @@
   function seedFor(pub, mk) {
     if (!pub) return '';
     if (mk && mk.pub === pub) return mk.seed;
-    const r = privates().find((x) => x.mepub === pub && PK_RE.test(String(x.me || '')));
+    const r = privates().concat(contacts()).find((x) => x.mepub === pub && PK_RE.test(String(x.me || '')));   // a contact: a card bound to the key of a personal room this device had before (js/gifos-identity.js become)
     return r ? r.me : '';
   }
   // "Ring me on this device" (js/ring-standby.js), kept under its first name ("stay in my personal room", retired).
@@ -362,6 +362,7 @@
     const was = contacts().find((c) => roomKey(c.room, c.v) === k) || {};
     const c = { room: f.room, v: String(f.v).toLowerCase(), token: f.token, id: f.id, exp: f.exp, bound: !!f.bound, name: String(f.name || was.name || f.room).slice(0, 40), at: was.at || Date.now(), last: f.last || was.last || 0 };
     if (f.inv && PK_RE.test(String(f.ak || ''))) Object.assign(c, { inv: 1, ak: f.ak, from: String(f.from || '').slice(0, NAME_MAX()) });   // an invite I opened: pending until we are connected
+    if (c.bound && was.me) Object.assign(c, { me: was.me, mepub: was.mepub });
     list.unshift(c);
     writeJson(KEY.contacts, list.slice(0, 500));
     return c;
