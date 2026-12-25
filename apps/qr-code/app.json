@@ -4,7 +4,7 @@
   "appId": "qr-code",
   "name": "QR Code",
   "shortName": "QR",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 947,
   "tagline": "Type a link or any text. A QR code appears.",
   "description": "Type a link, a phone number, a message, or a contact, and a code appears on this screen.\n\nThe last code you made comes back the next time you open the app. A shared link can open the app already filled in. Press Invite in the GifOS bar to put the same code on everyone else's screen in a meeting.\n\nUnofficial port of qrcodejs by davidshimjs. A general maker — not only Wi-Fi. For a fridge card with the network name and password, use WiFi Card instead.",
@@ -41,14 +41,14 @@
   "cover": "/apps/qr-code/cover.jpg",
   "screenshots": [],
   "gif": "/apps/qr-code/qr-code.gif",
-  "bytes": 211068,
+  "bytes": 254135,
   "download": 0,
   "provides": null,
-  "sha256": "9b39b9a6c4391fb076f63fe1e6d9a653f064951417e8d90b7fd97c81e50eef7c",
+  "sha256": "c352acb69496ac34cdffe5c068af19ccf499be514d9416a5f712e662fa835b49",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

@@ -17,7 +17,7 @@
       "appId": "2048",
       "name": "2048",
       "shortName": "2048",
-      "version": "1.3",
+      "version": "1.4",
       "tagline": "Race a friend to 2048 — and come back to the board you left.",
       "author": {
         "name": "Gabriele Cirulli",
@@ -51,15 +51,15 @@
         46
       ],
       "cover": "/apps/2048/cover.jpg",
-      "bytes": 321460,
+      "bytes": 364446,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-22"
+        "ts": "2026-12-25"
       },
-      "sha256": "c1729647b8073b67f6dab287769b24b9cbf1a9ba6f8d99941ee71cf3b3702bd1"
+      "sha256": "5413b26c8e55ec47375d77f1ea7731e62e747e285f42ff53b12e356f78457747"
     },
     {
       "slug": "a-dark-room",
@@ -1124,7 +1124,7 @@
       "appId": "blackjack",
       "name": "Blackjack",
       "shortName": "Blackjack",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Beat the dealer to 21. Friends who open your invite play their own hands.",
       "author": {
         "name": "hanhaechi",
@@ -1158,15 +1158,15 @@
         58
       ],
       "cover": "/apps/blackjack/cover.jpg",
-      "bytes": 193855,
+      "bytes": 236381,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "183188f0e5563c8d1e3ab98f84ca2b565ba8e0a0cd57ee508979c7fe8b1024d9"
+      "sha256": "c910775968a4a5990f4817b851b6bb3daf4dd4cf707baf11ae45ae235b7399ac"
     },
     {
       "slug": "blockly-games",
@@ -1268,7 +1268,7 @@
       "appId": "bowling",
       "name": "Bowling",
       "shortName": "Bowl",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Ten pins at the end of the lane. Aim, flick, take turns.",
       "author": {
         "name": "tincoats",
@@ -1302,15 +1302,15 @@
         40
       ],
       "cover": "/apps/bowling/cover.jpg",
-      "bytes": 244385,
+      "bytes": 245636,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "733f16116d03e94a75a46021d36fed8780b4bf1ed22586374e0fad9ec3f4cb7e"
+      "sha256": "41582eae7a92e6dfc60a3e3078db9be9d5e8ad166798967f522df9ecd6b6a61e"
     },
     {
       "slug": "breaklock",
@@ -1787,7 +1787,7 @@
       "appId": "checkers",
       "name": "Checkers",
       "shortName": "Checkers",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Play the computer, or send a link and a friend takes the other colour.",
       "author": {
         "name": "stroibot",
@@ -1821,15 +1821,15 @@
         42
       ],
       "cover": "/apps/checkers/cover.jpg",
-      "bytes": 198426,
+      "bytes": 240904,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "664f2f1eada5ce30a42f148224187dd5a840d77a814cc6bdcc91fb785abdb12c"
+      "sha256": "e5bdacee9f86406ee73b7457102d57c46d329ed6219c7382d8804ef3fff95b6a"
     },
     {
       "slug": "chess",
@@ -1877,7 +1877,7 @@
       "appId": "chess-grandmaster",
       "name": "Chess Grandmaster",
       "shortName": "Chess",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "The real Stockfish engine, running on your device — no internet needed.",
       "author": {
         "name": "GifOS",
@@ -1903,15 +1903,15 @@
         75
       ],
       "cover": "/apps/chess-grandmaster/cover.jpg",
-      "bytes": 8323447,
+      "bytes": 8367493,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "efc94d5a9795e92163d6f74788fef514e0f458a8d6bfeb904f169a03ee6cbe21"
+      "sha256": "3ceed2d1b21d8f3ccffe9e1e2bd36d16c9441f018317d4b5b263f282bff0ebe6"
     },
     {
       "slug": "chrome-dino",
@@ -2103,7 +2103,7 @@
       "appId": "connect-four",
       "name": "Connect Four",
       "shortName": "C4",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Play the computer, or send a link and a friend drops the other colour.",
       "author": {
         "name": "kenrick95",
@@ -2136,15 +2136,15 @@
         59
       ],
       "cover": "/apps/connect-four/cover.jpg",
-      "bytes": 258151,
+      "bytes": 300622,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "3c58cbcbce8ba1a48e38f311326754810cec9158042db89cd592ef951f2dff6c"
+      "sha256": "3c4094070190ea8102fb727c7c44ca3e78fb26d24dc352a68b1bf3f1cb0eaef1"
     },
     {
       "slug": "connect4",
@@ -2331,7 +2331,7 @@
       "appId": "crossword",
       "name": "Crossword",
       "shortName": "Crossword",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "A crossword that saves itself. Close it mid-puzzle — the letters stay.",
       "author": {
         "name": "Dave Kerr",
@@ -2364,15 +2364,15 @@
         160
       ],
       "cover": "/apps/crossword/cover.jpg",
-      "bytes": 166465,
+      "bytes": 209292,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "9e0a73b83adf0f4342173f78d02185ad76bffd106749e1f47ed014032b831f67"
+      "sha256": "bd5441701ef58304e610afb8025964f2ebf468a1eb736597e75ab6261d1f6bfe"
     },
     {
       "slug": "css-doodle",
@@ -3073,7 +3073,7 @@
       "appId": "falling-blocks",
       "name": "Falling Blocks",
       "shortName": "Blocks",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Race a friend: same falling shapes, two boards, first to top out loses.",
       "author": {
         "name": "dionyziz",
@@ -3108,22 +3108,22 @@
         204
       ],
       "cover": "/apps/falling-blocks/cover.jpg",
-      "bytes": 257470,
+      "bytes": 300113,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-22"
+        "ts": "2026-12-25"
       },
-      "sha256": "9ad2f5edebb3a688308041bb5ac0f56c07bac33065b0fa04658e58e3efeea4b0"
+      "sha256": "58891d5fcc480c55ddfb252dd071d480118a1254192b3b420add36f6547fa44b"
     },
     {
       "slug": "fend",
       "appId": "fend",
       "name": "fend",
       "shortName": "fend",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "A calculator that speaks units: type 1 ft to cm, get the answer.",
       "author": {
         "name": "printfn",
@@ -3157,15 +3157,15 @@
         40
       ],
       "cover": "/apps/fend/cover.jpg",
-      "bytes": 594062,
+      "bytes": 637043,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "6e2842043bec08beed163f00a2471f9326cf44772c2498166a35da8a605f0eed"
+      "sha256": "48b66bed95d0c82bd98a7bab07e13cd5a40c5b646efceb36858720cc37d9b90c"
     },
     {
       "slug": "ffmpeg-studio",
@@ -3951,7 +3951,7 @@
       "appId": "hangman",
       "name": "Hangman",
       "shortName": "Hangman",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Hangman for two: race a friend, or share the rope on one phone.",
       "author": {
         "name": "simonjsuh",
@@ -3985,15 +3985,15 @@
         176
       ],
       "cover": "/apps/hangman/cover.jpg",
-      "bytes": 173335,
+      "bytes": 216270,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-22"
+        "ts": "2026-12-25"
       },
-      "sha256": "9ecbe0c7930bd9826af812980afb1eaf871163e6cbc3c6865514e61c00fb7d7d"
+      "sha256": "fd96377d475f372e2669f214a33a1a7b784e99fa5ee7d1bb38e15574a61d5c25"
     },
     {
       "slug": "hanzi-writer",
@@ -4880,7 +4880,7 @@
       "appId": "jspaint",
       "name": "JS Paint",
       "shortName": "Paint",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Classic MS Paint, faithfully remade.",
       "author": {
         "name": "Isaiah Odhner",
@@ -4916,15 +4916,15 @@
         128
       ],
       "cover": "/apps/jspaint/cover.jpg",
-      "bytes": 1211403,
+      "bytes": 1254612,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "6ac5876d445de6482ebfde2862f5e903728d7c650541b7246d1d1395544d29f7"
+      "sha256": "ccb5750bdedfa228f0d85ffee77d90191f8c01d0b1739d597c3bb1fddf1d6a0b"
     },
     {
       "slug": "jungle",
@@ -5315,7 +5315,7 @@
       "appId": "lrc-maker",
       "name": "LRC Maker",
       "shortName": "LRC",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "Tap lyric timings along to a song, export the LRC file.",
       "author": {
         "name": "magic-akari",
@@ -5350,15 +5350,15 @@
         197
       ],
       "cover": "/apps/lrc-maker/cover.jpg",
-      "bytes": 194326,
+      "bytes": 237502,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "dd961924c743848732f1b0ce18cd8bc42d764326744b5826643a9332c0b59bd1"
+      "sha256": "012c7e98f7a549fafe4484f03a7acc2ee25b1b1d37da94b253817962ea3ea948"
     },
     {
       "slug": "ludo",
@@ -5695,7 +5695,7 @@
       "appId": "metronome",
       "name": "Metronome",
       "shortName": "Metro",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "A metronome. Set the tempo, it keeps the click.",
       "author": {
         "name": "cwilso",
@@ -5730,15 +5730,15 @@
         64
       ],
       "cover": "/apps/metronome/cover.jpg",
-      "bytes": 195494,
+      "bytes": 238604,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "57696018f0690a30d41c8a6f635c351a02b8a0c7e56b2696d753e10ec0f714b4"
+      "sha256": "ce4ec3aa6ff525e223580535ac801e68987dd230bd713afe5393ec1a41339a08"
     },
     {
       "slug": "milkdown",
@@ -7037,7 +7037,7 @@
       "appId": "pacman",
       "name": "Pellets",
       "shortName": "Pellets",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "tagline": "Twelve mazes and a thumb pad. Your high score is saved.",
       "author": {
         "name": "Haole Zheng",
@@ -7070,15 +7070,15 @@
         0
       ],
       "cover": "/apps/pacman/cover.jpg",
-      "bytes": 175118,
+      "bytes": 217915,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "4809b7e77a54b3b1d1cc04209097e66ccffddbf17b07f803f14be57850a6cbb9"
+      "sha256": "23cc736f18472f8ec473a5f927297054d04791c97ebe5529113a064a08727398"
     },
     {
       "slug": "paint",
@@ -7126,7 +7126,7 @@
       "appId": "paint-board",
       "name": "Paint Board",
       "shortName": "Paint Board",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "A freehand board with wild brushes. Draw together.",
       "author": {
         "name": "LHRUN",
@@ -7162,15 +7162,15 @@
         99
       ],
       "cover": "/apps/paint-board/cover.jpg",
-      "bytes": 195292,
+      "bytes": 238676,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "a064ab6afa3b3797d8aa1ed05cf61d36eb5397952db4a0b092ee4cb093b1e9b9"
+      "sha256": "79ba87c36aab73bacb21d3b2c679a522f6f968c76a8f576975537014ed6bf246"
     },
     {
       "slug": "parable-of-polygons",
@@ -7616,7 +7616,7 @@
       "appId": "piskel",
       "name": "Piskel",
       "shortName": "Piskel",
-      "version": "0.15.2",
+      "version": "0.15.2.1",
       "tagline": "A pixel art and sprite editor that exports animated GIFs.",
       "author": {
         "name": "Julian Descottes",
@@ -7653,15 +7653,15 @@
         0
       ],
       "cover": "/apps/piskel/cover.jpg",
-      "bytes": 2462897,
+      "bytes": 2508516,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "e084986e7189f932be411db34077691cf511c33cb680f9ecf06f7027349ed55d"
+      "sha256": "6b1f234f217a723783747bcc5a75ca12f790fcfcdaf4edb4163e7de18fb00209"
     },
     {
       "slug": "pivot",
@@ -7921,7 +7921,7 @@
       "appId": "pool",
       "name": "Pool",
       "shortName": "Pool",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Pool across two phones. Red against yellow, then the black.",
       "author": {
         "name": "henshmi",
@@ -7955,15 +7955,15 @@
         78
       ],
       "cover": "/apps/pool/cover.jpg",
-      "bytes": 403007,
+      "bytes": 445932,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "9c07f565787332b3f4113af220419983894cc4c37616c5251a561c8cf563a636"
+      "sha256": "edf25e866dc254f35b6d65c95087f94ad499c7246ea4a7056a48480bcbed52c7"
     },
     {
       "slug": "primitive",
@@ -8110,7 +8110,7 @@
       "appId": "qr-code",
       "name": "QR Code",
       "shortName": "QR",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Type a link or any text. A QR code appears.",
       "author": {
         "name": "davidshimjs",
@@ -8146,15 +8146,15 @@
         32
       ],
       "cover": "/apps/qr-code/cover.jpg",
-      "bytes": 211068,
+      "bytes": 254135,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "9b39b9a6c4391fb076f63fe1e6d9a653f064951417e8d90b7fd97c81e50eef7c"
+      "sha256": "c352acb69496ac34cdffe5c068af19ccf499be514d9416a5f712e662fa835b49"
     },
     {
       "slug": "qr-scan",
@@ -9317,7 +9317,7 @@
       "appId": "snake",
       "name": "Snake",
       "shortName": "Snake",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Two snakes on one grid. Send a friend the link.",
       "author": {
         "name": "patorjk",
@@ -9351,22 +9351,22 @@
         72
       ],
       "cover": "/apps/snake/cover.jpg",
-      "bytes": 240963,
+      "bytes": 242463,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "b12e79a10801b1c87f986623bad6b5d73dcbadec47f7f5e7c59538e11c839e16"
+      "sha256": "c885c0ad6cbebd8d2aa82f8000cdab2ab2e7f4bbdaf3d1d38105f7a90b69af6c"
     },
     {
       "slug": "sokoban",
       "appId": "sokoban",
       "name": "Sokoban",
       "shortName": "Sokoban",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Push the boxes onto the spots. Race a friend on the same warehouse.",
       "author": {
         "name": "klevze",
@@ -9401,15 +9401,15 @@
         58
       ],
       "cover": "/apps/sokoban/cover.jpg",
-      "bytes": 201912,
+      "bytes": 245126,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "ca704e1a3c0746473813bb7136383c863e91001bd477d9ec42bb9674cced73fc"
+      "sha256": "6dd2cbc124d5c11430c76586ad72bfa0246c3275c6ff24842ebc9228a0507f58"
     },
     {
       "slug": "solitaire",
@@ -9551,7 +9551,7 @@
       "appId": "spider",
       "name": "Spider",
       "shortName": "Spider",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Spider solitaire with 1, 2 or 4 suits. Your deal is saved.",
       "author": {
         "name": "lklynet",
@@ -9585,15 +9585,15 @@
         48
       ],
       "cover": "/apps/spider/cover.jpg",
-      "bytes": 194276,
+      "bytes": 237637,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "78d7b2894ab716639b496843bd0fdc47264e5de2c6622fa3dea1bd7a82fbb0fb"
+      "sha256": "34e32b875fdb29e631e1fa4f3b200bd976c5f517f178b9d2ca1af54cd42edebf"
     },
     {
       "slug": "splat",
@@ -10133,7 +10133,7 @@
       "appId": "tanks",
       "name": "Tanks",
       "shortName": "Tanks",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "Drive a tank. Friends who open your link drive the rest.",
       "author": {
         "name": "Sven Bergström",
@@ -10167,15 +10167,15 @@
         40
       ],
       "cover": "/apps/tanks/cover.jpg",
-      "bytes": 196419,
+      "bytes": 239583,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "cb66fc857456a824953b666c910b896949e743cd572e56c12af20ab85dc9ada9"
+      "sha256": "6f736f9a3e3704a4fc9e2ecae00db14ae2f6e6e85fcf2224b7770bd71a40289f"
     },
     {
       "slug": "tesseract",
@@ -10424,7 +10424,7 @@
       "appId": "tic-tac-toe",
       "name": "Tic-Tac-Toe",
       "shortName": "TicTacToe",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "The computer plays perfectly. Bring a friend if you want to win.",
       "author": {
         "name": "Colyseus",
@@ -10458,15 +10458,15 @@
         148
       ],
       "cover": "/apps/tic-tac-toe/cover.jpg",
-      "bytes": 253606,
+      "bytes": 296442,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "d215e81243c92b47c46b5d2a624f10c83aecc51aadd68fd22cbca44725276252"
+      "sha256": "cffc265fafa49610a1104ae05debff11515e758e120a7bcb878942d192b42289"
     },
     {
       "slug": "tic80",
@@ -11087,7 +11087,7 @@
       "appId": "typing",
       "name": "Typing",
       "shortName": "Type",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Typing practice that keeps your history — and lets you race a friend.",
       "author": {
         "name": "climech",
@@ -11121,15 +11121,15 @@
         74
       ],
       "cover": "/apps/typing/cover.jpg",
-      "bytes": 245275,
+      "bytes": 246671,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "83c9dbf4ca00bda65059411e775ed2ace228cef628499bebc8518d5993df89f4"
+      "sha256": "e8a432fcb4b21a18cc07bf9ad28ce73d29abad958476035c5a8b7bb715475e68"
     },
     {
       "slug": "ui-gradients",
@@ -11684,7 +11684,7 @@
       "appId": "word-master",
       "name": "Word Master",
       "shortName": "Words",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Six guesses, as many words as you like. Race a friend on the same secret.",
       "author": {
         "name": "octokatherine",
@@ -11718,15 +11718,15 @@
         85
       ],
       "cover": "/apps/word-master/cover.jpg",
-      "bytes": 251993,
+      "bytes": 253722,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "3a4ebc4fc59b76f60a324b650475ca3913c38af4d312061b1d0ed259b34cd9da"
+      "sha256": "85cbe89bdaf74af4b14753f99462a938d7bee2ab5ee03d3d6cc7aeca9578fb94"
     },
     {
       "slug": "worldview",

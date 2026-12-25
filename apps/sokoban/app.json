@@ -4,7 +4,7 @@
   "appId": "sokoban",
   "name": "Sokoban",
   "shortName": "Sokoban",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 5861,
   "tagline": "Push the boxes onto the spots. Race a friend on the same warehouse.",
   "description": "You are in a warehouse. Push every box onto a marked spot. You can only push, never pull, and you cannot push two boxes at once. Undo if you get stuck. There are fifty rooms, from a first easy one up to a last few that take some thinking.\n\nOn your own it is the original game, saved on this device inside the app. Close it and pick up where you left off. Send the invite and you both get the same room: first to park every box wins, and you can see each other's moves as you go.\n\nAn unofficial port of sokoban by klevze. This copy adds the race, and a pad so a phone can push.",
@@ -40,14 +40,14 @@
   "cover": "/apps/sokoban/cover.jpg",
   "screenshots": [],
   "gif": "/apps/sokoban/sokoban.gif",
-  "bytes": 201912,
+  "bytes": 245126,
   "download": 0,
   "provides": null,
-  "sha256": "ca704e1a3c0746473813bb7136383c863e91001bd477d9ec42bb9674cced73fc",
+  "sha256": "6dd2cbc124d5c11430c76586ad72bfa0246c3275c6ff24842ebc9228a0507f58",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

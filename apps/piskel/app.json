@@ -4,7 +4,7 @@
   "appId": "piskel",
   "name": "Piskel",
   "shortName": "Piskel",
-  "version": "0.15.2",
+  "version": "0.15.2.1",
   "minBuild": 947,
   "tagline": "A pixel art and sprite editor that exports animated GIFs.",
   "description": "Draw sprites and pixel art, frame by frame, with a ghost of the last frame as you go. Pen, eraser, fill, stroke, rectangle, circle, lighten, dither, and the selection tools. Layers, a palette, transform, resize. When the walk cycle is done, export it as an animated GIF — or PNG, a sprite sheet, a ZIP of frames, or a .piskel file you can open again later.\n\nThe sprite auto-saves on this device, inside the app. Close it, open it later, the frames are where you left them. Save in Browser stays on this device; Save as .piskel downloads a file.\n\nAn unofficial port of Piskel by Julian Descottes, Apache-2.0. Piskelapp did not endorse this listing. This copy keeps the editor and the exporters and drops the online gallery.",
@@ -41,14 +41,14 @@
   "cover": "/apps/piskel/cover.jpg",
   "screenshots": [],
   "gif": "/apps/piskel/piskel.gif",
-  "bytes": 2462897,
+  "bytes": 2508516,
   "download": 0,
   "provides": null,
-  "sha256": "e084986e7189f932be411db34077691cf511c33cb680f9ecf06f7027349ed55d",
+  "sha256": "6b1f234f217a723783747bcc5a75ca12f790fcfcdaf4edb4163e7de18fb00209",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
