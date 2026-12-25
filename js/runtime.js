@@ -571,7 +571,7 @@
   function abilityNo(manifest, cap) {
     if (abilityOn(manifest, cap)) return null;
     const g = GifOS.grants, w = mountOf(manifest);
-    if (!g || !g.declared(manifest, cap)) return new Error('This app did not declare the "' + cap + '" capability.');
+    if (!g || !g.declared(manifest, cap)) return new Error(cap === 'meet' || cap === 'remote' ? 'This app did not declare the ' + (cap === 'meet' ? 'Meet' : 'Remote') + ' ability.' : 'This app did not declare the "' + cap + '" capability.');
     return new Error(g.abilityAnswer(manifest, cap, w && w.key) === 'never' ? CAP_OFF_MSG(cap) : GUEST_ASK_MSG());
   }
   const stableJson = (v) => (Array.isArray(v) ? '[' + v.map(stableJson).join(',') + ']'
