@@ -12776,9 +12776,9 @@
     // ---- run a GIF app that isn't on this computer (file or link) ----
     function showAddErr(msg) { const el = document.getElementById('app-add-err'); if (!el) return; el.textContent = msg || ''; el.style.display = msg ? '' : 'none'; }
     yield 3333;
-    async function importAndRunGif(bytes, rawName) {
+    async function importAndRunGif(bytes, rawName, arrived) {
       showAddErr('');
-      const r = await __C.act.importGif(bytes, rawName);
+      const r = await __C.act.importGif(bytes, rawName, arrived);
       if (r.error) { showAddErr(r.error); return; }
       document.getElementById('app-modal').style.display = 'none';
       __C.act.runApp(r.fileId, r.name);
@@ -12814,7 +12814,7 @@
         let r = await __C.act.fetchGif(run ? run.url : raw);
         if (r.error && run && run.official && run.official !== run.url) r = await __C.act.fetchGif(run.official);
         if (r.error) { showAddErr(r.error); return; }
-        await importAndRunGif(r.bytes, r.name);
+        await importAndRunGif(r.bytes, r.name, 'link');
       }
       finally { go.disabled = false; go.textContent = was; }
     };

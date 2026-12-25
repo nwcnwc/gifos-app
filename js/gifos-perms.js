@@ -21,9 +21,8 @@
  *               setting things up (a solo tab closes itself; a shared app stops).
  *               Defaults to a best-effort close/back.
  *
- * Capability opt-out is persisted per app under gifos_capoff_<appId> and the
- * runtime's brokers (brokerAI/brokerApi/brokerAgentChat/brokerCapture, motion at
- * mount) honour it — so unticking "Use your AI" actually stops the app calling.
+ * The answers are the runtime's (hostApi.abilities: runtime.js abilitySheet), kept under the app's unfakeable key and read
+ * by its one gate (abilityOn), so unticking "Use your AI" actually stops the app calling. This sheet only asks and shows.
  */
 (function (root) {
   var GifOS = (root.GifOS = root.GifOS || {});
@@ -66,7 +65,7 @@
   // Listed in the sheet (to turn off) but never raise it by themselves: contacts and calendar are each asked at the moment of use
   // (the picker, the ask sheet), and rooms and alarms only ever work for the seeded Calendar. identity: see below.
   var QUIET_CAPS = ['identity', 'contacts', 'calendar', 'rooms', 'alarms'];
-  var CAP_LABELS = { microphone: 'Record short voice clips', camera: 'Take photos and short videos', motion: 'Sense how you tilt your phone', ai: 'Use your AI', api: 'Use your account with', agent: 'Let an AI assistant operate this app', wasm: 'Run a compiled engine on your device', gpu: 'Use your device’s graphics chip (GPU)', pointer: 'Take over the mouse pointer while you play', fullscreen: 'Fill the whole screen, and hold your phone’s picture sideways', links: 'Open a web link in a new tab', pool: 'Pool downloads with the room', pay: 'Ask you to pay for things', assets: 'Download extra files when you pick them', meet: 'Join meetings for you', stage: 'Put people on the meeting stage when it is their turn', remote: 'Take commands from a control meeting', identity: 'See your name and picture', rooms: 'Make meeting rooms and open meetings', alarms: 'Ring reminders on this computer', contacts: 'Ask for people from your contacts', calendar: 'Ask about your calendar', remoteAware: 'Know when you use Remote Control' };
+  var CAP_LABELS = { microphone: 'Record short voice clips', camera: 'Take photos and short videos', motion: 'Sense how you tilt your phone', ai: 'Use your AI', api: 'Use your account with', agent: 'Let an AI assistant operate this app', wasm: 'Run a compiled engine on your device', gpu: 'Use your device’s graphics chip (GPU)', pointer: 'Take over the mouse pointer while you play', fullscreen: 'Fill the whole screen, and hold your phone’s picture sideways', links: 'Open a web link in a new tab', pool: 'Pool downloads with the room', pay: 'Ask you to pay for things', assets: 'Download extra files when you pick them', meet: 'Join meetings for you', stage: 'Put people on the meeting stage when it is their turn', remote: 'Take commands from a control meeting', identity: 'See your name and picture', rooms: 'Make meeting rooms and open meetings', alarms: 'Ring reminders on this computer', contacts: 'Ask for people from your contacts', calendar: 'Ask about your calendar', remoteAware: 'Know when you use Remote Control', library: 'Save pictures, video and sound to My Media' };
   var CAP_DESC = {
     wasm: 'Lets the app run a compiled (WebAssembly) engine — like a chess engine or a codec — in a background worker on your device, so it can do heavy computation fast without freezing. It still cannot reach the internet: the engine runs entirely offline, sealed inside this app.',
     gpu: 'Lets the app run computations on your device’s graphics chip (GPU) via WebGPU — for fast on-device AI, image, or physics work. It still cannot reach the internet: the GPU has no network path, and everything runs offline, sealed inside this app.',
@@ -90,6 +89,7 @@
     calendar: 'Lets the app ask your calendar app, through GifOS, when you are busy, what is on your calendar, or to add an event. Your calendar app keeps a list of which apps may have what; you are asked before anything leaves it, and you can change the answer in Settings → Your data.',
     identity: 'You let this app see your name and picture when it asked. Outside meetings no app sees them otherwise, and each app gets its own id for you, so apps cannot tell they run on the same computer. Inside a meeting, the app sees the name the room already shows.',
     remoteAware: 'Lets the app know when you use this computer from your phone with Remote Control, and when your phone\u2019s link is reconnecting: yes or no, nothing more. Uncheck and GifOS does not tell the app. Note: a web browser marks every tap Remote Control makes as not typed by hand, and no web page can hide that, so an app that looks for it can still tell.',
+    library: 'Lets the app put a picture, a video or a sound it made into your My Media app. It can add to My Media, never look inside it.',
     remote: 'Lets the app treat one secret meeting as its control meeting. Only chat in that meeting can carry commands, and only after you have approved this. Uncheck to stop those commands.'
   };
   function optionalPins(manifest) {
@@ -99,10 +99,9 @@
   }
   // App -> app handoff (manifest "handoff", docs/app-handoff.md). MIRRORS
   // HANDOFF_KINDS in runtime.js — the runtime is where these are enforced;
-  // this is only where they are said out loud. Not a checkbox: nothing is
-  // handed over without its own sheet at the moment it happens, showing the
-  // document itself, so a toggle here would be a second, weaker consent for
-  // something the user is going to be asked about anyway.
+  // this is only where they are said out loud. One switch for the app, both
+  // ways: handing over also shows its own sheet with the document itself, but
+  // picking up reads what is there, so this is where a person says no to it.
   var HANDOFF_LABELS = {
     'finance.plan': {
       offers: 'Hand your other apps a retirement plan summary',
@@ -182,7 +181,8 @@
       function denyLaunch() { if (launchReq && !launchDone) { launchDone = true; launchReq.deny(); } }
       if (!chipEl) { denyLaunch(); return; }
       hostApi = hostApi || {};
-      var guest = hostApi.guest || null;   // an app someone else shared: { given(), give() }
+      var ab = hostApi.abilities;   // the answers, and whether this app came from somebody else (ab.arrived)
+      if (!ab) { denyLaunch(); chipEl.style.display = 'none'; return; }
       var pulling = false;
       // A page may ask for a capability to be asked about elsewhere: a meeting
       // shows its own one-line question about 'stage' to everyone but the
@@ -190,14 +190,10 @@
       var skip = (opts.skipCaps && opts.skipCaps()) || [];
       var caps = Object.keys(CAP_LABELS).filter(function (k) {
         if (skip.indexOf(k) >= 0) return false;
-        if (k === 'api') return apiNames(manifest).length;
         if (k === 'pool') return poolHosts(manifest).length;
         // Not a declaration: shown once the person let this app see their name (runtime.js gifos.me), to take it back.
-        if (k === 'identity') { try { var aid = (manifest && manifest.appId) || ''; return !!(root.GifOS && GifOS.grants && GifOS.grants.entries('system:identity').some(function (e) { return e.kind === 'name' && e.level === 'always' && e.appId && e.appId === aid; })); } catch (e) { return false; } }
-        if (k === 'assets') {
-          return optionalPins(manifest).length || !!(manifest && manifest.capabilities && manifest.capabilities.assets);
-        }
-        return manifest && manifest.capabilities && manifest.capabilities[k];
+        if (k === 'identity') { try { return GifOS.grants.level('system:identity', 'name', ab.key) === 'always'; } catch (e) { return false; } }
+        return ab.declared(k);
       });
       var hasNet = !!(policy && policy.hasNetwork());
       /* A handoff is a thing to be told about, so it has to be able to raise
@@ -212,10 +208,18 @@
       // sheet exists here, and it is never covered by a stored acknowledgement
       // (the words are different every time, so consent has to be too).
       if (!hasNet && !caps.length && !asked.length && !hands.length) { chipEl.style.display = 'none'; return; }
+      var shown = caps.concat(hands.length ? ['handoff'] : [], hasNet ? ['network'] : []);   // every ability this sheet asks about
+      // Acknowledged on this computer before the answers were kept per app key: taken over once.
       var capSig = 'gifos_capack_' + ((manifest && manifest.appId) || 'app');
-      var sig = caps.filter(function (k) { return QUIET_CAPS.indexOf(k) < 0; }).join(',') + '|' + apiNames(manifest).join(',') + '|' + aiRoles(manifest).join(',') + '|' + poolHosts(manifest).join(',') + '|' + hands.join(',');
-      function capAcked() { try { return ls().getItem(capSig) === sig; } catch (e) { return false; } }
-      function ackCaps() { try { ls().setItem(capSig, sig); } catch (e) {} }
+      var sig = caps.filter(function (k) { return QUIET_CAPS.indexOf(k) < 0 && k !== 'library'; }).join(',') + '|' + apiNames(manifest).join(',') + '|' + aiRoles(manifest).join(',') + '|' + poolHosts(manifest).join(',') + '|' + hands.join(',');
+      try { if (ab.vouched && ls().getItem(capSig) === sig) { ab.seen(caps.concat(hands.length ? ['handoff'] : [])); ls().removeItem(capSig); } } catch (e) {}
+      // What there is to ask: an ability with no answer yet, or one that now asks for more than was answered.
+      function unasked() {
+        return shown.filter(function (k) {
+          if (QUIET_CAPS.indexOf(k) >= 0 || ab.answered(k)) return false;
+          return !(k === 'network' && !ab.arrived && policy.acknowledged());
+        });
+      }
       function paintChip() {
         var unsafe = hasNet && policy.unsafe();
         chipEl.style.display = '';
@@ -234,26 +238,15 @@
           : (hasNet ? 'This app can reach the internet. Tap to see or change what it can reach.'
             : 'What this app can do on your device. Tap to review or turn things off.');
       }
-      // Per-app capability opt-out (gifos_capoff_<appId>) — the runtime brokers honour it.
-      var capOffKey = 'gifos_capoff_' + ((manifest && manifest.appId) || 'app');
-      function capOff() { try { var v = JSON.parse(ls().getItem(capOffKey) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-      function capEnabled(k) {
-        if (k === 'remoteAware') return !!(hostApi.remoteAware && hostApi.remoteAware.get());   // keyed by the app's unfakeable key
-        return capOff().indexOf(k) < 0;
-      }
-      function setCapEnabled(k, on) {
-        if (k === 'remoteAware') { if (hostApi.remoteAware) hostApi.remoteAware.set(on); return; }
-        try { var s = capOff().filter(function (x) { return x !== k; }); if (!on) s.push(k); ls().setItem(capOffKey, JSON.stringify(s)); } catch (e) {}
-      }
+      var capEnabled = ab.ticked, setCapEnabled = ab.tick;
       function capRow(k, title, desc, statusHtml) {
         return '<label class="perm-row"><input type="checkbox" data-cap="' + escapeText(k) + '"' + (capEnabled(k) ? ' checked' : '') + '>' +
           '<span><span class="host">' + title + '</span>' +
           '<br><span class="desc">' + desc + ' Uncheck to turn this off for this app.</span>' +
           (statusHtml || '') + '</span></label>';
       }
-      function capBlock() {
-        if (!caps.length) return '';
-        return caps.map(function (k) {
+      function capBlock(list) {
+        return list.map(function (k) {
           if (k === 'api') {
             var apis = apiNames(manifest);
             var names = apis.map(function (n) { return escapeText(n.charAt(0).toUpperCase() + n.slice(1)); });
@@ -319,8 +312,8 @@
         ['offers', 'takes'].forEach(function (dir) {
           handoffKinds(manifest, dir).forEach(function (k) {
             var h = HANDOFF_LABELS[k];
-            out += '<div class="perm-row"><span><span class="host">' + escapeText(h[dir]) + '</span>' +
-              '<br><span class="desc">' + h.desc + '</span></span></div>';
+            out += '<label class="perm-row"><input type="checkbox" data-cap="handoff"' + (capEnabled('handoff') ? ' checked' : '') + '>' +
+              '<span><span class="host">' + escapeText(h[dir]) + '</span><br><span class="desc">' + h.desc + '</span></span></label>';
           });
         });
         return out;
@@ -370,7 +363,9 @@
           paintDl(e && e.message ? e.message : 'Download failed.', false);
         });
       }
-      function openModal() {
+      // only: the abilities to ask about (an app that now wants more is asked for the new part); none given: all of them.
+      function openModal(only) {
+        var list = Array.isArray(only) ? only : shown;
         var bg = doc.createElement('div'); bg.className = 'perm-modal';
         var appName = (manifest && manifest.name) || 'This app';
         // A link is asked about ONCE. Reopening this sheet later from the
@@ -378,7 +373,8 @@
         // them a settled ask again would read as the link asking twice, over
         // buttons that can no longer decide anything.
         var ask = launchDone ? [] : asked;
-        var rows = (hasNet ? policy.list() : []).map(function (e) {
+        var netOn = hasNet && list.indexOf('network') >= 0;
+        var rows = (netOn ? policy.list() : []).map(function (e) {
           var any = e.host === '*';
           var desc = any
             ? 'Lets the app reach any website, so it could send whatever it sees to anyone.'
@@ -388,10 +384,11 @@
             '<span><span class="host">' + (any ? 'Go anywhere on the internet' : 'Connect to ' + escapeText(e.host)) + '</span>' +
             '<br><span class="desc">' + desc + ' Uncheck to block it.</span></span></label>';
         }).join('');
-        var unsafeNote = (hasNet && policy.unsafe())
+        var unsafeNote = (netOn && policy.unsafe())
           ? '<div class="warn"><b>Careful.</b> This one wants to reach <b>any</b> website, so it could quietly send what it sees to a stranger. Only leave this on for something you really trust — otherwise uncheck it below.</div>'
           : '';
-        var netBlock = hasNet ? unsafeNote + rows : '';
+        var netBlock = netOn ? unsafeNote + rows : '';
+        var fromNote = ab.arrived && list.length ? '<p class="lead">This app came from someone else. It can do none of this until you press the button below.</p>' : '';
         // THE LINK'S ASK, FIRST AND IN ITS OWN WORDS. Whoever sent the link
         // wrote these values, so they are shown as quoted DATA — the app's
         // manifest supplies the sentence around them, the link only fills the
@@ -414,14 +411,17 @@
           ? escapeText(appName) + ' is about to open on something'
           : escapeText(appName) + ' would like to…';
         bg.innerHTML = '<div class="perm-box"><h3>' + title + '</h3>' +
-          launchBlock + capBlock() + handoffBlock() + netBlock +
+          launchBlock + fromNote + capBlock(list.filter(function (k) { return caps.indexOf(k) >= 0; })) + (list.indexOf('handoff') >= 0 ? handoffBlock() : '') + netBlock +
           '<p class="foot">You’re in control. The app only ever receives the finished thing — a photo you took, a clip you recorded, an answer from your AI. It can never watch through your camera, listen through your microphone, or get into your accounts. You can change any of this later with the <b>Abilities</b> button at the top of the app.</p>' +
           buttons + '</div>';
         doc.body.appendChild(bg);
         bg.addEventListener('change', function (ev) {
           var cb = ev.target; if (!cb || cb.type !== 'checkbox') return;
           var cap = cb.getAttribute('data-cap');
-          if (cap) { setCapEnabled(cap, cb.checked); return; } // honoured on the next brokered call
+          if (cap) {   // honoured on the next brokered call
+            bg.querySelectorAll('input[data-cap="' + cap + '"]').forEach(function (x) { x.checked = cb.checked; });
+            setCapEnabled(cap, cb.checked); return;
+          }
           Promise.resolve(policy.set(cb.getAttribute('data-host'), cb.checked)).then(paintChip);
           paintChip();
         });
@@ -437,12 +437,15 @@
         // and a dismissal (backdrop, or reopening the sheet later from the
         // chip) is a NO, because "they tapped somewhere else" is not consent to
         // act on a stranger's instruction.
-        // An app someone else shared (hostApi.guest) reaches nothing on this
-        // device until a BUTTON here is pressed: a dismissal is not a yes.
+        // An app from somebody else (ab.arrived) reaches nothing on this
+        // device until the BUTTON here is pressed: a dismissal is not a yes.
         function close(yes) {
           if (hasNet) Promise.resolve(policy.acknowledge()).catch(function () {});
-          if (yes === true && guest) Promise.resolve(guest.give()).then(paintChip, function () {});
-          ackCaps(); denyLaunch(); bg.remove();
+          var rows = {};
+          list.forEach(function (k) { var b = bg.querySelector('input[data-cap="' + k + '"]'); rows[k] = k === 'network' || !!(b && b.checked); });
+          bg.remove();
+          if (yes === true) ab.give(rows); else ab.seen(list);
+          paintChip(); denyLaunch();
           // An app with no abilities and no network was only ever shown a chip
           // so the link's ask had somewhere to live. Settled, it has nothing
           // to say, and a permanent "Abilities" button that opens an empty
@@ -470,18 +473,19 @@
         var go = bg.querySelector('#perm-go');
         if (go) {
           go.onclick = function () { goAfterPaint(); close(true); };
-          bg.querySelector('#perm-plain').onclick = function () { close(true); };
+          bg.querySelector('#perm-plain').onclick = function () { close(!ab.arrived); };   // it answers the link; what an app from somebody else may do is another question
         } else bg.querySelector('.done').onclick = function () { close(true); };
         bg.addEventListener('click', function (ev) { if (ev.target === bg) close(); });
       }
       function proceed() {
         paintChip();
-        chipEl.onclick = openModal;
+        chipEl.onclick = function () { openModal(); };
         // A link's ask ALWAYS opens the sheet — an acknowledgement stored for
         // this app's abilities says nothing about what today's link wants.
-        var askNow = asked.length || (hasNet && !policy.acknowledged()) || (caps.some(function (k) { return QUIET_CAPS.indexOf(k) < 0; }) && !capAcked());   // a name the person already chose to share is no news to re-ask
-        if (askNow) openModal();
-        else if (guest) Promise.resolve(guest.given()).then(function (yes) { if (!yes) openModal(); }, openModal);   // an app someone else shared: asked until this person said yes
+        // An app from somebody else is asked about until this person said yes or no to each.
+        var todo = unasked();
+        if (asked.length) openModal();
+        else if (todo.length) openModal(shown.some(function (k) { return QUIET_CAPS.indexOf(k) < 0 && ab.answered(k); }) ? todo : null);
       }
 
       // ---- REQUIRED capabilities gate (settings-backed only) ----

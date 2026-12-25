@@ -376,7 +376,7 @@
   function hbSet(rec) {
     if (!rec || !rec.appId) return null;
     var hash = String(rec.hash || '').replace(/(^|&)hb=[^&]*/g, '').replace(/^#?&?/, '#');
-    var out = { appId: String(rec.appId), name: String(rec.name || '').slice(0, 40), hash: hash, on: !!rec.on, where: rec.where === 'hosted' ? 'hosted' : 'local', at: Date.now() };
+    var out = { key: String(rec.key || ''), appId: String(rec.appId), name: String(rec.name || '').slice(0, 40), hash: hash, on: !!rec.on, where: rec.where === 'hosted' ? 'hosted' : 'local', at: Date.now() };
     try { root.localStorage.setItem(HB_KEY, JSON.stringify(out)); } catch (e) {}
     return out;
   }
@@ -412,7 +412,7 @@
       };
       if (ch) {
         ch.onmessage = function (e) { var d = e && e.data; if (d && d.t === 'ack' && d.id === id) finish('running'); };
-        try { ch.postMessage({ t: 'wake', id: id, appId: rec.appId, info: info }); } catch (e) {}
+        try { ch.postMessage({ t: 'wake', id: id, key: rec.key || '', info: info }); } catch (e) {}
       }
       var noAnswer = function () { if (!done) finish(hbOpen(rec, id, info) ? 'opened' : 'blocked'); };
       if (ch) setTimeout(noAnswer, HB_ACK_MS); else noAnswer();
@@ -434,15 +434,15 @@
     } catch (e) {}
     try { var n = JSON.parse(raw || 'null'); return (n && Date.now() - (+n.at || 0) < HB_NOTE_MS) ? n.info : null; } catch (e) { return null; }
   }
-  // A running tab of the registered app answers wakes for it. -> stop()
-  function hbListen(appId, deliver) {
+  // A running tab of the registered app answers wakes for it, by the app's unfakeable key (runtime.js appKeys). -> stop()
+  function hbListen(key, deliver) {
     var ch = hbChannel();
     if (!ch) return function () {};
     ch.onmessage = function (e) {
       var d = e && e.data;
-      if (!d || d.t !== 'wake' || d.appId !== appId) return;
+      if (!d || d.t !== 'wake' || !key || d.key !== key) return;
       var rec = hbGet();
-      if (!rec || !rec.on || rec.appId !== appId) return;
+      if (!rec || !rec.on || rec.key !== key) return;
       try { ch.postMessage({ t: 'ack', id: d.id }); } catch (err) {}
       deliver(d.info || {});
     };
@@ -912,7 +912,9 @@
       drop: function () { clips.length = 0; }
     };
   }
-  root.GifOS.hostBot = { get: hbGet, set: hbSet, summon: hbSummon, takeNote: hbTakeNote, listen: hbListen,
+  // The bot app's file has new code and so a new key (runtime.js noteAppKey): the record follows the file.
+  function hbRekey(from, to) { var r = hbGet(); if (r && r.key && r.key === from) hbSet(Object.assign({}, r, { key: to })); }
+  root.GifOS.hostBot = { get: hbGet, set: hbSet, rekey: hbRekey, summon: hbSummon, takeNote: hbTakeNote, listen: hbListen,
     results: hbResults, done: hbDone, jobs: hbJobs, pool: hbPool,
     // the hosted parts, for the unit checks
     hosted: { readPool: hbReadPool, order: hbOrder, seal: hbSeal, build: hbBuild, walk: hbWalk, summon: hbSummonHosted, reply: hbReply, resultKey: hbResultKey } };

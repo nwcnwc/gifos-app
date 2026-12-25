@@ -2551,7 +2551,7 @@
         payload[path] = ex.bytes;
         list.push(Object.assign(base, {
           kind: 'file', fileKind: ex.file.kind, mime: ex.file.mime,
-          isApp: !!ex.file.isApp, appId: ex.file.appId || null, accent: ex.file.accent || null,
+          isApp: !!ex.file.isApp, appId: ex.file.appId || null, accent: ex.file.accent || null, arrived: ex.file.arrived || undefined,
         }));
       }
     }
@@ -2590,7 +2590,7 @@
         const fid = store.uid('file');
         // The bundle's own claims (kind, mime, built-in) are not trusted: the
         // one import shape reads them from the bytes.
-        await store.putFile(Object.assign({ id: fid }, gif.importMeta({ name: entry.name, isApp: entry.isApp, appId: entry.appId, accent: entry.accent }, data), { bytes: data }));
+        await store.putFile(Object.assign({ id: fid }, gif.importMeta({ name: entry.name, isApp: entry.isApp, appId: entry.appId, accent: entry.accent, arrived: entry.arrived }, data), { bytes: data }));
         // An entry with no saved cell aims at the folder's origin — which is
         // the up-hole's cell, and shared by every other such entry. saveItem
         // spreads them instead of stacking the whole bundle on one square.
@@ -5117,7 +5117,8 @@
       busy.say(dt('desktop.run.unpacking', { name: escapeHtml(dispName(r.name)) }), null);
       ({ archive, m, isApp } = await readIncoming(r.bytes));
       fileId = store.uid('file');
-      await store.putFile({ id: fileId, name: r.name, bytes: r.bytes, kind: 'gif', isApp, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif' });
+      // a link brought it: its abilities wait for this person's yes (runtime.js abilityOn)
+      await store.putFile({ id: fileId, name: r.name, bytes: r.bytes, kind: 'gif', isApp, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif', arrived: 'link' });
       await ensureSystemItems(); // guarantees the 'sys_stolen' folder exists
       await saveItem({ id: store.uid('item'), kind: 'file', fileId, name: r.name, parent: 'sys_stolen', iconSize: 64 });
       await load();

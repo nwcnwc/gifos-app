@@ -388,7 +388,7 @@
       fetchGif: (raw) => fetchGifFromUrl(raw),
       installRunApp: (d) => installRunApp(d),
       runApp: (fileId, name) => runApp(fileId, name),
-      importGif: (bytes, rawName) => importGif(bytes, rawName),
+      importGif: (bytes, rawName, arrived) => importGif(bytes, rawName, arrived),
       stopRoomApp: (ad) => stopRoomApp(ad),
       stopApp: () => stopApp(),
       rbStop: (why) => rbStop(why),
@@ -25773,7 +25773,7 @@
         succBusy = true; // succT is spent and the app not yet mine: without this the next beat arms a second seize, two files and two runApp on one mount
         ctl.snapshot().then((bytes) => {
           const fid = __G.store.uid('file');
-          return __G.store.putFile({ id: fid, name: nm + '.gif', bytes: bytes, kind: 'gif', isApp: true, mime: 'image/gif' })
+          return __G.store.putFile({ id: fid, name: nm + '.gif', bytes: bytes, kind: 'gif', isApp: true, mime: 'image/gif', arrived: 'room' })
             .then(() => {
               appEv('succession');
               setStatus('🧩 The host left — you are keeping ' + nm + ' going from your copy.');
@@ -25908,7 +25908,7 @@
     };
     yield 3328;
     // Put a GIF app on this device: { fileId, name } or { error }.
-    async function importGif(bytes, rawName) {
+    async function importGif(bytes, rawName, arrived) {   // arrived: 'link', the app came from a link somebody passed on (runtime.js abilityOn)
       const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       if (!(buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46)) return { error: 'That isn’t a GIF file.' };
       let archive = null; try { archive = await __G.gif.decode(buf); } catch (e) {}
@@ -25917,7 +25917,7 @@
       const name = (rawName || m.name || m.appId || 'App').replace(/\.gif$/i, '');
       const fileId = __G.store.uid('file');
       try {
-        await __G.store.putFile({ id: fileId, name: name + '.gif', bytes: buf, kind: 'gif', isApp: true, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif' });
+        await __G.store.putFile({ id: fileId, name: name + '.gif', bytes: buf, kind: 'gif', isApp: true, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif', arrived: arrived || undefined });
         // Keep it (filed under Stolen Apps, which the desktop creates on load) so
         // it's not an orphan — same home as an app opened via a /?run= link.
         await __G.store.putItem({ id: __G.store.uid('item'), kind: 'file', fileId, name: name + '.gif', parent: 'sys_stolen', x: 16, y: 16, iconSize: 64 });
