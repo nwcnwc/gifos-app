@@ -3174,10 +3174,11 @@
     // online edge starts its own probe after a long one).
     const darkSince = (at) => !!netDarkAt || netDarkEndAt > at || (typeof navigator !== 'undefined' && navigator.onLine === false);
     function wakeProbe(at, why) {
+      lineAnew(true);   // L53.4
       if (leaving || bannedOut || !peers.size) return;
       if (darkSince(at)) return;
       if (at - wakeLastAt < WAKE_PROBE_MS * 2) return; // one probe per wake (the beat and the online edge can both see it)
-      wakeLastAt = at; lineAnew(true);
+      wakeLastAt = at;
       let asked = 0;
       for (const p of peers.values()) {
         if (!p.pc) continue;
