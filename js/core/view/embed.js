@@ -415,14 +415,14 @@
     // meant for something else cannot land on it. Where the browser can tell (IntersectionObserver v2) a control that is
     // covered, moved or see-through is not in view; elsewhere one that is outside the visible page or cut off is not.
     // The first turn-on of each device asks in a card; so does any later one whose button was not in plain view.
-    var dev = { kind: '' }, devOk = { mic: false, cam: false }, sight = new Map(), devIo = null;   // sight: control -> since when it is in plain view (0: it is not)
+    var dev = { kind: '' }, devOk = { mic: false, cam: false }, sight = new Map(), devIo = null;   // sight: control -> since when it is in plain view, on the browser's clock (0: it is not)
     var V2 = !!(root.IntersectionObserverEntry && 'isVisible' in root.IntersectionObserverEntry.prototype);
     try {
       devIo = new root.IntersectionObserver(function (es) {
         es.forEach(function (e) {
           var s = sight.get(e.target), on = e.isIntersecting && (V2 ? !!e.isVisible : e.intersectionRatio >= 0.99);
           if (!s) return;
-          if (!on) s.at = 0; else if (!s.at) s.at = s.first ? s.from : Date.now();
+          if (!on) s.at = 0; else if (!s.at) s.at = (s.first && s.from) || e.time;
           s.first = false;
         });
       }, V2 ? { trackVisibility: true, delay: 100, threshold: [0, 0.99] } : { threshold: [0, 0.99] });
@@ -431,10 +431,10 @@
     // menu opened by a button already in view goes on from that button).
     function devWatch(el, from) {
       if (!devIo || !el) return;
-      sight.set(el, { at: 0, from: from || Date.now(), first: true });
+      sight.set(el, { at: 0, from: from || 0, first: true });
       devIo.unobserve(el); devIo.observe(el);
     }
-    function devInView(el) { var s = sight.get(el); return !!(s && s.at && Date.now() - s.at >= GifOS.timings.EMBED_DEV_CONFIRM_MS); }
+    function devInView(el) { var s = sight.get(el); return !!(s && s.at && performance.now() - s.at >= GifOS.timings.EMBED_DEV_CONFIRM_MS); }
     // THE ONE GATE for off to on. el: the control the person pressed; act: what turns the device on.
     function devOn(kind, el, act) {
       if (devOk[kind] && devAllowed(kind) && devInView(el)) { act(); return true; }
