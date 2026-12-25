@@ -8760,9 +8760,11 @@
       // THE RECORDER, REPORTED (planMeasured 'rec'): on (a MediaRecorder running; state its own word), starting (a start in
       // flight), shown (the Record button reads Stop: from the start until a stop no new start replaced), at (the start the
       // button's clock counts from; 0 while a stop is saving), mode, quality, matchMix, mime. Sent at every change; the core
-      // reads it for its own rules and the view paints the button and the room's REC from it (model.media.rec).
-      recShown = false,
-      recSay = () => (0, /*()*/__C.planMeasured)('rec', { on: !!(recRec && recRec.state !== 'inactive'), state: recRec ? recRec.state : 'none', starting: recStarting, shown: recShown, at: recShown ? recStart : 0, mode: recMode, quality: recQuality, matchMix: recMatchMix, mime: recType }),
+      // reads it for its own rules and the view paints the button and the room's REC from it (model.media.rec). mark: this
+      // seat's recording mark must be up (from before the first sample is kept until nothing records): the core raises it.
+      recShown = false, recUp = false,
+      recUpSay = (on) => { recUp = on; try { recSay(); } catch (e) {} },
+      recSay = () => (0, /*()*/__C.planMeasured)('rec', { on: !!(recRec && recRec.state !== 'inactive'), state: recRec ? recRec.state : 'none', starting: recStarting, shown: recShown, at: recShown ? recStart : 0, mode: recMode, quality: recQuality, matchMix: recMatchMix, mime: recType, mark: recUp }),
       // order('recStop'): the core stops the recording (the Record button, an off-air host, Leave, an app's record off).
       // The 15 fps compositor halts BEFORE stop(): stop() makes the encoder flush its backlog, and on a weak or
       // software-rendered device a still-running composite starves that flush (onstop, and the file, stall for minutes).
@@ -9313,11 +9315,9 @@
         // The chip is the consent. Paint it and refuse to construct a
         // MediaRecorder unless that paint is actually in the tile. A bot
         // also needs its badge, and an already-on caption needs its chip.
-        __C.myStatus.rec = true;
-        try { (0, /*()*/__C.updateTile)('me'); (0, /*()*/__C.broadcastStatus)(); } catch (e) {}
+        recUpSay(true);
         if (!recordingIndicatorsOk()) {
-          __C.myStatus.rec = false;
-          try { (0, /*()*/__C.updateTile)('me'); (0, /*()*/__C.broadcastStatus)(); recSay(); } catch (e) {}
+          recUpSay(false);
           return fail('Recording stays off until the recording indicator is on screen.');
         }
         if (scope === 'app') {
@@ -9400,8 +9400,7 @@
           const replaced = recStarting || (recRec && recRec.state !== 'inactive');
           if (!replaced) {
             recShown = false;
-            __C.myStatus.rec = false;
-            try { (0, /*()*/__C.broadcastStatus)(); recSay(); } catch (e) {}
+            recUpSay(false);
           }
           if (recReloadAfterStop) {
             recReloadAfterStop = false;
@@ -9416,9 +9415,7 @@
         armed = true;
         recStart = Date.now();
         recShown = true;
-        __C.myStatus.rec = true;
-        (0, /*()*/__C.broadcastStatus)();
-        try { recSay(); } catch (e) {}
+        recUpSay(true);
         if (recIndWatch) clearInterval(recIndWatch);
         recIndWatch = setInterval(() => {
           if (!recRec || recRec.state === 'inactive') { clearInterval(recIndWatch); recIndWatch = null; return; }
@@ -9439,10 +9436,7 @@
           recStopFloor();
           if (made && recRec === made) { try { made.onstop = null; made.ondataavailable = null; } catch (e) {} recRec = null; }
           recDest = null; recMode = null;
-          if (__C.myStatus.rec) {
-            __C.myStatus.rec = false;
-            try { (0, /*()*/__C.updateTile)('me'); (0, /*()*/__C.broadcastStatus)(); } catch (e) {}
-          }
+          recUp = false;
         }
         recStarting = false;
         try { recSay(); } catch (e) {}
