@@ -17924,7 +17924,7 @@
         // the redun-drill caught).
         const jw = mosJobs.get(m.key + '>' + p.id), copy = lgWakeIsSpare(jw, m); // a duty is never refused and never a wake (L29.2)
         if (jw && !jw.active && copy && lgRefuseWake()) { /* L29.2: nothing to spare */ }
-        else if (jw && (!m.streamId || jw.streamId === m.streamId)) { if (!jw.active && copy) lgWoken.add(m.key + '>' + p.id); else if (!copy) lgWoken.delete(m.key + '>' + p.id); jw.prim = m.pr === 1; jw.rest = false; if (m.sn > (jw.sn || 0)) jw.sn = m.sn; setJobActive(m.key + '>' + p.id, true); chainDemandUp(jw, true); if (typeof viewTakenChanged === 'function') viewTakenChanged(m.key); }
+        else if (jw && (!m.streamId || jw.streamId === m.streamId)) { if (!jw.active && copy) lgWoken.add(m.key + '>' + p.id); else if (!copy) lgWoken.delete(m.key + '>' + p.id); jw.prim = m.pr === 1; jw.rest = false; jw.sn = m.sn; setJobActive(m.key + '>' + p.id, true); chainDemandUp(jw, true); if (typeof viewTakenChanged === 'function') viewTakenChanged(m.key); }
         else if (jw && m.streamId && jw.streamId !== m.streamId) {
           // STALE SID ON A WANT — ANSWER IT, DO NOT JUST DROP IT.
           //
@@ -19840,6 +19840,7 @@
       const parked = job ? mosStandby.get(job.upKey) : null; // E2 up: the copy I climb with can be one I hold parked
       if (want && parked && stgFedBy(job, parked)) demand(parked.via, parked.key, parked.streamId, true, !!job.prim);
       const uk = job ? chainUpKey(job.upKey) : null; if (!uk) return;
+      if (!want && [...mosJobs.values()].some((j) => j.active && j.upKey === job.upKey)) return;   // another hop of mine still sends it on
       const up = mosIn.get(job.upKey);
       if (up) demand(up.via, uk, up.streamId, want);
     }
