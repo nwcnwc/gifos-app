@@ -10957,7 +10957,7 @@
       window.addEventListener('blur', () => {
         const f = appFrame(), at = keysAt;
         if (!stray(f)) return;
-        if (grabs) takeKeys(f);
+        if (grabs) setTimeout(() => { if (stray(appFrame())) takeKeys(f); }, 0);   // after the browser has finished this move
         else requestAnimationFrame(() => requestAnimationFrame(() => { if (keysAt === at && stray(appFrame())) takeKeys(f); }));
       });
       let pageAt = 0;
