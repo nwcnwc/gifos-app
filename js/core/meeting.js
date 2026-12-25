@@ -2542,7 +2542,7 @@
     // meshCoord, and THE VIEW'S MESH AND CLASSIFIER QUESTIONS (LAYERDONE family 11): a view never reads the mesh object or
     // GifOS.explicit; it asks these through model.members / model.net / model.room and acts through act.chooseFork /
     // act.readRoomLicense. (One declaration: the core's step numbers are dense.)
-    const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : null; },
+    const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : (s && s.stand) || null; },   // L4.3.12: between the two cells of a swap I work on in the old one
       // SUB.13.2 THE SEAT LINK CARRIES ITS TURN SEAT'S SOUND WITH OR WITHOUT A CELL: my seat walked through its pipe (or left its cell) and my seat
       // link is up: the holder it rides until its placement lands, else null. The media plane holds as it stands meanwhile (reconcileMosaic)
       rideHolder = () => { const h = turnLinks && typeof turnLinks.ridePeer === 'function' ? turnLinks.ridePeer() : null; return h && (!meshCoord() || (pipePeers('play').indexOf(h) >= 0 && rowMates().indexOf(h) >= 0)) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat)
@@ -27220,8 +27220,8 @@
                 rights: rights,
                 subs_on: !!subsOn(),
                 // the room's clear right as this seat reads it, the same readout the browser page gives guard.noblur: mode '' (none),
-                // 'stage' or 'all'; level is what this seat sends (0 clear); order: a host's blur order is on this seat
-                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me'), out: outboundKindNow(), blur: __G.pure.blurLevel(myStatus.blur),
+                // 'stage' or 'all'; level is what this seat sends (0 clear; with the camera off its card's, as sendAvatarTo); order: a host's blur order is on this seat
+                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me', true), out: outboundKindNow(), blur: __G.pure.blurLevel(myStatus.blur),
                   cam_off: !!myStatus.camOff, order: !!(myId && modOf(myId).blur && modOf(myId).blur.on) },
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
                 mute_guests: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsMuted() },
@@ -27265,7 +27265,7 @@
               // counts, 'repick'). There is no chooser here and no camera to cycle: the seat's own pick is the same call the agent
               // camera's pick makes, and it stands for the camera whenever it is on.
               setPersonalBlur(0, true);
-              return yes({ picked: __G.pure.blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me') });
+              return yes({ picked: __G.pure.blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me', true) });
             }
             case 'guard.mute_guests': {
               if (!amAdmin) return no('Only a host can mute guests.');
@@ -29070,8 +29070,9 @@
       camOff: () => myStatus.camOff,
       // effective blur SHOWN on a tile: the ME tile is WYSIWYG (its source is
       // the pre-blurred outbound, no CSS class), so report its effective level;
-      // remote tiles carry the receiver-side CSS blur class.
-      blurClassOf: (id) => { if (id === 'me') return blurLevelFor('me'); const t = peers.get(id); if (!t) return null; return faceShownOf(t.video); },
+      // remote tiles carry the receiver-side CSS blur class. asIfCamOn: with the camera off my tile and every viewer show my
+      // letter or picture, at the level sendAvatarTo sends it (a camera that is off would read Min for good, whatever I picked).
+      blurClassOf: (id) => { if (id === 'me') return blurLevelFor('me', true); const t = peers.get(id); if (!t) return null; return faceShownOf(t.video); },
       // what this browser actually SENDS: 'blurred' (canvas) vs 'raw' (camera)
       outboundKind: () => outboundKindNow(),
       voteNeed: () => voteNeed,
