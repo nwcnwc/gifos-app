@@ -6447,6 +6447,7 @@
     // THE OFFER, once per old room: a card in the host's own meeting, beside everything else (nothing waits for it).
     paintHostPwOffer = () => {
       const ask = __C.model.door.hostPwState() === 'ask'; let card = document.getElementById('hpw-offer');
+      document.body.classList.toggle('hpw-ask', ask);
       if (!ask) { if (card) card.remove(); return; }
       if (card) return;
       const t = (k, en) => __G.pure.uiText(k, en), el = (tag, id, text) => { const e = document.createElement(tag); if (id) e.id = id; if (text) e.textContent = text; return e; };
@@ -6498,6 +6499,7 @@
       sec.hidden = !(__C.model.door.amAdmin() && __C.model.me.av());
       // A room that may have an old, weak host password: the way to a new one stays here after the offer was answered.
       const st = __C.model.door.hostPwState(), old = document.getElementById('hpw-old'); if (old) old.remove();
+      const note = document.getElementById('adm-hpw-note'); if (note) note.style.display = st ? 'none' : 'block';   // "make a new room" is what the button below does
       if (!st) return;
       const t = (k, en) => __G.pure.uiText(k, en);
       const box = document.createElement('div'); box.id = 'hpw-old';

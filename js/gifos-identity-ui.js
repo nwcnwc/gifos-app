@@ -349,13 +349,18 @@
         : tx('getLinkNew', 'If you go on, its Me & My Contacts file becomes this device\'s own: its personal room, private rooms, contacts and settings. Nothing is sent back.')) + '</p>' +
       '<p>' + esc(tx('getLinkOnly', 'Go on only if that device is yours, it is beside you, and it shows this same code. If someone sent you this link, choose Cancel.')) + '</p>',
       [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('copyFrom', 'Copy from another device')]]);
-    try { s.q('[data-act="cancel"]').focus(); } catch (e) {}
-    s.done.then((act) => { if (linkSheet === s) linkSheet = null; if (act === 'go') { part.go(); return; } if (act === 'cancel') { sset(COPY, ''); if (getSheet) getSheet.close(); part.stop(); } });
+    // Cancel holds the focus while the question is up: the page under it (the door's own card) may move the focus meanwhile.
+    const hold = () => { if (s.el.isConnected && !s.el.contains(doc.activeElement)) { try { s.q('[data-act="cancel"]').focus(); } catch (e) {} } };
+    s.el.addEventListener('focusout', () => root.requestAnimationFrame(hold)); hold();
+    s.done.then((act) => { if (linkSheet === s) linkSheet = null; if (act === 'go') { getting(); part.go(); } else if (act === 'cancel') { sset(COPY, ''); part.stop(); } });
     linkSheet = s;
   }
-  async function askWith(code) {
+  function getting() {
     getSheet = sheet('getting', '<h3>Copying from your other device</h3><div class="idn-state" id="idn-get-state">Looking for your other device in this room…</div>', [['cancel', 'Cancel']]);
     getSheet.done.then((act) => { if (act === 'cancel') { sset(COPY, ''); if (part) part.stop(); } });
+  }
+  async function askWith(code) {
+    getting();
     try { await part.ask(code); } catch (e) { getSheet.close(); say('Check the code', (e && e.message) || 'That code is not right.'); }
   }
   function onCopy(ev) {
@@ -368,7 +373,7 @@
     if (ev.type === 'get') {
       const el = getSheet && getSheet.q('#idn-get-state');
       if (ev.state !== 'found' && linkSheet) linkSheet.close();   // the question is over (it ran out, or the code was used)
-      if (ev.state === 'found') { if (typed) part.go(); else askLink(ev.name, ev.same); }
+      if (ev.state === 'found') { if (typed) part.go(); else { if (getSheet) getSheet.close(); askLink(ev.name, ev.same); } }
       if (ev.state === 'other' || ev.state === 'failed') {
         sset(COPY, ''); if (getSheet) getSheet.close();
         if (ev.state === 'failed') say(tx('getFailTitle', 'Nothing was copied'), tx('getFail', 'What the other device sent could not be read. Start again there for a new code.'));
