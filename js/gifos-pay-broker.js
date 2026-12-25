@@ -776,7 +776,10 @@
   // Rank: a payment we refused to file outranks one we have not heard about,
   // which outranks one we already filed. The banner says the most serious
   // open fact, not the most recent one.
-  async function resumePaypalOrders() {
+  // One look at a time, and only the last one sets the next: an older one would find nothing left and take its word away.
+  let paypalLook = null;
+  const resumePaypalOrders = () => paypalLook || (paypalLook = lookAtPaypal().finally(() => { paypalLook = null; }));
+  async function lookAtPaypal() {
     const keys = store.keys().filter((k) => k.indexOf(PAYPAL_KEY) === 0);
     if (!keys.length) { paypalBanner(''); return 0; }
     let waiting = 0, rank = 0, banner = '', about = [], newest = 0;
@@ -808,7 +811,8 @@
       }
     }
     paypalBanner(banner, about);
-    if (waiting && !paypalTimer && typeof setTimeout === 'function') {
+    if (paypalTimer) { clearTimeout(paypalTimer); paypalTimer = null; }
+    if (waiting && typeof setTimeout === 'function') {
       paypalTimer = setTimeout(() => { paypalTimer = null; resumePaypalOrders().catch(() => {}); }, Math.max(PAYPAL_POLL_MS, (Date.now() - newest) / 20));   // an old unfinished checkout is asked about ever more rarely
     }
     return waiting;
