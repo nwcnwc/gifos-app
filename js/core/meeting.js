@@ -2958,7 +2958,7 @@
         hand: myStatus.hand || 0, stage: myStatus.stg || 0,
         sf: (myStatus.sing ? 1 : 0) | (myStatus.scr ? 2 : 0) | (a ? 4 : 0),
         app: a ? (a.ts || 0) : 0,
-        ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio, keep: a.keep ? 1 : 0, from: a.from || '' } : null,
+        ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio, keep: !!a.keep, from: a.from || '' } : null,
         muted: !!leafSt.muted, camOff: !!leafSt.camOff, bot: !!myStatus.bot,   // SUB.11.1: what my status beat says, for the people my beat does not reach
         host: !!(amAdmin && roleSigW && hasAdminRoom()), r: amAdmin && hasAdminRoom() ? roleSigW : null,   // my host role: the claim on my own name in the room's fold, and the signed statement that proves it
         away: !!myStatus.away, talk: !!leafTalk, vup: myStatus.vup || [], vdn: myStatus.vdn || [], vab: myStatus.vab || [] });
