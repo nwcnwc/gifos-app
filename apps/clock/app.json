@@ -5,7 +5,7 @@
   "name": "Clock",
   "shortName": "Clock",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "The time, the day and the date, plus a clock widget for your Home Screen.",
   "description": "Clock shows the time, the day and the date in your language and your 12 or 24 hour style, which you set in Settings under Language and region.\n\nIt also gives the Home Screen its clock widget, with big digits in the look you chose. Open Edit widgets on the Home Screen to move it, resize it or swap it for another widget.\n\nEvery Home Screen has Clock in its Tools folder. If you removed it, install it again here.",
   "author": {
@@ -41,7 +41,7 @@
   "bytes": 67713,
   "download": 0,
   "provides": null,
-  "sha256": "ecd1a8f58ddd6c3ba3b12dabafa35b0e9980a9526d6681317ea6abcb6f714aa8",
+  "sha256": "72dd8930e476d055408f3915a0971036e29b6de6b2611fe116d152636db33977",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

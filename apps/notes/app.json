@@ -5,7 +5,7 @@
   "name": "Notes",
   "shortName": "Notes",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "A simple notebook: add a line, open a note and keep typing, check things off.",
   "description": "Type a line at the top and tap Add, or open a note and keep typing. Tick a note to check it off, search from the top of the window, and use the trash to remove one. Each note shows who wrote it. Every keystroke is saved in the app.\n\nTo share the list, tap Invite in the bar above the app. Everyone in the room can add, edit, check and delete, so if you need a private list, do not send the link.\n\nEvery Home Screen has Notes in its Tools folder. If you removed it, install it again here.",
   "author": {
@@ -43,7 +43,7 @@
   "bytes": 80614,
   "download": 0,
   "provides": null,
-  "sha256": "cab6e8b0cb9e5cd71f627bc4fbc4d146d47a646cfd5e1e6d391a0fea705fc29f",
+  "sha256": "cc8116964ce9c82d75feef027937e78e4b7d9b31d3f8bdf3ae49a7a32496405b",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -5,7 +5,7 @@
   "name": "My Media",
   "shortName": "My Media",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Your private library of photos, audio and video.",
   "description": "Add files with the plus button, or drop them onto the window, or capture a photo, audio or video straight in. Filter by type or category, select several to categorize or delete, and open an item to rename it, download it, flip it, clip or reverse it, or make a GIF from a video. Items over 25 MB will not import.\n\nThe whole library is private. Invite shows guests nothing until you open an item and turn on Visible to invited guests. Deleted items move to a Deleted category until you delete them again.\n\nEvery Home Screen has My Media on the Home Screen itself. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 98876,
   "download": 0,
   "provides": null,
-  "sha256": "fe6e119d7aae6232df9c6cda36d7e6141c32defc06f91bccd2d189c193ea1fce",
+  "sha256": "79a90eec485845b08f2cbd0906289328d4d9321d3653f722ce5c08abf16a3762",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

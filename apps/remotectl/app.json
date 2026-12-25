@@ -5,7 +5,7 @@
   "name": "Remote Control",
   "shortName": "Remote Control",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Use this computer's GifOS from your own phone.",
   "description": "Pair your phone once, here, with a tap on both sides. After that your phone shows this Home Screen and its apps, and your touches work them. Your phone's microphone and cameras can stand in for the computer's, each only when you tap it on.\n\nRemove a phone at any time and every pairing starts fresh. Payments, plans and your identity cannot be used from the phone.\n\nIt works on your own two devices, so GifOS opens its own signed page instead of running this app in its sandbox.\n\nEvery Home Screen has Remote Control in its Tools folder. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 67264,
   "download": 0,
   "provides": null,
-  "sha256": "1ede1988b54b637ae9e043ce901a497716967c7fa48f3c2502d0b28b0af4ab2b",
+  "sha256": "ea25cc62db48d9b6d1151053aceee37f270c87b36c4a612791a10a0f886f9a68",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

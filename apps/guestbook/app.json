@@ -5,7 +5,7 @@
   "name": "Guestbook",
   "shortName": "Guestbook",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "A shared wall of short messages, signed with your screen name.",
   "description": "Type something, add a stamp emoji if you like, and tap Sign. Newest entries sit at the top with the time they were signed. There is no edit and no delete, like a real guest book. Every signature is saved in the app.\n\nTap Invite in the bar above the app and send the link. Friends appear as they join and their names and lines show up for everyone.\n\nEvery Home Screen has Guestbook in its Social folder. If you removed it, install it again here.",
   "author": {
@@ -42,7 +42,7 @@
   "bytes": 74932,
   "download": 0,
   "provides": null,
-  "sha256": "c290eac76c8d07a42b202c6ce782c1d8e556d6624f1d4b6477656d919aa56adc",
+  "sha256": "869566ce603299b115dc2be4edbc806a9e77a11812eb8833b8c82c6f452c1da5",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -270,7 +270,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -297,7 +297,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "8a9f787f83bd1fb6dca949f7260eddfcc11fd51002be2f40eef063c558549149"
+      "sha256": "5762124e5e7fde37ed8b3415a3235354b75e95b9df7e25b2793ef960070ced12"
     },
     {
       "slug": "alphatab",
@@ -410,7 +410,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -437,7 +437,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "d4ae29fb7752c23041efacc7cd4885578ced8425ef50d38f124f7aff33ba580d"
+      "sha256": "ee71d7c25ceb08f33246d74d71c9175ca7c5ca9260b2ca8180b3a34bedca6cc4"
     },
     {
       "slug": "askai",
@@ -450,7 +450,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -479,7 +479,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "f395a3de612efeea3a90e5045691cd274c7ee68881057986e65c064ec47176b0"
+      "sha256": "c14fc66613fefe0310476d5feed41e1c44d442d7e3eada1dc901fdc3e662a65a"
     },
     {
       "slug": "asteroids",
@@ -938,7 +938,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": false,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -966,7 +966,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "82662b1a52fcce58907644d66626cbb5f50e395469d4ad9372e222d4664e0939"
+      "sha256": "1f9ea60737acd7737acfa10380c20f93261114dec47a9fde91d50b8988c6ac29"
     },
     {
       "slug": "bingo",
@@ -1232,7 +1232,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -1261,7 +1261,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "b8bca69cd14116586a5764999cf3f9a7be3413e6d38bc2605d16bf881b70a447"
+      "sha256": "9e69e0cbecbf57abd7b4a12eaab4fd9a0afd7da8120fcb0fdccc28a5386c831c"
     },
     {
       "slug": "bowling",
@@ -1423,7 +1423,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -1452,7 +1452,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "aab040c18d606b503d855a22188d322798d3ee9c71f6403a3d1259546aad1078"
+      "sha256": "376a6ae98807c7343abf75eceb10ba17e41c40c975b9ded406980e2988bd297c"
     },
     {
       "slug": "calc",
@@ -1465,7 +1465,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -1494,7 +1494,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "bb18f302799443ea3bcdeda16a2eea6506528c3e194ed36a538ee25776e85e45"
+      "sha256": "28bb53d360164a650580804f86a0e3393770d9c2c91c6f0768569da5399d0175"
     },
     {
       "slug": "calendar",
@@ -1507,7 +1507,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -1541,7 +1541,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "ef256bbaa203e28acf6cf91cb6b334d7e1ea9ae69f156eae9a73d3f9974b062a"
+      "sha256": "f537e82cd487ce57204641ae4adb76762a0f013efb6739eae7b27cbd216d8707"
     },
     {
       "slug": "camera",
@@ -1554,7 +1554,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -1583,7 +1583,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "a4eddc9123e4cfc351ccdc05429060860be1652e9bd886de5c4d0a408b2ce1c6"
+      "sha256": "94b08db10b2fc6af6f867e110fb4d829a9f6c9811be0fe23f8f48c70e6f3d592"
     },
     {
       "slug": "carbon",
@@ -1752,7 +1752,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -1780,7 +1780,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "d1c7badcc168e9ff41d17eef701e80035e076f357f1af1d06022d036e4a35d20"
+      "sha256": "cf4d2a2781f24560dbf46ac39bccc4e8d11e03de4c5a0f121827d1ea5a8e0386"
     },
     {
       "slug": "checkers",
@@ -1842,7 +1842,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -1870,7 +1870,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "07e2c4aaa6f8b2e3d15d2a5cb523a223047e1d53322ea99d79d8ade77839d1f8"
+      "sha256": "f99a2c96cb6dc30201cf094e15d5430a1df6af8c0b8e93a9af8561e8ec7785b3"
     },
     {
       "slug": "chess-grandmaster",
@@ -2020,7 +2020,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -2048,7 +2048,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "ecd1a8f58ddd6c3ba3b12dabafa35b0e9980a9526d6681317ea6abcb6f714aa8"
+      "sha256": "72dd8930e476d055408f3915a0971036e29b6de6b2611fe116d152636db33977"
     },
     {
       "slug": "coil",
@@ -2157,7 +2157,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -2177,7 +2177,7 @@
         60
       ],
       "cover": "/apps/connect4/cover.jpg",
-      "bytes": 92898,
+      "bytes": 92897,
       "download": 0,
       "provides": null,
       "signature": {
@@ -2185,7 +2185,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "b767a03f8341a4cf5c91c33b332ff0015c372e88b1281fa7aac809610ca1dedc"
+      "sha256": "e40752b679cb79afec93c355ab54a7ac22643a5ac1177c6708b89f3f81050dd8"
     },
     {
       "slug": "contrast-ratio",
@@ -2248,7 +2248,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -2267,7 +2267,7 @@
         119
       ],
       "cover": "/apps/cowsay/cover.jpg",
-      "bytes": 50961,
+      "bytes": 50962,
       "download": 0,
       "provides": null,
       "signature": {
@@ -2275,7 +2275,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "bf309de2ea36898948cbe7a92f8b84fc7d5f3a3342ee70aab30d2c911a5ac66e"
+      "sha256": "79fe03e97bba7bfc656d84f1e115d89d6bd539d2ba754588c8b33be47717f8e7"
     },
     {
       "slug": "cron-speak",
@@ -2590,7 +2590,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -2619,7 +2619,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "9c3c74c2c3eadb939aa304f2c96ff0f2a6d537569a8a934bf29b57985a7b9f73"
+      "sha256": "110306170bd8d4b8ea08d61829f3fa7861318893d072b1475c20f473e6b0c13c"
     },
     {
       "slug": "digitaljs",
@@ -3037,7 +3037,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -3066,7 +3066,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "9484371dc6c2d25367221417a7eb77e361e05b1e519c4a94a98d9b466a4cba66"
+      "sha256": "86fde646cf9ddb31a56ea606c1586593ca752a7efccb52a1e1706c6ce06d21ff"
     },
     {
       "slug": "falling-blocks",
@@ -3571,7 +3571,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": false,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -3600,7 +3600,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "4af4fded33eac4068123deab639d7393ab53cb5912a38b68cfd919e0f29f2fd7"
+      "sha256": "c28f63b10f1edc2159cc101b4ed8e49b2b79bb8ea467493e89845cc37ebb7a23"
     },
     {
       "slug": "fortune-sheet",
@@ -3865,7 +3865,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -3893,7 +3893,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "c290eac76c8d07a42b202c6ce782c1d8e556d6624f1d4b6477656d919aa56adc"
+      "sha256": "869566ce603299b115dc2be4edbc806a9e77a11812eb8833b8c82c6f452c1da5"
     },
     {
       "slug": "guitar-bro",
@@ -4347,7 +4347,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -4376,7 +4376,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "5175c3156c739573fbc5a0028b588667abcef0d61e1bfcad2a65214462a6d9c9"
+      "sha256": "76178174c75de99720fc2b61eb6258b1d1cf646edb8ddba2da78ba634c2578e5"
     },
     {
       "slug": "invaderz",
@@ -5181,7 +5181,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -5208,7 +5208,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "3486ff152e885349e49343c091c041fca4282a2fa66ef1ef4a3cda0da41334f2"
+      "sha256": "21874312bfc362414e3428584913594f8e64eda6ba19822ae602308b556117cf"
     },
     {
       "slug": "learn-git-branching",
@@ -5522,7 +5522,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -5551,7 +5551,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "9aea7ddc433e1d68ae0841796b039876709af301617ce7e97e656909cfdf9258"
+      "sha256": "0b8245e5c04b7959e1ef99009655eb79398105804f6e4e4164120f11f7c856d4"
     },
     {
       "slug": "meeting-bot",
@@ -5803,7 +5803,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -5823,7 +5823,7 @@
         60
       ],
       "cover": "/apps/minesweeper/cover.jpg",
-      "bytes": 80782,
+      "bytes": 80783,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5831,7 +5831,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "8a91569b5f6e5c770716e1bea7b623d5972ab63255290d2c0d5bbb48735229ad"
+      "sha256": "b2d4404b96be11cfbf18a1aa7ad958a8cf797319c645872cdcb14dfb3b97bf60"
     },
     {
       "slug": "mini-photo-editor",
@@ -5948,7 +5948,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -5977,7 +5977,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "b5ee0248272e6d27bb31652a4e37ce90d00ac898b682236bf35cfc3458dc5039"
+      "sha256": "4926f9796711748b7d2a8c6c2a31715abaacedbdb32970b0a047b9dad07e5b28"
     },
     {
       "slug": "monkeytype",
@@ -6139,7 +6139,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -6168,7 +6168,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "fe6e119d7aae6232df9c6cda36d7e6141c32defc06f91bccd2d189c193ea1fce"
+      "sha256": "79a90eec485845b08f2cbd0906289328d4d9321d3653f722ce5c08abf16a3762"
     },
     {
       "slug": "nonogram",
@@ -6231,7 +6231,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -6259,7 +6259,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "cab6e8b0cb9e5cd71f627bc4fbc4d146d47a646cfd5e1e6d391a0fea705fc29f"
+      "sha256": "cc8116964ce9c82d75feef027937e78e4b7d9b31d3f8bdf3ae49a7a32496405b"
     },
     {
       "slug": "nullboard",
@@ -6800,7 +6800,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -6829,7 +6829,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "73b3265b201cb10fb861da6450e44b00f7f454a639dac5bb692aeb8dacd3d3b1"
+      "sha256": "bae7f4eeef539528d982ba71b2526b012d6656aff4fa8a1679d7b90df6e08edc"
     },
     {
       "slug": "onoff",
@@ -7091,7 +7091,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -7119,7 +7119,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "eb9e1f85559605f8b6d3ee90f17e2cf9728f62015d83ec6422d0b3feccb30ebb"
+      "sha256": "3b27fad753a59490fae043ebe7c36df1f5ebe07743b399cd3dacd7dc6553e4d4"
     },
     {
       "slug": "paint-board",
@@ -8026,7 +8026,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -8053,7 +8053,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "1ef3d1c2042c51bbd532c454852c364310df610317d702fb7031b03a3be193df"
+      "sha256": "048564c13c594a557b3a1c3c41beb01890806da1aad2726a0f1a2d214e230f8f"
     },
     {
       "slug": "q1k3",
@@ -8462,7 +8462,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -8491,7 +8491,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "5156f5ea703c671b38fdd43bcb05814bf144401364054e59cdc34182ef3c315a"
+      "sha256": "b3d5f3dcea079719cdb666ef25f382f487e2f31d0cae0dda24b69fca37bf392b"
     },
     {
       "slug": "regexper",
@@ -8606,7 +8606,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -8635,7 +8635,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "1ede1988b54b637ae9e043ce901a497716967c7fa48f3c2502d0b28b0af4ab2b"
+      "sha256": "ea25cc62db48d9b6d1151053aceee37f270c87b36c4a612791a10a0f886f9a68"
     },
     {
       "slug": "restfox",
@@ -8843,7 +8843,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-24",
       "updated": "2026-12-24",
@@ -8871,7 +8871,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "a94c142d03a1e78c4cf22414278278cdb6aa01c94d617c156dc3575d356c5963"
+      "sha256": "df91a9556b4d65a7ff7686c677508ce26747b868e3e4ba72457d0dd9755993b8"
     },
     {
       "slug": "roulette",
@@ -8884,7 +8884,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -8913,7 +8913,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "9f0e910d1c6ade835e0027f11990f463d6f5a5026b7982e46a2ced0df9232ad7"
+      "sha256": "9044918b9a23b3a7a13bcfede58f0e4b5a4236fcf4b3af7c7e3c100cb5aa0b71"
     },
     {
       "slug": "samebrain",
@@ -8926,7 +8926,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -8955,7 +8955,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "45bd572900ef1ea361f9716a251904da99b304d51032cfb3437bf623f80f7b50"
+      "sha256": "3e56b89432880708100b2a4516320da2d1cf25572d330bbfc39193fa05d8b724"
     },
     {
       "slug": "sandspiel",
@@ -9515,7 +9515,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -9544,7 +9544,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "61cfe7a05ee84a41add81ed38c929c6a21f5cd6513a78278cd4e0c61466e445c"
+      "sha256": "7c3d9983478c2bb9876f560df04abc4430646ac93dcf7723d1ee98a6742fc2ed"
     },
     {
       "slug": "spider",
@@ -9657,7 +9657,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -9686,7 +9686,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "02e11b1fe8fde07d2f34d57d7a42e6cd9d75543ae4ae6b88835d8beff87c4ecc"
+      "sha256": "88b8c37337cd64f73ceb6ab6f67e7029e2e371d0e4bfa506727887bcf3c377dc"
     },
     {
       "slug": "sql-playground",
@@ -10098,7 +10098,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -10126,7 +10126,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "4499bfa47385843a44d13433369f409ce405bcd98e6d2d47c94949b71a3ae4b7"
+      "sha256": "059c7724d684c86da94ad807200cce7fcddc294721a5daad38b3765435c195fb"
     },
     {
       "slug": "tanks",
@@ -10532,7 +10532,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -10560,7 +10560,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "7257efa1034fa69f686f8bf591d98242731143c58a11805a0d42c0c58840fe61"
+      "sha256": "a49071d1dc82218c1fbf065bd079d7a985d3db3b373a2cceca58637fe53cdbe1"
     },
     {
       "slug": "tiddlywiki",
@@ -10624,7 +10624,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -10644,7 +10644,7 @@
         60
       ],
       "cover": "/apps/tilt/cover.jpg",
-      "bytes": 84699,
+      "bytes": 84698,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10652,7 +10652,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "ddd29a963929d7485e2f180c924e68b75375f5a1a60f7bdc0bf250c32a1604a0"
+      "sha256": "164b2da90ac8c7ecf93234eee60ec7f617c7a192bd93c60790cddcab8b807a4d"
     },
     {
       "slug": "timer",
@@ -10665,7 +10665,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -10693,7 +10693,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "362eee1748cb721225484e28a3641821a53bb2639476da1cdef56be8df4fda4c"
+      "sha256": "6b35fd96cbb2ab6e39d033d0f32de587a1a79725ba166b01665f353725ad6f39"
     },
     {
       "slug": "tiny-platformer",
@@ -11503,7 +11503,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -11531,7 +11531,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "61716386e7150ade6d494dd4c917e227773063dcc70725c197cd739ddecaece8"
+      "sha256": "6a46e7bf19fa7fec1b65fe3ea7c0f0da0bd9db4ce3126e698fe5efaab6d75277"
     },
     {
       "slug": "whiteboard",
@@ -11648,7 +11648,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9063,
+      "minBuild": 9070,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -11677,7 +11677,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "2aea82839eb494100fb13bd539154371d046d62953d414871c650ee300e44d6d"
+      "sha256": "b8cac13c687123c29f00c13a2ec49e6eb014763d497d32b8b18db8149dab97fd"
     },
     {
       "slug": "word-master",

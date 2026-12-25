@@ -5,7 +5,7 @@
   "name": "Take Turns",
   "shortName": "Take Turns",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Keeps a group in order, so everyone gets a turn at reading, sharing or playing.",
   "description": "Take Turns shows whose turn it is now and who is up next. Tap Next to move on, Back to undo, or Pass if you would rather skip your turn. Reorder the group by shuffling, by join order, or by dragging.\n\nGive each turn something to cover: set up a Bible reading plan with a book, chapters and how many verses or chapters each turn reads, or paste your own list, one item per line.\n\nTo use it together, run it in a meeting or tap Invite in the bar above the app. Everyone connected is in the turn order. In a meeting, the person up now and the person up next go on the Stage.\n\nEvery Home Screen has Take Turns in its Tools folder. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 74274,
   "download": 0,
   "provides": null,
-  "sha256": "4499bfa47385843a44d13433369f409ce405bcd98e6d2d47c94949b71a3ae4b7",
+  "sha256": "059c7724d684c86da94ad807200cce7fcddc294721a5daad38b3765435c195fb",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

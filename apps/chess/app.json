@@ -5,7 +5,7 @@
   "name": "Chess Tournament",
   "shortName": "Chess Tournament",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Play chess against the computer, or run a knockout tournament with friends.",
   "description": "Play the computer at Easy, Medium or Hard as White, Black or random. The engine works without the network. If you have a Smartest model set up in Settings, Hint suggests a move.\n\nFor a tournament, tap Invite in the bar above the app so friends appear in the lobby, choose a time control, and tap Start tournament. Winners advance until one champion remains, and you can add a computer player to fill a seat. Castling, en passant and promotion all work.\n\nEvery Home Screen has Chess Tournament in its Games folder. If you removed it, install it again here.",
   "author": {
@@ -46,7 +46,7 @@
   "bytes": 85479,
   "download": 0,
   "provides": null,
-  "sha256": "07e2c4aaa6f8b2e3d15d2a5cb523a223047e1d53322ea99d79d8ade77839d1f8",
+  "sha256": "f99a2c96cb6dc30201cf094e15d5430a1df6af8c0b8e93a9af8561e8ec7785b3",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

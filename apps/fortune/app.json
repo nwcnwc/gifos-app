@@ -5,7 +5,7 @@
   "name": "Fortune",
   "shortName": "Fortune",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Crack a cookie for a short piece of advice, and keep the ones you like.",
   "description": "Tap Crack a cookie to get a new line of advice, and Keep it to add it to your Kept fortunes list at the bottom. The advice comes from adviceslip.com over the internet, and the app never makes up a line. If you are offline, it tells you so.\n\nTap Invite in the bar above the app to share the kept list, so a room can collect fortunes together.\n\nEvery Home Screen has Fortune in its Tools folder. If you removed it, install it again here.",
   "author": {
@@ -45,7 +45,7 @@
   "bytes": 75791,
   "download": 0,
   "provides": null,
-  "sha256": "4af4fded33eac4068123deab639d7393ab53cb5912a38b68cfd919e0f29f2fd7",
+  "sha256": "c28f63b10f1edc2159cc101b4ed8e49b2b79bb8ea467493e89845cc37ebb7a23",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -5,7 +5,7 @@
   "name": "Speech Coach",
   "shortName": "Speech Coach",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Record a short clip of yourself talking and get feedback on pace, pauses and volume.",
   "description": "Tap Record and analyse, speak for up to 12 seconds, and stop. The clip is measured on your device for length, talking against silence, long pauses, pace, and whether your volume stays even. You also get a waveform and can play the clip back.\n\nIt does not transcribe your words. Scores from your last eight takes are remembered so you can see whether you sped up; the recording itself is not kept after you close the app. Invite does not send your recording or scores.\n\nEvery Home Screen has Speech Coach in its Tools folder. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 83901,
   "download": 0,
   "provides": null,
-  "sha256": "61cfe7a05ee84a41add81ed38c929c6a21f5cd6513a78278cd4e0c61466e445c",
+  "sha256": "7c3d9983478c2bb9876f560df04abc4430646ac93dcf7723d1ee98a6742fc2ed",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

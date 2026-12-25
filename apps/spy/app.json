@@ -5,7 +5,7 @@
   "name": "Catch the Spy",
   "shortName": "Catch the Spy",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Everyone knows the secret place except the spy. Ask questions and catch them.",
   "description": "Everyone learns a secret place and a role, except one spy who knows neither. Ask each other questions about the place: too vague looks suspicious, too specific helps the spy. A timer runs, and you can accuse someone by majority vote. The spy can instead name the place.\n\nOn one phone, add at least three names and pass the phone. On their own phones, tap Invite in the bar above the app and choose Deal to every phone. Scores are kept for the room.\n\nEvery Home Screen has Catch the Spy in its IRL Games folder. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 94621,
   "download": 0,
   "provides": null,
-  "sha256": "02e11b1fe8fde07d2f34d57d7a42e6cd9d75543ae4ae6b88835d8beff87c4ecc",
+  "sha256": "88b8c37337cd64f73ceb6ab6f67e7029e2e371d0e4bfa506727887bcf3c377dc",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

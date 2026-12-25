@@ -5,7 +5,7 @@
   "name": "Broadcast",
   "shortName": "Broadcast",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Go live: you on stage, everyone else watching, chat as the back channel.",
   "description": "Tap the icon and the built-in Broadcast page opens. Go live and share the link. Viewers watch without a camera and talk to you in the chat.\n\nGoing live needs the camera and microphone, so GifOS opens its own signed page instead of running this app in its sandbox.\n\nEvery Home Screen has Broadcast. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 83049,
   "download": 0,
   "provides": null,
-  "sha256": "aab040c18d606b503d855a22188d322798d3ee9c71f6403a3d1259546aad1078",
+  "sha256": "376a6ae98807c7343abf75eceb10ba17e41c40c975b9ded406980e2988bd297c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

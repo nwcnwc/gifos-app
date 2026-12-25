@@ -5,7 +5,7 @@
   "name": "Alien Translator",
   "shortName": "Alien Translator",
   "version": "1.0",
-  "minBuild": 9063,
+  "minBuild": 9070,
   "tagline": "Type in Earthling, read it back in Zorblaxian.",
   "description": "Every letter has its own alien glyph, always the same one, so friends can decode your message with the key at the bottom of the app.\n\nTap Transmit to draw the message and Save to keep it in the list. Saved transmissions stay in the app on this device.\n\nAlien Translator comes with the computer at orrery.gifos.app, in its Studio folder. Install it here to have it on yours.",
   "author": {
@@ -42,7 +42,7 @@
   "bytes": 62195,
   "download": 0,
   "provides": null,
-  "sha256": "8a9f787f83bd1fb6dca949f7260eddfcc11fd51002be2f40eef063c558549149",
+  "sha256": "5762124e5e7fde37ed8b3415a3235354b75e95b9df7e25b2793ef960070ced12",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
