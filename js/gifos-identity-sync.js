@@ -186,7 +186,7 @@
       const recs = {}; let n = 0;
       for (const rid of Object.keys(m.r)) { if (++n > MAX_MAP) break; recs[rid] = m.r[rid]; }
       ID().scan();
-      const r = ID().take({ kind: 'gifos-identity', v: 1, recs });
+      const r = ID().take({ kind: 'gifos-identity', v: 1, recs }, { synced: true });
       stats.took += r.news.length;
       lastSync = host.now();
       log('SYNC took ' + r.news.length + ' from ' + pid.slice(0, 6));
