@@ -5,7 +5,7 @@
   "name": "Chat",
   "shortName": "Chat",
   "version": "1.0",
-  "minBuild": 9070,
+  "minBuild": 9072,
   "tagline": "A live room for text, photos and files.",
   "description": "Type and tap Send, or tap a quick emoji. The paperclip attaches a photo or file; attachments are limited to 256 KB. The sparkle button drafts a reply with your own AI into the box for you to edit, and never sends it. It needs a model set up in Settings.\n\nYour own lines show whether they have arrived, and you can tap to resend one that did not. Tap Invite in the bar above the app and send the link, and friends share one thread.\n\nEvery Home Screen has Chat in its Social folder. If you removed it, install it again here.",
   "author": {
@@ -44,10 +44,10 @@
   "cover": "/apps/chat/cover.jpg",
   "screenshots": [],
   "gif": "/apps/chat/chat.gif",
-  "bytes": 82157,
+  "bytes": 82156,
   "download": 0,
   "provides": null,
-  "sha256": "cf4d2a2781f24560dbf46ac39bccc4e8d11e03de4c5a0f121827d1ea5a8e0386",
+  "sha256": "986c3d297fcc6f34690968843f48b1a27ca3762759bdb3cbd3f31ff2b577f3c3",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

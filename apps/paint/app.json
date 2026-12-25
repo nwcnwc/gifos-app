@@ -5,7 +5,7 @@
   "name": "Paint",
   "shortName": "Paint",
   "version": "1.0",
-  "minBuild": 9070,
+  "minBuild": 9072,
   "tagline": "A sketch pad you can draw on together.",
   "description": "Drag to paint with the brush. The bar has an eraser, a fill tool and an eyedropper, plus colour swatches and a brush size slider. Undo and Redo step through your strokes, and Clear wipes the page after asking you first.\n\nEvery stroke is saved in the app. Tap Invite in the bar above the app and a friend draws on the same page, with their strokes appearing as they draw.\n\nEvery Home Screen has Paint in its Studio folder. If you removed it, install it again here.",
   "author": {
@@ -43,7 +43,7 @@
   "bytes": 79668,
   "download": 0,
   "provides": null,
-  "sha256": "3b27fad753a59490fae043ebe7c36df1f5ebe07743b399cd3dacd7dc6553e4d4",
+  "sha256": "667bd0ca100585dc111b2f4573b201548120a590338e14b3f90be1fd089b81f2",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

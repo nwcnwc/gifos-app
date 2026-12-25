@@ -5,7 +5,7 @@
   "name": "Bible Browser",
   "shortName": "Bible Browser",
   "version": "1.0",
-  "minBuild": 9070,
+  "minBuild": 9072,
   "tagline": "Read the Recovery Version of the Bible, alone or together with friends.",
   "description": "Open the table of contents, tap a book or chapter, and read. Change the type size and switch between paper, night and black and white looks. Pages come over the internet, and chapters you have already opened are saved so you can read them again without a connection.\n\nTo read together, tap Invite in the bar above the app. When someone turns a page or scrolls, the others follow along. You can turn Following off to look around without moving the group.\n\nEvery Home Screen has Bible Browser in its Tools folder. If you removed it, install it again here.",
   "author": {
@@ -48,7 +48,7 @@
   "bytes": 76107,
   "download": 0,
   "provides": null,
-  "sha256": "1f9ea60737acd7737acfa10380c20f93261114dec47a9fde91d50b8988c6ac29",
+  "sha256": "3106e39705b82e3eb145357cde7879c221cbda6578ddcad01fce4cc0813084d9",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -5,7 +5,7 @@
   "name": "Rooms",
   "shortName": "Rooms",
   "version": "1.0",
-  "minBuild": 9070,
+  "minBuild": 9072,
   "tagline": "Your personal room, the private room you share with each contact, and the rooms you host.",
   "description": "Your personal room is always yours. Invite someone with a link or a QR code and the two of you get a private room that only you can use. Tap Call and their personal room rings.\n\nHosted rooms whose host key is on this device are listed too.\n\nYour rooms and contacts stay on this device, so GifOS opens its own signed page instead of running this app in its sandbox.\n\nEvery Home Screen has Rooms. If you removed it, install it again here.",
   "author": {
@@ -43,7 +43,7 @@
   "bytes": 81723,
   "download": 0,
   "provides": null,
-  "sha256": "df91a9556b4d65a7ff7686c677508ce26747b868e3e4ba72457d0dd9755993b8",
+  "sha256": "393c642b78e73fbed000718e2afd7a6f5a19d804ad0f7570efa139e56dc6434f",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

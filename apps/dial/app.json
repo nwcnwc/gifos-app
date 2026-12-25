@@ -5,7 +5,7 @@
   "name": "The Dial",
   "shortName": "The Dial",
   "version": "1.0",
-  "minBuild": 9070,
+  "minBuild": 9072,
   "tagline": "How in-sync is the room? One person gives a clue, everyone turns the dial to the target.",
   "description": "Each round one psychic secretly sees a target on a spectrum and gives one clue that sits right there. Everyone else argues and turns the dial, then taps Lock it in. Closer scores more, up to 4 points, over seven rounds with the psychic rotating.\n\nOn one phone, add at least two names and pass the phone. On their own phones, tap Invite in the bar above the app and start on every phone with 3 or more players; the psychic sees the target on their own phone.\n\nEvery Home Screen has The Dial in its IRL Games folder. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 88424,
   "download": 0,
   "provides": null,
-  "sha256": "110306170bd8d4b8ea08d61829f3fa7861318893d072b1475c20f473e6b0c13c",
+  "sha256": "3459b51b17341bc588c884e49026ccccfb14edc7a2b3b634ca650cdcef97d0dd",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

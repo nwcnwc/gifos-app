@@ -5,7 +5,7 @@
   "name": "Prompt Lab",
   "shortName": "Prompt Lab",
   "version": "1.0",
-  "minBuild": 9070,
+  "minBuild": 9072,
   "tagline": "A scratch pad for picture prompts, kept in the app.",
   "description": "Write the prompt for the picture you have in mind, tap Save prompt, and it is there the next time you open the app. The last one you saved is the one you see.\n\nYour prompts are private: Invite does not show them to anyone. Prompt Lab does not make pictures and sends nothing anywhere; copy the text into the image tool you use.\n\nPrompt Lab comes with the computer at imagine.gifos.app, in its Studio folder. Install it here to have it on yours.",
   "author": {
@@ -42,7 +42,7 @@
   "bytes": 68294,
   "download": 0,
   "provides": null,
-  "sha256": "048564c13c594a557b3a1c3c41beb01890806da1aad2726a0f1a2d214e230f8f",
+  "sha256": "3e3d7b2e44d26fc9e51fdd03ceb97b340588dc12f36a88cd446d3aa21b7776c3",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
