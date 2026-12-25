@@ -1920,8 +1920,11 @@
     // may stand (L16.3): a page with only the link cannot keep my ear. Then its voice goes, the page shows that it still waits, and another door may speak.
     lineTold = new Map(),
     lineLong = function (pid) { return !!meshNode && lineTold.has(pid) && !seatProvedCh(pid) && Date.now() - lineTold.get(pid) > __G.meshConsts.consts.L16_GW_IDLE * meshNode.tickMs(); },
-    // A new wait has a new time: I sat since (and hold no door's voice any more); or I slept, or my network was away: no time to sit was mine.
-    lineAnew = function (back) { if (back) for (const k of lineTold.keys()) lineTold.set(k, Date.now()); else if (!mosIn.has('ldm')) lineTold.clear(); },
+    // A new wait has a new time, and only a seat I held since makes one (and no door's voice I still hold). A sleep, a dark network or a
+    // stall of this page gives nothing: a page that stalls plays on, and its door's time must stay one total.
+    lineAnew = function () { if (!mosIn.has('ldm')) lineTold.clear(); },
+    // A connection held for a line alone closes with it. By now the seat may link that page (a head swap): then the mark goes, the link stays.
+    lineDrop = function (pid, p) { p.lineHeld = ''; if (!linkTo(pid)) pcBye(pid, 'fed'); },
     // Its proof that it holds the seat key came: what I said under the door key it may have had to refuse (it held the key by then). Once more.
     lineAgain = function (pid) { const p = peers.get(pid), j = mosJobs.get('ldm>' + pid); if (p && j) dcSend(p, { k: 'mx', key: 'ldm', streamId: j.streamId, ids: (j.meta || {}).ids }); },
     // My own cell fed me before the door's word came: I take no voice now, and say so, or the door would hold a place for me.
@@ -1944,7 +1947,7 @@
     },
     // My own cell feeds me now: the lines I still hold end.
     // The slot goes with it, so the voice cannot come back over my cell's own feeds.
-    lineFed = function () { const l = mosIn.get('ldm'), g = l && peers.get(l.via); if (l && (meshCoord() || lineLong(l.via))) { if (g) dcSend(g, { k: 'mx-idle', key: 'ldm', r: 1 }); mosAnn.delete(l.via + '|ldm'); dropMosIn('ldm'); } for (const [pid, p] of peers) if (p.lineHeld === 'in') { p.lineHeld = ''; pcBye(pid, 'fed'); } },
+    lineFed = function () { const l = mosIn.get('ldm'), g = l && peers.get(l.via); if (l && (meshCoord() || lineLong(l.via))) { if (g) dcSend(g, { k: 'mx-idle', key: 'ldm', r: 1 }); mosAnn.delete(l.via + '|ldm'); dropMosIn('ldm'); } for (const [pid, p] of peers) if (p.lineHeld === 'in') lineDrop(pid, p); },
     // When I first spoke to this page or its device (devOf), and the end of that once it holds a seat.
     lineSince = new Map(),
     lineAt = function (pid, now) {
@@ -1956,7 +1959,7 @@
     },
     lineSeated = function (pid) { lineSince.delete(pid); if (devOf[pid]) lineSince.delete(devOf[pid]); },
     // A listener goes: its door still stands (the mesh's own), or the held connection closes.
-    lineCut = function (pid) { doorLines.delete(pid); const p = peers.get(pid); if (p && p.lineHeld === 'out') { p.lineHeld = ''; pcBye(pid, 'fed'); } },
+    lineCut = function (pid) { doorLines.delete(pid); const p = peers.get(pid); if (p && p.lineHeld === 'out') lineDrop(pid, p); },
     // THE DOOR CARRIES THE ROOM'S SOUND TO ITS KNOCKER (L53.4). A seated seat speaks the Stage's sound in one voice (ldm: no feed
     // of one person, no strip, no screen) to the seats that knocked at its door from outside, over the door
     // connection that already stands, for as long as that door stands and its connections are inside its budget. No frame
@@ -3174,7 +3177,6 @@
     // online edge starts its own probe after a long one).
     const darkSince = (at) => !!netDarkAt || netDarkEndAt > at || (typeof navigator !== 'undefined' && navigator.onLine === false);
     function wakeProbe(at, why) {
-      lineAnew(true);   // L53.4
       if (leaving || bannedOut || !peers.size) return;
       if (darkSince(at)) return;
       if (at - wakeLastAt < WAKE_PROBE_MS * 2) return; // one probe per wake (the beat and the online edge can both see it)
@@ -21428,7 +21430,7 @@
       }
       // L53: a newcomer is one no longer once a link of its own cell feeds it (a claim that plays, from a seat my cell names)
       if (s.doorNew) { for (const [rk, e] of mosIn) if (rk !== 'ldm' && e && e.stream && !e.deadAt && seatLinks(e.via)) { s.doorFed(e.via); if (!mosIn.has('ldm')) lineFed(); break; } }   // L53.4: the lines I still hold end
-      if (s.hasCoord && s.state === 3) lineAnew(false);
+      if (s.hasCoord && s.state === 3) lineAnew();
       const stagers = stageIds();
       const amStager = stagers.includes(myId);
       const heldStg = [...mosIn.keys()].filter((k) => k.indexOf('stg:') === 0 && !stgEnded(k) && !doorFrom(mosIn.get(k).via));   // L53: a door's copy is never handed on
