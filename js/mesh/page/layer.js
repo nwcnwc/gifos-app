@@ -703,7 +703,9 @@
     // was refused for that channel (the wire skips the signature check for all three)
     // A state frame (st) is seen when it is at or below its author's kept number (LAW ST), never by gid.
     const seen = (gid, lk, st) => { if (typeof gid !== 'string') return false; const a = gid.slice(0, gid.lastIndexOf(':')); if (st) { const k = kept.get(a), n = gseqOf(gid, a); return !!k && Number.isFinite(n) && n <= k.n; } return gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, a); };
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, stAckOut, stAck, stHash, stPairs, stPush, stKeeps, stForget, stIsSection, stStats, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
+    // DEBUG: the raw app list of my fold and the facts I hold of the ones it names
+    const adFacts = () => { const s = raw(), d = s && s.rootDig; return !d ? null : { t: s.TICK, at: d.at, raw: (d.apps || []).map((e) => [String(P(e.id)).slice(0, 8), e.k, (() => { const f = facts.get(e.id); return !f ? 'no-fact' : [f.v, f.a ? f.a.ts : 'no-ad']; })()]), all: Array.from(facts.values(), (f) => [String(f.p).slice(0, 8), f.v, f.a ? f.a.ts : 0]) }; };
+    return { adFacts, ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, stAckOut, stAck, stHash, stPairs, stPush, stKeeps, stForget, stIsSection, stStats, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });

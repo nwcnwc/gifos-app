@@ -1608,6 +1608,7 @@
       setQuiet(on) { quietRelay = !!on; if (!on) deepSince = -1; },   // the page's word: done with the relay (true) / the relay is needed again (false)
       socketed() { return !raw || raw.socketed(); },   // the seat's own word: am I at the door (a joiner, a greeter, a seat that knocked)
       setRefuses(b) { if (layer) layer.setRefuses(b); },
+      adFacts() { return layer ? layer.adFacts() : null; },
       roomDigest() { return layer ? layer.roomDigest() : null; },
       // ROOMS JOINED BY RELAYED CONNECTIONS. sub: my door's number (0: the first room). door(): { sr, sg } for a door
       // other than the first (sg: the grant handed to subGo, or null), else null. subGo(r, sg): the answer to the page's
