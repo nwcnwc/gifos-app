@@ -40,10 +40,10 @@
   "cover": "/apps/notes/cover.jpg",
   "screenshots": [],
   "gif": "/apps/notes/notes.gif",
-  "bytes": 80144,
+  "bytes": 80614,
   "download": 0,
   "provides": null,
-  "sha256": "1a2f0ca6083ae35b8e2017f86520b28834c5c2d7513d737deb454ef059ac7e4c",
+  "sha256": "cab6e8b0cb9e5cd71f627bc4fbc4d146d47a646cfd5e1e6d391a0fea705fc29f",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

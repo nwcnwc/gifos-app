@@ -43,10 +43,10 @@
   "cover": "/apps/chess/cover.jpg",
   "screenshots": [],
   "gif": "/apps/chess/chess.gif",
-  "bytes": 84678,
+  "bytes": 85479,
   "download": 0,
   "provides": null,
-  "sha256": "02ff9dc3f5643902891d0d65e21f3b16e69f943fd9d7dd85e81dea5c03b561f5",
+  "sha256": "07e2c4aaa6f8b2e3d15d2a5cb523a223047e1d53322ea99d79d8ade77839d1f8",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

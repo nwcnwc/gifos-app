@@ -42,10 +42,10 @@
   "cover": "/apps/tilt/cover.jpg",
   "screenshots": [],
   "gif": "/apps/tilt/tilt.gif",
-  "bytes": 84283,
+  "bytes": 84699,
   "download": 0,
   "provides": null,
-  "sha256": "2e50bd512d77850869f7ffda3f5a6713392e7260b7a68306f510c67b62ca0969",
+  "sha256": "ddd29a963929d7485e2f180c924e68b75375f5a1a60f7bdc0bf250c32a1604a0",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

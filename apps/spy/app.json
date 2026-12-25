@@ -41,10 +41,10 @@
   "cover": "/apps/spy/cover.jpg",
   "screenshots": [],
   "gif": "/apps/spy/spy.gif",
-  "bytes": 94128,
+  "bytes": 94621,
   "download": 0,
   "provides": null,
-  "sha256": "8fd9be288402c1f98e8198796f9ea9a69cb53c2e3b2d671a7b3582253a7d5540",
+  "sha256": "02e11b1fe8fde07d2f34d57d7a42e6cd9d75543ae4ae6b88835d8beff87c4ecc",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

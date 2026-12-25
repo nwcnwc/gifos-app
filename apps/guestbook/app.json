@@ -39,10 +39,10 @@
   "cover": "/apps/guestbook/cover.jpg",
   "screenshots": [],
   "gif": "/apps/guestbook/guestbook.gif",
-  "bytes": 74373,
+  "bytes": 74932,
   "download": 0,
   "provides": null,
-  "sha256": "79581dc9e8bdde38eaef618fee3e28c635f389f5993dfd9bd29b03f158dcd3d4",
+  "sha256": "c290eac76c8d07a42b202c6ce782c1d8e556d6624f1d4b6477656d919aa56adc",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -40,10 +40,10 @@
   "cover": "/apps/paint/cover.jpg",
   "screenshots": [],
   "gif": "/apps/paint/paint.gif",
-  "bytes": 78991,
+  "bytes": 79668,
   "download": 0,
   "provides": null,
-  "sha256": "c825cddff3c6897412a72b6c82e3ae958d861c5c327a7abd8d06531abe952ba5",
+  "sha256": "eb9e1f85559605f8b6d3ee90f17e2cf9728f62015d83ec6422d0b3feccb30ebb",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

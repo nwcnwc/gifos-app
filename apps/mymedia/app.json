@@ -41,10 +41,10 @@
   "cover": "/apps/mymedia/cover.jpg",
   "screenshots": [],
   "gif": "/apps/mymedia/mymedia.gif",
-  "bytes": 98343,
+  "bytes": 98876,
   "download": 0,
   "provides": null,
-  "sha256": "81e39c5a55d0cf5e222db545ac7eafff5f3a423f3ddd3b7a3850b818a94861b1",
+  "sha256": "fe6e119d7aae6232df9c6cda36d7e6141c32defc06f91bccd2d189c193ea1fce",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

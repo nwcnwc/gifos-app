@@ -40,10 +40,10 @@
   "cover": "/apps/welcome/cover.jpg",
   "screenshots": [],
   "gif": "/apps/welcome/welcome.gif",
-  "bytes": 82919,
+  "bytes": 83000,
   "download": 0,
   "provides": null,
-  "sha256": "3fe463482b24fe40263598e3dc43b572ed20f6d045e678a512d52a45adfb9bbe",
+  "sha256": "61716386e7150ade6d494dd4c917e227773063dcc70725c197cd739ddecaece8",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -42,10 +42,10 @@
   "cover": "/apps/fortune/cover.jpg",
   "screenshots": [],
   "gif": "/apps/fortune/fortune.gif",
-  "bytes": 75281,
+  "bytes": 75791,
   "download": 0,
   "provides": null,
-  "sha256": "d1082f95b9f0efb5a9f0dd918c267c30b9644f128432a493d5fa94deb711c34a",
+  "sha256": "4af4fded33eac4068123deab639d7393ab53cb5912a38b68cfd919e0f29f2fd7",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

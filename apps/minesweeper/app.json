@@ -40,10 +40,10 @@
   "cover": "/apps/minesweeper/cover.jpg",
   "screenshots": [],
   "gif": "/apps/minesweeper/minesweeper.gif",
-  "bytes": 80249,
+  "bytes": 80782,
   "download": 0,
   "provides": null,
-  "sha256": "b145f1caa7973563163a8fd0a635763fcc4fd9c065b09764e2c2a65349c54af5",
+  "sha256": "8a91569b5f6e5c770716e1bea7b623d5972ab63255290d2c0d5bbb48735229ad",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

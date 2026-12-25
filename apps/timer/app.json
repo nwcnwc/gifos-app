@@ -38,10 +38,10 @@
   "cover": "/apps/timer/cover.jpg",
   "screenshots": [],
   "gif": "/apps/timer/timer.gif",
-  "bytes": 83801,
+  "bytes": 84018,
   "download": 0,
   "provides": null,
-  "sha256": "599a8fd0e9d02a21b6425e9fb300da634319967bcad3dabbefc9fc9e679f5eac",
+  "sha256": "362eee1748cb721225484e28a3641821a53bb2639476da1cdef56be8df4fda4c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

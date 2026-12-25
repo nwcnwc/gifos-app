@@ -41,10 +41,10 @@
   "cover": "/apps/samebrain/cover.jpg",
   "screenshots": [],
   "gif": "/apps/samebrain/samebrain.gif",
-  "bytes": 91812,
+  "bytes": 92120,
   "download": 0,
   "provides": null,
-  "sha256": "dd377782e51856e38bc61ba1105b78192d2d6d5eec675f604b1708e7c992e33e",
+  "sha256": "45bd572900ef1ea361f9716a251904da99b304d51032cfb3437bf623f80f7b50",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

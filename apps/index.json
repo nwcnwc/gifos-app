@@ -471,7 +471,7 @@
         255
       ],
       "cover": "/apps/askai/cover.jpg",
-      "bytes": 84385,
+      "bytes": 85309,
       "download": 0,
       "provides": null,
       "signature": {
@@ -479,7 +479,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "d8f9ae0596b8ca8ba9066af452dc9da6ef0cf72b110d003f0b25e24b72bf30e4"
+      "sha256": "f395a3de612efeea3a90e5045691cd274c7ee68881057986e65c064ec47176b0"
     },
     {
       "slug": "asteroids",
@@ -958,7 +958,7 @@
         75
       ],
       "cover": "/apps/bible-browser/cover.jpg",
-      "bytes": 75850,
+      "bytes": 76107,
       "download": 0,
       "provides": null,
       "signature": {
@@ -966,7 +966,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "5becea571350c6fc5578839bf90a9df0c20eb9d7e68298a5eff2df9f6cb19f0a"
+      "sha256": "82662b1a52fcce58907644d66626cbb5f50e395469d4ad9372e222d4664e0939"
     },
     {
       "slug": "bingo",
@@ -1486,7 +1486,7 @@
         255
       ],
       "cover": "/apps/calc/cover.jpg",
-      "bytes": 100947,
+      "bytes": 101782,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1494,14 +1494,14 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "6f76b0124b3d95510471494f3891bbc45bec270a95311231b25cdc0c571653f2"
+      "sha256": "bb18f302799443ea3bcdeda16a2eea6506528c3e194ed36a538ee25776e85e45"
     },
     {
       "slug": "calendar",
       "appId": "calendar",
       "name": "Calendar",
       "shortName": "Calendar",
-      "version": "1.0",
+      "version": "1.0.1",
       "tagline": "Your own calendar, kept on this device. Today and Month widgets on the Home Screen.",
       "author": {
         "name": "GifOS",
@@ -1528,7 +1528,7 @@
         120
       ],
       "cover": "/apps/calendar/cover.jpg",
-      "bytes": 220785,
+      "bytes": 220975,
       "download": 0,
       "provides": {
         "data": [
@@ -1541,7 +1541,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "e310cd4e7ebcdf141ebdec27bace363ec36686e32d707a01fb9b0dfa4bf3a7ba"
+      "sha256": "ef256bbaa203e28acf6cf91cb6b334d7e1ea9ae69f156eae9a73d3f9974b062a"
     },
     {
       "slug": "camera",
@@ -1575,7 +1575,7 @@
         48
       ],
       "cover": "/apps/camera/cover.jpg",
-      "bytes": 73801,
+      "bytes": 74131,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1583,7 +1583,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "57b125941152194571a1aed671e53ebb04c8e6d3b60fb3722094f981d2e0c9cb"
+      "sha256": "a4eddc9123e4cfc351ccdc05429060860be1652e9bd886de5c4d0a408b2ce1c6"
     },
     {
       "slug": "carbon",
@@ -1772,7 +1772,7 @@
         180
       ],
       "cover": "/apps/chat/cover.jpg",
-      "bytes": 81775,
+      "bytes": 82157,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1780,7 +1780,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "51a8877003032bf88c994b5e14c7495caa4b8b09517d1a5f3d79bc8767ac7e36"
+      "sha256": "d1c7badcc168e9ff41d17eef701e80035e076f357f1af1d06022d036e4a35d20"
     },
     {
       "slug": "checkers",
@@ -1862,7 +1862,7 @@
         122
       ],
       "cover": "/apps/chess/cover.jpg",
-      "bytes": 84678,
+      "bytes": 85479,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1870,7 +1870,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "02ff9dc3f5643902891d0d65e21f3b16e69f943fd9d7dd85e81dea5c03b561f5"
+      "sha256": "07e2c4aaa6f8b2e3d15d2a5cb523a223047e1d53322ea99d79d8ade77839d1f8"
     },
     {
       "slug": "chess-grandmaster",
@@ -2048,7 +2048,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "fdc67403ea18852e78b243dcc4b578201439ae0eb8a3d1ddfa5af8372e2c41e1"
+      "sha256": "ecd1a8f58ddd6c3ba3b12dabafa35b0e9980a9526d6681317ea6abcb6f714aa8"
     },
     {
       "slug": "coil",
@@ -2177,7 +2177,7 @@
         60
       ],
       "cover": "/apps/connect4/cover.jpg",
-      "bytes": 92403,
+      "bytes": 92898,
       "download": 0,
       "provides": null,
       "signature": {
@@ -2185,7 +2185,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "08c16eca89b3abf6dfc0e234c7c08f8250767b9e594b5f4890c6c918814ce070"
+      "sha256": "b767a03f8341a4cf5c91c33b332ff0015c372e88b1281fa7aac809610ca1dedc"
     },
     {
       "slug": "contrast-ratio",
@@ -2611,7 +2611,7 @@
         204
       ],
       "cover": "/apps/dial/cover.jpg",
-      "bytes": 88034,
+      "bytes": 88424,
       "download": 0,
       "provides": null,
       "signature": {
@@ -2619,7 +2619,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "bc635d89d380220b382b464abf779e10784a3bd14fbb972606d3dc6ba9553cde"
+      "sha256": "9c3c74c2c3eadb939aa304f2c96ff0f2a6d537569a8a934bf29b57985a7b9f73"
     },
     {
       "slug": "digitaljs",
@@ -3058,7 +3058,7 @@
         61
       ],
       "cover": "/apps/fakefacts/cover.jpg",
-      "bytes": 90665,
+      "bytes": 91101,
       "download": 0,
       "provides": null,
       "signature": {
@@ -3066,7 +3066,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "ad220e56572d8bbdc39db11d009c8e6d32a680ac2afc66f0bdb488e1b7553f94"
+      "sha256": "9484371dc6c2d25367221417a7eb77e361e05b1e519c4a94a98d9b466a4cba66"
     },
     {
       "slug": "falling-blocks",
@@ -3592,7 +3592,7 @@
         107
       ],
       "cover": "/apps/fortune/cover.jpg",
-      "bytes": 75281,
+      "bytes": 75791,
       "download": 0,
       "provides": null,
       "signature": {
@@ -3600,7 +3600,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "d1082f95b9f0efb5a9f0dd918c267c30b9644f128432a493d5fa94deb711c34a"
+      "sha256": "4af4fded33eac4068123deab639d7393ab53cb5912a38b68cfd919e0f29f2fd7"
     },
     {
       "slug": "fortune-sheet",
@@ -3885,7 +3885,7 @@
         170
       ],
       "cover": "/apps/guestbook/cover.jpg",
-      "bytes": 74373,
+      "bytes": 74932,
       "download": 0,
       "provides": null,
       "signature": {
@@ -3893,7 +3893,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "79581dc9e8bdde38eaef618fee3e28c635f389f5993dfd9bd29b03f158dcd3d4"
+      "sha256": "c290eac76c8d07a42b202c6ce782c1d8e556d6624f1d4b6477656d919aa56adc"
     },
     {
       "slug": "guitar-bro",
@@ -4368,7 +4368,7 @@
         93
       ],
       "cover": "/apps/imposter/cover.jpg",
-      "bytes": 87865,
+      "bytes": 88309,
       "download": 0,
       "provides": null,
       "signature": {
@@ -4376,7 +4376,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "e055196db2c62dff90a0c457f7ac5511fbb5481f50cec1512b4472a5457974ba"
+      "sha256": "5175c3156c739573fbc5a0028b588667abcef0d61e1bfcad2a65214462a6d9c9"
     },
     {
       "slug": "invaderz",
@@ -5823,7 +5823,7 @@
         60
       ],
       "cover": "/apps/minesweeper/cover.jpg",
-      "bytes": 80249,
+      "bytes": 80782,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5831,7 +5831,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "b145f1caa7973563163a8fd0a635763fcc4fd9c065b09764e2c2a65349c54af5"
+      "sha256": "8a91569b5f6e5c770716e1bea7b623d5972ab63255290d2c0d5bbb48735229ad"
     },
     {
       "slug": "mini-photo-editor",
@@ -6160,7 +6160,7 @@
         80
       ],
       "cover": "/apps/mymedia/cover.jpg",
-      "bytes": 98343,
+      "bytes": 98876,
       "download": 0,
       "provides": null,
       "signature": {
@@ -6168,7 +6168,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "81e39c5a55d0cf5e222db545ac7eafff5f3a423f3ddd3b7a3850b818a94861b1"
+      "sha256": "fe6e119d7aae6232df9c6cda36d7e6141c32defc06f91bccd2d189c193ea1fce"
     },
     {
       "slug": "nonogram",
@@ -6251,7 +6251,7 @@
         255
       ],
       "cover": "/apps/notes/cover.jpg",
-      "bytes": 80144,
+      "bytes": 80614,
       "download": 0,
       "provides": null,
       "signature": {
@@ -6259,7 +6259,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "1a2f0ca6083ae35b8e2017f86520b28834c5c2d7513d737deb454ef059ac7e4c"
+      "sha256": "cab6e8b0cb9e5cd71f627bc4fbc4d146d47a646cfd5e1e6d391a0fea705fc29f"
     },
     {
       "slug": "nullboard",
@@ -6821,7 +6821,7 @@
         160
       ],
       "cover": "/apps/oneclue/cover.jpg",
-      "bytes": 79754,
+      "bytes": 80196,
       "download": 0,
       "provides": null,
       "signature": {
@@ -6829,7 +6829,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "adf587a375e42d593f09d225b240f4b215329828fe18ad06d407a2d4cdab27cb"
+      "sha256": "73b3265b201cb10fb861da6450e44b00f7f454a639dac5bb692aeb8dacd3d3b1"
     },
     {
       "slug": "onoff",
@@ -7111,7 +7111,7 @@
         170
       ],
       "cover": "/apps/paint/cover.jpg",
-      "bytes": 78991,
+      "bytes": 79668,
       "download": 0,
       "provides": null,
       "signature": {
@@ -7119,7 +7119,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "c825cddff3c6897412a72b6c82e3ae958d861c5c327a7abd8d06531abe952ba5"
+      "sha256": "eb9e1f85559605f8b6d3ee90f17e2cf9728f62015d83ec6422d0b3feccb30ebb"
     },
     {
       "slug": "paint-board",
@@ -8483,7 +8483,7 @@
         90
       ],
       "cover": "/apps/reader/cover.jpg",
-      "bytes": 76552,
+      "bytes": 77510,
       "download": 0,
       "provides": null,
       "signature": {
@@ -8491,7 +8491,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "d0dfeaabf577fa67b5ae40eff135d85655502d9ef83251d9bd149a711684cdec"
+      "sha256": "5156f5ea703c671b38fdd43bcb05814bf144401364054e59cdc34182ef3c315a"
     },
     {
       "slug": "regexper",
@@ -8905,7 +8905,7 @@
         255
       ],
       "cover": "/apps/roulette/cover.jpg",
-      "bytes": 88437,
+      "bytes": 88920,
       "download": 0,
       "provides": null,
       "signature": {
@@ -8913,7 +8913,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "e73985443ab8542c4a6210e391f2b3daea4b0157f7dead57d8bfdf0a094bfbfa"
+      "sha256": "9f0e910d1c6ade835e0027f11990f463d6f5a5026b7982e46a2ced0df9232ad7"
     },
     {
       "slug": "samebrain",
@@ -8947,7 +8947,7 @@
         138
       ],
       "cover": "/apps/samebrain/cover.jpg",
-      "bytes": 91812,
+      "bytes": 92120,
       "download": 0,
       "provides": null,
       "signature": {
@@ -8955,7 +8955,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "dd377782e51856e38bc61ba1105b78192d2d6d5eec675f604b1708e7c992e33e"
+      "sha256": "45bd572900ef1ea361f9716a251904da99b304d51032cfb3437bf623f80f7b50"
     },
     {
       "slug": "sandspiel",
@@ -9536,7 +9536,7 @@
         255
       ],
       "cover": "/apps/speechcoach/cover.jpg",
-      "bytes": 83391,
+      "bytes": 83901,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9544,7 +9544,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "b195d59dd4fa6f6956796cae1c332298685fe6750050d33679af177ae451bc3b"
+      "sha256": "61cfe7a05ee84a41add81ed38c929c6a21f5cd6513a78278cd4e0c61466e445c"
     },
     {
       "slug": "spider",
@@ -9678,7 +9678,7 @@
         214
       ],
       "cover": "/apps/spy/cover.jpg",
-      "bytes": 94128,
+      "bytes": 94621,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9686,7 +9686,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "8fd9be288402c1f98e8198796f9ea9a69cb53c2e3b2d671a7b3582253a7d5540"
+      "sha256": "02e11b1fe8fde07d2f34d57d7a42e6cd9d75543ae4ae6b88835d8beff87c4ecc"
     },
     {
       "slug": "sql-playground",
@@ -10118,7 +10118,7 @@
         168
       ],
       "cover": "/apps/taketurns/cover.jpg",
-      "bytes": 73841,
+      "bytes": 74274,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10126,7 +10126,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "b3d8ca286b794e4998250daedd2297d87a87df95ea7c4960d8798ed2c3f83bce"
+      "sha256": "4499bfa47385843a44d13433369f409ce405bcd98e6d2d47c94949b71a3ae4b7"
     },
     {
       "slug": "tanks",
@@ -10552,7 +10552,7 @@
         123
       ],
       "cover": "/apps/tictactoe/cover.jpg",
-      "bytes": 91213,
+      "bytes": 91814,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10560,7 +10560,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "8f57f19c3cc9295c2b8c3e9724a7a104aa3a8941e0613577a2a7f8e207d007b2"
+      "sha256": "7257efa1034fa69f686f8bf591d98242731143c58a11805a0d42c0c58840fe61"
     },
     {
       "slug": "tiddlywiki",
@@ -10644,7 +10644,7 @@
         60
       ],
       "cover": "/apps/tilt/cover.jpg",
-      "bytes": 84283,
+      "bytes": 84699,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10652,7 +10652,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "2e50bd512d77850869f7ffda3f5a6713392e7260b7a68306f510c67b62ca0969"
+      "sha256": "ddd29a963929d7485e2f180c924e68b75375f5a1a60f7bdc0bf250c32a1604a0"
     },
     {
       "slug": "timer",
@@ -10685,7 +10685,7 @@
         120
       ],
       "cover": "/apps/timer/cover.jpg",
-      "bytes": 83801,
+      "bytes": 84018,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10693,7 +10693,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "599a8fd0e9d02a21b6425e9fb300da634319967bcad3dabbefc9fc9e679f5eac"
+      "sha256": "362eee1748cb721225484e28a3641821a53bb2639476da1cdef56be8df4fda4c"
     },
     {
       "slug": "tiny-platformer",
@@ -11523,7 +11523,7 @@
         255
       ],
       "cover": "/apps/welcome/cover.jpg",
-      "bytes": 82919,
+      "bytes": 83000,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11531,7 +11531,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "3fe463482b24fe40263598e3dc43b572ed20f6d045e678a512d52a45adfb9bbe"
+      "sha256": "61716386e7150ade6d494dd4c917e227773063dcc70725c197cd739ddecaece8"
     },
     {
       "slug": "whiteboard",
@@ -11669,7 +11669,7 @@
         138
       ],
       "cover": "/apps/wolves/cover.jpg",
-      "bytes": 86705,
+      "bytes": 87202,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11677,7 +11677,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "4a63439ca3cc974a9b5fdb1e8bb35a4a82d399224252fbb695ff1418b6479bdd"
+      "sha256": "2aea82839eb494100fb13bd539154371d046d62953d414871c650ee300e44d6d"
     },
     {
       "slug": "word-master",

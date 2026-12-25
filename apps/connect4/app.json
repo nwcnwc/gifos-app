@@ -40,10 +40,10 @@
   "cover": "/apps/connect4/cover.jpg",
   "screenshots": [],
   "gif": "/apps/connect4/connect4.gif",
-  "bytes": 92403,
+  "bytes": 92898,
   "download": 0,
   "provides": null,
-  "sha256": "08c16eca89b3abf6dfc0e234c7c08f8250767b9e594b5f4890c6c918814ce070",
+  "sha256": "b767a03f8341a4cf5c91c33b332ff0015c372e88b1281fa7aac809610ca1dedc",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

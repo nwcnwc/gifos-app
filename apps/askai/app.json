@@ -44,10 +44,10 @@
   "cover": "/apps/askai/cover.jpg",
   "screenshots": [],
   "gif": "/apps/askai/askai.gif",
-  "bytes": 84385,
+  "bytes": 85309,
   "download": 0,
   "provides": null,
-  "sha256": "d8f9ae0596b8ca8ba9066af452dc9da6ef0cf72b110d003f0b25e24b72bf30e4",
+  "sha256": "f395a3de612efeea3a90e5045691cd274c7ee68881057986e65c064ec47176b0",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

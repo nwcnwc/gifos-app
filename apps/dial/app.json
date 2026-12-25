@@ -41,10 +41,10 @@
   "cover": "/apps/dial/cover.jpg",
   "screenshots": [],
   "gif": "/apps/dial/dial.gif",
-  "bytes": 88034,
+  "bytes": 88424,
   "download": 0,
   "provides": null,
-  "sha256": "bc635d89d380220b382b464abf779e10784a3bd14fbb972606d3dc6ba9553cde",
+  "sha256": "9c3c74c2c3eadb939aa304f2c96ff0f2a6d537569a8a934bf29b57985a7b9f73",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

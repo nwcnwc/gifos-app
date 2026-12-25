@@ -41,10 +41,10 @@
   "cover": "/apps/fakefacts/cover.jpg",
   "screenshots": [],
   "gif": "/apps/fakefacts/fakefacts.gif",
-  "bytes": 90665,
+  "bytes": 91101,
   "download": 0,
   "provides": null,
-  "sha256": "ad220e56572d8bbdc39db11d009c8e6d32a680ac2afc66f0bdb488e1b7553f94",
+  "sha256": "9484371dc6c2d25367221417a7eb77e361e05b1e519c4a94a98d9b466a4cba66",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

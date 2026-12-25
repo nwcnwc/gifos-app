@@ -45,10 +45,10 @@
   "cover": "/apps/bible-browser/cover.jpg",
   "screenshots": [],
   "gif": "/apps/bible-browser/bible-browser.gif",
-  "bytes": 75850,
+  "bytes": 76107,
   "download": 0,
   "provides": null,
-  "sha256": "5becea571350c6fc5578839bf90a9df0c20eb9d7e68298a5eff2df9f6cb19f0a",
+  "sha256": "82662b1a52fcce58907644d66626cbb5f50e395469d4ad9372e222d4664e0939",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -41,10 +41,10 @@
   "cover": "/apps/oneclue/cover.jpg",
   "screenshots": [],
   "gif": "/apps/oneclue/oneclue.gif",
-  "bytes": 79754,
+  "bytes": 80196,
   "download": 0,
   "provides": null,
-  "sha256": "adf587a375e42d593f09d225b240f4b215329828fe18ad06d407a2d4cdab27cb",
+  "sha256": "73b3265b201cb10fb861da6450e44b00f7f454a639dac5bb692aeb8dacd3d3b1",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -44,10 +44,10 @@
   "cover": "/apps/chat/cover.jpg",
   "screenshots": [],
   "gif": "/apps/chat/chat.gif",
-  "bytes": 81775,
+  "bytes": 82157,
   "download": 0,
   "provides": null,
-  "sha256": "51a8877003032bf88c994b5e14c7495caa4b8b09517d1a5f3d79bc8767ac7e36",
+  "sha256": "d1c7badcc168e9ff41d17eef701e80035e076f357f1af1d06022d036e4a35d20",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

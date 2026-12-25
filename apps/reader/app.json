@@ -43,10 +43,10 @@
   "cover": "/apps/reader/cover.jpg",
   "screenshots": [],
   "gif": "/apps/reader/reader.gif",
-  "bytes": 76552,
+  "bytes": 77510,
   "download": 0,
   "provides": null,
-  "sha256": "d0dfeaabf577fa67b5ae40eff135d85655502d9ef83251d9bd149a711684cdec",
+  "sha256": "5156f5ea703c671b38fdd43bcb05814bf144401364054e59cdc34182ef3c315a",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

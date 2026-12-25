@@ -41,10 +41,10 @@
   "cover": "/apps/imposter/cover.jpg",
   "screenshots": [],
   "gif": "/apps/imposter/imposter.gif",
-  "bytes": 87865,
+  "bytes": 88309,
   "download": 0,
   "provides": null,
-  "sha256": "e055196db2c62dff90a0c457f7ac5511fbb5481f50cec1512b4472a5457974ba",
+  "sha256": "5175c3156c739573fbc5a0028b588667abcef0d61e1bfcad2a65214462a6d9c9",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

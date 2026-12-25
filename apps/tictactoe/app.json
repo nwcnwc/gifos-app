@@ -40,10 +40,10 @@
   "cover": "/apps/tictactoe/cover.jpg",
   "screenshots": [],
   "gif": "/apps/tictactoe/tictactoe.gif",
-  "bytes": 91213,
+  "bytes": 91814,
   "download": 0,
   "provides": null,
-  "sha256": "8f57f19c3cc9295c2b8c3e9724a7a104aa3a8941e0613577a2a7f8e207d007b2",
+  "sha256": "7257efa1034fa69f686f8bf591d98242731143c58a11805a0d42c0c58840fe61",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

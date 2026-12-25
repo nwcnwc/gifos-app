@@ -41,10 +41,10 @@
   "cover": "/apps/speechcoach/cover.jpg",
   "screenshots": [],
   "gif": "/apps/speechcoach/speechcoach.gif",
-  "bytes": 83391,
+  "bytes": 83901,
   "download": 0,
   "provides": null,
-  "sha256": "b195d59dd4fa6f6956796cae1c332298685fe6750050d33679af177ae451bc3b",
+  "sha256": "61cfe7a05ee84a41add81ed38c929c6a21f5cd6513a78278cd4e0c61466e445c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

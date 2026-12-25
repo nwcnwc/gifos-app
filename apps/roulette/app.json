@@ -41,10 +41,10 @@
   "cover": "/apps/roulette/cover.jpg",
   "screenshots": [],
   "gif": "/apps/roulette/roulette.gif",
-  "bytes": 88437,
+  "bytes": 88920,
   "download": 0,
   "provides": null,
-  "sha256": "e73985443ab8542c4a6210e391f2b3daea4b0157f7dead57d8bfdf0a094bfbfa",
+  "sha256": "9f0e910d1c6ade835e0027f11990f463d6f5a5026b7982e46a2ced0df9232ad7",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

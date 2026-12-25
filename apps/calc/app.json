@@ -41,10 +41,10 @@
   "cover": "/apps/calc/cover.jpg",
   "screenshots": [],
   "gif": "/apps/calc/calc.gif",
-  "bytes": 100947,
+  "bytes": 101782,
   "download": 0,
   "provides": null,
-  "sha256": "6f76b0124b3d95510471494f3891bbc45bec270a95311231b25cdc0c571653f2",
+  "sha256": "bb18f302799443ea3bcdeda16a2eea6506528c3e194ed36a538ee25776e85e45",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

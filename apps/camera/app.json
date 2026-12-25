@@ -41,10 +41,10 @@
   "cover": "/apps/camera/cover.jpg",
   "screenshots": [],
   "gif": "/apps/camera/camera.gif",
-  "bytes": 73801,
+  "bytes": 74131,
   "download": 0,
   "provides": null,
-  "sha256": "57b125941152194571a1aed671e53ebb04c8e6d3b60fb3722094f981d2e0c9cb",
+  "sha256": "a4eddc9123e4cfc351ccdc05429060860be1652e9bd886de5c4d0a408b2ce1c6",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

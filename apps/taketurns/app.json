@@ -41,10 +41,10 @@
   "cover": "/apps/taketurns/cover.jpg",
   "screenshots": [],
   "gif": "/apps/taketurns/taketurns.gif",
-  "bytes": 73841,
+  "bytes": 74274,
   "download": 0,
   "provides": null,
-  "sha256": "b3d8ca286b794e4998250daedd2297d87a87df95ea7c4960d8798ed2c3f83bce",
+  "sha256": "4499bfa47385843a44d13433369f409ce405bcd98e6d2d47c94949b71a3ae4b7",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
