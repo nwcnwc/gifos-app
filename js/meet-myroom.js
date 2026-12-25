@@ -283,12 +283,15 @@
   // moveMine(room, v, v2): my personal room got a new host password, so a new verifier (js/core/meeting.js
   // renewHostPassword): the new room, whose key this device holds, is My Room now. A pair room from before member keys
   // knew me by the old room's key: that key is written into its record as my member key there, so it still opens.
-  // Resolves how many cards and invites I gave name the old room (they do not open the new one), or null when it is not mine.
+  // Resolves how many cards and invites I gave name the old room (they do not open the new one), or null when it is not mine;
+  // rejects when this browser could not keep it (My Room is then the old one still).
   async function moveMine(room, v, v2) {
     if (!isMine(room, v)) return null;
     const was = await myKey();
-    if (!was || !adopt(room, v2)) return null;
+    if (!was) return null;
+    // The pair rooms first: once My Room is the new one, a record without its member key would open with the wrong key.
     for (const x of privates()) if (!x.me) patchPrivate(x.room, x.v, { me: was.seed, mepub: was.pub });
+    if (privates().some((x) => !x.me) || !adopt(room, v2) || !isMine(room, v2)) throw new Error('storage');
     const off = revoked();
     return issued().filter((x) => roomKey(x.room, x.v) === roomKey(room, v) && off.indexOf(x.id) < 0 && !(x.inv && x.used)).length;
   }
@@ -342,7 +345,7 @@
   function seedFor(pub, mk) {
     if (!pub) return '';
     if (mk && mk.pub === pub) return mk.seed;
-    const r = privates().find((x) => x.mepub === pub && PK_RE.test(String(x.me || '')));
+    const r = privates().concat(contacts()).find((x) => x.mepub === pub && PK_RE.test(String(x.me || '')));   // a contact: a card bound to the key of a personal room this device had before (js/gifos-identity.js become)
     return r ? r.me : '';
   }
   // "Ring me on this device" (js/ring-standby.js), kept under its first name ("stay in my personal room", retired).
@@ -359,6 +362,7 @@
     const was = contacts().find((c) => roomKey(c.room, c.v) === k) || {};
     const c = { room: f.room, v: String(f.v).toLowerCase(), token: f.token, id: f.id, exp: f.exp, bound: !!f.bound, name: String(f.name || was.name || f.room).slice(0, 40), at: was.at || Date.now(), last: f.last || was.last || 0 };
     if (f.inv && PK_RE.test(String(f.ak || ''))) Object.assign(c, { inv: 1, ak: f.ak, from: String(f.from || '').slice(0, NAME_MAX()) });   // an invite I opened: pending until we are connected
+    if (c.bound && was.me) Object.assign(c, { me: was.me, mepub: was.mepub });
     list.unshift(c);
     writeJson(KEY.contacts, list.slice(0, 500));
     return c;

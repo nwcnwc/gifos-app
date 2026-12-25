@@ -6465,6 +6465,7 @@
       btn.disabled = true; btn.textContent = __G.pure.uiText('creating', 'Creating…');
       let r = null; try { r = await __C.act.renewHostPassword(); } catch (e) { r = null; }
       paintHostPwOffer();
+      if (!r && __C.model.door.hostPwState() === 'moved') { showAdmModal(); return; }   // made in another tab: the Host popup has the new link
       if (!r) { btn.disabled = false; btn.textContent = __G.pure.uiText('hpwOfferGo', 'Make a new host password'); __C.act.say(__G.pure.uiText('hpwRenewFail', 'Could not make a new host password. Nothing changed.')); return; }
       await showHostPwOnce(r.pass, r);
     };
