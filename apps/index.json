@@ -1072,7 +1072,7 @@
       "appId": "bitsy",
       "name": "Bitsy",
       "shortName": "Bitsy",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "A tiny world. Walk around. Make one. Share it.",
       "author": {
         "name": "le-doux",
@@ -1109,7 +1109,7 @@
         204
       ],
       "cover": "/apps/bitsy/cover.jpg",
-      "bytes": 339454,
+      "bytes": 180851,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1117,7 +1117,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "878e1dfbe41e72a2155b1f68dfc4d456021f160ca2259be74cbf768d1519974d"
+      "sha256": "afa73412a75ddb879af7fd790191f2979f390264f525efec0bbd4a0bc91e7d11"
     },
     {
       "slug": "blackjack",
@@ -2379,7 +2379,7 @@
       "appId": "css-doodle",
       "name": "CSS Doodle",
       "shortName": "Doodle",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "tagline": "A little pattern toy. Remix a snippet. Share it with a friend.",
       "author": {
         "name": "css-doodle",
@@ -2416,7 +2416,7 @@
         158
       ],
       "cover": "/apps/css-doodle/cover.jpg",
-      "bytes": 369697,
+      "bytes": 219975,
       "download": 0,
       "provides": null,
       "signature": {
@@ -2424,7 +2424,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "c7b238acd7e2d07aff6e2671cdedb7e2982e16925cefc094d8c8515a3cb4c811"
+      "sha256": "11aad54896a89ee059cc6a41a71c3246caafd708230fc0bff5d2f809232b152d"
     },
     {
       "slug": "cube-composer",
@@ -3225,7 +3225,7 @@
       "appId": "fieldplay",
       "name": "Field Play",
       "shortName": "Field",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "A plane of arrows. Pour particles with a finger and watch them flow.",
       "author": {
         "name": "anvaka",
@@ -3262,7 +3262,7 @@
         197
       ],
       "cover": "/apps/fieldplay/cover.jpg",
-      "bytes": 250074,
+      "bytes": 90384,
       "download": 0,
       "provides": null,
       "signature": {
@@ -3270,7 +3270,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "3f491ea9ef1c4f77aa19dd46aae84c4d7d5aa69dcae093024e10cdda8aa718ee"
+      "sha256": "e040b4846caeaf51460d950ff57acd44e64ea34729d5da1fbec134e4d0ff35f6"
     },
     {
       "slug": "finance",
@@ -4290,7 +4290,7 @@
       "appId": "hydra",
       "name": "Hydra",
       "shortName": "Hydra",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "The patch lives in the GIF. Invite jams the same synth — no account, no server.",
       "author": {
         "name": "Olivia Jack",
@@ -4326,7 +4326,7 @@
         122
       ],
       "cover": "/apps/hydra/cover.jpg",
-      "bytes": 272975,
+      "bytes": 135630,
       "download": 0,
       "provides": null,
       "signature": {
@@ -4334,7 +4334,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "701483953a9818a380bec591637031dfb895c583da99daaf79947dc6b4902af8"
+      "sha256": "53290438afb58a40a77572a7ed5006f7c70f4458fd22b0d928956db6d39ba9c0"
     },
     {
       "slug": "imposter",
@@ -5315,7 +5315,7 @@
       "appId": "lrc-maker",
       "name": "LRC Maker",
       "shortName": "LRC",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Tap lyric timings along to a song, export the LRC file.",
       "author": {
         "name": "magic-akari",
@@ -5350,7 +5350,7 @@
         197
       ],
       "cover": "/apps/lrc-maker/cover.jpg",
-      "bytes": 237502,
+      "bytes": 73963,
       "download": 0,
       "provides": null,
       "signature": {
@@ -5358,7 +5358,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "012c7e98f7a549fafe4484f03a7acc2ee25b1b1d37da94b253817962ea3ea948"
+      "sha256": "6f6701e037c11fc2e9eccdb50a810ddb7a44cd94c5ee8a97caa89f6694eac8e3"
     },
     {
       "slug": "ludo",
@@ -10984,7 +10984,7 @@
       "appId": "trianglify-studio",
       "name": "Trianglify",
       "shortName": "Trianglify",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Low-poly triangle wallpapers. The seed lives in the file. One invite shares it.",
       "author": {
         "name": "Quinn Rohlf",
@@ -11022,7 +11022,7 @@
         196
       ],
       "cover": "/apps/trianglify-studio/cover.jpg",
-      "bytes": 295161,
+      "bytes": 144795,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11030,7 +11030,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "cf5a59b0be3676aac9459afd59ceed788a0781dfdc54a7babde5b59d4e47bcec"
+      "sha256": "72d65503690e302d237f0d152a5d6f4fa5aa6b2c6f915cce8210d9d30f259027"
     },
     {
       "slug": "tuner",
@@ -11136,7 +11136,7 @@
       "appId": "ui-gradients",
       "name": "uiGradients",
       "shortName": "Gradients",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Beautiful colour gradients. Browse, copy the CSS, keep favourites.",
       "author": {
         "name": "ghosh",
@@ -11172,7 +11172,7 @@
         118
       ],
       "cover": "/apps/ui-gradients/cover.jpg",
-      "bytes": 246875,
+      "bytes": 83678,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11180,7 +11180,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "8902ff767bfee1e2310dbe68b0948def150d224d49b636ba7c44f3a73818565c"
+      "sha256": "d16a2b50d3b3e60623a8ebfb8c7a201303e865f03807505b8cfa39370b68afc6"
     },
     {
       "slug": "underrun",
