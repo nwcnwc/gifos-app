@@ -299,6 +299,14 @@
     return Object.assign(base, { bytes: got.bytes, kind: 'gif', isApp: true, appId: m.appId, accent: m.accent || got.app.accent || null,
       mime: 'image/gif', isDefault: true, system: typeof m.system === 'string' ? m.system : null, storeSha: got.app.sha256 || null });
   }
+  // One default's file: the store's bytes, and on a themed computer its icon drawn by that computer's own pack
+  // (themes/<computer>/icons.js) where the pack has this app. Only the picture beside the file changes, never the signed file.
+  async function putHomeDefault(base, got) {
+    const f = homeDefaultFile(base, got), pack = (GifOS.theme && GifOS.theme.pack) || 'aurora';
+    await store.putFile(f);
+    if (pack === 'aurora' || !GifOS.icons || !GifOS.icons.has(f.appId)) return;
+    try { await store.putArt(Object.assign({}, f, { bytes: await gif.encode({}, { accent: f.accent, preview: await GifOS.icons.renderApp(f.appId, f.accent) }) })); } catch (e) { /* the app's own icon stands */ }
+  }
   const layIcon = (d, parent, pos) => {
     const it = { id: store.uid('item'), kind: 'file', fileId: store.uid('file'), arriving: d.slug, name: d.name + '.gif', parent: parent || null, iconSize: 64 };
     // The stamp says "this Home was given this app": from now on, no icon means the person deleted it.
@@ -5490,9 +5498,9 @@
     let result = 'current';
     if (old.length || waiting.some((it) => !file(it))) {
       const got = await GifOS.install.fetchApp(app, null, { firstParty: true }).then((g) => ({ app, bytes: g.bytes, manifest: g.manifest }));
-      for (const f of old) { await store.putFile(homeDefaultFile(f, got)); result = 'updated'; }
+      for (const f of old) { await putHomeDefault(f, got); result = 'updated'; }
       const now = await store.allItems();   // the download took its time: an icon deleted meanwhile gets no file
-      for (const it of waiting) if (!file(it) && now.some((x) => x.id === it.id)) { await store.putFile(homeDefaultFile({ id: it.fileId, name: it.name }, got)); result = 'installed'; }
+      for (const it of waiting) if (!file(it) && now.some((x) => x.id === it.id)) { await putHomeDefault({ id: it.fileId, name: it.name }, got); result = 'installed'; }
     }
     // The icon stops saying "arriving" (its own cell, its own name: the person may have moved or renamed it meanwhile).
     for (const w of waiting) {

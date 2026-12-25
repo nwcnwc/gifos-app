@@ -49,7 +49,8 @@
   // one. system: the page of this site a launcher opens (its GIF's own manifest says the same), so a launcher works from
   // the first paint, before its GIF is here. appId: when it is not the slug. was: the ids a copy an older page made may still carry. builtSince: the first
   // release build whose page built this app itself; a Home last set up by such a build and holding no copy had it
-  // deleted (desktop.js noteDeletedDefaults). A default added from now on has none.
+  // deleted (desktop.js noteDeletedDefaults). A default added from now on has none. on: the one themed computer (the site's
+  // subdomain, gifos-themes.js) whose Home Screen comes with it.
   const home = (slug, name, folder, more) => Object.assign({ slug, name, folder, seed: true, builtSince: 0 }, more);
   const onHome = (slug, name, at, more) => home(slug, name, null, Object.assign({ at }, more));
   const builtInDefaults = [
@@ -90,6 +91,11 @@
     home('dial', 'The Dial', 'IRL Games', { was: ['dial-1p'] }),
     home('roulette', 'Party Roulette', 'IRL Games', { was: ['roulette-1p'] }),
     home('tilt', 'Tilt', 'IRL Games/Single Phone'),
+    // The extra apps of a themed computer (themes/<computer>/), on that computer only.
+    home('cowsay', 'Cowsay', 'Tools', { on: '0' }),
+    home('promptlab', 'Prompt Lab', 'Studio', { on: 'imagine' }),
+    home('lander', 'Rocket Lander', 'Games', { on: 'orrery' }),
+    home('aliens', 'Alien Translator', 'Studio', { on: 'orrery' }),
     // The meeting's on-device captions engine (docs/meeting.md, apps/offline-stt-whisper).
     // 13 MB; the Whisper models themselves arrive on first use as optional pins.
     { slug: 'offline-stt-whisper', folder: 'sys_providers', role: 'stt' },
@@ -109,11 +115,12 @@
     const sp = p.storePolicy;
     return sp.mode === 'gifos' || (sp.mode === 'curated' && Array.isArray(sp.allow) && sp.allow.indexOf(slug) >= 0);
   }
+  const computer = (GifOS.theme && GifOS.theme.computer) || '';
   const defaults = (function () {
-    const p = profile();
-    if (!p || !p.defaultApps) return builtInDefaults;
+    const p = profile(), here = builtInDefaults.filter((d) => !d.on || d.on === computer);
+    if (!p || !p.defaultApps) return here;
     const home = homeNames(), own = (p.defaultApps.fromStore || []).map((slug) => ({ slug, appId: slug, was: [], folder: null }));
-    return builtInDefaults.filter((d) => storeAllows(d.slug) && !(d.seed && home && home.indexOf(d.appId) < 0)).concat(own.filter((d) => storeAllows(d.slug)));
+    return here.filter((d) => storeAllows(d.slug) && !(d.seed && home && home.indexOf(d.appId) < 0)).concat(own.filter((d) => storeAllows(d.slug)));
   })();
   // The Home default an app id belongs to (this site's list), or null.
   const homeDefault = (appId) => defaults.find((d) => d.seed && (d.appId === appId || d.was.indexOf(appId) >= 0)) || null;
@@ -211,5 +218,5 @@
     if (!own || !(GifOS.sign && GifOS.sign.verify)) return Promise.reject(no());
     return GifOS.sign.verify(bytes).then((v) => { if (!v || v.status !== 'valid' || v.type !== 'domain' || v.id !== own) throw no(); }, () => { throw no(); });
   }
-  GifOS.install = { defaults, homeDefault, catalog, stampKey, listing, fetchApp, storeAllows, signers, firstPartyOk };
+  GifOS.install = { defaults, builtInDefaults, homeDefault, catalog, stampKey, listing, fetchApp, storeAllows, signers, firstPartyOk };
 })(typeof window !== 'undefined' ? window : globalThis);

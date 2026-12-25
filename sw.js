@@ -130,7 +130,7 @@ var CORE = [
   '/js/gifos-i18n.js', '/js/gifos-library.js', '/js/library.js', '/i18n/en/library.json', '/i18n/en/common.json', '/i18n/en/settings.json', '/i18n/en/desktop.json', '/i18n/en/store.json', '/i18n/en/runtime.json',
   '/i18n/en/boot.json', '/i18n/en/sign.json', '/i18n/en/help.json', '/i18n/en/update.json', '/i18n/en/charge.json', '/i18n/en/identity.json', '/i18n/en/home.json', '/i18n/en/install.json', '/i18n/en/subscription.json',
   '/i18n/en/meet.json', '/i18n/en/embed.json', '/i18n/en/bodycam.json',
-  '/themes/theme.js', '/themes/icons.js', '/themes/eggs.js',
+  '/themes/theme.js', '/themes/icons.js',
   '/gifos.key', '/version.json', '/changelog.json', '/og.png', '/manifest.webmanifest', '/icon.svg', '/themes/call-icon-192.png', '/themes/call-badge-96.png',
 ];
 
@@ -149,7 +149,9 @@ var HOME_DEFAULTS = [
   'speechcoach', 'askai', 'reader', 'clock', 'remotectl', 'calendar', 'guestbook', 'chat', 'fakefacts', 'oneclue',
   'samebrain', 'wolves', 'imposter', 'spy', 'dial', 'roulette', 'tilt',
 ];
-var HOME_DEFAULT_FILES = HOME_DEFAULTS.reduce(function (a, s) { return a.concat(['/apps/' + s + '/app.json', '/apps/' + s + '/' + s + '.gif']); }, []);
+// ...and a themed computer's own extras, on that computer only (`on` in the same list).
+var HOME_DEFAULTS_ON = { '0': ['cowsay'], 'imagine': ['promptlab'], 'orrery': ['lander', 'aliens'] };
+var HOME_DEFAULT_FILES = HOME_DEFAULTS.concat(HOME_DEFAULTS_ON[computerLabel()] || []).reduce(function (a, s) { return a.concat(['/apps/' + s + '/app.json', '/apps/' + s + '/' + s + '.gif']); }, []);
 var DESKTOP_SHELL = ['/route.html', '/js/pay.js', '/llms.txt'];
 
 function desktopClient(url) {
@@ -162,11 +164,11 @@ function desktopClient(url) {
 
 // THIS computer's theme override files. The theme cascade (gifos-themes.js)
 // derives the folder from the SUBDOMAIN label and parser-blocking-loads
-// themes/<label>/{theme,icons,eggs,wallpaper}.js on the desktop AND on run.html.
+// themes/<label>/{theme,icons,wallpaper}.js on the desktop AND on run.html.
 // If any weren't cached, opening an app offline would stall on the blocked
 // <script>. Precaching them (same label logic as the cascade) makes a themed
 // computer — orrery.gifos.app and friends — fully self-contained offline.
-function themeOverride() {
+function computerLabel() {
   var parts = (self.location.hostname || '').split('.');
   // Same label rule as gifos-themes.js: an IPv4 host, and a dashed
   // four-number label (203-0-113-10.example.test), are numeric hosts.
@@ -174,9 +176,13 @@ function themeOverride() {
   var dashedQuad = /^\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3}$/.test(parts[0] || '');
   var label = (!ipv4 && !dashedQuad && parts.length >= 3 && parts[0] !== 'www') ? parts[0] : '';
   if (label === 'home' || label === 'default') label = '';
-  if (!label || !/^[a-z0-9-]{1,32}$/i.test(label)) return [];
+  return /^[a-z0-9-]{1,32}$/i.test(label) ? label : '';
+}
+function themeOverride() {
+  var label = computerLabel();
+  if (!label) return [];
   var dir = '/themes/' + label + '/';
-  return [dir + 'theme.js', dir + 'icons.js', dir + 'eggs.js', dir + 'wallpaper.js'];
+  return [dir + 'theme.js', dir + 'icons.js', dir + 'wallpaper.js'];
 }
 
 // Install list: the shell, this computer's theme, and the desktop extras, when a desktop page is what installed the worker.
