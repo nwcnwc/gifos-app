@@ -15700,11 +15700,17 @@
     const mintHostedRoom = async (chosen, pass, guestPw) => {
         const K = await deriveAdminKey(chosen, pass);
         const V = (await net.edKeysFromSeedHex(K)).verifier; // V commits to the PUBLIC key K seeds (§9) — 96-bit, short link, preimage-safe
-        try { localStorage.setItem('gifos_vadm_' + chosen + '.' + V, K); } catch (e) {}
+        // Both or none: a room whose key was not kept has no host, and one whose room password was not kept would stand open.
+        try {
+          localStorage.setItem('gifos_vadm_' + chosen + '.' + V, K);
+          if (guestPw) { localStorage.setItem('gifos_vpw_' + chosen + '.' + V, guestPw); localStorage.setItem('gifos_vpwat_' + chosen + '.' + V, String(Date.now())); } // stamp the store's clock (§LOCK expiry)
+        } catch (e) { dropHostedRoom(chosen, V); throw e; }
         mirrorRoomState({ admin: true, hpw: 1 }, chosen + '.' + V);
-        if (guestPw) { try { localStorage.setItem('gifos_vpw_' + chosen + '.' + V, guestPw); localStorage.setItem('gifos_vpwat_' + chosen + '.' + V, String(Date.now())); } catch (e) {} } // stamp the store's clock (§LOCK expiry)
         return V;
       },
+      // A room's record as it is now, after every write of mine (another tab may have written it since the boot).
+      readRoomRecord = (base) => mirrorQ.then(() => (__G.store ? __G.store.getState(MEET_STATE_PREFIX + base) : null)).catch(() => null),
+      dropHostedRoom = (r, V) => { for (const k of ['gifos_vadm_', 'gifos_vpw_', 'gifos_vpwat_']) { try { localStorage.removeItem(k + r + '.' + V); } catch (e) {} } },   // a room just made here that did not come to be
       hostSignIn = async (pass) => {
         let K;
         try { K = await deriveAdminKey(room, pass); } catch (err) { return { err: (err && err.name) || 'Error' }; }
@@ -15740,14 +15746,16 @@
         if (!hostPwOld() || hostPwNote.hpwNext || hostPwNote.busy) return null;
         hostPwNote.busy = true;
         try {
-          const was = String(av), pass = mintHostPassword(), V = await mintHostedRoom(room, pass, roomPw || '');
-          if (!localStorage.getItem('gifos_vadm_' + room + '.' + V)) throw new Error('storage');   // not kept: the old room stands, nothing moved
+          const was = String(av), rec = await readRoomRecord(room + '.' + was);
+          if (rec && rec.hpwNext) { hostPwNote = Object.assign({}, hostPwNote, { hpwNext: rec.hpwNext }); return null; }   // another tab made it: one new room, not two
+          const pass = mintHostPassword(), V = await mintHostedRoom(room, pass, roomPw || '');   // not kept: it throws, the old room stands, nothing moved
+          const M = __G.meetMyRoom; let cards = 0;
+          try { cards = M && M.moveMine ? (await M.moveMine(room, was, V)) || 0 : 0; } catch (e) { dropHostedRoom(room, V); throw e; }
           for (const k of ['gifos_bcat_', 'gifos_ag_hide:']) { const x = localStorage.getItem(k + room + '.' + was); if (x) localStorage.setItem(k + room + '.' + V, x); }
           for (const k of ['gifos_meet_history', 'gifos_cast_history', 'gifos_meet_bookmarks', 'gifos_cast_bookmarks']) {
             const l = loadList(k), n = l.map((e) => { const p = e && e.url ? parseMeetInput(e.url) : null; return p && p.room === room && String(p.av || '').toLowerCase() === was ? Object.assign({}, e, { url: e.url.split(p.av).join(V) }, e.av ? { av: V } : {}) : e; });
             if (JSON.stringify(n) !== JSON.stringify(l)) saveList(k, n);
           }
-          const M = __G.meetMyRoom, cards = M && M.moveMine ? (await M.moveMine(room, was, V)) || 0 : 0;
           hostPwSay({ hpwNext: V, hpwAsked: Date.now() });
           return { pass, link: hostPwNextLink(), cards };
         } finally { hostPwNote.busy = false; }
