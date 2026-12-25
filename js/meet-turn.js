@@ -2159,7 +2159,7 @@
     function neverUp(L, why, quiet) {
       const back = Math.max(netBackAt, io.woke ? io.woke() || 0 : 0);
       const across = back > 0 && L.askAt < back;
-      if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0) && across) { sub.repipe = true; }
+      if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0) && across) { if (why === 'dialfail') noteNoFar(L); sub.repipe = true; }   // SUB.3.4: named here too (a new door's own socket always comes up during its first dial); it only puts that end behind the others
       else if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0)) {
         // SUB.3.4: an end that had not failed me before did not answer: nobody refused me, so while my last door list names another end it is asked for at once (the first 8)
         if (why === 'dialfail' && noteNoFar(L) && otherEnd()) { sub.w = T.waitNew(); sub.lastWhy = ''; sub.retryAt = io.now(); } else {
