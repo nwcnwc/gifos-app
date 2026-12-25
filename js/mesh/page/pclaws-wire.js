@@ -706,7 +706,7 @@
       fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricUpDecline, fabricKickClose, fabricLinkOpen, fabricOpenPeers, fabricDoorDrop,
       // L53: the knockers at my door I ship the room's sound to; the greeters whose door I knocked at and still hold open
       fabricDoorRoom: (a) => a === me && pc.l53Room(me),
-      fabricDoorServed: (a) => { const out = []; if (a !== me) return out; for (const [x, L] of LINKS) if ((L.outside & (1 << theirs(x))) && !(L.outside & (1 << mine(x))) && pc.l53Serves(me, x)) out.push(x); return out; },   // whoever knocked at mine, also once it sits: its own cell may not speak yet (sim l53DoorOpen); it says itself when I may rest
+      fabricDoorServed: (a) => { const out = []; if (a !== me) return out; for (const [x, L] of LINKS) if (L.outside && !pc.doorHeard(L, me, x) && pc.l53Serves(me, x)) out.push(x); return out; },   // until it told me it sits (K5): a seated page that dials me again is no newcomer
       fabricDoorGreeters: (a) => { const out = []; if (a !== me) return out; for (const [x, L] of LINKS) if (L.state === LK_OPEN && (L.outside & (1 << mine(x)))) out.push(x); return out; },
       fabricMyDoors: (a) => (a === me ? (S.DOORN[me] || 0) : 0), fabricMyKnocks: (a) => (a === me ? (S.DOORK[me] || 0) : 0),
       fabricL23Busy: (a, x) => (a === me ? F.fabricL23Busy(a, x) : false),

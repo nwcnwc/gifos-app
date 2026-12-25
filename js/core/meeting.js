@@ -1901,7 +1901,7 @@
     lineWord = (m) => !!m && m.key === 'ldm' && LINE_WORDS.has(m.k),
     // The door I stand at, or stood at while its voice still plays, or that seated me beside itself while no cell has fed me yet (doorNew).
     lineKnocked = function (pid) { const s = meshSeat(); return !!s && typeof s.doorGreeters === 'function' && s.doorGreeters().indexOf(pid) >= 0; },
-    lineDoor = (pid) => doorFrom(pid) || (mosIn.get('ldm') || {}).via === pid || (!!(meshSeat() || {}).doorNew && lineKnocked(pid)),
+    lineDoor = (pid) => (mosIn.get('ldm') || {}).via === pid || (meshCoord() ? !!(meshSeat() || {}).doorNew && lineKnocked(pid) : doorFrom(pid)),
     lineEar = (pid) => doorLines.has(pid) || mosJobs.has('ldm>' + pid),
     // Out: null = not said. door: under the door key. Only what a listener needs goes: the stream and whose sound is in it.
     lineOut = function (p, m) {
@@ -1914,6 +1914,8 @@
       if (m.k === 'mx' || m.k === 'mx-end') return lineDoor(p.id) && !(door && seatHas());
       return lineEar(p.id) && !(door && seatProvedCh(p.id));
     },
+    // Its proof that it holds the seat key came: what I said under the door key it may have had to refuse (it held the key by then). Once more.
+    lineAgain = function (pid) { const p = peers.get(pid), j = mosJobs.get('ldm>' + pid); if (p && j) dcSend(p, { k: 'mx', key: 'ldm', streamId: j.streamId, ids: (j.meta || {}).ids }); },
     // My own cell fed me before the door's word came: I take no voice now, and say so, or the door would hold a place for me.
     lineLate = function (p, m) { if (m.k === 'mx' && meshCoord() && lineKnocked(p.id) && !lineDoor(p.id)) dcSend(p, { k: 'mx-idle', key: 'ldm', r: 1 }); },
     // Someone was barred, voted out, sent to wait, or the room's key moved: what I play to a page I would not let in stops now, sound and
@@ -1947,12 +1949,11 @@
       if (!sv || typeof sv.doorServed !== 'function') return out;
       const now = Date.now(), K = __G.meshConsts.consts, V = __G.meshConsts.levers, cap = Math.min(IS_MOBILE ? V.L53_LINES_MOBILE : V.L53_LINES, turnLinks && typeof turnLinks.seatHolder === 'function' && turnLinks.seatHolder() ? V.L53_LINES_TURN : V.L53_LINES);
       const open = sv.doorServed();   // a knocker is one until it says it SITS: a greeter that already names it for a cell of its own row (seatLinks) speaks to it too, as in the sim
-      for (const [t, l] of Array.from(doorLines)) { const p = peers.get(t); if (l.done && p && l.dc !== p.dc) doorLines.delete(t); }   // it came anew, on another channel
       let n = 0; for (const [t, l] of doorLines) { const j = mosJobs.get('ldm>' + t); if (!l.done && (!j || j.active)) n++; }   // a voice its hearer keeps parked beside another door's takes no place
-      for (const t of open) if (!doorLines.has(t) && n < cap && !(seatLinks(t) && !(0, /*()*/__M.mixReady)())) { doorLines.set(t, { at: now, dc: (peers.get(t) || {}).dc }); n++; }   // L53.4: at most so many listeners a page, by class
+      for (const t of open) if (!doorLines.has(t) && n < cap) { doorLines.set(t, { at: now }); n++; }   // L53.4: at most so many listeners a page, by class
       for (const [t, l] of Array.from(doorLines)) {
         const p = peers.get(t), j = mosJobs.get('ldm>' + t), at = open.indexOf(t) >= 0;
-        if (!p || !p.connected || (!l.done && now - l.at > K.L16_GW_LIFE * meshNode.tickMs())) { lineCut(t); if (at && p) doorLines.set(t, { at: l.at, dc: p.dc, done: true }); continue; }   // one voice a channel: the link may outlive it by hours
+        if (!p || !p.connected || now - l.at > K.L16_GW_LIFE * meshNode.tickMs()) { lineCut(t); continue; }
         if (p.lineHeld === 'out' && !lineMay(t, p)) { lineCut(t); continue; }   // barred since: a line held for sound alone has no other reason to stand
         if (l.done || (!at && !j && seatLinks(t))) { if (!at) doorLines.delete(t); continue; }
         if (lineMay(t, p)) out.push(t);
@@ -12542,7 +12543,7 @@
       if (seatLink(pid)) return false;
       return true;
     }
-    const seatEntryAgain = (pid) => { try { const s = meshSeat(); if (s && s.recheckEntry) s.recheckEntry([pid]); } catch (e) {} };   // that page is in now (a proof, an Admit): its seat's last words, kept back, are heard
+    const seatEntryAgain = (pid) => { try { const s = meshSeat(); if (s && s.recheckEntry) s.recheckEntry([pid]); } catch (e) {} lineAgain(pid); };   // that page is in now (a proof, an Admit): its seat's last words, kept back, are heard
     // The proof: one small frame under my seat key that names me and the far end. Only a holder of the key can make
     // it, and it is good for this pair alone (a copy sent back, or on to someone else, names the wrong ends).
     function seatProof(p, dc) {
