@@ -48,6 +48,7 @@
   "charge.approvals.stepPayee": "Approval {k} of {n} in your wallet: {amount} to {payee}.",
   "charge.receiptView.verified": "Signed by gifos.app and verified on this computer.",
   "charge.receiptView.unverified": "This receipt does not verify against gifos.app’s key. It proves nothing and grants nothing.",
+  "charge.receiptView.unchecked": "This receipt cannot be checked right now. Open it again when you are connected.",
   "charge.receiptView.restored": "The purchase is registered on this computer.",
   "charge.receiptView.missing": "This receipt is not on this computer.",
   "charge.receiptView.notReceipt": "This file is not a GifOS receipt.",

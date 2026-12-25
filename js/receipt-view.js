@@ -55,13 +55,14 @@
   async function showPurchase(files) {
     const plan = GifOS.receiptPlan;
     const wrapped = json(files, 'receipt.json') || {};
-    let receipt = null;
-    try { receipt = await GifOS.payBroker.verifyReceipt(wrapped.receiptJson, wrapped.sig); } catch (e) { receipt = null; }
+    let receipt = null, unchecked = false;
+    try { receipt = await GifOS.payBroker.verifyReceipt(wrapped.receiptJson, wrapped.sig); } catch (e) { unchecked = !!(e && e.unchecked); }
     if (!receipt) {
       head(tr('charge.receipt.title', 'GifOS Receipt'), '');
-      line('seal bad', tr('charge.receiptView.unverified', 'This receipt does not verify against ' + siteEnv().signer + '’s key. It proves nothing and grants nothing.'), 'rv-seal');
+      if (unchecked) line('note', tr('charge.receiptView.unchecked', 'This receipt cannot be checked right now. Open it again when you are connected.'), 'rv-seal');
+      else line('seal bad', tr('charge.receiptView.unverified', 'This receipt does not verify against ' + siteEnv().signer + '’s key. It proves nothing and grants nothing.'), 'rv-seal');
       if (plan && plan.mount) plan.mount($('rv'), plan.rows(files, { tr, money: false }));
-      doc.documentElement.dataset.receipt = 'bad';
+      doc.documentElement.dataset.receipt = unchecked ? 'unchecked' : 'bad';
       return;
     }
     const rows = plan.rows(files, { tr, money: true });
