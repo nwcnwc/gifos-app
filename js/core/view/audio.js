@@ -557,13 +557,14 @@
       refused = !!refusal;
       if (!refusal) { if (refusedEl) { refusedEl.remove(); refusedEl = null; } return; }
       var U = GifOS.update, old = !!(U && U.refusedTooOld && U.refusedTooOld(refusal));
+      if (old) U.appUpdate();   // in a GifOS phone app the app updates itself, unasked
       var w = old ? U.tooOldWords() : { title: String(refusal.words || ''), body: '', action: '' };
       if (!refusedEl) {
         refusedEl = document.createElement('div');
         refusedEl.id = 'joinveil';
         refusedEl.innerHTML = '<div class="jv-box" role="alert"><h3 id="jv-t"></h3><p id="jv-p"></p><button type="button" class="jv-go" id="jv-update" hidden></button></div>';
         body.appendChild(refusedEl);
-        refusedEl.querySelector('#jv-update').onclick = function () { this.disabled = true; GifOS.update.now(); };
+        refusedEl.querySelector('#jv-update').onclick = function () { var b = this; b.disabled = true; GifOS.update.now().then(function () { b.disabled = false; }); };
       }
       refusedEl.dataset.refused = String(refusal.code);
       var put = function (sel, t) { var el = refusedEl.querySelector(sel); if (el.textContent !== t) el.textContent = t; };

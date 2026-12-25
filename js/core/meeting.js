@@ -30093,8 +30093,8 @@
           // the password the wall's person typed goes in as typed at the door (kept on this device as a meeting keeps it).
           locked: () => !!pwBlocked, unlock: (pw) => joinWithPw(pw),
           // Where this seat stands at the door, for the wall's room card: seated in the meeting or not, and the meeting's own
-          // status line (the words this seat's meeting screen shows: "Connecting…", a refusal, "Just you").
-          door: () => { const s = meshSeat(); return { seated: !!(s && s.hasCoord), words: ((statusLine.count || '') + (statusLine.rest ? ' ' + statusLine.rest : '')).trim(), why: statusLine.why || '' }; },
+          // status line (the words this seat's meeting screen shows: "Connecting…", a refusal, "Just you"); refused: the relay's final close code, or 0.
+          door: () => { const s = meshSeat(); return { seated: !!(s && s.hasCoord), words: ((statusLine.count || '') + (statusLine.rest ? ' ' + statusLine.rest : '')).trim(), why: statusLine.why || '', refused: (relaySaidNo() || { code: 0 }).code }; },
           blurOf: (pid) => blurLevelFor(pid),
           // why that picture is blurred, in the words the meeting's own tile says (the wall shows them on every blurred tile)
           blurWhy: (pid) => { try { const r = tileBlurWhy(pid, statusOf.get(pid) || null); return r ? blurWhyWords(r, 'tile') : ''; } catch (e) { return ''; } },
