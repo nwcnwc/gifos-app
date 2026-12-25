@@ -53,6 +53,8 @@
  "desktop.badge.arriving": "В ПУТИ",
  "desktop.badge.arrivingTip": "Это приложение ещё загружается на это устройство. Оно откроется, как только будет здесь.",
  "desktop.arriving.title": "{name}: ещё загружается",
+ "desktop.arriving.getting": "Загружаем {name}…",
+ "desktop.arriving.retry": "Попробовать ещё раз",
  "desktop.arriving.body": "Приложение загружается само, пока устройство в сети, и потом остаётся на нём. Попробуйте ещё раз через минуту.",
  "desktop.toast.undo": "Отменить",
  "desktop.toast.moved": "<b>{name}</b> перемещено: {place}",
