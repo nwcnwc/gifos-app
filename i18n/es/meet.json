@@ -1494,6 +1494,8 @@
   "meet.giveFileWarn": "Cualquiera con este archivo puede usar este plan. Envíalo solo a la persona a la que se lo das.",
   "meet.paperNoKey": "Este archivo muestra un plan pero no contiene su clave, así que no se puede usar aquí. Copia tu plan desde un dispositivo que lo tenga.",
   "meet.fileUnchecked": "Ese archivo no se puede comprobar ahora (sin conexión con GifOS). No se cambió nada; inténtalo de nuevo.",
+  "meet.planKeyRefused": "Esta copia del plan ya no funciona. No se cambió nada. Copia el plan de nuevo desde un dispositivo que lo use.",
+  "meet.planUnchecked": "Este plan no se puede comprobar ahora. No se cambió nada; inténtalo de nuevo.",
   "meet.fileTampered": "Ese archivo se cambió después de que GifOS lo firmara, así que no se usó. No se cambió nada.",
   "meet.subPaperGet": "Descargar el recibo del plan",
   "meet.subPaperSaved": "Guardado. Este recibo muestra tu plan. No contiene la clave del plan, así que nadie puede usarlo para unirse a una reunión."

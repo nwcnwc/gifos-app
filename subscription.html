@@ -205,13 +205,6 @@
     <p data-t="subscription.pmRecvLead">Type this code on the device that has your plan</p>
     <p id="pm-recv-code"></p>
     <p id="pm-recv-status" role="status"></p>
-    <div id="pm-replace" hidden>
-      <p id="pm-replace-q" data-t="subscription.pmReplace">Replace the plan on this device?</p>
-      <div class="row">
-        <button type="button" class="go" id="pm-replace-yes" data-t="subscription.pmReplaceYes">Replace</button>
-        <button type="button" id="pm-replace-no" data-t="subscription.pmReplaceNo">Keep the plan on this device</button>
-      </div>
-    </div>
   </section>
 
   <!-- Your plan: the card when this browser holds a plan or pass; one line ("you have Free") when it holds none. -->
@@ -345,6 +338,16 @@
 <!-- Restoring here and stopping the plan on other devices open one of these first (js/ask-first.js). Nothing is sent
      until its named button is pressed; the safe choice has focus, Escape and the backdrop choose it too. The buttons
      sit in a footer that never scrolls away. -->
+<div class="dlg-backdrop" id="pm-add-ask" role="dialog" aria-modal="true" aria-labelledby="pm-add-title" aria-describedby="pm-add-body" hidden>
+  <div class="dlg-box">
+    <h2 id="pm-add-title" data-t="subscription.pmAddQ">Add this plan to this device?</h2>
+    <div id="pm-add-body"></div>
+    <div class="dlg-actions">
+      <button type="button" class="keep" id="pm-add-keep" data-t="subscription.notNow">Not now</button>
+      <button type="button" class="end" id="pm-add-yes" data-t="subscription.pmAddYes">Add this plan</button>
+    </div>
+  </div>
+</div>
 <div class="dlg-backdrop" id="pm-restore-confirm" role="dialog" aria-modal="true" aria-labelledby="pm-restore-title" aria-describedby="pm-restore-warn" hidden>
   <div class="dlg-box">
     <h2 id="pm-restore-title" data-t="subscription.pmRestoreTitle">Restore your plan here?</h2>
