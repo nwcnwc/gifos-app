@@ -48,6 +48,7 @@
   "charge.approvals.stepPayee": "Aprobación {k} de {n} en tu billetera: {amount} para {payee}.",
   "charge.receiptView.verified": "Firmado por gifos.app y verificado en este equipo.",
   "charge.receiptView.unverified": "Este recibo no se verifica con la clave de gifos.app. No prueba nada ni concede nada.",
+  "charge.receiptView.unchecked": "Este recibo no se puede comprobar ahora. Ábrelo de nuevo cuando tengas conexión.",
   "charge.receiptView.restored": "La compra está registrada en este equipo.",
   "charge.receiptView.missing": "Este recibo no está en este equipo.",
   "charge.receiptView.notReceipt": "Este archivo no es un recibo de GifOS.",

@@ -8959,7 +8959,7 @@
         const grp = document.createElement('section');
         grp.className = 'set-group'; grp.id = 'set-g-files';
         grp.innerHTML = '<h4></h4><div class="set-row set-wide" data-scope="device"><label class="rec-opt"><input type="checkbox" id="atrest-on" role="switch"><span><b></b><small></small></span></label><p class="set-help" id="atrest-state" role="status"></p></div>'
-          + '<div class="set-row" data-scope="device"><b class="atr-open"></b><div class="set-ctl"><input id="atrest-file" type="file" accept=".gifosseal"><p class="set-help"><label><span class="atr-keyl"></span> <input id="atrest-key" type="file" accept=".jwk,application/json"></label></p><p class="set-help" id="atrest-open-state" role="status"></p></div></div>';
+          + '<div class="set-row" data-scope="device"><b class="atr-open"></b><div class="set-ctl"><input id="atrest-file" type="file" accept=".gifosseal"><p class="set-help"><label><span class="atr-keyl"></span> <input id="atrest-key" type="file" accept=".jwk,application/json"></label></p><p class="set-help" id="atrest-open-state" role="status"></p><button type="button" id="atrest-rescue" hidden></button></div></div>';
         const dev = ' <small class="set-scope">' + __G.std.escapeHtml(T('setScopeDevice', 'This device only')) + '</small>';
         grp.querySelector('h4').textContent = T('setGroupFiles', 'Saved files');
         grp.querySelector('label b').innerHTML = __G.std.escapeHtml(T('setAtRest', 'Save recordings and transcripts encrypted')) + dev;
@@ -8970,7 +8970,8 @@
         grp.querySelector('#atrest-key').setAttribute('aria-label', T('setAtRestKeyAl', 'Organization recovery key'));
         bots.parentNode.insertBefore(grp, bots);
         const sw = grp.querySelector('#atrest-on'), st = grp.querySelector('#atrest-state');
-        const pick = grp.querySelector('#atrest-file'), keyPick = grp.querySelector('#atrest-key'), ost = grp.querySelector('#atrest-open-state');
+        const pick = grp.querySelector('#atrest-file'), keyPick = grp.querySelector('#atrest-key'), ost = grp.querySelector('#atrest-open-state'), rescue = grp.querySelector('#atrest-rescue');
+        rescue.textContent = T('setAtRestRescue', 'Open what was saved');
         const paint = () => AR.wanted().then((w) => {
           sw.checked = w.on; sw.disabled = w.required;
           st.textContent = w.required ? T('setAtRestReq', 'Required by your organization: files are encrypted, and your organization\u2019s recovery key can also open them.')
@@ -8980,20 +8981,29 @@
         const sb = document.getElementById('setbtn'); if (sb) sb.addEventListener('click', paint);
         sw.addEventListener('change', () => { AR.choose(sw.checked); setTimeout(paint, 60); });
         let recoveryFile = null;
-        const openPicked = async (file) => {
+        // partial: the person asked for what a file with no end still holds. Offered only for a file that was cut short, never
+        // for a changed one; what it opens names no signer (the signature is at the missing end).
+        const openPicked = async (file, key, partial) => {
           if (!file) return;
+          rescue.hidden = true;
           ost.textContent = T('setAtRestOpening', 'Opening…');
           try {
-            const o = await AR.open(file, recoveryFile ? { recoveryKey: recoveryFile } : {});
+            const o = await AR.open(file, { recoveryKey: key || undefined, partial });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(o.blob); a.download = o.name; a.style.display = 'none';
             document.body.appendChild(a); a.click();
             setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 60000);
-            ost.textContent = T('setAtRestOpened', 'Opened and saved as {name}. That copy is not encrypted.').split('{name}').join(o.name) + (o.signer ? ' ' + T('setAtRestSigned', 'Its signature checks out.') : '');
-          } catch (e) { ost.textContent = e && e.message ? e.message : T('setAtRestFail', 'This file could not be opened.'); }
-          recoveryFile = null;
+            ost.textContent = (o.cut ? T('setAtRestRescued', 'Saved as {name}: what was recorded before the file was cut short. The end is missing. That copy is not encrypted.')
+              : T('setAtRestOpened', 'Opened and saved as {name}. That copy is not encrypted.')).split('{name}').join(o.name) + (o.signer ? ' ' + T('setAtRestSigned', 'Its signature checks out.') : '');
+          } catch (e) {
+            const cut = !!e && e.code === 'cut';
+            ost.textContent = cut ? T('setAtRestCut', 'The end of this file is missing: it was cut short while it was being saved.')
+              : e && e.code === 'nothing' ? T('setAtRestNothing', 'This file was cut short before anything was saved in it.')
+              : e && e.message ? e.message : T('setAtRestFail', 'This file could not be opened.');
+            if (cut) { rescue.hidden = false; rescue.onclick = () => openPicked(file, key, true); }
+          }
         };
-        pick.addEventListener('change', () => { const f = pick.files && pick.files[0]; pick.value = ''; openPicked(f); });
+        pick.addEventListener('change', () => { const f = pick.files && pick.files[0]; const key = recoveryFile; recoveryFile = null; pick.value = ''; openPicked(f, key); });
         // Break-glass: the organization's recovery key file first, then the sealed file. Only js/gifos-atrest.js reads it.
         keyPick.addEventListener('change', () => {
           recoveryFile = (keyPick.files && keyPick.files[0]) || null; keyPick.value = '';
