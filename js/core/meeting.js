@@ -29700,7 +29700,10 @@
       if (cat === 'copyright' && notice && typeof notice === 'object') body.notice = { work: String(notice.work || '').slice(0, 1000), where: String(notice.where || '').slice(0, 500), email: String(notice.email || '').slice(0, 254), name: String(notice.name || '').slice(0, 120), good: notice.good === true, accurate: notice.accurate === true };
       if (typeof ref === 'string' && /^https?:\/\/[^\s#?]{1,290}$/.test(ref)) body.ref = ref;
       try {
-        const r = await fetch(base + '/gifos/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), referrerPolicy: 'no-referrer', credentials: 'omit' });
+        const seen = 'gifos_reported:' + c + ':' + (body.cat || 'illegal');   // on this device only: a second report of the same host is not a second reporter
+        try { if (localStorage.getItem(seen)) body.again = true; } catch (e) {}
+        const r = await __G.net.payFetch(base, '/gifos/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), referrerPolicy: 'no-referrer', credentials: 'omit' });
+        if (r.ok) { try { localStorage.setItem(seen, '1'); } catch (e) {} }
         return r.ok ? 'sent' : 'failed';
       } catch (e) { return 'failed'; }
     }

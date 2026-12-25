@@ -249,7 +249,7 @@
   async function railsNow(proof, signer) {
     let r;
     try {
-      r = await fetch(workerBase() + '/rails', {
+      r = await GifOS.net.payFetch(workerBase(), '/rails', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ proof }),
       });
@@ -678,7 +678,7 @@
   async function paypalStatus(rec) {
     let rr;
     try {
-      rr = await fetch(workerBase() + '/receipt/' + encodeURIComponent(rec.id) + '?claim=' + encodeURIComponent(rec.claim || '') + whoQuery(rec));
+      rr = await GifOS.net.payFetch(workerBase(), '/receipt/' + encodeURIComponent(rec.id) + '?claim=' + encodeURIComponent(rec.claim || '') + whoQuery(rec));
     } catch (e) { return { status: 'UNKNOWN' }; }
     if (!rr || !rr.ok) return { status: 'UNKNOWN' };
     let body = null;
@@ -716,11 +716,12 @@
   async function resumePaypalOrders() {
     const keys = store.keys().filter((k) => k.indexOf(PAYPAL_KEY) === 0);
     if (!keys.length) { paypalBanner(''); return 0; }
-    let waiting = 0, rank = 0, banner = '', about = [];
+    let waiting = 0, rank = 0, banner = '', about = [], newest = 0;
     const note = (n, text, id) => { if (n > rank) { rank = n; banner = text; about = []; } if (n === rank) about.push(String(id)); };
     for (const k of keys) {
       const rec = store.get(k);
       if (!rec || !rec.id || !rec.claim) { store.del(k); continue; }
+      newest = Math.max(newest, Number(rec.at) || 0);
       if (paypalLive.has(rec.id)) { waiting++; note(3, PAYPAL_UNCONFIRMED, rec.id); continue; }
       if (rec.unfiled) { note(5, PAYPAL_UNFILED, rec.id); continue; }
       if (Date.now() - Number(rec.at || 0) > PAYPAL_KEEP_MS) { note(4, PAYPAL_STOPPED, rec.id); continue; }
@@ -744,7 +745,7 @@
     }
     paypalBanner(banner, about);
     if (waiting && !paypalTimer && typeof setTimeout === 'function') {
-      paypalTimer = setTimeout(() => { paypalTimer = null; resumePaypalOrders().catch(() => {}); }, PAYPAL_POLL_MS);
+      paypalTimer = setTimeout(() => { paypalTimer = null; resumePaypalOrders().catch(() => {}); }, Math.max(PAYPAL_POLL_MS, (Date.now() - newest) / 20));   // an old unfinished checkout is asked about ever more rarely
     }
     return waiting;
   }
@@ -755,7 +756,7 @@
     let rec = null;
     let keepWindow = false;
     try {
-      const r = await fetch(base + '/checkout', {
+      const r = await GifOS.net.payFetch(base, '/checkout', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           proof,
@@ -860,15 +861,15 @@
       // author leg once the chain shows this body's fee leg moved. Nothing
       // is signed again and nothing can move twice (each nonce spends once).
       const T = GifOS.timings || {};
-      let r = null, text = '';
+      let r = null, text = '', half = '';
       for (let t = 0; ; t++) {
-        r = await fetch(base + '/x402/settle', {
+        r = await GifOS.net.payFetch(base, '/x402/settle' + half, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(settleBody),
         });
         if (r.ok) break;
         text = await r.text();
-        let resume = false; try { resume = JSON.parse(text).resume === true; } catch (e) {}
+        let resume = false; try { const a = JSON.parse(text); resume = a.resume === true; if (a.resumeToken) half = '?resume=' + encodeURIComponent(a.resumeToken); } catch (e) {}
         if (!resume || t + 1 >= (T.X402_RESUME_TRIES || 3)) break;
         busyUi.say('Finishing the payment on ' + chainName() + '…');
         await GifOS.std.sleep(T.X402_RESUME_MS || 6000);
@@ -940,7 +941,7 @@
 
   async function payWithTransfer(manifest, sheetData, amount, proof) {
     const base = workerBase();
-    const r = await fetch(base + '/transfer/invoice', {
+    const r = await GifOS.net.payFetch(base, '/transfer/invoice', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ proof, amount: String(amount), sku: sheetData.sku || null, reason: sheetData.reason }),
     });
@@ -963,7 +964,7 @@
     try {
       while (Date.now() < inv.exp) {
         if (ui.cancelled()) throw new Error(GifOS.charge.DECLINED);
-        const rr = await fetch(base + '/transfer/receipt', {
+        const rr = await GifOS.net.payFetch(base, '/transfer/receipt', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: inv.token }),
         }).catch(() => null);
@@ -1029,7 +1030,7 @@
   const agentLive = new Set();               // offers a sheet on THIS page is waiting on
   const agentId = (token) => { try { return JSON.parse(atob(String(token).split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).oid || null; } catch (e) { return null; } };
   async function agentStatus(rec) {
-    const rr = await fetch(workerBase() + '/mpp/status', {
+    const rr = await GifOS.net.payFetch(workerBase(), '/mpp/status', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ offer: rec.token, claim: rec.claim }),
     }).catch(() => null);
@@ -1080,7 +1081,7 @@
 
   async function payWithAgent(manifest, sheetData, amount, proof, appName) {
     const base = workerBase();
-    const r = await fetch(base + '/mpp/offer', {
+    const r = await GifOS.net.payFetch(base, '/mpp/offer', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ proof, amount: String(amount), sku: sheetData.sku || null }),
     });
@@ -1131,7 +1132,7 @@
     const base = workerBase();
     const busyUi = showBusy('Sending the payment request to your bank…');
     try {
-      const r = await fetch(base + '/fednow/rfp', {
+      const r = await GifOS.net.payFetch(base, '/fednow/rfp', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ proof, amount: String(amount), sku: sheetData.sku || null, reason: sheetData.reason }),
       });
@@ -1141,7 +1142,7 @@
       const deadline = Date.now() + 5 * 60 * 1000;
       while (Date.now() < deadline) {
         if (busyUi.cancelled()) throw new Error(GifOS.charge.DECLINED);
-        const rr = await fetch(base + '/fednow/receipt/' + encodeURIComponent(rfp.id) + '?claim=' + encodeURIComponent(rfp.claim || '') + whoQuery(sheetData)).catch(() => null);
+        const rr = await GifOS.net.payFetch(base, '/fednow/receipt/' + encodeURIComponent(rfp.id) + '?claim=' + encodeURIComponent(rfp.claim || '') + whoQuery(sheetData)).catch(() => null);
         if (rr && rr.ok) {
           const body = await rr.json();
           if (body.status === 'COMPLETED' && body.receiptJson && body.sig) {
