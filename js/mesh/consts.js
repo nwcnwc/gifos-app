@@ -385,6 +385,7 @@
     ISLAND_MODE: 0,   // C++: mesh.cpp:ISLAND_MODE
     ISLAND_PICK: 1,   // C++: mesh.cpp:ISLAND_PICK
     URL_KEY: 0,   // C++: mesh.cpp:URL_KEY
+    HOSTED_ROOM: false,   // C++: mesh.cpp:HOSTED_ROOM
     LINKKEY_ALL: false,   // C++: mesh.cpp:LINKKEY_ALL
     relayGenesisKey: 0,   // C++: mesh.cpp:relayGenesisKey
     L44_STAY: 0,   // C++: mesh.cpp:L44_STAY
