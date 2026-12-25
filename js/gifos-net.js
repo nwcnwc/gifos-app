@@ -602,7 +602,9 @@
     let jt = '', fresh = false, bits = 0;
     try { const r = await root.fetch(base + '/t/price?for=' + encodeURIComponent(path), { cache: 'no-store', credentials: 'omit' }); bits = r.ok ? Number((await r.json()).bits) || 0 : 0; } catch (e) {}
     await ticketed(base, paySid(path), async (t) => {
-      fresh = !tried.has(t); tried.add(t); jt = t;
+      jt = t;
+      if (!t) return tix.get(base + '|' + paySid(path)).t.mode() === 'on' ? { headers: { get: () => 'missing' } } : null;   // the service gives tickets and this try got none (its answer was lost): earn it again, as a call that can be refused does
+      fresh = !tried.has(t); tried.add(t);
       if (t && !fresh) return { headers: { get: () => (bits ? 'join token needs ' + bits + ' bits' : 'already used') } };
       return t && bits > (Number((GifOS.std.jwtPayload(t) || {}).b) || 0) ? { headers: { get: () => 'join token needs ' + bits + ' bits' } } : null;
     });
