@@ -4,7 +4,7 @@
   "appId": "cyberchef",
   "name": "CyberChef",
   "shortName": "CyberChef",
-  "version": "11.4.0",
+  "version": "11.4.0.1",
   "minBuild": 1178,
   "tagline": "Encode, decode, encrypt, hash, compress — hundreds of operations, all on this device.",
   "description": "Drag operations into a recipe, drop some data in, and Bake. Base64, AES, gzip, hex dumps, hashes, timestamps, character encodings, and hundreds more, chained in whatever order you like. Nothing is uploaded: every conversion runs in this app, on this device.\n\nFavourites, options and saved recipes stay on this device, inside the app.\n\nAn unofficial port of GCHQ's CyberChef, the Cyber Swiss Army Knife. GCHQ did not endorse this listing. This copy keeps the same operations. There is no path out to the internet, so operations that would have fetched a URL (an HTTP request, or extra language files for reading pictures) simply cannot, and say so.",
@@ -44,14 +44,14 @@
   "cover": "/apps/cyberchef/cover.jpg",
   "screenshots": [],
   "gif": "/apps/cyberchef/cyberchef.gif",
-  "bytes": 11835389,
+  "bytes": 11900286,
   "download": 0,
   "provides": null,
-  "sha256": "25dc01281b845df7fc933737ed1f389ed24ebd7be6ca373fd93d251dbdd0921b",
+  "sha256": "ee196123b82ce1f610d7fd6bbad4b862a9b3e46f8526b5c27af07ad0ad15bbe6",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
