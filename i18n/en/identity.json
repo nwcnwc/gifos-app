@@ -62,6 +62,7 @@
   "identity.becomeNoName": "no name",
   "identity.becomeTitle": "Make this device one of mine?",
   "identity.becomeWarn": "Did someone send you this file or its passphrase? Choose Cancel. If you go on, they get your rooms and contacts, and can act as you.",
+  "identity.becomeKey": "This file opened with a passkey that this device has. If you share passkeys with someone, such as your family, or share a password manager, the file may be theirs.",
   "identity.becomeWhose": "What the file says about itself:",
   "identity.becomeName": "Name: {x}",
   "identity.becomeRoom": "Personal room: {x}",

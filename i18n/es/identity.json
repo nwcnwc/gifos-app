@@ -62,6 +62,7 @@
   "identity.becomeNoName": "sin nombre",
   "identity.becomeTitle": "¿Hacer que este dispositivo sea uno de los míos?",
   "identity.becomeWarn": "¿Alguien te envió este archivo o su frase de contraseña? Elige Cancelar. Si continúas, esa persona recibe tus salas y contactos, y puede hacerse pasar por ti.",
+  "identity.becomeKey": "Este archivo se abrió con una clave de acceso que tiene este dispositivo. Si compartes claves de acceso con alguien, como tu familia, o compartes un gestor de contraseñas, el archivo puede ser de esa persona.",
   "identity.becomeWhose": "Lo que el archivo dice de sí mismo:",
   "identity.becomeName": "Nombre: {x}",
   "identity.becomeRoom": "Sala personal: {x}",

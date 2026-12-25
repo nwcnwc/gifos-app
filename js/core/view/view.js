@@ -6530,7 +6530,7 @@
       const p = document.createElement('p'), b = document.createElement('button'); b.type = 'button';
       if (st === 'moved') {
         const by = __C.model.door.hostPwNextBy();   // another host made it
-        p.textContent = by ? t('hpwMovedBy', '{name} made a new host password for this room, and it has a new link. This is the old room. To be a host in the new one, ask {name} for the new password.').split('{name}').join(by) + ' ' : t('hpwMoved', 'You made a new host password for this room, and it has a new link. This is the old room: tell people here to use the new link.') + ' ';
+        p.textContent = by ? t('hpwMovedBy', '{name} made a new host password for this room, and it has a new link. This is the old room. To be a host in the new one, ask {name} for the new password.').split('{name}').join(by) + ' ' : t('hpwMoved', 'This room has a new host password and a new link. This is the old room: tell people here to use the new link.') + ' ';
         const a = document.createElement('input'); a.readOnly = true; a.value = __C.model.door.hostPwNextLink(); a.setAttribute('aria-label', t('hpwNewLink', 'New link')); a.id = 'hpw-old-link';
         b.id = 'hpw-old-open'; b.textContent = t('hpwOpenNew', 'Open the new room'); b.onclick = () => __C.act.hostPwOpenNext();
         box.append(p, a, b);
