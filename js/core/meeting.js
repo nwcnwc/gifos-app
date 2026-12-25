@@ -2654,7 +2654,7 @@
     // meshCoord, and THE VIEW'S MESH AND CLASSIFIER QUESTIONS (LAYERDONE family 11): a view never reads the mesh object or
     // GifOS.explicit; it asks these through model.members / model.net / model.room and acts through act.chooseFork /
     // act.readRoomLicense. (One declaration: the core's step numbers are dense.)
-    const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : null; },
+    const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : (s && s.stand) || null; },   // L4.3.12: between the two cells of a swap I work on in the old one
       // SUB.13.2 THE SEAT LINK CARRIES ITS TURN SEAT'S SOUND WITH OR WITHOUT A CELL: my seat walked through its pipe (or left its cell) and my seat
       // link is up: the holder it rides until its placement lands, else null. The media plane holds as it stands meanwhile (reconcileMosaic)
       rideHolder = () => { const h = turnLinks && typeof turnLinks.ridePeer === 'function' ? turnLinks.ridePeer() : null; return h && (!meshCoord() || (pipePeers('play').indexOf(h) >= 0 && rowMates().indexOf(h) >= 0)) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat)

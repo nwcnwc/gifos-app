@@ -132,6 +132,8 @@
       get state() { const s = raw(); return s ? s.state : 0; },
       get hasCoord() { const s = raw(); return !!(s && s.hasCoord); },
       get coord() { const s = raw(); return s && s.hasCoord ? { pc: s.coord.pc, r: s.coord.r, i: s.coord.i } : null; },
+      // L4.3.12: the cell my page works in: the one I sit in, or, between the two cells of a swap, the one I stepped out of (I go back to it if my partner stays)
+      get stand() { const s = raw(); return s && (s.hasCoord || s.l4Out) ? { pc: s.coord.pc, r: s.coord.r, i: s.coord.i } : null; },
       get stranded() { const s = raw(); return !!(s && s.stranded); },
       get seatedAt() { const s = raw(); return s ? s.seatedAt : -1; },
       get genKey() { const s = raw(); return s ? s.genKey : 0; },
