@@ -31,6 +31,7 @@
   "identity.cancel": "Отмена",
   "identity.mine": "ваша личная комната",
   "identity.rooms": "{n, plural, one {# частная комната} few {# частные комнаты} many {# частных комнат} other {# частной комнаты}}",
+  "identity.hosted": "{n, plural, one {# комната, где вы ведущий} few {# комнаты, где вы ведущий} many {# комнат, где вы ведущий} other {# комнаты, где вы ведущий}}",
   "identity.contacts": "{n, plural, one {# контакт} few {# контакта} many {# контактов} other {# контакта}}",
   "identity.cards": "{n, plural, one {# выданная вами карточка} few {# выданные вами карточки} many {# выданных вами карточек} other {# выданной вами карточки}}",
   "identity.getTitle": "Скопировать с другого устройства",

@@ -31,6 +31,7 @@
   "identity.cancel": "Cancelar",
   "identity.mine": "tu sala personal",
   "identity.rooms": "{n, plural, one {# sala privada} other {# salas privadas}}",
+  "identity.hosted": "{n, plural, one {# sala donde eres anfitrión} other {# salas donde eres anfitrión}}",
   "identity.contacts": "{n, plural, one {# contacto} other {# contactos}}",
   "identity.cards": "{n, plural, one {# tarjeta que diste} other {# tarjetas que diste}}",
   "identity.getTitle": "Copiar desde otro dispositivo",

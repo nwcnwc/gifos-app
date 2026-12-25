@@ -399,11 +399,17 @@
     return true;
   }
   const honestRecs = (recs) => { const out = {}; for (const rid of Object.keys(recs)) if (honest(rid, recs[rid])) out[rid] = recs[rid]; return out; };
+  // A record's fields as the pages read them: words are words, members are keys, and it is a small thing. A stranger's record
+  // that is not so is left out (a name that is an object stops the page that paints it, at every load).
+  const WORDS = ['room', 'v', 'token', 'name', 'label', 'id', 'me', 'mepub', 'pw', 'cpub', 'from', 'ak', 'via'], REC_MAX = 16384;
+  const plain = (v) => WORDS.every((f) => v[f] == null || typeof v[f] === 'string') && ['pubs', 'set'].every((f) => v[f] == null || (Array.isArray(v[f]) && v[f].every((p) => typeof p === 'string'))) && canon(v).length <= REC_MAX;
+  // The key that signed a card I hold (its person's room key: what a call to them looks for; js/meet-myroom.js contactPub), or ''.
+  const signerOf = (c) => { try { const a = JSON.parse(dec(unb64(String(c.token).replace(/-/g, '+').replace(/_/g, '/')))); return typeof a[2] === 'string' ? a[2] : ''; } catch (e) { return ''; } };
   // What another identity's copy may bring here: ONLY rooms, contacts and cards this device does not have and never removed.
   // Never a removal or a changed value; never its sync key (its holder would be in step with this device from then on), its
   // devices, its settings, its taken-back cards or a kind this page cannot name to the person; and never which room is my
   // personal room (its key comes as a hosted room: Rooms has "Use a room I already host"). A private room is not taken for a
-  // room whose key is here (its members would be let in there) or with somebody I already share one with (a call to them
+  // room whose key is here (its members would be let in there) or with somebody I already share one with or whose card I hold (a call to them
   // would go there), and it says nothing about who its members are elsewhere (`set`). What is added is stamped here, now: a
   // stamp or a "last used" from the future would beat every later change of mine. A full list takes no more.
   function onlyAdds(sh, mine, theirs) {
@@ -411,17 +417,18 @@
     for (const rid of Object.keys(mine)) {
       const c = classOf(rid); if (mine[rid].d) continue;
       n[c] = (n[c] || 0) + 1;
+      if (c === 'contact') { const p = signerOf(mine[rid].v); if (p) known.add(p); }
       if (c === 'private') for (const p of (mine[rid].v.pubs || []).concat(mine[rid].v.set || [])) known.add(String(p));
     }
     for (const rid of Object.keys(theirs)) {
       const c = classOf(rid), b = theirs[rid], L = LISTS.find((x) => x.cls === c);
       if ((c !== 'room' && !L) || b.d || mine[rid]) continue;
       if (!L) { out[rid] = { t, w: sh.dev, v: b.v }; continue; }
-      if ((n[c] || 0) >= L.cap) continue;
+      if ((n[c] || 0) >= L.cap || !plain(b.v)) continue;
       const v = Object.assign({}, b.v);
       for (const f of ['at', 'last']) if (f in v) v[f] = Math.min(Math.max(+v[f] || 0, 0), now);
       if (c === 'private') {
-        if (mine['room/' + rid.slice(8)] || v.pubs.some((p) => known.has(String(p)))) continue;
+        if (mine['room/' + keyId(rkOf(v))] || v.pubs.some((p) => known.has(String(p)))) continue;
         v.set = v.pubs.map(String);
       }
       n[c] = (n[c] || 0) + 1; out[rid] = { t, w: sh.dev, v };
@@ -483,17 +490,19 @@
     writeShadow(sh);
     return { news: m.news, counts: counts() };
   }
-  // peek(theirs) -> what taking this copy would ADD here, nothing changed: { mine (1 if a personal room), privates, contacts, cards }.
+  // peek(theirs) -> what taking this copy would ADD here, nothing changed: { mine (1 if a personal room), privates, contacts, cards,
+  // rooms (hosted rooms that are neither: their host keys) }.
   function peek(theirs) {
     if (!okCopy(theirs)) throw fail('That is not a GifOS identity.', 'not-identity');
     let m;
     if (!shadow()) { const recs = {}; Object.assign(recs, incoming(kin(theirs), { st: {}, dev: '' }, {}, theirs)); m = { recs, news: Object.keys(recs) }; }
     else { scan(); const sh = shadow(), mine = records(sh, collect()); m = mergeRecs(mine, incoming(kin(theirs), sh, mine, theirs)); }
-    const a = { mine: 0, privates: 0, contacts: 0, cards: 0 };
+    const a = { mine: 0, privates: 0, contacts: 0, cards: 0, rooms: 0 }, named = new Set();   // named: the rooms the other words stand for (lower case, as a private room's id is)
+    for (const rid of Object.keys(m.recs)) { const r = m.recs[rid]; if (!r.d && classOf(rid) === 'private') named.add(rid.slice(8)); else if (!r.d && rid === 'mine') named.add(rkOf(r.v).toLowerCase()); }
     for (const rid of m.news) {
       const r = m.recs[rid]; if (!r || r.d) continue;
       const c = classOf(rid);
-      if (c === 'mine') a.mine = 1; else if (c === 'private') a.privates++; else if (c === 'contact') a.contacts++; else if (c === 'card') a.cards++;
+      if (c === 'mine') a.mine = 1; else if (c === 'private') a.privates++; else if (c === 'contact') a.contacts++; else if (c === 'card') a.cards++; else if (c === 'room' && !named.has(rid.slice(5).toLowerCase())) a.rooms++;
     }
     return a;
   }
