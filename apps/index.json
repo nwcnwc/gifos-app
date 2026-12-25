@@ -665,7 +665,7 @@
       "appId": "beepbox",
       "name": "BeepBox",
       "shortName": "BeepBox",
-      "version": "4.2.3",
+      "version": "4.2.3.1",
       "tagline": "The chiptune song lives in the GIF. Invite, and you jam the same track.",
       "author": {
         "name": "John Nesky",
@@ -702,15 +702,15 @@
         255
       ],
       "cover": "/apps/beepbox/cover.jpg",
-      "bytes": 429530,
+      "bytes": 471349,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-22"
+        "ts": "2026-12-25"
       },
-      "sha256": "3ae914919ee26aeb8c924d6c002411bd301dcaec264b8392fc37fc03fd88a711"
+      "sha256": "e7e8e9130bb00bd027ec92ce772889ee3bed42d2e5505d189d3fcd89c1db8a94"
     },
     {
       "slug": "besogo",
@@ -1899,7 +1899,7 @@
       "appId": "cyberchef",
       "name": "CyberChef",
       "shortName": "CyberChef",
-      "version": "11.4.0",
+      "version": "11.4.0.1",
       "tagline": "Encode, decode, encrypt, hash, compress — hundreds of operations, all on this device.",
       "author": {
         "name": "GCHQ",
@@ -1938,15 +1938,15 @@
         54
       ],
       "cover": "/apps/cyberchef/cover.jpg",
-      "bytes": 11835389,
+      "bytes": 11900286,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "25dc01281b845df7fc933737ed1f389ed24ebd7be6ca373fd93d251dbdd0921b"
+      "sha256": "ee196123b82ce1f610d7fd6bbad4b862a9b3e46f8526b5c27af07ad0ad15bbe6"
     },
     {
       "slug": "delta",
@@ -2356,7 +2356,7 @@
       "appId": "excalidraw",
       "name": "Excalidraw",
       "shortName": "Draw",
-      "version": "0.18.1",
+      "version": "0.18.1.1",
       "tagline": "The hand-drawn whiteboard. Drawings save into the app's own file.",
       "author": {
         "name": "Excalidraw",
@@ -2392,15 +2392,15 @@
         219
       ],
       "cover": "/apps/excalidraw/cover.jpg",
-      "bytes": 4597433,
+      "bytes": 4640111,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "b82f7b64a83c42f46d915957eb1e07161caadf67b0633fac157e43001d66878c"
+      "sha256": "cfe5828bd6e18a9a714257b2ddfdd7aac0f3d995089a468a74509833f3717c31"
     },
     {
       "slug": "falling-blocks",
@@ -2899,7 +2899,7 @@
       "appId": "fortune-sheet",
       "name": "Fortune Sheet",
       "shortName": "Sheets",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "An Excel-like spreadsheet. Your workbook is saved on your device, not a cloud.",
       "author": {
         "name": "ruilisi",
@@ -2934,15 +2934,15 @@
         251
       ],
       "cover": "/apps/fortune-sheet/cover.jpg",
-      "bytes": 1268210,
+      "bytes": 1310351,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "5cc1becff9ed4412640bc8f0b673514d17158a3e29f4c0b1ee08ae3dc4c211d6"
+      "sha256": "9b9ed2193c7e1dd582930952c64c0ac95d34fbdf5be406b37cc9f3352abdb519"
     },
     {
       "slug": "fps-simple",
@@ -4284,7 +4284,7 @@
       "appId": "keeweb",
       "name": "KeeWeb",
       "shortName": "KeeWeb",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "A KeePass vault on this device. Copy a password; it does not fill other sites.",
       "author": {
         "name": "Antelle",
@@ -4320,15 +4320,15 @@
         88
       ],
       "cover": "/apps/keeweb/cover.jpg",
-      "bytes": 264957,
+      "bytes": 310450,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "6c40ba385f73e3e58a31edbaa8ded34ae5dc3b6d2f7a8faf1722760c52245e18"
+      "sha256": "b83eb29f4c27284d9630f307668957238aa15c77529ebc21b69057ea0c8e1d80"
     },
     {
       "slug": "koil",
@@ -5078,7 +5078,7 @@
       "appId": "my-mind",
       "name": "My Mind",
       "shortName": "Mind",
-      "version": "1.2",
+      "version": "1.3",
       "tagline": "Mind maps at typing speed: Tab for a child, Enter for a sibling.",
       "author": {
         "name": "Ondřej Žára",
@@ -5112,15 +5112,15 @@
         221
       ],
       "cover": "/apps/my-mind/cover.jpg",
-      "bytes": 395603,
+      "bytes": 439524,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "d376588e434c3b527e74ac1581cfb6d0b1425cdb0625fc6b3512f42207d385d6"
+      "sha256": "57cf163eebb00781339b381ad36578a7e4c36bf78a5ba55332dc03bf48bde6d7"
     },
     {
       "slug": "mykonos",
@@ -5227,7 +5227,7 @@
       "appId": "nullboard",
       "name": "Nullboard",
       "shortName": "Nullboard",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "tagline": "The board is the file. One invite is the room — no Trello account.",
       "author": {
         "name": "Alexander Pankratov",
@@ -5262,15 +5262,15 @@
         219
       ],
       "cover": "/apps/nullboard/cover.jpg",
-      "bytes": 401261,
+      "bytes": 443380,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "a12b95a239b6faa9363757daf90ae61e70eacbcf234bf985aee5d25effefa2cf"
+      "sha256": "6befdd84719b6396620f5b507829418821c1cf65743a537e2a8edc27280ce094"
     },
     {
       "slug": "nxn-cube",
@@ -5713,7 +5713,7 @@
       "appId": "one-stroke",
       "name": "One Stroke",
       "shortName": "OneStroke",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "A drawing game: one stroke each, then watch the picture replay.",
       "author": {
         "name": "GifOS",
@@ -5740,15 +5740,15 @@
         93
       ],
       "cover": "/apps/one-stroke/cover.jpg",
-      "bytes": 199763,
+      "bytes": 242492,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "959315a8200ac76fc33307a6aeaf29ed144944f3492e5cda05c8c25bb14f3e64"
+      "sha256": "d6df03db03bc58ef85f0fdc677698c1cf744b2c4a94db0f7a412f0b1f6cdf8da"
     },
     {
       "slug": "onoff",
@@ -7048,7 +7048,7 @@
       "appId": "queens",
       "name": "Queens",
       "shortName": "Queens",
-      "version": "1.2",
+      "version": "1.3",
       "tagline": "768 tap puzzles. Close it, come back, you're still on the board.",
       "author": {
         "name": "samimsu",
@@ -7082,15 +7082,15 @@
         162
       ],
       "cover": "/apps/queens/cover.jpg",
-      "bytes": 288669,
+      "bytes": 290789,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "b85af88ef5b22ceb0bf7072e00670a116e5e4b4a9db33d0f2e4cbd95b71712e0"
+      "sha256": "2a85b6cc6db47fa9f733fc504af4399a37f8b1c31d0969333bd5a9ed8527c09d"
     },
     {
       "slug": "quiz-buzzer",
@@ -8187,7 +8187,7 @@
       "appId": "splat",
       "name": "Splat",
       "shortName": "Splat",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "A small 3D scene you can walk around, packed whole into the app.",
       "author": {
         "name": "antimatter15",
@@ -8223,15 +8223,15 @@
         255
       ],
       "cover": "/apps/splat/cover.jpg",
-      "bytes": 200471,
+      "bytes": 242921,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "c3c08d8b1af8dcc6a6657e9cae5102001b3b484ec6f87d68311f82209ee7de8c"
+      "sha256": "b0edcd33204f8e33aaa2bfc0650e29843b07550949bb0992e5099130747b424d"
     },
     {
       "slug": "sql-playground",
@@ -8536,7 +8536,7 @@
       "appId": "svg-edit",
       "name": "SVG-Edit",
       "shortName": "SVG-Edit",
-      "version": "7.4.2",
+      "version": "7.4.2.1",
       "tagline": "Draw SVG on this device — the file is the save, and one invite is a shared canvas.",
       "author": {
         "name": "SVG-Edit authors",
@@ -8571,15 +8571,15 @@
         1
       ],
       "cover": "/apps/svg-edit/cover.jpg",
-      "bytes": 1434567,
+      "bytes": 1478311,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "c391a3187aa0c76f5829b7b7b5f34b8316955b9bcfb2812f60a942dcaa732308"
+      "sha256": "a66c6352ce681ea9452b78d97101abf03d3dd4a5924ab6b00c75486ea4389176"
     },
     {
       "slug": "svgomg",
@@ -8977,7 +8977,7 @@
       "appId": "tic80",
       "name": "TIC-80",
       "shortName": "TIC-80",
-      "version": "1.1.2838",
+      "version": "1.1.2838.1",
       "tagline": "The cart lives in this GIF. Close it, the game is still in there. Invite, and they play the one you just made.",
       "author": {
         "name": "Vadim Grigoruk",
@@ -9015,15 +9015,15 @@
         246
       ],
       "cover": "/apps/tic80/cover.jpg",
-      "bytes": 2941361,
+      "bytes": 2985138,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "21c1a6cb59cf1ff5cb79eecfbff102a07226bb3efc4370c241fc56d3e6912eb9"
+      "sha256": "89791008155512b5e0c5b2380312317ffe1e7de6ccaf177887487d7155ae29c7"
     },
     {
       "slug": "tiddlywiki",
