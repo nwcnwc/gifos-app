@@ -245,14 +245,15 @@
   // after the click. mode is the worker's PayPal mode from this same
   // response. Only the exact string LIVE is live; a missing or other value
   // stays sandbox so an older worker is not labeled as real money.
-  // Returns { accepted: {rail: true}, why: {rail: reason}, mode }.
-  async function railsNow(proof, signer) {
+  // Returns { accepted: {rail: true}, why: {rail: reason}, mode, claim }: claim is the payment service's proof that it opened
+  // this purchase; the USDC payment signed on this sheet carries it, so it never waits behind new purchases.
+  async function railsNow(proof, signer, onBusy) {
     let r;
     try {
       r = await GifOS.net.payFetch(workerBase(), '/rails', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ proof }),
-      });
+      }, { onBusy });
     } catch (e) { throw new Error('payments cannot be reached right now — check your connection and try again'); }
     let body = null; try { body = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error((body && body.error) || ('payments are unavailable right now (HTTP ' + r.status + ')'));
@@ -265,7 +266,7 @@
     // the Worker says, and the human is told why.
     for (const rail of Object.keys(accepted)) if (offeredRails([rail], signer).length === 0) delete accepted[rail];
     if (!paypalFor(signer)) why.paypal = PAYPAL_PENDING;
-    return { accepted, why, mode: body && body.mode === 'LIVE' ? 'LIVE' : 'test' };
+    return { accepted, why, mode: body && body.mode === 'LIVE' ? 'LIVE' : 'test', claim: (body && body.claim) || '' };
   }
 
   // ---- receipt ↔ request binding -----------------------------------------------
@@ -678,7 +679,7 @@
   async function paypalStatus(rec) {
     let rr;
     try {
-      rr = await GifOS.net.payFetch(workerBase(), '/receipt/' + encodeURIComponent(rec.id) + '?claim=' + encodeURIComponent(rec.claim || '') + whoQuery(rec));
+      rr = await GifOS.net.payFetch(workerBase(), '/receipt/' + encodeURIComponent(rec.id) + '?claim=' + encodeURIComponent(rec.claim || '') + whoQuery(rec), undefined, { own: true });
     } catch (e) { return { status: 'UNKNOWN' }; }
     if (!rr || !rr.ok) return { status: 'UNKNOWN' };
     let body = null;
@@ -764,7 +765,7 @@
           sku: sheetData.sku || null,
           reason: sheetData.reason,
         }),
-      });
+      }, { onBusy: () => busyUi.say(GifOS.net.PAY_BUSY_TEXT) });
       if (!r.ok) throw new Error('checkout failed (HTTP ' + r.status + '): ' + (await r.text()).slice(0, 200));
       const co = await r.json(); // { id, approveUrl, claim }
       if (!co.id || !co.approveUrl || !co.claim) throw new Error('checkout answered without an order');
@@ -861,12 +862,12 @@
       // author leg once the chain shows this body's fee leg moved. Nothing
       // is signed again and nothing can move twice (each nonce spends once).
       const T = GifOS.timings || {};
-      let r = null, text = '', half = '';
+      let r = null, text = '', half = sheetData.claim ? '?claim=' + encodeURIComponent(sheetData.claim) : '';
       for (let t = 0; ; t++) {
         r = await GifOS.net.payFetch(base, '/x402/settle' + half, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(settleBody),
-        });
+        }, { own: !!half, onBusy: () => busyUi.say(GifOS.net.PAY_BUSY_TEXT) });
         if (r.ok) break;
         text = await r.text();
         let resume = false; try { const a = JSON.parse(text); resume = a.resume === true; if (a.resumeToken) half = '?resume=' + encodeURIComponent(a.resumeToken); } catch (e) {}
@@ -967,7 +968,7 @@
         const rr = await GifOS.net.payFetch(base, '/transfer/receipt', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: inv.token }),
-        }).catch(() => null);
+        }, { own: true }).catch(() => null);
         if (rr && rr.ok) {
           const body = await rr.json();
           if (body.status === 'COMPLETED' && body.receiptJson && body.sig) {
@@ -1033,7 +1034,7 @@
     const rr = await GifOS.net.payFetch(workerBase(), '/mpp/status', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ offer: rec.token, claim: rec.claim }),
-    }).catch(() => null);
+    }, { own: true }).catch(() => null);
     if (!rr) return { status: 'PENDING' };
     if (rr.status === 410) return { status: 'EXPIRED' };
     if (!rr.ok) return { status: 'PENDING' };
@@ -1142,7 +1143,7 @@
       const deadline = Date.now() + 5 * 60 * 1000;
       while (Date.now() < deadline) {
         if (busyUi.cancelled()) throw new Error(GifOS.charge.DECLINED);
-        const rr = await GifOS.net.payFetch(base, '/fednow/receipt/' + encodeURIComponent(rfp.id) + '?claim=' + encodeURIComponent(rfp.claim || '') + whoQuery(sheetData)).catch(() => null);
+        const rr = await GifOS.net.payFetch(base, '/fednow/receipt/' + encodeURIComponent(rfp.id) + '?claim=' + encodeURIComponent(rfp.claim || '') + whoQuery(sheetData), undefined, { own: true }).catch(() => null);
         if (rr && rr.ok) {
           const body = await rr.json();
           if (body.status === 'COMPLETED' && body.receiptJson && body.sig) {
@@ -1197,9 +1198,13 @@
     // The proof is what the Worker verifies instead of consulting the store;
     // /rails narrows the author's allowed rails to what can be processed now.
     const proof = await proofFor(appBytes);
-    const now = await railsNow(proof, elig.identity);
+    let wait = null;   // shown only while the payment service has more to do than it can
+    let now;
+    try { now = await railsNow(proof, elig.identity, () => { wait = showBusy(GifOS.net.PAY_BUSY_TEXT); }); } finally { if (wait) wait.close(); }
+    if (wait && wait.cancelled()) throw new Error(GifOS.charge.DECLINED);
     const sheetData = GifOS.charge.sheet(elig, request, appName || manifest.name, thirdSku ? (now.accepted.x402 ? { x402: true } : {}) : now.accepted);
     sheetData.mode = now.mode;
+    sheetData.claim = now.claim;
     const r = sheetData.rails;
     if (!r.paypal && !r.x402 && !r.transfer && !r.fednow && !r.mpp) {
       const reasons = elig.rails.map((k) => now.why[k]).filter((w, i, all) => w && all.indexOf(w) === i);

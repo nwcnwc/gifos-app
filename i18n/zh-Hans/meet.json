@@ -1042,6 +1042,7 @@
  "meet.pgHintDropped": "你的连接中断了。我们恢复连接期间，你仍在会议中。",
  "meet.pgHintUnreach": "你的设备无法连接到会议中的人。可能是防火墙、VPN 或严格的网络阻止了通话。我们会继续尝试。",
  "meet.pgHintLong": "这比预期的时间更长。请检查你的网络连接，或重新打开链接。",
+ "meet.payBusy": "现在付款的人很多。我们会继续尝试，可能需要几分钟。尚未扣款。",
  "meet.passPending": "请在 PayPal 窗口中完成付款。PayPal 确认后此处会立即更新。",
  "meet.passBuy": "1 美元：接下来 4 小时不限人数",
  "meet.passHow": "可用银行卡或 PayPal 支付。",

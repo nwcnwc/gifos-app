@@ -314,7 +314,7 @@
     PASS_S: 14400,   // s
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
-    PAY_BUSY_FOR_MS: 60000,   // ms
+    PAY_BUSY_FOR_MS: 180000,   // ms
     PAY_CANCEL_TIMEOUT_MS: 10800,   // ms
     PAY_CONFIRM_ARM_MS: 500,   // ms
     PAY_FETCH_TIMEOUT_MS: 2800,   // ms

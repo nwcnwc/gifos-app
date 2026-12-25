@@ -164,7 +164,7 @@
     var hash = b64u(await sha256(fromB64(k.buyerKey)));
     var u = payBase() + '/gifos/sub/restore/start?k=' + hash;
     if (subId) u += '&sub=' + encodeURIComponent(subId);
-    var jt = await GifOS.net.payTicket(payBase());
+    var jt = await GifOS.net.payTicket(payBase(), '/gifos/sub/restore/start');
     if (jt) u += '&jt=' + encodeURIComponent(jt);
     return u;
   }
