@@ -614,6 +614,7 @@
     TURN_THROTTLE: 100,   // C++: mesh_turn.inc:TURN_THROTTLE
     TURN_GREEDY: false,   // C++: mesh_turn.inc:TURN_GREEDY
     TURN_SERIAL: 0,   // C++: mesh_turn.inc:TURN_SERIAL
+    SUBNOALL: false,   // C++: mesh_turn.inc:SUBNOALL
     SUBL: 0,   // C++: mesh_turn.inc:SUBL
     SIG_RTSEQ: 0,   // C++: mesh_dialsig_fab.inc:SIG_RTSEQ
     HOSTILE_N: 0,   // C++: mesh_hostile.inc:HOSTILE_N

@@ -703,6 +703,8 @@
     // OTHER seats of the same two subrooms, connected and idle (keep-alives only: no media, no mesh traffic). When a live
     // end leaves (its goodbye) or its connection dies (the pc's own verdict), the standby pair takes the pipe over at once
     // and a new standby is warmed. A seat ends at most SB_PER_SEAT standbys.
+    const noFar = [];   // SUB.3.4: devices my pipes were given to and never came up to, newest last (the last 8)
+    const noteNoFar = (L) => { if (L.farDev && noFar.indexOf(L.farDev) < 0) { noFar.push(L.farDev); if (noFar.length > 8) noFar.shift(); } };
     const SB_PER_SEAT = 2;
     const sbExpect = new Map();   // 's<r>' → the live end of my subroom whose standby I am to end (its far side's standby seat)
     const pipeNo = (l) => Number(String(l).slice(1));
@@ -2024,6 +2026,7 @@
       if (sub.asker === 'repipe') b.rp = 1;   // SUB.3: a re-pipe ask, from either side of the lost pipe
       if (sub.asker === 'repipe' && sub.seatIn && sub.seatIn.to) b.to = sub.seatIn.to;   // SUB.13.7: my lost seat link, asked again at its holder
       if (sub.asker === 'repipe' && sub.seatIn && sub.seatIn.lg) b.lg = 1;   // SUB.13.14.5: the link I let go, asked anew at its holder (its number was said free: the service grants a new one)
+      if (noFar.length) b.no = noFar.slice();   // SUB.3.4: not one of these again while the door lists another
       const t = budgetTicket(io.subs()); if (t) b.ticket = t;   // a plan's meeting ticket raises the meeting's budget to its allowance
       sub.askAt = io.now(); sub.askNg = ng;
       Promise.resolve(io.askSub ? io.askSub(b) : null).then((a) => {
@@ -2153,6 +2156,7 @@
       const across = back > 0 && L.askAt < back;
       if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0) && across) { sub.repipe = true; }
       else if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0)) {
+        if (why === 'dialfail') noteNoFar(L);
         T.waitRefused(sub.w, sub.sees, why, io.now());   // a dial nobody answered is a refusal (TURN.10)
         sub.lastWhy = why; sub.retryAt = Math.max(sub.retryAt, io.now() + T.waitSpan(sub.w, sub.sees, RETRY_MS));
         sub.repipe = true;
