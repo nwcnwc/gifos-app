@@ -5,7 +5,7 @@
   "name": "Welcome",
   "shortName": "Welcome",
   "version": "1.0",
-  "minBuild": 9072,
+  "minBuild": 9131,
   "tagline": "A short tour of GifOS, with a checklist that stays saved in the app.",
   "description": "Welcome is a set of cards covering the basics: apps are GIFs you can send with your work inside, Invite is how you play together, IRL Games is for game night, Add is how you make an app, and Steal copies one you like. The GifOS menu backs up the whole Home Screen as one file.\n\nCheck items off as you look around, open an app, invite a friend, make an app and back up. The ticks are still there when you open Welcome again. The checklist is yours alone and Invite does not share it.\n\nEvery Home Screen has Welcome on the Home Screen itself. If you removed it, install it again here.",
   "author": {
@@ -40,10 +40,10 @@
   "cover": "/apps/welcome/cover.jpg",
   "screenshots": [],
   "gif": "/apps/welcome/welcome.gif",
-  "bytes": 83001,
+  "bytes": 83000,
   "download": 0,
   "provides": null,
-  "sha256": "f4adacd172016b2b1f022a226110824ad5ba4d1b8773ad8f78980588990cd8fa",
+  "sha256": "d5c0f5ea0d768eda5b37072580afa3ccaa07b105516fc56a9386e928deb53d5a",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
