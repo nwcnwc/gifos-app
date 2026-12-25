@@ -445,6 +445,7 @@
         if (this.appT) d.apps.push({ id, k: this.appT, f: 0 });
         { this.talkExpire(); const te = this.talkEntry(); if (te) d.talk.push(te); }   // L6.2: my own place in the stage set
         if (d.n === 1) d.ppl.push({ id: this.id, k: -1, f: this.pplOwnF() });   // SUB.11: I name myself beside my count, so the fold names the people of my own room past my row
+        d.earN = Math.min(Math.max(0, this.ears), C_.levers.L53_LINES);   // L53.4.1
         if (this.away) d.awayN = 1;
         else {
           const u = new Set(), w = new Set();

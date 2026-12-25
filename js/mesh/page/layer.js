@@ -62,6 +62,7 @@
     if ('nm' in f) L.nm = str(f.nm, nameMax());   // THE ONE SCREEN-NAME CAP (js/core/link.js)
     if ('dv' in f) L.dv = str(f.dv, 16);
     if ('away' in f) L.away = !!f.away;
+    if ('ears' in f) L.ears = Number.isInteger(f.ears) && f.ears > 0 ? f.ears : 0;   // L53.4.1: how many my door speaks to who hold no seat
     if ('talk' in f) L.talk = !!f.talk;
     if ('muted' in f) L.muted = !!f.muted;     // SUB.11.1: my own status, as my status beat says it
     if ('camOff' in f) L.camOff = !!f.camOff;
@@ -72,7 +73,7 @@
     if ('vdn' in f) L.vdn = tags(f.vdn);
     if ('vab' in f) L.vab = tags(f.vab);
   }
-  const newLeaf = () => ({ hand: 0, stage: 0, sf: 0, app: 0, ad: null, nm: '', dv: '', away: false, talk: false, muted: false, camOff: false, bot: false, host: false, r: null, vup: [], vdn: [], vab: [] });
+  const newLeaf = () => ({ hand: 0, stage: 0, sf: 0, app: 0, ad: null, nm: '', dv: '', away: false, ears: 0, talk: false, muted: false, camOff: false, bot: false, host: false, r: null, vup: [], vdn: [], vab: [] });
   // A role proof is a signed statement { sp, sig, pub }: the page checks it, this layer only carries it (bounded sizes).
   const saneRole = (r) => !!r && typeof r === 'object' && typeof r.sp === 'string' && r.sp.length > 0 && r.sp.length <= 512 && typeof r.sig === 'string' && r.sig.length > 0 && r.sig.length <= 128 && typeof r.pub === 'string' && r.pub.length > 0 && r.pub.length <= 128;
   const copyRole = (r) => ({ sp: r.sp, sig: r.sig, pub: r.pub });
@@ -420,7 +421,7 @@
       const L = leaf, ab = L.vab.filter((t) => t !== '*'), allAb = ab.length !== L.vab.length;
       s.refuses = refuses;
       s.handT = Math.floor(L.hand); s.stageT = Math.floor(L.stage); s.stageF = L.sf; s.appT = L.ad ? Math.floor(L.app) : 0;
-      s.away = L.away || allAb;
+      s.away = L.away || allAb; s.ears = L.ears;
       s.pst = (L.muted ? 1 : 0) | (L.camOff ? 2 : 0) | (L.bot ? 4 : 0) | (L.host ? 8 : 0);   // LAW H.1: bit 8 is my role claim (entry byte 16)   // SUB.11.1: rides my own name entry of the fold (with the hand, handT); bit 4 is my own bot declaration (entry byte 8)
       if (typeof s.talkSet === 'function') s.talkSet(L.talk);   // L6.2: the seat keeps its own start, hold and expiry (idempotent)
       for (const t of L.vup.concat(L.vdn)) learnTag(t, s.TICK); for (const t of ab) learnTag(t + AB, s.TICK);
@@ -618,7 +619,7 @@
         let o = votes.get(tag); if (!o) votes.set(tag, o = { tgt: tag, up: 0, dn: 0 });
         if (isAb) { if (v.up) o.ab = v.up; } else { o.up = v.up; o.dn = v.dn; }
       }
-      return { at: d.at, age: s.LT() - (d.rx >= 0 ? d.rx : d.at), n: pop(d), refuse: d.refuse, part: d.part, handN: d.handN, awayN: d.awayN, hands, stage, apps, talk, votes: Array.from(votes.values()).sort(veOrd) };
+      return { at: d.at, age: s.LT() - (d.rx >= 0 ? d.rx : d.at), n: pop(d), refuse: d.refuse, part: d.part, handN: d.handN, awayN: d.awayN, earN: d.earN, hands, stage, apps, talk, votes: Array.from(votes.values()).sort(veOrd) };
     }
 
     // ---- L27 vote-off: the page's choice into the seat's statement, the seat's fold back to the page ------------

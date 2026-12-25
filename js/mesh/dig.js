@@ -16,6 +16,7 @@
   if (isNode) require('./laws.js');
   const LAWS = GifOS.meshLaws;
   const msg = isNode ? require('./msg.js') : GifOS.meshMsg;
+  const CONSTS = isNode ? require('./consts.js') : GifOS.meshConsts;
   const hash = isNode ? require('./hash.js') : GifOS.meshHash;
   const topo = isNode ? require('./topo.js') : GifOS.meshTopo;
   const { H_INIT, hmix64 } = hash;
@@ -24,6 +25,8 @@
 
   // C++: mesh.cpp:K_HAND
   const K_HAND = LAWS.K_HAND, K_STAGE = LAWS.K_STAGE_PER_C * C, K_APP = LAWS.K_APP, K_VOTE = LAWS.K_VOTE;
+  // L53.4.1: at most so many listeners a seat (the lever's ceiling, consts.js L53_LINES)
+  const EAR_MAX = CONSTS.levers.L53_LINES;
   // C++: mesh.cpp:STAGE_CAP
   const STAGE_CAP = LAWS.STAGE_CAP_PER_C * C;
   // C++: mesh.cpp:TALK_ON
@@ -45,7 +48,7 @@
   function cloneDig(d) {
     return {
       n: d.n, refuse: d.refuse, freeC: d.freeC, at: d.at, by: d.by, dmin: d.dmin, ag: d.ag, rx: d.rx, part: d.part,
-      leased: d.leased, held: d.held, handN: d.handN, awayN: d.awayN,
+      leased: d.leased, held: d.held, handN: d.handN, awayN: d.awayN, earN: d.earN,
       hands: d.hands.map(cloneLE), stage: d.stage.map(cloneLE), apps: d.apps.map(cloneLE), votes: d.votes.map(cloneVE),
       talk: d.talk.map(cloneLE), kick: d.kick.map(cloneVE), kabs: d.kabs, kOwn: cloneKStmt(d.kOwn), kl: d.kl.map(cloneKStmt),
       rows: d.rows.map(cloneDRow), doors: d.doors.map(cloneLE), go: d.go, ppl: d.ppl.map(cloneLE),
@@ -231,7 +234,7 @@
     dst.n += s.n; dst.leased += digLeasedIn(s); if (s.held > 0) dst.held += s.held; dst.refuse += s.refuse; dst.freeC += s.freeC; if (s.dmin < dst.dmin) dst.dmin = s.dmin; if (s.part) dst.part = 1;
     // population-bounded claims, per input
     const cap = digPop(s);
-    dst.handN += Math.min(s.handN, cap); dst.awayN += Math.min(s.awayN, cap);
+    dst.handN += Math.min(s.handN, cap); dst.awayN += Math.min(s.awayN, cap); dst.earN += Math.min(Math.max(0, s.earN), cap * EAR_MAX);   // L53.4.1
     listMerge(dst.hands, s.hands, K_HAND, true); listMerge(dst.stage, s.stage, K_STAGE, true); listMerge(dst.apps, s.apps, K_APP, false); talkMerge(dst.talk, s.talk);
     for (const v of s.votes) {
       const c = cloneVE(v); if (c.up > cap) c.up = cap; if (c.dn > cap) c.dn = cap;
@@ -245,7 +248,7 @@
   // Close a level: population clamps, then the one vote truncation.
   function digTrim(d) {
     const cap = digPop(d);
-    if (d.handN > cap) d.handN = cap; if (d.awayN > cap) d.awayN = cap;
+    if (d.handN > cap) d.handN = cap; if (d.awayN > cap) d.awayN = cap; if (d.earN > cap * EAR_MAX) d.earN = cap * EAR_MAX;
     for (const v of d.votes) { if (v.up > cap) v.up = cap; if (v.dn > cap) v.dn = cap; }
     d.votes.sort(byLess(veOrd));
     if (d.votes.length > K_VOTE) d.votes.length = K_VOTE;
@@ -262,7 +265,7 @@
   function digListHash(d) {
     let h = H_INIT; const mix = (x) => { h = hmix64(h, x); };
     const b = (v) => (v ? 1 : 0);
-    mix(d.handN); mix(d.awayN);
+    mix(d.handN); mix(d.awayN);   // earN is left out: it rides the ordinary reports and starts none (L53.4.1)
     for (const e of d.hands) { mix(1); mix(e.id); mix(e.k); mix(e.f); }
     for (const e of d.stage) { mix(2); mix(e.id); mix(e.k); mix(e.f); }
     for (const e of d.apps) { mix(3); mix(e.id); mix(e.k); }

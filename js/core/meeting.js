@@ -1923,6 +1923,14 @@
     lineAgain = function (pid) { const p = peers.get(pid), j = mosJobs.get('ldm>' + pid); if (p && j) dcSend(p, { k: 'mx', key: 'ldm', streamId: j.streamId, ids: (j.meta || {}).ids }); },
     // My own cell fed me before the door's word came: I take no voice now, and say so, or the door would hold a place for me.
     lineLate = function (p, m) { if (m.k === 'mx' && meshCoord() && lineKnocked(p.id) && !lineDoor(p.id)) dcSend(p, { k: 'mx-idle', key: 'ldm', r: 1 }); },
+    // L53.4.1: how many people at doors can hear this meeting and hold no seat: mine now, and the room's number (the fold's sum, mine in
+    // it; it rides the ordinary reports, so it can be some seconds old). Every person in the meeting is shown it.
+    lineEars = function () { let n = 0; for (const t of doorLines.keys()) { const j = mosJobs.get('ldm>' + t); if (j && j.active && !meshKnows(t) && lineMay(t, peers.get(t))) n++; } return n; },
+    earsWords = function () {
+      const n = lineEars(); if (n !== lineEars.told && meshNode && typeof meshNode.setLeaf === 'function') { lineEars.told = n; meshNode.setLeaf({ ears: n }); }
+      const d = roomDig(), all = Math.max(n, (d && d.earN) || 0); if (!meshCoord() || !all) return '';
+      return all === 1 ? __G.pure.uiText('earOne', '1 person at the door can hear you') : __G.pure.uiText('earMany', '{n} people at the door can hear you').replace('{n}', String(all));
+    },
     // Someone was barred, voted out, sent to wait, or the room's key moved: what I play to a page I would not let in stops now, sound and
     // words, not at the next sweep.
     lineShut = function () {
@@ -6348,7 +6356,7 @@
       try { changed('paintPeopleIfOpen'); } catch (e) {}
       // The password and ready-count sentences are longer than the row Fit
       // leaves, so they were cut off after you left. The count and quality stay.
-      const tail = partial + link + savedLock + (leftUp ? '' : extra);
+      const ears = leftUp ? '' : earsWords(), tail = (ears ? ' \u00b7 ' + ears : '') + partial + link + savedLock + (leftUp ? '' : extra);   // L53.4.1
       const foldPartial = !!people.part; // the count is the fold's and it is short or old: a shortfall is not the room size
       // A fold still missing someone says so with a "+" on the number (25+), never in words.
       const plus = foldPartial ? '+' : '';

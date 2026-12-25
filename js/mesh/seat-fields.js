@@ -445,6 +445,7 @@
     ["appT", "i32"],   // int = 0  (line 1238)
     ["stageF", "u8"],   // uint8_t = 0  (line 1238)
     ["away", "bool"],   // bool = false  (line 1238)
+    ["ears", "i32"],   // int = 0  (line 1238)
     ["vup", "[i32]"],   // vector<int>  (line 1238)
     ["vdn", "[i32]"],   // vector<int>  (line 1238)
     ["pst", "u8"],   // uint8_t = 0  (line 1239)
@@ -1295,6 +1296,7 @@
     appT: 0,
     stageF: 0,
     away: false,
+    ears: 0,
     pst: 0,
     kall: false,
     kver: 0,

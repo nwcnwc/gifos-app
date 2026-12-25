@@ -178,7 +178,7 @@
       const mine = dig.cloneDig(this.pipeBase.at >= 0 ? this.pipeBase : this.myDig);
       if (this.pipeBase.at >= 0) { for (const [k, e] of this.pipeDig) if (k !== peer) dig.digFold(mine, e); dig.digTrim(mine); }
       const h = { R: msg.newDig() }; this.rootFold(false, h, mine); const R = h.R;
-      const o = msg.newDig(); o.at = R.at; o.rx = R.rx; o.by = this.id; o.handN = R.handN; o.awayN = R.awayN; o.hands = R.hands; o.stage = R.stage; o.apps = R.apps; o.talk = R.talk; o.doors = R.doors.map(dig.cloneLE); for (const e of o.doors) e.f &= 1;   /* (the heard marks are each pipe's own: they go no further) */
+      const o = msg.newDig(); o.at = R.at; o.rx = R.rx; o.by = this.id; o.handN = R.handN; o.awayN = R.awayN; o.earN = R.earN; o.hands = R.hands; o.stage = R.stage; o.apps = R.apps; o.talk = R.talk; o.doors = R.doors.map(dig.cloneLE); for (const e of o.doors) e.f &= 1;   /* (the heard marks are each pipe's own: they go no further) */
       { let heard = false; const pd = this.pipeDig.get(peer); if (pd !== undefined) for (const e of pd.doors) if ((e.f & 16) && (e.f & 1)) heard = true;   /* SUB.10.4 HEARD: the fold I hold from this peer says its own door walks: my out-fold to it says so (bit 8 on my own door's entry) */
         dig.doorsAdd(o.doors, this.sr, dig.digSeats(R), ((this.dRoot().go >= 0 || this.f.fabricSubGo(this.id) >= 0) ? 1 : 0) | (heard ? 8 : 0)); }   /* SUB.10.4: my door is walking */
       o.ppl = R.ppl.map(dig.cloneLE); for (const e of o.ppl) if (e.k < 0) e.k = this.sr; dig.pplTrim(o.ppl, o.doors, 0);   /* SUB.11: my door's people leave under my door's number, beside its count */
