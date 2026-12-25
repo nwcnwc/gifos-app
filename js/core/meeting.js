@@ -12028,10 +12028,10 @@
     // quiet time as the reconnecting note).
     // progressBegin(): the way in is a wait from the page's first paint (the status line calls this before its first words)
     function progressBegin() { if (!progRun && !progEndedJoin && room && typeof meshSeat === 'function') { progressStart(updateResume ? 'update' : 'join'); progressTick(); } }
-    // Too old for the relay, in a GifOS phone app: the app updates itself, unasked (js/gifos-update.js appUpdate paces it).
-    // Not while someone is still here with this seat: they talk on, and it asks when it is alone.
-    function tooOldBeat() { const U = __G.update; if (U && U.appUpdate && U.refusedTooOld(relaySaidNo()) && nearCount() <= 1) U.appUpdate(); }
     function progressBeat(seated, now) {
+      // Too old for the relay, in a GifOS phone app: the app updates itself, unasked (js/gifos-update.js appUpdate paces it).
+      // Not while someone is still here with this seat: they talk on, and it asks when it is alone.
+      function tooOldBeat() { const U = __G.update; if (U && U.appUpdate && U.refusedTooOld(relaySaidNo()) && nearCount() <= 1) U.appUpdate(); }
       // the relay said no for good (relaySaidNo): no wait is on, so no flow runs and no step is shown (the line says the refusal)
       // a page that has left (End/Leave pressed, or its left screen up) is waiting for nothing: no wait is shown over it
       if (leaving || (typeof leftDialogUp === 'function' && leftDialogUp())) { if (progRun) { progRun = null; progMend = false; try { updateStatus(); } catch (e) {} } try { changed('paintProgressSteps', null); } catch (e) {} return null; }
