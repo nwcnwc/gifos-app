@@ -2016,13 +2016,25 @@
       if (v && e.target === v) exitPip();
     }, true);
     yield 463;
-    const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
+    paintMoved = () => {   // the host made a new room for this meeting (the core proved it): where the "No host present" line stands, the way there. True when it is up
+      const el = document.getElementById('admcount'), link = __C.model.door.movedLink(); if (!el) return false;
+      if (!link) { if (el.dataset.moved) { delete el.dataset.moved; el.textContent = ''; el.style.display = 'none'; } return false; }
+      if (el.dataset.moved !== link) {
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'moved-join'; b.textContent = __G.pure.uiText('movedJoin', 'Join the new room');
+        b.onclick = () => __C.act.followMeetLink(__C.model.door.movedLink());
+        el.textContent = __G.pure.uiText('movedLine', 'The host moved this meeting to a new room.') + ' '; el.append(b); el.dataset.moved = link;
+      }
+      el.style.display = '';
+      return true;
+    };
     function clearAdminClose() {
       const el = document.getElementById('admcount');   // the core stopped its clocks (adminCloseOff)
-      if (el) el.style.display = 'none';
+      if (el && !paintMoved()) el.style.display = 'none';
     }
     function tickAdminClose() {
-      const el = document.getElementById('admcount'); if (!el) return;
+      const el = document.getElementById('admcount'); if (!el || paintMoved()) return;
+      if (!__C.model.door.admDeadline()) { el.style.display = 'none'; return; }   // nothing is counting
       const left = __C.model.door.admDeadline() - Date.now();
       // A caller waiting in someone's room (My Room, js/meet-myroom.js) reads who it waits for, not an alarm.
       let call = null; try { const st = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.state(); call = st && st.call && st.call.state !== 'answered' ? st.call : null; } catch (e) { call = null; }
@@ -2049,7 +2061,15 @@
     function homeHref() { return __G.update ? __G.update.homeHref() : './'; }   // the update library's one answer (it knows the pin and the running build)
     document.querySelectorAll('a.title[href="./"], a.brand[href="./"]').forEach((a) => { a.setAttribute('href', homeHref()); });
     // The "meeting closed" screen (closeRoomNoHost).
-    function showClosedDialog() { const cm = document.getElementById('closed-modal'); if (cm) cm.style.display = 'flex'; }
+    function showClosedDialog() {
+      const cm = document.getElementById('closed-modal'); if (!cm) return;
+      const link = __C.model.door.movedLink();
+      if (link) {
+        document.getElementById('closed-msg').textContent = __G.pure.uiText('movedLine', 'The host moved this meeting to a new room.');
+        const b = document.getElementById('closed-reload'); b.textContent = __G.pure.uiText('movedJoin', 'Join the new room'); b.onclick = () => __C.act.followMeetLink(link);
+      }
+      cm.style.display = 'flex';
+    }
     yield 483;
 
     // ---- FULLSCREEN VIEW with a filmstrip (standard call UX) ------------------
@@ -6444,8 +6464,11 @@
 
     // ---- admin UI --------------------------------------------------------------
     const admModal = document.getElementById('adm-modal'),
+    hpwShown = { end: null },   // the new password's dialog, while it is up for a room that moved: what closes it
     // THE OFFER, once per old room: a card in the host's own meeting, beside everything else (nothing waits for it).
     paintHostPwOffer = () => {
+      // My new password is on screen and another host's room, made a moment before mine, is the one that stands: this one hosts nothing people will be in.
+      if (hpwShown.end && __C.model.door.hostPwNextBy()) { hpwShown.end(); showAdmModal(); }
       const ask = __C.model.door.hostPwState() === 'ask'; let card = document.getElementById('hpw-offer');
       document.body.classList.toggle('hpw-ask', ask);
       if (!ask) { if (card) card.remove(); return; }
@@ -6465,6 +6488,7 @@
       btn.disabled = true; btn.textContent = __G.pure.uiText('creating', 'Creating…');
       let r = null; try { r = await __C.act.renewHostPassword(); } catch (e) { r = null; }
       paintHostPwOffer();
+      if (!r && __C.model.door.hostPwState() === 'moved') { showAdmModal(); return; }   // made in another tab: the Host popup has the new link
       if (!r) { btn.disabled = false; btn.textContent = __G.pure.uiText('hpwOfferGo', 'Make a new host password'); __C.act.say(__G.pure.uiText('hpwRenewFail', 'Could not make a new host password. Nothing changed.')); return; }
       await showHostPwOnce(r.pass, r);
     };
@@ -6505,7 +6529,8 @@
       const box = document.createElement('div'); box.id = 'hpw-old';
       const p = document.createElement('p'), b = document.createElement('button'); b.type = 'button';
       if (st === 'moved') {
-        p.textContent = t('hpwMoved', 'You made a new host password for this room, and it has a new link. This is the old room: tell people here to use the new link.') + ' ';
+        const by = __C.model.door.hostPwNextBy();   // another host made it
+        p.textContent = by ? t('hpwMovedBy', '{name} made a new host password for this room, and it has a new link. This is the old room. To be a host in the new one, ask {name} for the new password.').split('{name}').join(by) + ' ' : t('hpwMoved', 'This room has a new host password and a new link. This is the old room: tell people here to use the new link.') + ' ';
         const a = document.createElement('input'); a.readOnly = true; a.value = __C.model.door.hostPwNextLink(); a.setAttribute('aria-label', t('hpwNewLink', 'New link')); a.id = 'hpw-old-link';
         b.id = 'hpw-old-open'; b.textContent = t('hpwOpenNew', 'Open the new room'); b.onclick = () => __C.act.hostPwOpenNext();
         box.append(p, a, b);
@@ -6582,12 +6607,13 @@
       try { val.focus(); val.select(); } catch (e) {}
       return new Promise((resolve) => {
         const end = () => {
-          ok.onclick = open.onclick = null;
+          ok.onclick = open.onclick = null; hpwShown.end = null;
           val.value = '';
           box.style.display = 'none';
           resolve();
         };
         ok.onclick = end;
+        hpwShown.end = moved ? end : null;
         open.onclick = () => { end(); __C.act.hostPwOpenNext(); };
       });
     }
@@ -7485,9 +7511,8 @@
     function openShareLiveModal(nm, saved, go) {
       const bg = document.createElement('div'); bg.className = 'name-modal';
       bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + __G.std.escapeHtml(nm) + ' live</h3>' +
-        '<p>Friends join you with one link. If you drop off (close the tab, lose battery)…</p>' +
-        '<label class="perm-row"><input type="radio" name="rmcls" value="owned"' + (!saved || saved.owned ? ' checked' : '') + '><span><b>Only I can host it</b> — the app pauses for everyone until I return. Safest for private data.</span></label>' +
-        '<label class="perm-row"><input type="radio" name="rmcls" value="heal"' + (saved && !saved.owned ? ' checked' : '') + '><span><b>Let a friend keep it going</b> — someone still connected takes over hosting. Best for casual shared apps and games.</span></label>' +
+        '<p>Friends join you with one link. ' + __G.std.escapeHtml(GifOS.viewKit.keepLead()) + '</p>' +
+        GifOS.viewKit.keepChoiceHtml(!saved || saved.owned, false) +
         (saved
           ? '<p style="margin-top:.9rem"><b>This app already has a link</b> — friends you invited before may still hold it.</p>' +
             '<label class="perm-row"><input type="radio" name="rmlink" value="same" checked><span><b>Keep the same link</b> — everyone you already invited can come right back.</span></label>' +
@@ -7829,8 +7854,8 @@
       let html = ms.map((m) => {
         const allowLinks = __C.model.chat.linksAllowed(m.byId);
         const showReact = __C.model.chat.viewerMayReact();
-        const body = (allowLinks && m.link)
-          ? withMentions(m.text, true) + ' <a href="' + __G.std.escapeHtml(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
+        const body = ((allowLinks || m.host) && m.link)   // host: the core proved a host said it (nextLine), and that host may have left
+          ? withMentions(m.text, true) + ' <a data-follow href="' + __G.std.escapeHtml(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
           : withMentions(m.text, allowLinks);
         // The signed-in admin moderates line by line: the standard row-delete
         // glyph mints a signed 'cdel' (see the #chatlog click delegate).
@@ -8042,6 +8067,8 @@
       paintChatNew(true);
     };
     document.getElementById('chatlog').addEventListener('click', (e) => {
+      const go = e.target.closest('a[data-follow]');
+      if (go && !e.ctrlKey && !e.metaKey && !e.shiftKey && go.pathname === location.pathname) { e.preventDefault(); __C.act.followMeetLink(go.href); return; }   // another page of this site: the browser follows it
       const replyBtn = e.target.closest('[data-reply]');
       if (replyBtn) {
         const id = replyBtn.getAttribute('data-reply');
@@ -10741,8 +10768,11 @@
       // a phone, and a tap brings them back. More, chat, a tray, a waiting
       // list, or a dialog holds them up.
       const CHROME_IDLE_MS = GifOS.timings.CHROME_IDLE_MS; // 0.9.23b: calm after 3 s
-      // Dialogs and sheets that sit over the call (dialog.js shapes the same set).
-      const CHROME_DIALOGS = '.name-modal, .modal-bg, .rb-sheet, .lock-modal, .perm-modal, .rec-replay';
+      // THE CALL: the faces, the pane a shared app's frame stands in, the live captions, the Focus view. Only a tap that lands
+      // on it is a wake. Everything else on the screen (a sheet, a dialog, a menu, a notice) stands over the call and takes
+      // its own taps, always: it needs no name here. A dialog is never put inside these (test: rooms/wake-tap.js).
+      const CALL = '#feed, #appmount, #livecap, body.view-focus #fsview';
+      const onCall = (t) => !t || !t.closest || t === document.body || t === document.documentElement || !!t.closest(CALL);
       let chromeTimer = 0;
       let swallowClick = false;
       function phoneCall() {
@@ -10773,12 +10803,8 @@
         if (vpk && !vpk.hidden && !vpk.dataset.picked) return true;
         // A tile's window is open: its controls are the screen, not chrome.
         if (window.__tileWin && window.__tileWin.isOpen()) return true;
-        const modals = document.querySelectorAll('.name-modal');
-        for (let i = 0; i < modals.length; i++) {
-          if (modals[i].style.display === 'none') continue;
-          const cs = getComputedStyle(modals[i]);
-          if (cs.display !== 'none' && cs.visibility !== 'hidden') return true;
-        }
+        // Any dialog or sheet is open: nothing moves under a person who is reading it.
+        if (GifOS.dialog.open()) return true;
         return false;
       }
       function showChrome() {
@@ -10835,13 +10861,9 @@
         if (!callOpen() || !phoneCall()) return;
         if (!document.body.classList.contains('chrome-away')) return;
         const t = e.target;
-        // #appbar never tucks while an app is up, so its tap is a press, not
-        // a wake: swallowing it left Help and Abilities dead on a solo app.
-        // A dialog (an app's abilities card, a sheet) is a press too: its
-        // buttons were dead to every tap that came after a quiet spell.
-        // The content bar never tucks, so its tabs and tools, its exit and the view menu are presses too.
-        // So is the My Room bar ("Give my card", "Swap cards"): it never tucks either, and its first tap was eaten.
-        if (t && t.closest && t.closest('.fitbtn, .topchip, #unmute, #showcam, #chatnote, #chatpanel, #chatbadge, #chatpreview, .name-modal, #waitlist, #tilewin, .tile-open, #appbar, .ct-bar, .ct-exit, #viewpick, .ctarea button, #mr-bar, ' + CHROME_DIALOGS)) {
+        // What stands over the call is pressed, and the press wakes the controls too. So are the call's own controls that
+        // never tuck: a tile's Open, the content area's tabs, tools and exit.
+        if (!onCall(t) || t && t.closest && t.closest('.tile-open, .ct-bar, .ct-exit, .ctarea button')) {
           wakeOnClick = true;
           return;
         }
@@ -10868,7 +10890,7 @@
         if (!__C.model.consts.IS_MOBILE() || !callOpen() || !phoneCall()) return;
         if (document.body.classList.contains('chrome-away') || chromeHeld()) return;
         const t = e.target;
-        if (t && t.closest && t.closest('button, a, input, select, textarea, label, .bar, #appbar, .fitbtn, .topchip, .tile-open, .name-modal, #tilewin, #tilewin-veil, #waitlist, #chatpanel, #chatnote, #unmute, #showcam, #callstate, ' + CHROME_DIALOGS)) return;
+        if (!onCall(t) || t && t.closest && t.closest('button, a, input, select, textarea, label, .tile-open')) return;
         hideChrome();
       }, true);
       document.addEventListener('click', () => { try { syncChrome(); } catch (e) {} });
@@ -10898,7 +10920,7 @@
       watchChrome(document.getElementById('camchooser'), ['hidden']);
       watchChrome(document.getElementById('micchooser'), ['hidden']);
       watchChrome(document.getElementById('waitlist'), ['hidden']);
-      window.__gifosChrome = { ms: CHROME_IDLE_MS, idle: hideChrome, show: showChrome, safeBottom: safeBottomPx };
+      window.__gifosChrome = { ms: CHROME_IDLE_MS, idle: hideChrome, show: showChrome, safeBottom: safeBottomPx, call: CALL };
       syncChrome();
       // A hold no watched element reports (a host's first viewer comes in, a
       // dialog closes) still ends: look once a second, softly.
@@ -10953,10 +10975,7 @@
         if (bar.querySelector('[aria-expanded="true"], .on:not(#ccdock):not(#sharebtn):not(#stagebtn):not(#barmore .on)')) return true;
         const chat = document.getElementById('chatpanel');
         if (chat && chat.classList.contains('open')) return true;
-        for (const d of document.querySelectorAll('[role="dialog"][aria-modal="true"]')) {
-          if (d.style.display !== 'none' && d.getClientRects().length) return true;
-        }
-        return false;
+        return GifOS.dialog.open();
       }
       setInterval(() => {
         let calm = false;
@@ -12803,7 +12822,7 @@
     document.getElementById('appstop').onclick = () => {
       if (__C.model.me.myStatus().app && __C.model.apps.appKey() === __C.model.me.myStatus().app.s) { __C.act.stopApp(); return; }
       const want = __C.model.apps.findSharedApp();
-      if (!want) return;
+      if (!want && !__C.model.apps.appKey()) return;   // a paused app has no ad and can be stopped too
       if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) { __C.act.say(__G.pure.uiText('stOnlyThisRoomSAdmins2', '🛡 Only this room\u2019s hosts can stop the shared app.')); return; }
       __C.act.stopRoomApp(want);
     };
@@ -12843,21 +12862,21 @@
     // ---- run a GIF app that isn't on this computer (file or link) ----
     function showAddErr(msg) { const el = document.getElementById('app-add-err'); if (!el) return; el.textContent = msg || ''; el.style.display = msg ? '' : 'none'; }
     yield 3333;
-    async function importAndRunGif(bytes, rawName) {
+    async function importAndRunGif(bytes, rawName, arrived) {
       showAddErr('');
-      const r = await __C.act.importGif(bytes, rawName);
+      const r = await __C.act.importGif(bytes, rawName, arrived);
       if (r.error) { showAddErr(r.error); return; }
       document.getElementById('app-modal').style.display = 'none';
-      __C.act.runApp(r.fileId, r.name);
+      __C.act.runApp(r.fileId, r.name, GifOS.viewKit.keepPicked('app-keep'));
     }
     yield 3345;
     async function runChoice(c, say) {
-      if (c.fileId) { document.getElementById('app-modal').style.display = 'none'; __C.act.runApp(c.fileId, c.name); return true; }
+      if (c.fileId) { document.getElementById('app-modal').style.display = 'none'; __C.act.runApp(c.fileId, c.name, GifOS.viewKit.keepPicked('app-keep')); return true; }
       say(__G.pure.uiText('appInstalling', 'Getting {name}…').split('{name}').join(c.name));
       let r; try { r = await __C.act.installRunApp(c.install); } catch (e) { r = { error: String(e && e.message || e) }; }
       if (!r || r.error) { say(__G.pure.uiText('appInstallFail', 'Couldn’t get {name}. Check the connection and try again.').split('{name}').join(c.name), true); return false; }
       document.getElementById('app-modal').style.display = 'none';
-      __C.act.runApp(r.fileId, r.name);
+      __C.act.runApp(r.fileId, r.name, GifOS.viewKit.keepPicked('app-keep'));
       return true;
     }
     document.getElementById('app-file').onclick = () => document.getElementById('app-file-input').click();
@@ -12881,7 +12900,7 @@
         let r = await __C.act.fetchGif(run ? run.url : raw);
         if (r.error && run && run.official && run.official !== run.url) r = await __C.act.fetchGif(run.official);
         if (r.error) { showAddErr(r.error); return; }
-        await importAndRunGif(r.bytes, r.name);
+        await importAndRunGif(r.bytes, r.name, 'link');
       }
       finally { go.disabled = false; go.textContent = was; }
     };
@@ -12934,6 +12953,10 @@
       allLb.textContent = __G.pure.uiText('appPickAll', 'Or pick from all your apps:');
       // A device with no apps beyond the meeting apps has nothing more to pick: the dropdown stays in the page, hidden.
       if (choices.length <= nDef) { allLb.style.display = 'none'; row.style.display = 'none'; }
+      // asked afresh each time the sheet opens: a choice made for a game never carries over to an app with private data
+      const keepBox = document.createElement('div'); keepBox.id = 'app-keep'; keepBox.setAttribute('role', 'radiogroup'); keepBox.setAttribute('aria-label', GifOS.viewKit.keepLead());
+      keepBox.innerHTML = '<p>' + __G.std.escapeHtml(GifOS.viewKit.keepLead()) + '</p>' + GifOS.viewKit.keepChoiceHtml(true, true);
+      list.appendChild(keepBox);
       list.appendChild(quick); list.appendChild(allLb); list.appendChild(row); list.appendChild(note);
       // The not-on-this-device note speaks of the dropdown's pick, so it waits for one (the quick buttons say "Getting…").
       // More apps: the App Store, in a new tab (the meeting stays open; Run app lists what it adds).

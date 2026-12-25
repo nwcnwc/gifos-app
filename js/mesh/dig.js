@@ -100,6 +100,8 @@
       if (!hit) acc.push(c);
     }
   }
+  // C++: mesh.cpp:kStrip
+  function kStrip(d) { d.kick = []; d.kabs = 0; d.kl = []; d.kOwn = newKStmt(); }   // L27.13: a report without the vote-off fields
   // C++: mesh.cpp:kSigOk
   function kSigOk(k) { return k.voter >= 0 && k.good && k.signer === k.voter; }
   // C++: mesh.cpp:kListAdd
@@ -308,7 +310,7 @@
   const api = Object.freeze({
     K_HAND, K_STAGE, K_APP, K_VOTE, STAGE_CAP, TALK_ON, TALK_HOLD, K_TALK,
     newDig, newKStmt, cloneLE, cloneVE, cloneKStmt, cloneDRow, cloneDig, cloneDigE, digBarPop, digSeats, digFar, digPop, doorsAdd, K_NAMED, PPL_F, PPL_ROLE, doorsK, pplN, pplTrim, pplFold, digLeasedIn, leEq, veEq, byLess,
-    leAsc, leDesc, talkCls, talkLess, talkMerge, veOrd, listMerge, kOrd, kickAdd, kSigOk, kListAdd, kListUnion,
+    leAsc, leDesc, talkCls, talkLess, talkMerge, veOrd, listMerge, kOrd, kickAdd, kStrip, kSigOk, kListAdd, kListUnion,
     kDerive, voteAdd, digFoldHeld, digFold, digTrim, digListHash, digSig, listHolds, votesHold,
   });
   GifOS.meshDig = api;

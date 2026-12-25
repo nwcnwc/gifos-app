@@ -525,6 +525,9 @@ body.names-off #stagefeed .stgnames { display: none; }
   /* Admin-absence countdown: an admin room only lives while its host is here. */
   .admcount { flex: 0 0 100%; order: 99; text-align: center; padding: .4rem .9rem; font-size: .85rem;
               font-weight: 700; color: var(--c-white); background: linear-gradient(90deg, #a3302a, #cf4a2f); border-radius: .5rem; }
+  .admcount[data-moved] { background: var(--surface2, #23233a); border: 1px solid var(--accent, #7b5cff); }
+  .admcount button { margin-left: .5rem; min-height: 34px; padding: .3rem .9rem; border-radius: .5rem; border: 1px solid var(--accent, #7b5cff);
+                     background: var(--accent, #7b5cff); color: var(--onaccent, var(--c-white)); cursor: pointer; font: inherit; }
   .closed-box { background: var(--surface, #14141f); border: 1px solid var(--border, #2a2a3f); border-radius: .8rem;
                 padding: 1.8rem 1.6rem; max-width: 360px; text-align: center; }
   .closed-box h3 { margin-bottom: .6rem; }
@@ -2291,6 +2294,11 @@ body.names-off #stagefeed .stgnames { display: none; }
     border: 1px solid var(--accent, #7b5cff); background: var(--surface, #1c1c2b); color: var(--text, #e0e0f0); cursor: pointer; }
   /* The list never scrolls inside the sheet (a link cut in half at its edge): the sheet's body is the one scroller. */
   #app-modal #app-list { max-height: none !important; overflow: visible !important; }
+  /* who may host the app while its sharer is away: the rows of the app room's Invite dialog (gifos-perms.js styles those only once its own sheet has opened) */
+  #app-keep { margin: 0 0 .8rem; }
+  #app-keep > p { margin: 0 0 .2rem; }
+  #app-keep .perm-row { display: flex; align-items: flex-start; gap: .6rem; padding: .55rem .2rem; border-top: 1px solid var(--border, #2a2a3f); cursor: pointer; }
+  #app-keep .perm-row input { margin-top: .2rem; width: 1.1rem; height: 1.1rem; flex: 0 0 auto; }
   #app-list .app-pick-all { display: block; margin: 0 0 .35rem; color: var(--muted, #8888aa); font-size: 15px; }
   #app-make-own { display: inline-flex !important; align-items: center; min-height: 44px; }
   #app-list .app-empty { margin: 8px 0; }

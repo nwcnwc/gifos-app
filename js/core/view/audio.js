@@ -402,7 +402,7 @@
       var st = me();
       if (st.app && C.model.apps.appKey() === st.app.s) { C.act.stopApp(); return; }
       var want = C.model.apps.findSharedApp();
-      if (!want) return;
+      if (!want && !C.model.apps.appKey()) return;   // a paused app has no ad and can be stopped too
       if (C.model.door.hasAdminRoom() && !C.model.door.amAdmin()) { C.act.say(T('stOnlyThisRoomSAdmins2', '🛡 Only this room’s hosts can stop the shared app.')); return; }
       C.act.stopRoomApp(want);
     };
@@ -780,9 +780,7 @@
       var esc = K.esc;
       var bg = document.createElement('div'); bg.className = 'name-modal'; bg.id = 'sharelive';
       bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + esc(nm) + ' live</h3>' +
-        '<p>Friends join you with one link. If you drop off (close the tab, lose battery)…</p>' +
-        '<label class="perm-row"><input type="radio" name="rmcls" value="owned"' + (!saved || saved.owned ? ' checked' : '') + '><span><b>Only I can host it</b> — the app pauses for everyone until I return. Safest for private data.</span></label>' +
-        '<label class="perm-row"><input type="radio" name="rmcls" value="heal"' + (saved && !saved.owned ? ' checked' : '') + '><span><b>Let a friend keep it going</b> — someone still connected takes over hosting. Best for casual shared apps and games.</span></label>' +
+        '<p>Friends join you with one link. ' + esc(K.keepLead()) + '</p>' + K.keepChoiceHtml(!saved || saved.owned, false) +
         // STREAM IT: a hosted meeting with this app, you its host: your camera shows on the Stage over the app, everyone
         // else listens and talks. A room password lets faces be clear (the core's rule, as in every hosted room).
         '<label class="perm-row"><input type="radio" name="rmcls" value="stream"><span><b>' + esc(T('streamIt', 'Stream it')) + '</b> — ' + esc(T('streamItTip', 'you host a meeting with this app: your camera shows on the Stage over it, everyone else listens and talks.')) + '</span></label>' +

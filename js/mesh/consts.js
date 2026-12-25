@@ -388,6 +388,7 @@
     ISLAND_MODE: 0,   // C++: mesh.cpp:ISLAND_MODE
     ISLAND_PICK: 1,   // C++: mesh.cpp:ISLAND_PICK
     URL_KEY: 0,   // C++: mesh.cpp:URL_KEY
+    HOSTED_ROOM: false,   // C++: mesh.cpp:HOSTED_ROOM
     LINKKEY_ALL: false,   // C++: mesh.cpp:LINKKEY_ALL
     relayGenesisKey: 0,   // C++: mesh.cpp:relayGenesisKey
     L44_STAY: 0,   // C++: mesh.cpp:L44_STAY
@@ -549,6 +550,9 @@
     L16_DOORPEAK: 0,   // C++: mesh_link.inc:L16_DOORPEAK
     L16_EVILPEAK: 0,   // C++: mesh_link.inc:L16_EVILPEAK
     TIERMIX: 0,   // C++: mesh_link.inc:TIERMIX
+    L53_LINES: 64,   // C++: mesh_link.inc:L53_LINES
+    L53_LINES_MOBILE: 8,   // C++: mesh_link.inc:L53_LINES_MOBILE
+    L53EAR_AT: -1,   // C++: mesh_link.inc:L53EAR_AT
     CLOSEDROPS: 0,   // C++: mesh_link.inc:CLOSEDROPS
     ERASEDROPS: 0,   // C++: mesh_link.inc:ERASEDROPS
     L22_CLOSED: 0,   // C++: mesh_link.inc:L22_CLOSED

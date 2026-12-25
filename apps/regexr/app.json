@@ -4,7 +4,7 @@
   "appId": "regexr",
   "name": "RegExr",
   "shortName": "RegExr",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minBuild": 5861,
   "tagline": "The pattern and the test text live in this file — works on a plane, one Invite shares it.",
   "description": "No account, no tab to lose. Type a pattern, see matches light up in the text as you type, and close the app — they are still here next time, because the pattern lives in this file. Press Invite in the bar above and a friend is on the same expression with you. regexr.com cannot do that offline.\n\nCheatsheet and the full Reference sit beside the editor; click a token to insert it. Tools: Replace, List, Details (capture groups), Explain. Tests check that the expression matches (or does not). JavaScript RegExp in this tab — nothing is uploaded.\n\nAn unofficial port of RegExr by Grant Skinner and gskinner.com. Bugs go to GifOS, not upstream. Community catalog and the PHP/PCRE engine are not in this copy.",
@@ -41,14 +41,14 @@
   "cover": "/apps/regexr/cover.jpg",
   "screenshots": [],
   "gif": "/apps/regexr/regexr.gif",
-  "bytes": 193190,
+  "bytes": 236648,
   "download": 0,
   "provides": null,
-  "sha256": "2a020edf41c613e2e24e785ea6345c40be29de6991051fb6dbef7bad57850119",
+  "sha256": "83a1fb7e9dd944bdc6b00de36fcf9becdc4c7d3e2ea0da67d4aaac5535a5ea1a",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

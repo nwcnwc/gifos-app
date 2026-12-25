@@ -17,6 +17,8 @@
  *               revoked/<id>        a card taken back
  *               private/<room>.<v>  a private room (members, my member key, its password)
  *               device/<id>         a device that holds this identity (a name, for the list a person sees)
+ *               atrest/<id>         the key of the files saved encrypted by an identity a device of mine was before (become):
+ *                                   it opens those files and nothing else
  *               set/<key>           a setting that is about ME, not about this device (FOLLOW below): my name, my
  *                                   picture, my language, my captions. It follows me to every device that holds the
  *                                   identity. A setting about THIS device (text size, volumes, which camera, "Ring me
@@ -35,6 +37,9 @@
  *             uses, at .lock/v1). The master key itself is kept in "ways to open": each is the master key sealed by a
  *             passkey or by a passphrase. A file opens with any one of them; the device that wrote it needs none to
  *             write it again. The GIF's pixels and identity.json (the ways to open, no names, no rooms) stay clear.
+ *   become    MAKE THIS DEVICE ONE OF MINE: a device that has an identity of its own becomes a device of the identity in a
+ *             file the person opened with its passphrase or a passkey of this device (never a link, a code or a device's copy). The file's
+ *             word stands; what this device had comes along. To go back: the same act with this device's own saved file.
  *   copy      Device to device: both devices in my personal room; the device that has the identity shows a one-time
  *             code (a QR carries it); the other proves it knows the code, says which device answered, and only after
  *             its person's yes the records cross the meeting's own end-to-end encrypted channel, sealed once more
@@ -114,7 +119,8 @@
     for (const k of gone) { try { s.removeItem(k); } catch (e) {} }
     return gone.length;
   }
-  const KEEPS = (rid) => rid.indexOf('revoked/') === 0 || rid.indexOf('purchase/') === 0;   // never removed by a merge
+  const REVOKED_MAX = 1000;
+  const KEEPS = (rid) => /^(revoked|purchase|atrest)\//.test(rid);   // never removed by a merge
   const classOf = (rid) => { const i = rid.indexOf('/'); return i < 0 ? rid : rid.slice(0, i); };
   const KNOWN = Object.assign(Object.create(null), { room: 1, mine: 1, contact: 1, card: 1, revoked: 1, private: 1, device: 1, set: 1 });   // no prototype: an id off a file is looked up in it
 
@@ -188,7 +194,7 @@
     }
     const rv = Object.keys(recs).filter((rid) => classOf(rid) === 'revoked' && !recs[rid].d).map((rid) => rid.slice(8));
     const wasRv = readJson('gifos_myroom_revoked', null);
-    if (rv.length || wasRv != null) { const a = Array.isArray(wasRv) ? wasRv.filter((x) => rv.indexOf(x) >= 0) : []; for (const id of rv) if (a.indexOf(id) < 0) a.push(id); if (canon(a) !== canon(wasRv)) set('gifos_myroom_revoked', JSON.stringify(a.slice(0, 1000))); }
+    if (rv.length || wasRv != null) { const a = Array.isArray(wasRv) ? wasRv.filter((x) => rv.indexOf(x) >= 0) : []; for (const id of rv) if (a.indexOf(id) < 0) a.push(id); if (canon(a) !== canon(wasRv)) set('gifos_myroom_revoked', JSON.stringify(a.slice(0, REVOKED_MAX))); }
     // Settings: write the winner, remove a default; then tell this tab's own listeners (other tabs hear the storage event).
     const told = [];
     for (const rid of Object.keys(recs)) {
@@ -196,14 +202,62 @@
       const was = s.getItem(k);
       if (r.v === null) { if (was != null) { s.removeItem(k); told.push(k); } } else if (was !== r.v) { s.setItem(k, r.v); told.push(k); }
     }
-    for (const k of told) { try { if (typeof root.StorageEvent === 'function' && root.dispatchEvent) root.dispatchEvent(new root.StorageEvent('storage', { key: k })); } catch (e) {} }
+    if (!s.draft) announce(told);
   }
+  // Tell this tab's own listeners that a setting about me changed (other tabs hear the storage event).
+  function announce(keys) { for (const k of keys) { try { if (typeof root.StorageEvent === 'function' && root.dispatchEvent) root.dispatchEvent(new root.StorageEvent('storage', { key: k })); } catch (e) {} } }
+
+  // ---- all of it or nothing --------------------------------------------------------------------------------------------
+  // commit(f): f changes the identity on a DRAFT of the storage; then the changes are written. They are first written down
+  // whole under one key (NEXT): a page that stops in the middle (a crash, a closed tab) leaves that list, and the next page
+  // to look at the identity finishes it (finish). A write that fails (a full storage) puts everything back as it was.
+  const NEXT = 'gifos_identity_next';
+  // sure (become): the room for all of it is held first, so writing it cannot run out half way. An ordinary copy that finds
+  // no room for the list is written without it, as ever: a full storage still puts everything back.
+  function commit(f, sure) {
+    finish();
+    const s = store(); if (!s) return f();
+    const was = new Map(); for (let i = 0; i < s.length; i++) { const k = s.key(i); was.set(k, s.getItem(k)); }
+    const now = new Map(was), before = keeper; let r;
+    keeper = { draft: true, getItem: (k) => (now.has(k) ? now.get(k) : null), setItem: (k, v) => { now.set(k, String(v)); }, removeItem: (k) => { now.delete(k); }, key: (i) => Array.from(now.keys())[i] || null, get length() { return now.size; } };
+    try { r = f(); } finally { keeper = before; }
+    const set = [];
+    for (const [k, v] of now) if (was.get(k) !== v) set.push([k, v]);
+    for (const k of was.keys()) if (!now.has(k)) set.push([k, null]);
+    if (!set.length) return r;
+    const list = JSON.stringify({ set }), undo = set.map(([k]) => [k, was.has(k) ? was.get(k) : null]);
+    const drop = () => { for (const k of [NEXT + '_room', NEXT]) try { s.removeItem(k); } catch (e) {} };
+    try { s.setItem(NEXT, list); if (sure) { s.setItem(NEXT + '_room', ' '.repeat(list.length)); s.removeItem(NEXT + '_room'); } }
+    catch (e) { drop(); if (sure) throw e; }
+    try { write(s, set); }
+    catch (e) {   // the undo is written down the same way first, when it fits
+      try { s.setItem(NEXT, JSON.stringify({ set: undo })); } catch (x) { drop(); }
+      for (const [k, v] of set) if (s.getItem(k) === v && was.get(k) !== v) s.removeItem(k);   // room first, then the old values
+      write(s, undo);
+      throw e;
+    }
+    announce(set.map((x) => x[0]).filter((k) => FOLLOW[k]));
+    return r;
+  }
+  function write(s, set) {
+    for (const x of set) if (x[1] === null) s.removeItem(x[0]);   // what goes, first: it makes the room
+    for (const x of set) if (x[1] !== null && s.getItem(x[0]) !== x[1]) s.setItem(x[0], x[1]);
+    s.removeItem(NEXT);
+  }
+  function finish() {
+    const s = store(), n = s && !s.draft ? readJson(NEXT, null) : null; if (s && !s.draft && s.getItem(NEXT + '_room') !== null) s.removeItem(NEXT + '_room');
+    if (!n || !Array.isArray(n.set)) return;
+    try { write(s, n.set.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && (x[1] === null || typeof x[1] === 'string'))); } catch (e) {}   // no room now: the next look tries again
+  }
+  // held(): another tab is making this device one of mine right now (become): no tab writes the identity until it is done.
+  let holding = '';
+  function held() { const n = readJson(NEXT, null); return !!n && !!n.hold && n.by !== holding && Math.abs(Date.now() - n.hold) < (T().IDENTITY_SCAN_MS || 0); }
 
   // ---- this device's notes (the shadow) ------------------------------------------------------------------------------
   // { v, id, born, dev, mk, st: { rid: [t, dev, mark, gone?] }, slots: [...], keep: { rid: rec } (records of kinds this
   //   version does not know: carried untouched), saved: { at, n } (the last file the person kept), later: time }
   function shadow() { const sh = readJson(SHADOW, null); return sh && sh.v === 1 && typeof sh.id === 'string' && typeof sh.mk === 'string' ? sh : null; }
-  function writeShadow(sh) { const s = store(); if (!s) throw fail('This browser could not keep your identity.', 'no-storage'); s.setItem(SHADOW, JSON.stringify(sh)); }
+  function writeShadow(sh) { if (held()) throw fail('Another tab is changing Me & My Contacts right now. Try again in a moment.', 'busy'); const s = store(); if (!s) throw fail('This browser could not keep your identity.', 'no-storage'); s.setItem(SHADOW, JSON.stringify(sh)); }
   let clockLast = 0;
   function tickOf(sh) {
     let top = clockLast;
@@ -244,6 +298,7 @@
   }
   // scan() -> true when something changed on this device since the last look (the notes are updated).
   function scan() {
+    finish(); if (held()) return false;
     const sh = shadow(); if (!sh) return false;
     const cur = collect(); let changed = false;
     // The first scan that knows settings finds values made before it: stamp 1, so a real change anywhere beats them.
@@ -399,11 +454,19 @@
     return true;
   }
   const honestRecs = (recs) => { const out = {}; for (const rid of Object.keys(recs)) if (honest(rid, recs[rid])) out[rid] = recs[rid]; return out; };
+  // A record's fields as the pages read them: words are words, members are keys, and it is a small thing. A stranger's record
+  // that is not so is left out (a name that is an object stops the page that paints it, at every load).
+  const WORDS = ['room', 'v', 'token', 'name', 'label', 'id', 'me', 'mepub', 'pw', 'cpub', 'from', 'ak', 'via'], REC_MAX = 16384;
+  const plain = (v) => WORDS.every((f) => v[f] == null || typeof v[f] === 'string') && ['pubs', 'set', 'unp'].every((f) => v[f] == null || (Array.isArray(v[f]) && v[f].every((p) => typeof p === 'string'))) && canon(v).length <= REC_MAX;
+  // The key a card I hold is bound to (its cpub): the key of mine that rings with it.
+  const holderOf = (c) => { try { return String(JSON.parse(JSON.parse(dec(unb64(String(c.token).replace(/-/g, '+').replace(/_/g, '/'))))[0]).cpub || ''); } catch (e) { return ''; } };
+  // The key that signed a card I hold (its person's room key: what a call to them looks for; js/meet-myroom.js contactPub), or ''.
+  const signerOf = (c) => { try { const a = JSON.parse(dec(unb64(String(c.token).replace(/-/g, '+').replace(/_/g, '/')))); return typeof a[2] === 'string' ? a[2] : ''; } catch (e) { return ''; } };
   // What another identity's copy may bring here: ONLY rooms, contacts and cards this device does not have and never removed.
   // Never a removal or a changed value; never its sync key (its holder would be in step with this device from then on), its
   // devices, its settings, its taken-back cards or a kind this page cannot name to the person; and never which room is my
   // personal room (its key comes as a hosted room: Rooms has "Use a room I already host"). A private room is not taken for a
-  // room whose key is here (its members would be let in there) or with somebody I already share one with (a call to them
+  // room whose key is here (its members would be let in there) or with somebody I already share one with or whose card I hold (a call to them
   // would go there), and it says nothing about who its members are elsewhere (`set`). What is added is stamped here, now: a
   // stamp or a "last used" from the future would beat every later change of mine. A full list takes no more.
   function onlyAdds(sh, mine, theirs) {
@@ -411,18 +474,19 @@
     for (const rid of Object.keys(mine)) {
       const c = classOf(rid); if (mine[rid].d) continue;
       n[c] = (n[c] || 0) + 1;
+      if (c === 'contact') { const p = signerOf(mine[rid].v); if (p) known.add(p); }
       if (c === 'private') for (const p of (mine[rid].v.pubs || []).concat(mine[rid].v.set || [])) known.add(String(p));
     }
     for (const rid of Object.keys(theirs)) {
       const c = classOf(rid), b = theirs[rid], L = LISTS.find((x) => x.cls === c);
       if ((c !== 'room' && !L) || b.d || mine[rid]) continue;
       if (!L) { out[rid] = { t, w: sh.dev, v: b.v }; continue; }
-      if ((n[c] || 0) >= L.cap) continue;
+      if ((n[c] || 0) >= L.cap || !plain(b.v)) continue;
       const v = Object.assign({}, b.v);
       for (const f of ['at', 'last']) if (f in v) v[f] = Math.min(Math.max(+v[f] || 0, 0), now);
       if (c === 'private') {
-        if (mine['room/' + rid.slice(8)] || v.pubs.some((p) => known.has(String(p)))) continue;
-        v.set = v.pubs.map(String);
+        if (mine['room/' + keyId(rkOf(v))] || v.pubs.some((p) => known.has(String(p)))) continue;
+        v.set = v.pubs.map(String); v.unp = v.set.slice();   // named, not proved (js/meet-myroom.js roomFor)
       }
       n[c] = (n[c] || 0) + 1; out[rid] = { t, w: sh.dev, v };
     }
@@ -440,21 +504,7 @@
     how = how || {};
     const whose = how.synced ? 'own' : kin(theirs);
     if (how.copy && whose === 'other') throw fail('This device already has its own Me & My Contacts file.', 'other-identity');
-    return allOrNothing(() => join(whose, theirs));
-  }
-  // A write that fails half way (a full storage) leaves this device as it was: never half of somebody's identity.
-  function allOrNothing(f) {
-    const s = store(), was = new Map();
-    if (s) for (let i = 0; i < s.length; i++) { const k = s.key(i); was.set(k, s.getItem(k)); }
-    try { return f(); } catch (e) {
-      if (s) {
-        const now = []; for (let i = 0; i < s.length; i++) now.push(s.key(i));
-        for (const k of now) if (!was.has(k)) s.removeItem(k);
-        for (const [k, v] of was) if (s.getItem(k) !== v) s.removeItem(k);   // room first, then the old values
-        for (const [k, v] of was) if (s.getItem(k) !== v) s.setItem(k, v);
-      }
-      throw e;
-    }
+    return commit(() => join(whose, theirs));
   }
   function join(whose, theirs) {
     if (!shadow()) begin();
@@ -467,9 +517,15 @@
     } else if (whose === 'own' && Array.isArray(theirs.slots)) {
       sh.slots = mergeSlots(sh.slots, theirs.slots.filter(okSlot));
     }
+    if (sh.came && whose === 'own') for (const rid of m.news) if (!mine[rid]) sh.came[rid] = 1;   // brought by another device since this one became one of its (moved)
+    settle(sh, m.recs);
+    return { news: m.news, counts: counts() };
+  }
+  // settle(sh, recs): these are my records now: the storage and this device's notes say so.
+  function settle(sh, recs) {
     const known = {}; sh.keep = {};
     // A setting this version does not know (a newer page's) is carried untouched, never applied.
-    for (const rid of Object.keys(m.recs)) { if (KNOWN[classOf(rid)] && classOf(rid) !== 'device' && (classOf(rid) !== 'set' || FOLLOW[setKey(rid)])) known[rid] = m.recs[rid]; else sh.keep[rid] = m.recs[rid]; }
+    for (const rid of Object.keys(recs)) { if (KNOWN[classOf(rid)] && classOf(rid) !== 'device' && (classOf(rid) !== 'set' || FOLLOW[setKey(rid)])) known[rid] = recs[rid]; else sh.keep[rid] = recs[rid]; }
     put(known);
     // The notes take the merged stamps: what is in the storage now is exactly what the merge said.
     const now = collect(); sh.st = {};
@@ -481,19 +537,122 @@
     }
     sh.sets = 1;
     writeShadow(sh);
-    return { news: m.news, counts: counts() };
   }
-  // peek(theirs) -> what taking this copy would ADD here, nothing changed: { mine (1 if a personal room), privates, contacts, cards }.
+
+  // ---- make this device one of mine ----------------------------------------------------------------------------------------
+  // A PASSPHRASE PROVES NOTHING ABOUT WHOSE FILE IT IS: whoever made the file knows it too. So nothing here decides that
+  // the file is mine; the person does, told whose it says it is (about) and what this device gives up and hands over
+  // (js/gifos-identity-ui.js). What this file does hold to: only a copy open() opened in this page, and by what:
+  //   'passphrase'
+  //   'passkey'      a passkey this device keeps, used just now by its person (the browser checks them), really unsealed it. Not one on
+  //                  another phone (over a QR code) or a security key held to this device: those may be the sender's own. A passkey in
+  //                  a shared keeper (a family's, a password manager's) is as good as mine here: nothing can tell, so the person is told.
+  // What the file says about its own locks counts for nothing.
+  const opened = new WeakMap(), openedBy = (copy) => opened.get(copy) || '';
+  // canBecome(copy): is the choice there at all? Only for another identity's file, on a device that has its own.
+  const canBecome = (copy) => okCopy(copy) && opened.has(copy) && okSealOf(copy) && kin(copy) === 'other' && !rcNo();
+  // about(copy) -> what a file says about whose it is (its own word, for the person to know it by).
+  function about(copy) {
+    const recs = fair(copy.recs), live = (c) => Object.keys(recs).filter((rid) => classOf(rid) === c && !recs[rid].d), sh = shadow();
+    const name = recs['set/gifos_name'], mine = recs.mine, m = collect().mine;
+    const text = (x) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '').slice(0, NAME_MAX()) : '');
+    return { name: text(name && name.v), mine: mine && !mine.d ? text(mine.v.room) : '', sameRoom: !!(mine && !mine.d && m && keyId(rkOf(m)) === keyId(rkOf(mine.v))), born: +copy.born || 0, here: sh ? sh.id : '', contacts: live('contact').length, privates: live('private').length,
+      rooms: live('room').filter((rid) => !recs['private/' + rid.slice(5).toLowerCase()] && !(mine && !mine.d && keyId(rkOf(mine.v)) === rid.slice(5))).length,
+      devices: live('device').map((rid) => text(recs[rid].v && recs[rid].v.name)).filter(Boolean), sync: !!(recs[SYNC_RID] && okSyncRec(recs[SYNC_RID]) && !recs[SYNC_RID].d), back: !!(sh && sh.was && sh.was[copy.id]) };
+  }
+  // become(copy, here) -> { counts, back }. here: the identity this device was when its person was asked (about); another one now is refused. This device's id, master key, ways to open, sync key, settings and personal room are the
+  // file's from here on; its rooms, contacts, private rooms, cards and purchases come along (moved). Its plans, saved links
+  // and saved files are not part of an identity and are not touched.
+  async function become(copy, here) {
+    if (!canBecome(copy)) throw fail('Open the file with its passphrase or passkey first.', 'not-opened');
+    if (here && (shadow() || {}).id !== here) throw fail('This device changed since you were asked. Open the file again.', 'busy');
+    const s = store(), A = GifOS.atRest; if (!s || !A) throw fail('This page cannot do that.', 'no-storage');
+    finish(); if (held()) throw fail('Another tab is changing Me & My Contacts right now. Try again in a moment.', 'busy');
+    const me = begin(), by = hex(rand(6));
+    try {
+      // Every tab of this browser writes the notes. They are told to wait, and have a moment to hear it.
+      holding = by; s.setItem(NEXT, JSON.stringify({ hold: Date.now(), by }));
+      const had = { atrest: b64(await A.deviceBits(unb64(me.mk), 'identity\x00' + me.id)), rk: '', K: '', pub: '' };
+      const m = collect().mine, K = m && s.getItem('gifos_vadm_' + keyId(rkOf(m)));
+      if (K && /^[0-9a-f]{64}$/i.test(K)) { had.rk = keyId(rkOf(m)); had.K = K; had.pub = b64((await GifOS.ed.keysFromSeed(Uint8Array.from(K.match(/../g), (h) => parseInt(h, 16)))).pubRaw); }
+      await new Promise((r) => root.setTimeout(r, T().IDENTITY_LOOK_MS));
+      const n = readJson(NEXT, null), cur = shadow(), now = collect().mine;
+      if (!n || n.by !== by || !cur || cur.id !== me.id || cur.mk !== me.mk || (now ? keyId(rkOf(now)) : '') !== (m ? keyId(rkOf(m)) : '')) throw fail('Something else changed Me & My Contacts just now. Nothing was changed by this. Try again.', 'busy');
+      const r = commit(() => { scan(); const back = moved(shadow(), copy, had); return { counts: counts(), back }; }, true);
+      while (syncing) await syncing.catch(() => {});   // a file being written now is the old identity's: the next sync() writes this one's
+      return r;
+    } finally {
+      const n = readJson(NEXT, null); if (n && n.by === by) { try { s.removeItem(NEXT); } catch (e) {} }
+      holding = '';
+    }
+  }
+  // moved(sh, theirs, had): the records of a device that becomes one of theirs. THE FILE'S WORD STANDS wherever it says
+  // something; what only this device had is added, written now by this device.
+  //   - A removal in the file was not about this device's own: what is here stays, as if added after it.
+  //   - A removal here was not about the file's own: it ends with this device's old identity.
+  //   - Its sync key and its list of other devices end too: those devices are another identity's.
+  //   - GOING BACK (this device was that identity before) is an ordinary merge of its own file with what is here, less what
+  //     came from the other identity (sh.came): so a change made here since stands, and so does a removal in the file.
+  //   - No stamp of the file's lies ahead of now: one that did would beat every later change, here and, after going
+  //     back, on the other devices of this device's own identity.
+  // had: { atrest, rk, K, pub }: the key of its encrypted files, and its personal room's own key, by which its private rooms
+  // from before member keys, and the cards bound to it, know it (js/meet-myroom.js seedFor).
+  function fair(recs) {   // a file's records: what their ids say, plain, none from the future
+    const now = Date.now(), out = mergeRecs({}, honestRecs(recs)).recs;
+    for (const rid of Object.keys(out)) {
+      const r = out[rid]; let v = r.v;
+      if (!r.d && LISTS.some((x) => x.cls === classOf(rid))) { if (!plain(v)) { delete out[rid]; continue; } v = Object.assign({}, v); for (const f of ['at', 'last']) if (f in v) v[f] = Math.min(Math.max(+v[f] || 0, 0), now); }
+      out[rid] = Object.assign({}, r, { t: Math.min(r.t, now), v });
+    }
+    return out;
+  }
+  function moved(sh, theirs, had) {
+    const s = store(), now = Date.now(), mine = records(sh, collect()), file = fair(theirs.recs), bring = {};
+    const back = !!(sh.was && sh.was[theirs.id]), came = (back && sh.came) || {}, self = 'device/' + sh.dev;
+    const home = file.mine && !file.mine.d ? keyId(rkOf(file.mine.v)) : had.rk;   // the personal room from here on
+    mine['atrest/' + sh.id] = { t: now, w: sh.dev, v: { k: had.atrest } };
+    for (const rid of Object.keys(mine)) {
+      const c = classOf(rid), r = mine[rid], over = file[rid], live = over && !over.d;
+      if (r.d || c === 'sync' || (c === 'device' && rid !== self) || rid === 'atrest/' + theirs.id || (came[rid] && !KEEPS(rid))) continue;
+      let t = Math.min(r.t, now), v = r.v;
+      if (rid === self) t = now;
+      else if (back) { if (live && r.w !== sh.dev) continue; }   // another device's change to what is mine: my own file's word
+      else if (live) { if (c !== 'contact' || !(+v.exp > (+over.v.exp || 0))) continue; t = now + 1; }   // the same person's card on both: the one that is good longer
+      else if (over) {
+        if (over.cut === 1 && rid !== 'room/' + home) continue;   // my personal room that I deleted there: a deleted personal room stays deleted (mergeRecs)
+        t = now + 1; if (v && typeof v === 'object' && 'at' in v) v = Object.assign({}, v, { at: t });
+      }
+      if (had.K && ((c === 'private' && !v.me) || (c === 'contact' && !v.me && holderOf(v) === had.pub))) v = Object.assign({}, v, { me: had.K, mepub: had.pub });
+      bring[rid] = { t, w: r.w === sh.dev || t !== r.t ? sh.dev : r.w, v };
+    }
+    const out = mergeRecs(file, bring).recs;
+    for (const L of LISTS) if (Object.keys(out).filter((rid) => classOf(rid) === L.cls && !out[rid].d).length > L.cap) throw fail('Together the two files hold more than ' + L.cap + ' of one kind (contacts, private rooms or cards). Remove some first.', 'too-many');
+    // Every place a record lives is cleared (on the draft), so what stays behind is gone from the pages too.
+    const gone = ['gifos_myroom', 'gifos_myroom_revoked'].concat(LISTS.map((L) => L.key), Object.keys(FOLLOW));
+    for (let i = 0; i < s.length; i++) if (HOSTKEY.test(s.key(i) || '')) gone.push(s.key(i));
+    for (const k of gone) s.removeItem(k);
+    sh.was = back ? {} : Object.assign({}, sh.was, { [sh.id]: now });
+    if (back) delete sh.came; else { sh.came = Object.assign({}, sh.came); for (const rid of Object.keys(file)) if (!file[rid].d && out[rid] === file[rid] && !(mine[rid] && !mine[rid].d && rid !== 'mine' && !setKey(rid))) sh.came[rid] = 1; }   // what this device already had (a file merged in before) is not new here
+    clockLast = 0;   // this device's clock starts from now again: the other identity's stamps are not its own
+    sh.from = sh.id;   // its file in the store was saved by its person before this (putAside)
+    sh.id = theirs.id; sh.born = +theirs.born || sh.born; sh.mk = theirs.mk; sh.slots = Array.isArray(theirs.slots) ? theirs.slots.filter(okSlot) : [];
+    delete sh.mineRk; delete sh.saved; delete sh.later;
+    settle(sh, out); scan();
+    return back;
+  }
+  // peek(theirs) -> what taking this copy would ADD here, nothing changed: { mine (1 if a personal room), privates, contacts, cards,
+  // rooms (hosted rooms that are neither: their host keys) }.
   function peek(theirs) {
     if (!okCopy(theirs)) throw fail('That is not a GifOS identity.', 'not-identity');
     let m;
     if (!shadow()) { const recs = {}; Object.assign(recs, incoming(kin(theirs), { st: {}, dev: '' }, {}, theirs)); m = { recs, news: Object.keys(recs) }; }
     else { scan(); const sh = shadow(), mine = records(sh, collect()); m = mergeRecs(mine, incoming(kin(theirs), sh, mine, theirs)); }
-    const a = { mine: 0, privates: 0, contacts: 0, cards: 0 };
+    const a = { mine: 0, privates: 0, contacts: 0, cards: 0, rooms: 0 }, named = new Set();   // named: the rooms the other words stand for (lower case, as a private room's id is)
+    for (const rid of Object.keys(m.recs)) { const r = m.recs[rid]; if (!r.d && classOf(rid) === 'private') named.add(rid.slice(8)); else if (!r.d && rid === 'mine') named.add(rkOf(r.v).toLowerCase()); }
     for (const rid of m.news) {
       const r = m.recs[rid]; if (!r || r.d) continue;
       const c = classOf(rid);
-      if (c === 'mine') a.mine = 1; else if (c === 'private') a.privates++; else if (c === 'contact') a.contacts++; else if (c === 'card') a.cards++;
+      if (c === 'mine') a.mine = 1; else if (c === 'private') a.privates++; else if (c === 'contact') a.contacts++; else if (c === 'card') a.cards++; else if (c === 'room' && !named.has(rid.slice(5).toLowerCase())) a.rooms++;
     }
     return a;
   }
@@ -517,7 +676,7 @@
   async function addSlot(kind, secret, meta) {
     const sh = shadow() || begin();
     const wrap = await seal().sealBytes(unb64(sh.mk), secret);
-    const cur = shadow();
+    const cur = shadow(); if (!cur || cur.mk !== sh.mk) throw fail('Me & My Contacts changed on this device just now. Try again.', 'busy');
     // One passphrase at a time: a new one replaces the old way in (the old passphrase no longer opens new files).
     if (kind === 'passphrase') for (const s of cur.slots) if (s.kind === 'passphrase' && !s.gone) { s.gone = 1; s.at = Date.now(); delete s.wrap; }
     const slot = Object.assign({ id: hex(rand(6)), kind, at: Date.now(), w: cur.dev, wrap: b64(wrap) }, meta ? { meta } : {});
@@ -551,13 +710,13 @@
   const clearPart = (sh) => ({ v: 1, kind: 'gifos-identity', slots: sh.slots.filter((s) => !s.gone).map((s) => Object.assign({ id: s.id, kind: s.kind, at: s.at, wrap: s.wrap }, s.meta ? { meta: s.meta } : {})) });
   // pack(base) -> GIF bytes: base is a GifOS GIF (the icon and its manifest); the records go inside the seal.
   async function pack(base) {
-    const sh = shadow(); if (!sh) throw fail('No identity on this device.', 'none');
-    const d = Object.assign(doc(), { slots: shadow().slots });
+    if (!shadow()) throw fail('No identity on this device.', 'none');
+    const d = doc(), sh = shadow(); d.slots = sh.slots;   // one look: the records, the key and the ways to open of one identity
     const g = GifOS.gif, arc = await g.decode(base);
     if (!arc || !arc.files) throw fail('not a GifOS gif', 'damaged');
     const files = {};
     for (const p of Object.keys(arc.files)) if (p.indexOf('.lock/') !== 0 && p.indexOf('.state/') !== 0) files[p] = arc.files[p];
-    files[CLEAR_PATH] = enc(JSON.stringify(clearPart(shadow())));
+    files[CLEAR_PATH] = enc(JSON.stringify(clearPart(sh)));
     // An older file wore the generated, moving icon: it gets the calm still one the first time it is written again.
     let old = false; try { const m = JSON.parse(typeof files['manifest.json'] === 'string' ? files['manifest.json'] : dec(files['manifest.json'])); old = !m || m.icon !== ICON_V; } catch (e) { old = true; }
     if (old) files['manifest.json'] = JSON.stringify(MANIFEST);
@@ -581,11 +740,12 @@
     if (rcNo()) throw rcFail();
     const seen = await look(bytes); if (!seen) throw fail('That is not a GifOS identity.', 'not-identity');
     how = how || {};
-    const tryMk = async (mk) => {
+    const tryMk = async (mk, by) => {
       const r = await seal().openGif(bytes, { key: await mkKey(mk) });
       const raw = r.files && r.files[DOC_PATH]; if (!raw) throw fail('The identity file is damaged.', 'damaged');
       const d = JSON.parse(typeof raw === 'string' ? raw : dec(raw));
       if (!d || d.kind !== 'gifos-identity') throw fail('The identity file is damaged.', 'damaged');
+      if (by) opened.set(d, by);
       return Object.assign(d, { mk, slots: Array.isArray(d.slots) ? d.slots : seen.slots });
     };
     const sh = shadow();
@@ -594,10 +754,10 @@
     for (const s of seen.slots) {
       if (s.gone) continue;
       try {
-        let raw = null;
-        if (s.kind === 'passphrase' && typeof how.passphrase === 'string') raw = await seal().openBytes(unb64(s.wrap), { passphrase: how.passphrase });
-        else if (s.kind === 'passkey' && how.passkey && (!how.slot || how.slot === s.id)) raw = await seal().openBytes(unb64(s.wrap), { key: await seal().passkey.key(s.meta) });
-        if (raw && raw.length === 32) return await tryMk(b64(raw));
+        let raw = null, by = '';
+        if (s.kind === 'passphrase' && typeof how.passphrase === 'string') { raw = await seal().openBytes(unb64(s.wrap), { passphrase: how.passphrase }); by = 'passphrase'; }
+        else if (s.kind === 'passkey' && how.passkey && (!how.slot || how.slot === s.id)) { let kept = ''; const key = await seal().passkey.key(s.meta, (a) => { kept = a; }); raw = await seal().openBytes(unb64(s.wrap), { key }); if (kept === 'platform') by = 'passkey'; }
+        if (raw && raw.length === 32) return await tryMk(b64(raw), by);
       } catch (e) { last = e; }
     }
     if (last && last.code && last.code !== 'wrong-secret') throw last;
@@ -641,6 +801,18 @@
   }
   const packedMark = (sh) => mark(canon([sh.id, sh.st, sh.slots, sh.keep]));
   let syncing = null;
+  // A SEALED FILE THIS DEVICE CANNOT OPEN IS NEVER WRITTEN OVER. The notes (and the key) live in localStorage, the file in
+  // IndexedDB: a browser that lost only the first starts a new identity, and the file beside it is the person's old one,
+  // perhaps the only copy. It is put aside under its own id before the new file is written, and the person is told
+  // (status().kept: [{ id, at, ways, seen? }]). `of` on the stored file says whose it is; a file from before is tried.
+  const KEPT_ID = 'identity_kept_', KEPT_NAME = 'Me & My Contacts (older).gif';
+  async function putAside(st, file, bytes, sh) {
+    if (file.of ? file.of === sh.id || file.of === sh.from : await seal().openGif(bytes, { key: await mkKey(sh.mk) }).then(() => true, () => false)) return;
+    const seen = await look(bytes), id = KEPT_ID + hex(new Uint8Array(await subtle().digest('SHA-256', bytes))).slice(0, 16);
+    await st.putFile({ id, name: KEPT_NAME, bytes, kind: 'gif', isApp: false, appId: MANIFEST.appId, accent: ACCENT, mime: 'image/gif' });
+    const now = shadow(); now.kept = (now.kept || []).filter((k) => k.id !== id).concat([{ id, at: Date.now(), ways: seen ? seen.slots.filter((s) => !s.gone).length : 0 }]); writeShadow(now);
+  }
+  function keptSeen(id) { const sh = shadow(); if (!sh || !sh.kept) return; for (const k of sh.kept) if (k.id === id) k.seen = 1; writeShadow(sh); }
   // sync() -> true when this device holds an identity (made now if there is something to hold). The GIF in the store
   // is rewritten when anything changed since it was last written, or when it is missing.
   function sync() {
@@ -649,14 +821,14 @@
       if (!shadow()) { if (!worth()) return false; begin(); }
       scan();
       const st = GifOS.store, g = GifOS.gif; if (!st || !g || !seal()) return true;
-      let file = null; try { file = await st.getFile(FILE_ID); } catch (e) {}
+      let file = null; try { file = await st.getFile(FILE_ID); } catch (e) { return true; }   // not readable now: it may hold what this device lost
       const sh = shadow(), pm = packedMark(sh);
-      if (file && file.bytes && sh.packed === pm) return true;
+      if (file && file.bytes && file.packed === pm) return true;   // the mark is on the file itself: whatever tab wrote it last, it says what it holds
       let base = file && file.bytes ? (file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes)) : null;
+      if (base) await putAside(st, file, base, sh);
       if (!base) base = await g.encode({ 'manifest.json': JSON.stringify(MANIFEST) }, { accent: ACCENT, preview: await iconPreview() });
       const bytes = await pack(base);
-      await st.putFile({ id: FILE_ID, name: FILE_NAME, bytes, kind: 'gif', isApp: false, appId: MANIFEST.appId, accent: ACCENT, mime: 'image/gif' });
-      const now = shadow(); now.packed = packedMark(now); writeShadow(now);
+      await st.putFile({ id: FILE_ID, name: FILE_NAME, bytes, kind: 'gif', isApp: false, appId: MANIFEST.appId, accent: ACCENT, mime: 'image/gif', packed: pm, of: sh.id });
       try { if (typeof root.BroadcastChannel === 'function' && st.syncChannel) { const ch = new root.BroadcastChannel(st.syncChannel); ch.postMessage(1); ch.close(); } } catch (e) {}
       return true;
     })();
@@ -665,10 +837,11 @@
     return syncing;
   }
   // fileBytes() -> the sealed GIF as it is now (what a download carries).
-  async function fileBytes() {
+  // fileBytes(id) -> an older file that was put aside, as it is.
+  async function fileBytes(id) {
     if (rcNo()) throw rcFail();   // THE LOWEST EXPORT LAYER: no identity file leaves this computer over Remote Control
-    await sync();
-    const file = await GifOS.store.getFile(FILE_ID);
+    if (!id || id === FILE_ID) await sync();
+    const file = await GifOS.store.getFile(id || FILE_ID);
     if (!file || !file.bytes) throw fail('No identity on this device.', 'none');
     return file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes);
   }
@@ -694,7 +867,7 @@
     const sh = shadow(); if (!sh) return { exists: false, worth: worth() };
     const c = counts();
     const devs = Object.keys(sh.keep || {}).filter((rid) => classOf(rid) === 'device' && !sh.keep[rid].d).map((rid) => Object.assign({ id: rid.slice(7), here: rid.slice(7) === sh.dev }, sh.keep[rid].v));
-    return { exists: true, id: sh.id, born: sh.born, counts: c, slots: slots().map((s) => ({ id: s.id, kind: s.kind, at: s.at, here: s.w === sh.dev })), saved: sh.saved || null, devices: devs, nudge: nudge() };
+    return { exists: true, id: sh.id, born: sh.born, counts: c, slots: slots().map((s) => ({ id: s.id, kind: s.kind, at: s.at, here: s.w === sh.dev })), saved: sh.saved || null, devices: devs, nudge: nudge(), kept: (sh.kept || []).slice() };
   }
 
   // ---- device to device: the copy code ----------------------------------------------------------------------------
@@ -874,17 +1047,20 @@
   // Files saved encrypted on this device (js/gifos-atrest.js): the identity's master key gives a device key and a
   // signing key, so a sealed recording opens on every device that holds this identity. The keys are made here, from
   // the master key, and only the derived keys are handed over.
-  let atRestMemo = { mk: null, p: null };
+  // The keys of identities this device (or another of mine) was before come along as atrest/<id> records.
+  let atRestMemo = { of: null, p: null };
   function atRestKeys() {
     const sh = shadow(), A = GifOS.atRest;
     if (!sh || !A) return Promise.resolve(null);
-    if (atRestMemo.mk !== sh.mk) {
+    const old = Object.keys(sh.keep || {}).filter((rid) => classOf(rid) === 'atrest' && sh.keep[rid].v && /^[A-Za-z0-9+/]{64}$/.test(sh.keep[rid].v.k || '')).map((rid) => sh.keep[rid].v.k).sort();
+    const of = [sh.id, sh.mk].concat(old).join('|');
+    if (atRestMemo.of !== of) {
       const mk = sh.mk, id = sh.id;
-      atRestMemo = { mk, p: (async () => {
+      atRestMemo = { of, p: (async () => {
         const seed = unb64(mk);
         const dk = await A.deviceKey(seed, 'identity\x00' + id);
         const k = await GifOS.ed.keysFromSeed(await A.signSeed(seed, 'identity\x00' + id));
-        return { keys: [dk], signer: { pub: k.pubRaw, sign: (m) => GifOS.ed.sign(k.priv, m), by: 'identity', rank: 1 }, recovery: [] };
+        return { keys: [dk].concat(await Promise.all(old.map((x) => A.keyOfBits(unb64(x))))), signer: { pub: k.pubRaw, sign: (m) => GifOS.ed.sign(k.priv, m), by: 'identity', rank: 1 }, recovery: [] };
       })().catch(() => null) };
     }
     return atRestMemo.p;
@@ -896,13 +1072,14 @@
     useStore, collect, put, canon, mergeRecs,
     dropHostPw,
     FOLLOW: Object.keys(FOLLOW), DEVICE_ONLY: DEVICE_ONLY.slice(), follows: (k) => !!FOLLOW[k],
-    exists, worth, begin, scan, doc, take, peek, kin, counts, status,
+    exists, worth, begin, scan, doc, take, peek, kin, canBecome, openedBy, about, become, counts, status,
     syncState, syncSet, syncView, SYNC_RID,
     slots, addPassphrase, addPasskey, removeSlot,
     pack, look, open, sync, fileBytes, FILE_ID, FILE_NAME, MANIFEST,
-    noteSaved, noteLater, nudge,
+    noteSaved, noteLater, nudge, keptSeen,
     newCode, tidyCode, showCode, codeKeys, copier, deviceName, bundle,
   };
+  finish();   // a change this browser was in the middle of when its page stopped
   dropHostPw();   // the one-time cleanup: runs on every page that loads the identity (Home, meet, cast)
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.identity;
 })(typeof window !== 'undefined' ? window : globalThis);

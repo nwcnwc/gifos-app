@@ -75,6 +75,10 @@
   };
   const WIRE_VERSION = '0.9.28.129';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
+  const VOTE_SIGN_MS = TM.VOTE_SIGN_MS, VOTE_LIVE_MS = TM.VOTE_LIVE_MS;   // L27.1: a standing vote is signed again this often; its newest signature counts this long
+  const VOTE_BURST = 256, VOTE_RATE = 8;   // vote signatures one channel can make me verify: at once, and more per second
+  const VOTE_KEEP = 4096;                  // vote statements (and voters) I remember a proof of
+  const VOTE_NAMES = 128;                  // people one statement may name (a page votes on 64 at most)
   const REPLAY_MS = TM.REPLAY_MS;   // the seat's own goodbye window: 60 ticks (recv-seated.js)
   const BY_ID = { by: 'id' };   // a type no seat signs today: a claim on it still has to verify as m.id's whole frame
   // Per-hop fields, never signed: addressing, each holder's clock (recv.js CLOCKS moves vAt, born, e1At and the *L ticks),
@@ -462,6 +466,84 @@
     const nameCore = (core, to) => core + '|to=' + to;
     function nameLink(core, to) { const ts = Date.now(); return net.edSign(identity.priv, JSON.stringify({ v: 3, c: nameCore(core, to), ts })).then((sig) => ({ ts, sig, pub: identity.pubB64, to })); }
     async function signerOf(pub) { let who = pubPeer.get(pub); if (!who) { who = 'k_' + (await net.keyId(pub)).slice(0, 40); pubPeer.set(pub, who); if (pubPeer.size > 4096) pubPeer.delete(pubPeer.keys().next().value); } return who; }
+    // L27.1 A VOTE COUNTS ONLY ON ITS VOTER'S OWN SIGNATURE. The seat reads a statement's `good` as "the signature verified",
+    // so this wire decides it and never reads it off a frame. The voter signs {room, voter, stay, version, cell, votes, time};
+    // the block rides beside the frame (`ks`, as `pp` does), also when a seat folds the statement and passes it on. A statement
+    // with no proof is removed before the seat hears the frame: no evidence is booked against the seat that forwarded it.
+    // A new time on words already proven that cannot be verified now (no token) leaves the old proof standing while it lives.
+    // L27.13: in a hosted room no vote-off counts, so a statement is dropped unread: no check, nothing kept.
+    const hostedRoom = !!net.sidVerifier(opts.sid);
+    const votePr = new Map();    // statement words -> its newest proof { ts, sig, pub, seen: when I first saw that ts }
+    const voteTop = new Map();   // voter -> the newest version I verified: a vote taken back stays taken back
+    const voteOwn = new Map();   // my own statement's words -> { at, p: its signature on the way }
+    const voteTok = new Map();   // delivering peer -> { tok, at }
+    const putLast = (map, k, v, cap) => { map.delete(k); map.set(k, v); if (map.size > cap) map.delete(map.keys().next().value); };
+    function voteDigs(m) { const a = []; for (const k of DIG_KEYS) if (k !== 'dgEcho' && m[k]) a.push(m[k]); for (const e of m.digs || []) if (e && e.d) a.push(e.d); return a; }   // (an echo only repeats what its reader wrote, and is never folded)
+    const voteWords = (k) => JSON.stringify([k.voter, k.tn, k.ver, k.ck, k.all ? 1 : 0, k.yes, k.abs]);
+    const voteText = (words, ts) => JSON.stringify({ v: 5, room: String(opts.sid || ''), k: words, ts });
+    const voteKey = (voter, ver, ck) => voter + '|' + ver + '|' + ck;
+    function voteLive(voter, b, now) {
+      if (now - b.seen > VOTE_LIVE_MS || Math.abs(b.ts - now) > FILL_WINDOW_MS) return false;
+      const s = signerTs.get(voter); return !s || now - b.ts - s.off <= VOTE_LIVE_MS;   // I know the voter's clock: its own age too, so a hoarded signature cannot be fed to me late
+    }
+    function signVote(words) {
+      const now = Date.now(); let o = voteOwn.get(words);
+      if (!o || now - o.at >= VOTE_SIGN_MS) {
+        o = { at: now, p: net.edSign(identity.priv, voteText(words, now)).then((sig) => { const b = { ts: now, sig, pub: identity.pubB64, seen: now }; putLast(votePr, words, b, VOTE_KEEP); return b; }) };
+        putLast(voteOwn, words, o, 16);
+      }
+      return o.p;
+    }
+    function votesOut(m) {   // the proofs of every statement in a frame I send (null: it holds none)
+      const all = []; if (m.kv && m.kv.voter >= 0) all.push(m.kv);
+      for (const d of voteDigs(m)) { if (d.kOwn && d.kOwn.voter >= 0) all.push(d.kOwn); for (const k of d.kl || []) all.push(k); }
+      if (!all.length || !identity) return null;
+      const me = layer.ids.nid(peer), now = Date.now(), got = new Map();
+      for (const k of all) {
+        const w = voteWords(k); if (got.has(w)) continue;
+        const b = k.voter === me ? signVote(w) : votePr.get(w); if (!b || (k.voter !== me && !voteLive(k.voter, b, now))) continue;
+        got.set(w, Promise.resolve(b).then((x) => [k.voter, k.ver, k.ck, x.ts, x.sig, x.pub]));
+      }
+      return got.size ? Promise.all(got.values()) : null;
+    }
+    function voteToken(via, now) {
+      const t = voteTok.get(via) || { tok: VOTE_BURST, at: now };
+      t.tok = Math.min(VOTE_BURST, t.tok + (now - t.at) * VOTE_RATE / 1e3); t.at = now; putLast(voteTok, via, t, 256);
+      if (t.tok < 1) return false; t.tok -= 1; return true;
+    }
+    async function voteWhy(k, b, via) {   // '' when the statement is its voter's own word, recent, and its newest; else why not
+      if (hostedRoom) return 'hosted';
+      const id = (x) => Number.isSafeInteger(x) && x >= 0;
+      if (!id(k.voter) || !Number.isSafeInteger(k.ver) || !Number.isSafeInteger(k.tn) || !id(k.ck) || typeof k.all !== 'boolean' || !Array.isArray(k.yes) || !Array.isArray(k.abs) || k.yes.length + k.abs.length > VOTE_NAMES || !k.yes.every(id) || !k.abs.every(id)) return 'form';
+      const top = voteTop.get(k.voter); if (top !== undefined && k.ver < top) return 'older';
+      const w = voteWords(k), now = Date.now(), had = votePr.get(w); let ok = had && voteLive(k.voter, had, now) ? had : null, why = 'none';
+      if (b && (!had || b[3] > had.ts)) {
+        const n = { ts: b[3], sig: b[4], pub: b[5], seen: now };
+        if (typeof n.sig !== 'string' || typeof n.pub !== 'string' || !Number.isFinite(n.ts) || !voteLive(k.voter, n, now)) why = 'time';
+        else if (!voteToken(via, now)) why = 'busy';
+        else if (layer.ids.nid(await signerOf(n.pub)) === k.voter && await net.edVerify(n.pub, n.sig, voteText(w, n.ts))) ok = n;
+        else why = 'forged';
+      } else if (had) why = 'time';
+      if (!ok) return why;
+      putLast(votePr, w, ok, VOTE_KEEP); putLast(voteTop, k.voter, k.ver, VOTE_KEEP);
+      return '';
+    }
+    async function votesIn(f, ks, via) {   // prove or remove every statement of a received frame
+      const idx = new Map(); if (Array.isArray(ks)) for (const b of ks) if (Array.isArray(b)) idx.set(voteKey(b[0], b[1], b[2]), b);
+      const judge = async (k) => {
+        let why = 'error'; try { why = await voteWhy(k, idx.get(voteKey(k.voter, k.ver, k.ck)), String(via)); } catch (e) {}
+        k.good = !why; k.signer = why ? -1 : k.voter;
+        if (why && opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"VOTE-DROP","c":null,"d":"mt=' + String(f.t).replace(/[^A-Z0-9_]/g, '') + ' voter=' + Number(k.voter) + ' why=' + why + ' via=' + layer.ids.nid(String(via)) + '"}'); } catch (e) {} }   // DEBUG trace sink only
+        return !why;
+      };
+      const none = GifOS.meshMsg.newKStmt;
+      if (f.kv.voter !== -1 && !await judge(f.kv)) f.kv = none();
+      for (const d of voteDigs(f)) {
+        if (d.kOwn.voter !== -1 && !await judge(d.kOwn)) d.kOwn = none();
+        if (d.kl.length) { const all = d.kl, keep = []; d.kl = []; for (const k of all) if (await judge(k)) keep.push(k); d.kl = keep; }
+      }
+    }
+    const hasVotes = (f) => f.kv.voter !== -1 || voteDigs(f).some((d) => d.kOwn.voter !== -1 || d.kl.length > 0);
     // sound: link 0 signed by the decider `fo`, each next link by the seat the one before named, the last naming `end`
     async function chainOk(core, ch, fo, end) {
       if (!Array.isArray(ch) || !ch.length || ch.length > 16) return false;
@@ -523,10 +605,11 @@
         else if (had && had[had.length - 1].to === me) ocP = nameLink(core, dst).then((l) => had.concat([l]));
         else ocP = had || null;   // (a router: the chain passes as it came)
       }
+      const ksP = votesOut(m);   // L27.1: the voters' signatures on the statements in this frame
       const prev = outq.get(to) || Promise.resolve();
       // An envelope's origin is its sender's word (any friend could write it): a frame I did not sign as its author carries my word that I am its origin.
       const os = (sponsored && claim !== layer.ids.nid(peer) && identity) ? originSign(to, f) : null;
-      const q = prev.then(() => blk).then((s4) => Promise.all([os, ordP, ocP]).then(([o, ord, ocl]) => { if (stopped && m.t !== 'LEAVE') return; const out = { t: 'MW2', f }; if (s4) out.s4 = s4; if (o) out.o = o; if (ord) out.ord = ord; if (ocl) out.oc = ocl; if (dir && typeof dir === 'object') out.dir = dir; if (pd) out.pd = pd; { const pp = ppOf(f); if (pp) out.pp = pp; } deliver(to, out); })).catch(() => {});
+      const q = prev.then(() => blk).then((s4) => Promise.all([os, ordP, ocP, ksP]).then(([o, ord, ocl, ks]) => { if (stopped && m.t !== 'LEAVE') return; const out = { t: 'MW2', f }; if (s4) out.s4 = s4; if (o) out.o = o; if (ord) out.ord = ord; if (ocl) out.oc = ocl; if (ks) out.ks = ks; if (dir && typeof dir === 'object') out.dir = dir; if (pd) out.pd = pd; { const pp = ppOf(f); if (pp) out.pp = pp; } deliver(to, out); })).catch(() => {});
       outq.set(to, q); q.then(() => { if (outq.get(to) === q) outq.delete(to); });
       return true;
     }
@@ -739,7 +822,8 @@
         const claim = claimOf(f), dir = direct === true, sponsored = origin != null;
         let proven = null;   // the envelope's origin, once proved: its own signature on this envelope, or the frame's verified author
         const prove = () => (sponsored && claim !== layer.ids.nid(String(origin)) ? originProved(m, origin).then((y) => { if (y) proven = origin; }, () => {}) : Promise.resolve());
-        const done = (ok, why) => {
+        const done = (ok, why) => (hasVotes(f) ? votesIn(f, m.ks, via).then(() => land(ok, why)) : land(ok, why));   // (after the frame's own signature, which covers the statements as they came)
+        const land = (ok, why) => {
           if (stopped) return;
           if (why === 'SKEW') return;   // refused outright: a signer outside the window cannot move a seat, signed or stripped
           if (!ok) {
@@ -802,7 +886,7 @@
               if (rc && typeof s4.r === 'string') keepSig(rc, Promise.resolve({ ts: s4.ts, sig: s4.r, pub: s4.pub }));
             }
           } catch (e) { ok = false; }
-          done(ok, why);
+          await done(ok, why);
         });
         return;
       }
@@ -1457,7 +1541,7 @@
         send: (to, m, dir) => sendFrameTo(to, m, dir, true),   // FHOP's sponsored frames: deliver -> opts.sendDC -> the page's rungs, never the relay
         fhop: opts.fhop || null,
         sub: opts.sub || null,   // the page's link manager for rooms joined by relayed connections: { ask(), pipeEnds() }
-        levers: opts.levers || null,   // the page's levers (run.html: islands found under the meeting key of the link)
+        levers: Object.assign({}, opts.levers, { HOSTED_ROOM: hostedRoom }),   // the page's levers (run.html: islands found under the meeting key of the link); L27.13's fact comes from the session id alone
         measure: opts.measure || null,
         trace: opts.trace || null,
         onLinks: opts.onLinks || null,

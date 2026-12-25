@@ -71,7 +71,7 @@
   const refuseAppPay = () => { const e = new Error(appPayText()); e.storeRail = 'appPay'; return e; };
 
   async function post(path, body) {
-    const r = await fetch(payBase() + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await GifOS.net.payFetch(payBase(), path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     let j = null; try { j = await r.json(); } catch (e) {}
     return { ok: r.ok, status: r.status, body: j };
   }
@@ -92,6 +92,7 @@
 
   // Prove one finished purchase to the payment service.
   async function claim(req, bought) {
+    await GifOS.net.payReady(payBase(), req.what === 'sub' ? '/gifos/store/sub/claim' : '/gifos/store/pass/claim');   // before the ask is signed: its time runs from then
     const st = store(); const at = nowS(); const S = SUB();
     const ref = st === 'play' ? { token: bought.token } : { jws: bought.jws };
     if (req.what === 'sub') {
