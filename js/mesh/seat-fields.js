@@ -71,6 +71,7 @@
       ["parent", "bool"],   // bool = false  (line 1177)
       ["needAck", "bool"],   // bool = false  (line 1177)
       ["ack", "bool"],   // bool = false  (line 1177)
+      ["no", "bool"],   // bool = false  (line 1177)
       ["out", "Msg"],   // Msg = {}  (line 1177)
       ["hm", "Msg"],   // Msg = {}  (line 1177)
     ],
@@ -80,6 +81,7 @@
       ["at", "i32"],   // int = -1  (line 1178)
       ["wait", "bool"],   // bool = false  (line 1178)
       ["home", "bool"],   // bool = false  (line 1178)
+      ["no", "bool"],   // bool = false  (line 1178)
     ],
     Probe: [   // C++: mesh.cpp:Seat::Probe
       ["at", "i32"],   // int  (line 1198)
@@ -225,8 +227,8 @@
     Bucket: { "tok": 0, "at": 0 },
     SoftSit: { "pingAt": -1, "replayed": false },
     L31Rec: { "q": -1, "at": -1, "by": -1, "commit": false, "left": false },
-    L31Pend: { "nc": -1, "k": 0, "lost": 0, "at": -1, "tries": 0, "forge": 0, "home": false, "replace": false, "parent": false, "needAck": false, "ack": false },
-    L31Done: { "nc": -1, "k": 0, "at": -1, "wait": false, "home": false },
+    L31Pend: { "nc": -1, "k": 0, "lost": 0, "at": -1, "tries": 0, "forge": 0, "home": false, "replace": false, "parent": false, "needAck": false, "ack": false, "no": false },
+    L31Done: { "nc": -1, "k": 0, "at": -1, "wait": false, "home": false, "no": false },
     KLst: { "child": -1, "since": 0, "last": 0 },
     KHold: { "child": -1, "voter": -1, "cell": 0, "ck": 0, "at": -1 },
     KAud: { "child": -1, "ck": 0, "at": -1, "kind": 0, "held": false, "rs": -1 },
