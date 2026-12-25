@@ -9064,7 +9064,7 @@
       "appId": "shapez",
       "name": "shapez.io",
       "shortName": "shapez",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "The factory lives in the GIF. One invite, and a friend is on the same belts.",
       "author": {
         "name": "tobspr Games",
@@ -9101,7 +9101,7 @@
         255
       ],
       "cover": "/apps/shapez/cover.jpg",
-      "bytes": 296714,
+      "bytes": 119378,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9109,7 +9109,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "053263ebee91f2ae1a20ace26af14e6019e4108520602f7d897a418172333789"
+      "sha256": "3d22e83e4856d6c34c5fa3f4a3eb6de8839f60597fb4388c6360161ba7ec6744"
     },
     {
       "slug": "signature-pad",
@@ -9693,7 +9693,7 @@
       "appId": "sql-playground",
       "name": "SQL Playground",
       "shortName": "SQL",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "A SQLite database that lives in this file. Invite shares it.",
       "author": {
         "name": "sql.js authors",
@@ -9728,7 +9728,7 @@
         160
       ],
       "cover": "/apps/sql-playground/cover.jpg",
-      "bytes": 794864,
+      "bytes": 640474,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9736,7 +9736,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "01530b81a671dec8017f00ec4cd312b9d8dbdf6e23809b09ac2a91966d706274"
+      "sha256": "2361082661790636afd4b6e508006df620d339c3d85ada92e751e3cf00a55645"
     },
     {
       "slug": "squoosh",
@@ -10567,7 +10567,7 @@
       "appId": "tiddlywiki",
       "name": "TiddlyWiki",
       "shortName": "Wiki",
-      "version": "5.4.1.2",
+      "version": "5.4.1.3",
       "tagline": "The wiki is the GIF — close it, hand it over, or invite someone in.",
       "author": {
         "name": "Jeremy Ruston & UnaMesa Association",
@@ -10603,7 +10603,7 @@
         72
       ],
       "cover": "/apps/tiddlywiki/cover.jpg",
-      "bytes": 921935,
+      "bytes": 922096,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10611,7 +10611,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "c43bb73abe0c7021699294eaf8616ca7eef9f27fb5ed4039318674fa0d4eaa31"
+      "sha256": "fab6f6f6bf0dd911681fc11dedec889ceb4bde104b11ae538149737251b6c21f"
     },
     {
       "slug": "tilt",
