@@ -25474,7 +25474,7 @@
         appShareFid = String(b.fid); myStatus.app = b.ad; appBooting = true;
         appEv('share-back', { s: String(b.ad.s).slice(0, 8) });
         const drop = () => { appBooting = false; if (myStatus.app === b.ad) { myStatus.app = null; appShareFid = ''; broadcastStatus(); } reconcileApp(); };
-        whenICanRun(() => { if (myStatus.app === b.ad) runApp(appShareFid, b.ad.name, { back: b.ad }).catch(drop); else drop(); }, drop);
+        whenICanRun(() => { if (myStatus.app === b.ad) runApp(appShareFid, b.ad.name, { back: b.ad }).then(() => { if (appMode !== 'host') drop(); }, drop); else drop(); }, drop);   // refused (locked, blocked here): the ad goes too
       },
       // A stop names a share. It ends that share and one that took over from it (from): the taker had not heard the stop.
       appStopped = (ad) => { const stop = appStops.get(ad.s); return !!(stop && (ad.ts || 0) <= stop.at) || !!(ad.from && appStops.has(ad.from)); },
