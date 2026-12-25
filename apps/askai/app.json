@@ -1,0 +1,56 @@
+{
+  "catalog": "1.0",
+  "slug": "askai",
+  "appId": "askai",
+  "name": "Ask AI",
+  "shortName": "Ask AI",
+  "version": "1.0",
+  "minBuild": 9063,
+  "tagline": "A private chat with the language models you set up on this computer.",
+  "description": "Type a question and tap Send. Choose Cheapest or Smartest to pick which model answers. New chat starts a fresh thread and keeps the old one, and History lists every chat and lets you search them.\n\nIf no model is set up yet, GifOS walks you through it when you send a question. This app never sees your key. Chats stay on this device, and Invite does not show anyone your history.\n\nEvery Home Screen has Ask AI in its Tools folder. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Productivity",
+    "Utilities"
+  ],
+  "tags": [
+    "ai",
+    "chat",
+    "assistant",
+    "questions",
+    "private"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/askai",
+  "accent": [
+    123,
+    92,
+    255
+  ],
+  "capabilities": {
+    "db": true,
+    "ai": [
+      "cheapest",
+      "smartest"
+    ],
+    "network": []
+  },
+  "cover": "/apps/askai/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/askai/askai.gif",
+  "bytes": 84385,
+  "download": 0,
+  "provides": null,
+  "sha256": "d8f9ae0596b8ca8ba9066af452dc9da6ef0cf72b110d003f0b25e24b72bf30e4",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "catalog": "1.0",
+  "slug": "timer",
+  "appId": "timer",
+  "name": "Stopwatch",
+  "shortName": "Stopwatch",
+  "version": "1.0",
+  "minBuild": 9063,
+  "tagline": "A stopwatch with laps and a countdown timer, kept on this device.",
+  "description": "The Stopwatch tab runs with Start and Stop, marks splits with Lap, and clears with Reset. It shows hundredths of a second, lists laps newest first, and colours the fastest lap green and the slowest red.\n\nThe Timer tab counts down: add time with the +1 min, +5 min, +10 min and +10 s chips, then Start. It beeps at zero. The stopwatch and timer run independently, and keep counting even if you close the app.\n\nEach person has their own clock; Invite does not share it.\n\nEvery Home Screen has Stopwatch in its Tools folder. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Utilities"
+  ],
+  "tags": [
+    "stopwatch",
+    "timer",
+    "laps",
+    "countdown",
+    "clock"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/timer",
+  "accent": [
+    255,
+    120,
+    120
+  ],
+  "capabilities": {
+    "db": true
+  },
+  "cover": "/apps/timer/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/timer/timer.gif",
+  "bytes": 83801,
+  "download": 0,
+  "provides": null,
+  "sha256": "599a8fd0e9d02a21b6425e9fb300da634319967bcad3dabbefc9fc9e679f5eac",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}

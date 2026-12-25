@@ -360,6 +360,88 @@
       "sha256": "a245b4118f392432ef5a96980a05eac9ba50d15a15919c39a97c8d47e2da3dfb"
     },
     {
+      "slug": "appstore",
+      "appId": "appstore",
+      "name": "App Store",
+      "shortName": "App Store",
+      "version": "1.0",
+      "tagline": "Where more apps come from: browse, read each app's Help, and install.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Utilities"
+      ],
+      "tags": [
+        "store",
+        "apps",
+        "install",
+        "browse"
+      ],
+      "accent": [
+        123,
+        92,
+        255
+      ],
+      "cover": "/apps/appstore/cover.jpg",
+      "bytes": 74315,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "d4ae29fb7752c23041efacc7cd4885578ced8425ef50d38f124f7aff33ba580d"
+    },
+    {
+      "slug": "askai",
+      "appId": "askai",
+      "name": "Ask AI",
+      "shortName": "Ask AI",
+      "version": "1.0",
+      "tagline": "A private chat with the language models you set up on this computer.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Productivity",
+        "Utilities"
+      ],
+      "tags": [
+        "ai",
+        "chat",
+        "assistant",
+        "questions",
+        "private"
+      ],
+      "accent": [
+        123,
+        92,
+        255
+      ],
+      "cover": "/apps/askai/cover.jpg",
+      "bytes": 84385,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "d8f9ae0596b8ca8ba9066af452dc9da6ef0cf72b110d003f0b25e24b72bf30e4"
+    },
+    {
       "slug": "asteroids",
       "appId": "asteroids",
       "name": "Asteroids",
@@ -806,6 +888,47 @@
       "sha256": "dbac87ae0fc1ebd8153fdd693f4006d4b1c4965024a361eb63cd75941baa5d35"
     },
     {
+      "slug": "bible-browser",
+      "appId": "bible",
+      "name": "Bible Browser",
+      "shortName": "Bible Browser",
+      "version": "1.0",
+      "tagline": "Read the Recovery Version of the Bible, alone or together with friends.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": false,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Learning"
+      ],
+      "tags": [
+        "bible",
+        "reading",
+        "scripture",
+        "study",
+        "together"
+      ],
+      "accent": [
+        200,
+        162,
+        75
+      ],
+      "cover": "/apps/bible-browser/cover.jpg",
+      "bytes": 75850,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "5becea571350c6fc5578839bf90a9df0c20eb9d7e68298a5eff2df9f6cb19f0a"
+    },
+    {
       "slug": "bingo",
       "appId": "bingo",
       "name": "Bingo",
@@ -1059,6 +1182,48 @@
       "sha256": "c172161d402000cc9637807906788bf6275d91af7539844a38fef0c528e6d47e"
     },
     {
+      "slug": "bodycam",
+      "appId": "bodycam",
+      "name": "Bodycam",
+      "shortName": "Bodycam",
+      "version": "1.0",
+      "tagline": "Turn this device into a bodycam or a vehicle recorder.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Utilities",
+        "Media"
+      ],
+      "tags": [
+        "bodycam",
+        "recorder",
+        "camera",
+        "vehicle",
+        "recording"
+      ],
+      "accent": [
+        224,
+        80,
+        60
+      ],
+      "cover": "/apps/bodycam/cover.jpg",
+      "bytes": 82999,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "b8bca69cd14116586a5764999cf3f9a7be3413e6d38bc2605d16bf881b70a447"
+    },
+    {
       "slug": "bowling",
       "appId": "bowling",
       "name": "Bowling",
@@ -1208,6 +1373,90 @@
       "sha256": "57ff9c1b02d425507e48424e61424ccc7b4e5f9a28591ada79e17e59247e394c"
     },
     {
+      "slug": "broadcast",
+      "appId": "broadcast",
+      "name": "Broadcast",
+      "shortName": "Broadcast",
+      "version": "1.0",
+      "tagline": "Go live: you on stage, everyone else watching, chat as the back channel.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Social",
+        "Media"
+      ],
+      "tags": [
+        "broadcast",
+        "live",
+        "stream",
+        "video",
+        "chat"
+      ],
+      "accent": [
+        255,
+        92,
+        120
+      ],
+      "cover": "/apps/broadcast/cover.jpg",
+      "bytes": 83049,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "aab040c18d606b503d855a22188d322798d3ee9c71f6403a3d1259546aad1078"
+    },
+    {
+      "slug": "calc",
+      "appId": "calc",
+      "name": "Calculator",
+      "shortName": "Calculator",
+      "version": "1.0",
+      "tagline": "A graphing calculator: type an expression and see the curve, with plain arithmetic answered too.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Learning",
+        "Utilities"
+      ],
+      "tags": [
+        "calculator",
+        "graphing",
+        "math",
+        "plots",
+        "class"
+      ],
+      "accent": [
+        92,
+        200,
+        255
+      ],
+      "cover": "/apps/calc/cover.jpg",
+      "bytes": 100947,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "6f76b0124b3d95510471494f3891bbc45bec270a95311231b25cdc0c571653f2"
+    },
+    {
       "slug": "calendar",
       "appId": "calendar",
       "name": "Calendar",
@@ -1218,7 +1467,7 @@
         "name": "GifOS",
         "url": "https://gifos.app"
       },
-      "minBuild": 9061,
+      "minBuild": 9063,
       "offline": true,
       "releaseDate": "2026-12-23",
       "updated": "2026-12-23",
@@ -1239,7 +1488,7 @@
         120
       ],
       "cover": "/apps/calendar/cover.jpg",
-      "bytes": 448925,
+      "bytes": 220785,
       "download": 0,
       "provides": {
         "data": [
@@ -1250,9 +1499,51 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-24"
+        "ts": "2026-12-25"
       },
-      "sha256": "e38508eaa96b755e3d26ab0ee2f79c43fb680028b15685fe39b0eff753db5263"
+      "sha256": "e310cd4e7ebcdf141ebdec27bace363ec36686e32d707a01fb9b0dfa4bf3a7ba"
+    },
+    {
+      "slug": "camera",
+      "appId": "camera",
+      "name": "Camera",
+      "shortName": "Camera",
+      "version": "1.0",
+      "tagline": "Take photos and short clips, saved straight into My Media.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Creativity",
+        "Media"
+      ],
+      "tags": [
+        "camera",
+        "photos",
+        "video",
+        "capture",
+        "my media"
+      ],
+      "accent": [
+        40,
+        40,
+        48
+      ],
+      "cover": "/apps/camera/cover.jpg",
+      "bytes": 73801,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "57b125941152194571a1aed671e53ebb04c8e6d3b60fb3722094f981d2e0c9cb"
     },
     {
       "slug": "carbon",
@@ -1411,6 +1702,47 @@
       "sha256": "551b661e1513ac499d25f4d303880ec933b92a5a36ac22f4a864cba19a6d0d20"
     },
     {
+      "slug": "chat",
+      "appId": "chat",
+      "name": "Chat",
+      "shortName": "Chat",
+      "version": "1.0",
+      "tagline": "A live room for text, photos and files.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Social"
+      ],
+      "tags": [
+        "chat",
+        "messages",
+        "photos",
+        "files",
+        "room"
+      ],
+      "accent": [
+        92,
+        220,
+        180
+      ],
+      "cover": "/apps/chat/cover.jpg",
+      "bytes": 81775,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "51a8877003032bf88c994b5e14c7495caa4b8b09517d1a5f3d79bc8767ac7e36"
+    },
+    {
       "slug": "checkers",
       "appId": "checkers",
       "name": "Checkers",
@@ -1458,6 +1790,47 @@
         "ts": "2026-11-21"
       },
       "sha256": "664f2f1eada5ce30a42f148224187dd5a840d77a814cc6bdcc91fb785abdb12c"
+    },
+    {
+      "slug": "chess",
+      "appId": "chess",
+      "name": "Chess Tournament",
+      "shortName": "Chess Tournament",
+      "version": "1.0",
+      "tagline": "Play chess against the computer, or run a knockout tournament with friends.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games"
+      ],
+      "tags": [
+        "chess",
+        "tournament",
+        "board game",
+        "strategy",
+        "computer opponent"
+      ],
+      "accent": [
+        232,
+        195,
+        122
+      ],
+      "cover": "/apps/chess/cover.jpg",
+      "bytes": 84678,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "02ff9dc3f5643902891d0d65e21f3b16e69f943fd9d7dd85e81dea5c03b561f5"
     },
     {
       "slug": "chess-grandmaster",
@@ -1597,6 +1970,47 @@
       "sha256": "5f578bab3c23046b68879ced94cae370cf2775783f3e76033b1c4d87ce863fe7"
     },
     {
+      "slug": "clock",
+      "appId": "clock",
+      "name": "Clock",
+      "shortName": "Clock",
+      "version": "1.0",
+      "tagline": "The time, the day and the date, plus a clock widget for your Home Screen.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Utilities"
+      ],
+      "tags": [
+        "clock",
+        "time",
+        "date",
+        "widget",
+        "home screen"
+      ],
+      "accent": [
+        91,
+        91,
+        240
+      ],
+      "cover": "/apps/clock/cover.jpg",
+      "bytes": 67713,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "fdc67403ea18852e78b243dcc4b578201439ae0eb8a3d1ddfa5af8372e2c41e1"
+    },
+    {
       "slug": "coil",
       "appId": "coil",
       "name": "Coil",
@@ -1691,6 +2105,47 @@
         "ts": "2026-11-21"
       },
       "sha256": "3c58cbcbce8ba1a48e38f311326754810cec9158042db89cd592ef951f2dff6c"
+    },
+    {
+      "slug": "connect4",
+      "appId": "connect4",
+      "name": "Connect Four",
+      "shortName": "Connect Four",
+      "version": "1.0",
+      "tagline": "Drop discs and get four in a row before your opponent does.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games"
+      ],
+      "tags": [
+        "connect four",
+        "two player",
+        "board game",
+        "classic",
+        "turns"
+      ],
+      "accent": [
+        255,
+        180,
+        60
+      ],
+      "cover": "/apps/connect4/cover.jpg",
+      "bytes": 92403,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "08c16eca89b3abf6dfc0e234c7c08f8250767b9e594b5f4890c6c918814ce070"
     },
     {
       "slug": "contrast-ratio",
@@ -2043,6 +2498,48 @@
         "ts": "2026-10-08"
       },
       "sha256": "b27a108b3c1c0bfd5884108fb4ead5e08298333ce916ffadb148480ab3d53d86"
+    },
+    {
+      "slug": "dial",
+      "appId": "dial",
+      "name": "The Dial",
+      "shortName": "The Dial",
+      "version": "1.0",
+      "tagline": "How in-sync is the room? One person gives a clue, everyone turns the dial to the target.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games",
+        "Social"
+      ],
+      "tags": [
+        "party game",
+        "clues",
+        "spectrum",
+        "psychic",
+        "phones"
+      ],
+      "accent": [
+        198,
+        92,
+        204
+      ],
+      "cover": "/apps/dial/cover.jpg",
+      "bytes": 88034,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "bc635d89d380220b382b464abf779e10784a3bd14fbb972606d3dc6ba9553cde"
     },
     {
       "slug": "digitaljs",
@@ -2448,6 +2945,48 @@
         "ts": "2026-10-08"
       },
       "sha256": "b82f7b64a83c42f46d915957eb1e07161caadf67b0633fac157e43001d66878c"
+    },
+    {
+      "slug": "fakefacts",
+      "appId": "fakefacts",
+      "name": "Fake Facts",
+      "shortName": "Fake Facts",
+      "version": "1.0",
+      "tagline": "Everyone invents a lie, the truth hides among them, and you vote for the real one.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games",
+        "Social"
+      ],
+      "tags": [
+        "party game",
+        "bluffing",
+        "trivia",
+        "phones",
+        "group"
+      ],
+      "accent": [
+        212,
+        112,
+        61
+      ],
+      "cover": "/apps/fakefacts/cover.jpg",
+      "bytes": 90665,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "ad220e56572d8bbdc39db11d009c8e6d32a680ac2afc66f0bdb488e1b7553f94"
     },
     {
       "slug": "falling-blocks",
@@ -2942,6 +3481,48 @@
       "sha256": "94a28e9e9c35d0018742b08ca16d236d7111f755df4c9f2c182230329c904849"
     },
     {
+      "slug": "fortune",
+      "appId": "fortune",
+      "name": "Fortune",
+      "shortName": "Fortune",
+      "version": "1.0",
+      "tagline": "Crack a cookie for a short piece of advice, and keep the ones you like.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": false,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Social",
+        "Utilities"
+      ],
+      "tags": [
+        "advice",
+        "fortune",
+        "quotes",
+        "fun",
+        "keepsakes"
+      ],
+      "accent": [
+        255,
+        206,
+        107
+      ],
+      "cover": "/apps/fortune/cover.jpg",
+      "bytes": 75281,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "d1082f95b9f0efb5a9f0dd918c267c30b9644f128432a493d5fa94deb711c34a"
+    },
+    {
       "slug": "fortune-sheet",
       "appId": "fortune-sheet",
       "name": "Fortune Sheet",
@@ -3192,6 +3773,47 @@
         "ts": "2026-11-22"
       },
       "sha256": "507abdfdfc4f67aed0cb27095679ffc6f0f0f3af1e229aa9e6474be854184526"
+    },
+    {
+      "slug": "guestbook",
+      "appId": "guestbook",
+      "name": "Guestbook",
+      "shortName": "Guestbook",
+      "version": "1.0",
+      "tagline": "A shared wall of short messages, signed with your screen name.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Social"
+      ],
+      "tags": [
+        "guestbook",
+        "messages",
+        "wall",
+        "friends",
+        "shared"
+      ],
+      "accent": [
+        255,
+        92,
+        170
+      ],
+      "cover": "/apps/guestbook/cover.jpg",
+      "bytes": 74373,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "79581dc9e8bdde38eaef618fee3e28c635f389f5993dfd9bd29b03f158dcd3d4"
     },
     {
       "slug": "guitar-bro",
@@ -3633,6 +4255,48 @@
         "ts": "2026-11-22"
       },
       "sha256": "c68db2f0f9c263a084873287d63c6dcfea0d439afa6686a03241ad004c3a3d29"
+    },
+    {
+      "slug": "imposter",
+      "appId": "imposter",
+      "name": "Odd Word Out",
+      "shortName": "Odd Word Out",
+      "version": "1.0",
+      "tagline": "Everyone gets the same secret word except one imposter, who gets a near-miss.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games",
+        "Social"
+      ],
+      "tags": [
+        "word game",
+        "bluffing",
+        "party game",
+        "one phone",
+        "phones"
+      ],
+      "accent": [
+        59,
+        165,
+        93
+      ],
+      "cover": "/apps/imposter/cover.jpg",
+      "bytes": 87865,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "e055196db2c62dff90a0c457f7ac5511fbb5481f50cec1512b4472a5457974ba"
     },
     {
       "slug": "invaderz",
@@ -4728,6 +5392,48 @@
       "sha256": "2ab0b5fda218cdc580ae79f49041e4182f08dcc19d05b00d85b204aceaa1dd99"
     },
     {
+      "slug": "meet",
+      "appId": "meet",
+      "name": "Meeting",
+      "shortName": "Meeting",
+      "version": "1.0",
+      "tagline": "Video, audio, chat and shared apps with the people you invite.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Social",
+        "Productivity"
+      ],
+      "tags": [
+        "meeting",
+        "video",
+        "call",
+        "chat",
+        "screen share"
+      ],
+      "accent": [
+        92,
+        160,
+        255
+      ],
+      "cover": "/apps/meet/cover.jpg",
+      "bytes": 93015,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "9aea7ddc433e1d68ae0841796b039876709af301617ce7e97e656909cfdf9258"
+    },
+    {
       "slug": "meeting-bot",
       "appId": "meeting-bot",
       "name": "Meeting Bot",
@@ -4967,6 +5673,47 @@
       "sha256": "0eae3daecb8f4743d4fd8a5822a75865d4c13557630d43f89c4f1fbba65af36a"
     },
     {
+      "slug": "minesweeper",
+      "appId": "minesweeper",
+      "name": "Minesweeper",
+      "shortName": "Minesweeper",
+      "version": "1.0",
+      "tagline": "Clear the board without hitting a mine, on your own or as a team.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games"
+      ],
+      "tags": [
+        "minesweeper",
+        "puzzle",
+        "co-op",
+        "logic",
+        "classic"
+      ],
+      "accent": [
+        255,
+        210,
+        60
+      ],
+      "cover": "/apps/minesweeper/cover.jpg",
+      "bytes": 80249,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "b145f1caa7973563163a8fd0a635763fcc4fd9c065b09764e2c2a65349c54af5"
+    },
+    {
       "slug": "mini-photo-editor",
       "appId": "mini-photo-editor",
       "name": "Mini Photo Editor",
@@ -5069,6 +5816,48 @@
         "ts": "2026-10-08"
       },
       "sha256": "f22af705b70ad3f6733f3ff1ccc9871f162d8f25b377c15f12c653416acdb924"
+    },
+    {
+      "slug": "monitor",
+      "appId": "monitor",
+      "name": "Monitor",
+      "shortName": "Monitor",
+      "version": "1.0",
+      "tagline": "One screen for many cameras, with alerts.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Utilities",
+        "Health"
+      ],
+      "tags": [
+        "monitor",
+        "cameras",
+        "care",
+        "alerts",
+        "watch"
+      ],
+      "accent": [
+        60,
+        160,
+        200
+      ],
+      "cover": "/apps/monitor/cover.jpg",
+      "bytes": 91102,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "b5ee0248272e6d27bb31652a4e37ce90d00ac898b682236bf35cfc3458dc5039"
     },
     {
       "slug": "monkeytype",
@@ -5220,6 +6009,48 @@
       "sha256": "1fdd89d047e6835d486c8488de63c57bfd58e2353e43e97a37e83a1e4084e9f5"
     },
     {
+      "slug": "mymedia",
+      "appId": "mymedia",
+      "name": "My Media",
+      "shortName": "My Media",
+      "version": "1.0",
+      "tagline": "Your private library of photos, audio and video.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Media",
+        "Creativity"
+      ],
+      "tags": [
+        "photos",
+        "video",
+        "audio",
+        "library",
+        "gifs"
+      ],
+      "accent": [
+        255,
+        120,
+        80
+      ],
+      "cover": "/apps/mymedia/cover.jpg",
+      "bytes": 98343,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "81e39c5a55d0cf5e222db545ac7eafff5f3a423f3ddd3b7a3850b818a94861b1"
+    },
+    {
       "slug": "nonogram",
       "appId": "nonogram",
       "name": "Nonogram",
@@ -5268,6 +6099,47 @@
         "ts": "2026-12-08"
       },
       "sha256": "70adfa04a4dacf46856afb617feecddca57c9877d51326716a6b6fee372e9f69"
+    },
+    {
+      "slug": "notes",
+      "appId": "notes",
+      "name": "Notes",
+      "shortName": "Notes",
+      "version": "1.0",
+      "tagline": "A simple notebook: add a line, open a note and keep typing, check things off.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Productivity"
+      ],
+      "tags": [
+        "notes",
+        "lists",
+        "checklist",
+        "writing",
+        "shared"
+      ],
+      "accent": [
+        123,
+        92,
+        255
+      ],
+      "cover": "/apps/notes/cover.jpg",
+      "bytes": 80144,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "1a2f0ca6083ae35b8e2017f86520b28834c5c2d7513d737deb454ef059ac7e4c"
     },
     {
       "slug": "nullboard",
@@ -5798,6 +6670,48 @@
       "sha256": "959315a8200ac76fc33307a6aeaf29ed144944f3492e5cda05c8c25bb14f3e64"
     },
     {
+      "slug": "oneclue",
+      "appId": "oneclue",
+      "name": "One Clue",
+      "shortName": "One Clue",
+      "version": "1.0",
+      "tagline": "A co-op word game: write one clue each, matching clues cancel, and one person guesses.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games",
+        "Social"
+      ],
+      "tags": [
+        "word game",
+        "co-op",
+        "clues",
+        "party game",
+        "phones"
+      ],
+      "accent": [
+        59,
+        165,
+        160
+      ],
+      "cover": "/apps/oneclue/cover.jpg",
+      "bytes": 79754,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "adf587a375e42d593f09d225b240f4b215329828fe18ad06d407a2d4cdab27cb"
+    },
+    {
       "slug": "onoff",
       "appId": "onoff",
       "name": "OnOff",
@@ -6045,6 +6959,47 @@
         "ts": "2026-11-23"
       },
       "sha256": "4809b7e77a54b3b1d1cc04209097e66ccffddbf17b07f803f14be57850a6cbb9"
+    },
+    {
+      "slug": "paint",
+      "appId": "paint",
+      "name": "Paint",
+      "shortName": "Paint",
+      "version": "1.0",
+      "tagline": "A sketch pad you can draw on together.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Creativity"
+      ],
+      "tags": [
+        "drawing",
+        "sketch",
+        "paint",
+        "art",
+        "together"
+      ],
+      "accent": [
+        255,
+        92,
+        170
+      ],
+      "cover": "/apps/paint/cover.jpg",
+      "bytes": 78991,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "c825cddff3c6897412a72b6c82e3ae958d861c5c327a7abd8d06531abe952ba5"
     },
     {
       "slug": "paint-board",
@@ -7337,6 +8292,48 @@
       "sha256": "dd006b3c9f5de9675b0652d625e5fdfee3969ddc8e483d86bcf37962cd37a957"
     },
     {
+      "slug": "reader",
+      "appId": "reader",
+      "name": "Reader",
+      "shortName": "Reader",
+      "version": "1.0",
+      "tagline": "Paste or type text and hear it read aloud, sentence by sentence.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Utilities",
+        "Learning"
+      ],
+      "tags": [
+        "text to speech",
+        "reading",
+        "voice",
+        "listen",
+        "accessibility"
+      ],
+      "accent": [
+        255,
+        170,
+        90
+      ],
+      "cover": "/apps/reader/cover.jpg",
+      "bytes": 76552,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "d0dfeaabf577fa67b5ae40eff135d85655502d9ef83251d9bd149a711684cdec"
+    },
+    {
       "slug": "regexper",
       "appId": "regexper",
       "name": "Regexper",
@@ -7437,6 +8434,48 @@
         "ts": "2026-11-23"
       },
       "sha256": "2a020edf41c613e2e24e785ea6345c40be29de6991051fb6dbef7bad57850119"
+    },
+    {
+      "slug": "remotectl",
+      "appId": "remotectl",
+      "name": "Remote Control",
+      "shortName": "Remote Control",
+      "version": "1.0",
+      "tagline": "Use this computer's GifOS from your own phone.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Utilities",
+        "Productivity"
+      ],
+      "tags": [
+        "remote",
+        "phone",
+        "control",
+        "pair",
+        "computer"
+      ],
+      "accent": [
+        255,
+        138,
+        61
+      ],
+      "cover": "/apps/remotectl/cover.jpg",
+      "bytes": 67264,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "1ede1988b54b637ae9e043ce901a497716967c7fa48f3c2502d0b28b0af4ab2b"
     },
     {
       "slug": "restfox",
@@ -7632,6 +8671,131 @@
         "ts": "2026-11-23"
       },
       "sha256": "9709223356f06a4ffbf7b2f63b92097db0d72bdb07fbfc7797eaae8af7fdfba7"
+    },
+    {
+      "slug": "rooms",
+      "appId": "rooms",
+      "name": "Rooms",
+      "shortName": "Rooms",
+      "version": "1.0",
+      "tagline": "Your personal room, the private room you share with each contact, and the rooms you host.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-24",
+      "updated": "2026-12-24",
+      "categories": [
+        "Social"
+      ],
+      "tags": [
+        "rooms",
+        "contacts",
+        "call",
+        "private",
+        "invite"
+      ],
+      "accent": [
+        60,
+        200,
+        160
+      ],
+      "cover": "/apps/rooms/cover.jpg",
+      "bytes": 81723,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "a94c142d03a1e78c4cf22414278278cdb6aa01c94d617c156dc3575d356c5963"
+    },
+    {
+      "slug": "roulette",
+      "appId": "roulette",
+      "name": "Party Roulette",
+      "shortName": "Party Roulette",
+      "version": "1.0",
+      "tagline": "A deck of party prompts: tap for a card and do what it says.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games",
+        "Social"
+      ],
+      "tags": [
+        "party game",
+        "prompts",
+        "dares",
+        "cards",
+        "phones"
+      ],
+      "accent": [
+        123,
+        92,
+        255
+      ],
+      "cover": "/apps/roulette/cover.jpg",
+      "bytes": 88437,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "e73985443ab8542c4a6210e391f2b3daea4b0157f7dead57d8bfdf0a094bfbfa"
+    },
+    {
+      "slug": "samebrain",
+      "appId": "samebrain",
+      "name": "Same Brain",
+      "shortName": "Same Brain",
+      "version": "1.0",
+      "tagline": "Type what most people will type, and match the herd to score.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games",
+        "Social"
+      ],
+      "tags": [
+        "party game",
+        "matching",
+        "herd",
+        "phones",
+        "group"
+      ],
+      "accent": [
+        224,
+        92,
+        138
+      ],
+      "cover": "/apps/samebrain/cover.jpg",
+      "bytes": 91812,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "dd377782e51856e38bc61ba1105b78192d2d6d5eec675f604b1708e7c992e33e"
     },
     {
       "slug": "sandspiel",
@@ -8181,6 +9345,48 @@
       "sha256": "7c846481499e1b877e9a3e51312e5af193de4d76e47951e8163efe132f6e59e8"
     },
     {
+      "slug": "speechcoach",
+      "appId": "speechcoach",
+      "name": "Speech Coach",
+      "shortName": "Speech Coach",
+      "version": "1.0",
+      "tagline": "Record a short clip of yourself talking and get feedback on pace, pauses and volume.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Learning",
+        "Health"
+      ],
+      "tags": [
+        "speaking",
+        "practice",
+        "pace",
+        "voice",
+        "coaching"
+      ],
+      "accent": [
+        123,
+        92,
+        255
+      ],
+      "cover": "/apps/speechcoach/cover.jpg",
+      "bytes": 83391,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "b195d59dd4fa6f6956796cae1c332298685fe6750050d33679af177ae451bc3b"
+    },
+    {
       "slug": "spider",
       "appId": "spider",
       "name": "Spider",
@@ -8279,6 +9485,48 @@
         "ts": "2026-10-08"
       },
       "sha256": "c3c08d8b1af8dcc6a6657e9cae5102001b3b484ec6f87d68311f82209ee7de8c"
+    },
+    {
+      "slug": "spy",
+      "appId": "spy",
+      "name": "Catch the Spy",
+      "shortName": "Catch the Spy",
+      "version": "1.0",
+      "tagline": "Everyone knows the secret place except the spy. Ask questions and catch them.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games",
+        "Social"
+      ],
+      "tags": [
+        "spy",
+        "party game",
+        "hidden roles",
+        "bluffing",
+        "phones"
+      ],
+      "accent": [
+        77,
+        124,
+        214
+      ],
+      "cover": "/apps/spy/cover.jpg",
+      "bytes": 94128,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "8fd9be288402c1f98e8198796f9ea9a69cb53c2e3b2d671a7b3582253a7d5540"
     },
     {
       "slug": "sql-playground",
@@ -8680,6 +9928,47 @@
       "sha256": "d24c8062a5f8d1c902a6300f15b6b936eaa2f03c8320f158bca31aadf8e3ee17"
     },
     {
+      "slug": "taketurns",
+      "appId": "taketurns",
+      "name": "Take Turns",
+      "shortName": "Take Turns",
+      "version": "1.0",
+      "tagline": "Keeps a group in order, so everyone gets a turn at reading, sharing or playing.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Utilities"
+      ],
+      "tags": [
+        "turns",
+        "groups",
+        "reading",
+        "meetings",
+        "order"
+      ],
+      "accent": [
+        92,
+        200,
+        168
+      ],
+      "cover": "/apps/taketurns/cover.jpg",
+      "bytes": 73841,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "b3d8ca286b794e4998250daedd2297d87a87df95ea7c4960d8798ed2c3f83bce"
+    },
+    {
       "slug": "tanks",
       "appId": "tanks",
       "name": "Tanks",
@@ -9073,6 +10362,47 @@
       "sha256": "21c1a6cb59cf1ff5cb79eecfbff102a07226bb3efc4370c241fc56d3e6912eb9"
     },
     {
+      "slug": "tictactoe",
+      "appId": "tictactoe",
+      "name": "Tic-Tac-Toe",
+      "shortName": "Tic-Tac-Toe",
+      "version": "1.0",
+      "tagline": "Get three in a row, alone or against a friend.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games"
+      ],
+      "tags": [
+        "tic-tac-toe",
+        "two player",
+        "board game",
+        "classic",
+        "turns"
+      ],
+      "accent": [
+        92,
+        255,
+        123
+      ],
+      "cover": "/apps/tictactoe/cover.jpg",
+      "bytes": 91213,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "8f57f19c3cc9295c2b8c3e9724a7a104aa3a8941e0613577a2a7f8e207d007b2"
+    },
+    {
       "slug": "tiddlywiki",
       "appId": "tiddlywiki",
       "name": "TiddlyWiki",
@@ -9122,6 +10452,88 @@
         "ts": "2026-10-08"
       },
       "sha256": "57a186da850c3b152647587eb47d31623f631b216f570d9bf2a5676772fa379e"
+    },
+    {
+      "slug": "tilt",
+      "appId": "tilt",
+      "name": "Tilt",
+      "shortName": "Tilt",
+      "version": "1.0",
+      "tagline": "Put the phone on your forehead and guess the word from your friends' clues.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games"
+      ],
+      "tags": [
+        "charades",
+        "party game",
+        "one phone",
+        "guessing",
+        "motion"
+      ],
+      "accent": [
+        232,
+        163,
+        60
+      ],
+      "cover": "/apps/tilt/cover.jpg",
+      "bytes": 84283,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "2e50bd512d77850869f7ffda3f5a6713392e7260b7a68306f510c67b62ca0969"
+    },
+    {
+      "slug": "timer",
+      "appId": "timer",
+      "name": "Stopwatch",
+      "shortName": "Stopwatch",
+      "version": "1.0",
+      "tagline": "A stopwatch with laps and a countdown timer, kept on this device.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Utilities"
+      ],
+      "tags": [
+        "stopwatch",
+        "timer",
+        "laps",
+        "countdown",
+        "clock"
+      ],
+      "accent": [
+        255,
+        120,
+        120
+      ],
+      "cover": "/apps/timer/cover.jpg",
+      "bytes": 83801,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "599a8fd0e9d02a21b6425e9fb300da634319967bcad3dabbefc9fc9e679f5eac"
     },
     {
       "slug": "tiny-platformer",
@@ -9921,6 +11333,47 @@
       "sha256": "b151f82385594cac4d0ef5a0ab971e4bf5bb817275634ed288d7f5a6834ad929"
     },
     {
+      "slug": "welcome",
+      "appId": "welcome",
+      "name": "Welcome",
+      "shortName": "Welcome",
+      "version": "1.0",
+      "tagline": "A short tour of GifOS, with a checklist that stays saved in the app.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Utilities"
+      ],
+      "tags": [
+        "welcome",
+        "tour",
+        "guide",
+        "getting started",
+        "checklist"
+      ],
+      "accent": [
+        92,
+        200,
+        255
+      ],
+      "cover": "/apps/welcome/cover.jpg",
+      "bytes": 82919,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "3fe463482b24fe40263598e3dc43b572ed20f6d045e678a512d52a45adfb9bbe"
+    },
+    {
       "slug": "whiteboard",
       "appId": "whiteboard",
       "name": "Whiteboard",
@@ -10023,6 +11476,48 @@
         "ts": "2026-11-23"
       },
       "sha256": "d015be591a1291b322ed8f927d47ceeb12ce5770edc809eaa208c74e3d4131e6"
+    },
+    {
+      "slug": "wolves",
+      "appId": "wolves",
+      "name": "One Night Wolves",
+      "shortName": "One Night Wolves",
+      "version": "1.0",
+      "tagline": "A one-night werewolf game with no moderator: secret roles, night actions, then a vote.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9063,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Games",
+        "Social"
+      ],
+      "tags": [
+        "werewolf",
+        "party game",
+        "hidden roles",
+        "voting",
+        "phones"
+      ],
+      "accent": [
+        90,
+        74,
+        138
+      ],
+      "cover": "/apps/wolves/cover.jpg",
+      "bytes": 86705,
+      "download": 0,
+      "provides": null,
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-25"
+      },
+      "sha256": "4a63439ca3cc974a9b5fdb1e8bb35a4a82d399224252fbb695ff1418b6479bdd"
     },
     {
       "slug": "word-master",

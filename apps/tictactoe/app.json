@@ -1,0 +1,52 @@
+{
+  "catalog": "1.0",
+  "slug": "tictactoe",
+  "appId": "tictactoe",
+  "name": "Tic-Tac-Toe",
+  "shortName": "Tic-Tac-Toe",
+  "version": "1.0",
+  "minBuild": 9063,
+  "tagline": "Get three in a row, alone or against a friend.",
+  "description": "Tap an empty square to place your mark. X starts the first game and the starter alternates after that. Keys 1 to 9 also place a mark. Alone, you play both sides. New game keeps the series score of X, O and draws.\n\nTo play together, tap Invite in the bar above the app and send the link. The room seats you as X or O and passes the turn, and others watch and take a seat when one opens.\n\nEvery Home Screen has Tic-Tac-Toe in its Games folder. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Games"
+  ],
+  "tags": [
+    "tic-tac-toe",
+    "two player",
+    "board game",
+    "classic",
+    "turns"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/tictactoe",
+  "accent": [
+    92,
+    255,
+    123
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "network": []
+  },
+  "cover": "/apps/tictactoe/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/tictactoe/tictactoe.gif",
+  "bytes": 91213,
+  "download": 0,
+  "provides": null,
+  "sha256": "8f57f19c3cc9295c2b8c3e9724a7a104aa3a8941e0613577a2a7f8e207d007b2",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}

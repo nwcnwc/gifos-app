@@ -1,0 +1,52 @@
+{
+  "catalog": "1.0",
+  "slug": "notes",
+  "appId": "notes",
+  "name": "Notes",
+  "shortName": "Notes",
+  "version": "1.0",
+  "minBuild": 9063,
+  "tagline": "A simple notebook: add a line, open a note and keep typing, check things off.",
+  "description": "Type a line at the top and tap Add, or open a note and keep typing. Tick a note to check it off, search from the top of the window, and use the trash to remove one. Each note shows who wrote it. Every keystroke is saved in the app.\n\nTo share the list, tap Invite in the bar above the app. Everyone in the room can add, edit, check and delete, so if you need a private list, do not send the link.\n\nEvery Home Screen has Notes in its Tools folder. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Productivity"
+  ],
+  "tags": [
+    "notes",
+    "lists",
+    "checklist",
+    "writing",
+    "shared"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/notes",
+  "accent": [
+    123,
+    92,
+    255
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "network": []
+  },
+  "cover": "/apps/notes/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/notes/notes.gif",
+  "bytes": 80144,
+  "download": 0,
+  "provides": null,
+  "sha256": "1a2f0ca6083ae35b8e2017f86520b28834c5c2d7513d737deb454ef059ac7e4c",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}
