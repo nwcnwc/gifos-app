@@ -4730,7 +4730,7 @@
       "appId": "json-crack",
       "name": "JSON Crack",
       "shortName": "JSON",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "tagline": "Paste JSON, see it as a graph. Your data stays on your device.",
       "author": {
         "name": "Aykut Saraç",
@@ -4766,7 +4766,7 @@
         241
       ],
       "cover": "/apps/json-crack/cover.jpg",
-      "bytes": 77632,
+      "bytes": 78177,
       "download": 0,
       "provides": null,
       "signature": {
@@ -4774,7 +4774,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "b041c859b7a3eed5d958b5048614280ad4af4f28f2380eb4c65aa75dc76b46bc"
+      "sha256": "27f456bab612527cee70607a304d01511c1bdeb527db8e9e37e9d6702bb9cfbf"
     },
     {
       "slug": "json-diff",
@@ -9014,7 +9014,7 @@
       "appId": "server-survival",
       "name": "Server Survival",
       "shortName": "Servers",
-      "version": "1.1",
+      "version": "1.1.1",
       "tagline": "You are the cloud architect. Packets are coming — survive the traffic.",
       "author": {
         "name": "Kostyantyn Pshenychnyy",
@@ -9028,7 +9028,7 @@
         "name": "Server Survival",
         "blessed": false
       },
-      "minBuild": 947,
+      "minBuild": 1206,
       "offline": true,
       "releaseDate": "2026-08-24",
       "updated": "2026-12-25",
@@ -9049,7 +9049,7 @@
         133
       ],
       "cover": "/apps/server-survival/cover.jpg",
-      "bytes": 13217917,
+      "bytes": 13065294,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9057,7 +9057,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "5a155357239919bd05dbcd8831b64ad548aae69076fa3163df68ef23e56ede27"
+      "sha256": "c01701c8989e929cbdfeff52f2444692bac8dedb85450dc6b7af420cf80dbacd"
     },
     {
       "slug": "shapez",
@@ -11538,7 +11538,7 @@
       "appId": "whiteboard",
       "name": "Whiteboard",
       "shortName": "Whiteboard",
-      "version": "1.4",
+      "version": "1.4.1",
       "tagline": "A shared whiteboard for workshops. Everyone in the meeting draws on it together.",
       "author": {
         "name": "Excalidraw",
@@ -11555,7 +11555,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-11-13",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "categories": [
         "Productivity"
       ],
@@ -11577,7 +11577,7 @@
         219
       ],
       "cover": "/apps/whiteboard/cover.jpg",
-      "bytes": 4701212,
+      "bytes": 4543584,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11585,7 +11585,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "73b6df88570182b9e6bd81d71e05b748b910719008c39e040779c155a36d0296"
+      "sha256": "138dba0693d91c71f088767ffc035a2a202b319ecdf448fa2670e05445448634"
     },
     {
       "slug": "wifi-card",
@@ -11733,7 +11733,7 @@
       "appId": "worldview",
       "name": "Worldview",
       "shortName": "worldview",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "NASA's satellite pictures of the whole Earth, every day since 2000 — most of them hours old.",
       "author": {
         "name": "NASA EOSDIS Worldview",
@@ -11775,7 +11775,7 @@
         255
       ],
       "cover": "/apps/worldview/cover.jpg",
-      "bytes": 1130705,
+      "bytes": 888926,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11783,7 +11783,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "82d59e72342b5324710e2ff63c032b095d94239bdb38817ccf69db17f56ebee8"
+      "sha256": "27fa6738432e872cc794dbfbdcf832708d098bec0618dd216a1c195c31382344"
     },
     {
       "slug": "yahtzee",
