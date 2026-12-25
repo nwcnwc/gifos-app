@@ -597,6 +597,7 @@
   function appUpdate(tap) {
     const w = wall(); if (w) return w.appUpdate(tap);
     const N = native();
+    if (!tap && GifOS.update.wait && GifOS.update.wait()) return Promise.resolve(appSaid);   // the wall's (js/monitor.js): not now
     if (!N || appSaid === 'asking' || appSaid === 'ready' || appSaid === 'opened') return Promise.resolve(appSaid);
     if (!tap && appSaid && (appSaid === 'shell' || Date.now() - appAt < MINUTE)) return Promise.resolve(appSaid);
     appSaid = 'asking'; appAt = Date.now();

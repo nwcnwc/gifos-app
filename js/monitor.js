@@ -442,6 +442,9 @@
   // meeting's own words and its one button (js/gifos-update.js). In the app it needs no tap: the app fetches the newer page
   // and the wall opens again on it. What the wall knows is kept over that (keepKnown): a camera's live alarm is raised
   // again at first sight, a camera that went missing meanwhile is missed, an offline ring carries on where it was.
+  // The wall's other rooms may still be live between their people, so it waits while someone talks through it or a camera it
+  // sees has an alarm; not longer, or the room that was turned away would stay unseen for as long as another one is watched.
+  if (GifOS.update) GifOS.update.wait = () => Array.from(frames.values()).some((f) => f.mic) || Array.from(last ? last.values() : []).some((t) => t.here && t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up'));
   function paintTooOld() {
     const U = GifOS.update, box = doc.getElementById('too-old');
     const old = !!(U && U.refusedTooOld) && Array.from(frames.values()).some((f) => f.st && f.st.door && U.refusedTooOld({ code: f.st.door.refused }));
