@@ -262,7 +262,7 @@
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
       members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st), roomHeadCount: () => roomHeadCount() })),
       roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key), cardFor: (pid) => cardFor(pid) })),
-      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp() })),
+      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp(), hostPwState: () => hostPwState(), hostPwNextLink: () => hostPwNextLink() })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
@@ -436,6 +436,10 @@
       roomPwReveal: () => roomPwReveal(),
       mintHostedRoom: (chosen, pass, guestPw) => mintHostedRoom(chosen, pass, guestPw),
       mintHostPassword: () => mintHostPassword(),
+      // an old host password (hostPwState): the host's answer to the offer, the new one, and the way into the new room
+      renewHostPassword: () => renewHostPassword(),
+      hostPwLater: () => hostPwLater(),
+      hostPwOpenNext: () => hostPwOpenNext(),
       lobbyPw: (kind, r, a, pw) => lobbyPwHandOver(kind, r, a, pw),
       lobbyPwJoin: () => lobbyPwJoin(),
       // REMOTE CONTROL: a frame to the other seat of the session; a voice, a camera or a screen this surface made itself
@@ -13892,7 +13896,8 @@
     // half is the honest fix; until then the admin retypes the password once).
     const MEET_STATE_PREFIX = 'meet::';
     const MIRROR_AT_PFX = 'gifos_vmirror_';
-    let mirrorQ = Promise.resolve(); // one writer at a time — bans and epochs land together
+    let mirrorQ = Promise.resolve(), // one writer at a time — bans and epochs land together
+      hostPwNote = null;             // this room's record as last read or written here: only its host-password words (OLD HOST PASSWORDS, below)
     function mirrorRoomState(patch, base) {
       const st = __G.store;
       if (!st || !patch) return Promise.resolve();
@@ -13923,6 +13928,7 @@
       const base = r + '.' + a;
       const read = st.getState(MEET_STATE_PREFIX + base).then((rec) => {
         if (!rec || rec.v !== 1 || rec.collections) return false;
+        hostPwNote = Object.assign({}, rec, hostPwNote); if (hostPwOld()) changed('applyAdminUi');   // the read may land after the boot stopped waiting for it
         let localAt = 0; try { localAt = parseInt(localStorage.getItem(MIRROR_AT_PFX + base), 10) || 0; } catch (e) {}
         const newer = (rec.updatedAt || 0) > localAt;
         try {
@@ -15694,21 +15700,72 @@
     const mintHostedRoom = async (chosen, pass, guestPw) => {
         const K = await deriveAdminKey(chosen, pass);
         const V = (await net.edKeysFromSeedHex(K)).verifier; // V commits to the PUBLIC key K seeds (§9) — 96-bit, short link, preimage-safe
-        try { localStorage.setItem('gifos_vadm_' + chosen + '.' + V, K); } catch (e) {}
-        mirrorRoomState({ admin: true }, chosen + '.' + V);
-        if (guestPw) { try { localStorage.setItem('gifos_vpw_' + chosen + '.' + V, guestPw); localStorage.setItem('gifos_vpwat_' + chosen + '.' + V, String(Date.now())); } catch (e) {} } // stamp the store's clock (§LOCK expiry)
+        // Both or none: a room whose key was not kept has no host, and one whose room password was not kept would stand open.
+        try {
+          localStorage.setItem('gifos_vadm_' + chosen + '.' + V, K);
+          if (guestPw) { localStorage.setItem('gifos_vpw_' + chosen + '.' + V, guestPw); localStorage.setItem('gifos_vpwat_' + chosen + '.' + V, String(Date.now())); } // stamp the store's clock (§LOCK expiry)
+        } catch (e) { dropHostedRoom(chosen, V); throw e; }
+        mirrorRoomState({ admin: true, hpw: 1 }, chosen + '.' + V);
         return V;
       },
+      // A room's record as it is now, after every write of mine (another tab may have written it since the boot).
+      readRoomRecord = (base) => mirrorQ.then(() => (__G.store ? __G.store.getState(MEET_STATE_PREFIX + base) : null)).catch(() => null),
+      dropHostedRoom = (r, V) => { for (const k of ['gifos_vadm_', 'gifos_vpw_', 'gifos_vpwat_']) { try { localStorage.removeItem(k + r + '.' + V); } catch (e) {} } },   // a room just made here that did not come to be
       hostSignIn = async (pass) => {
         let K;
         try { K = await deriveAdminKey(room, pass); } catch (err) { return { err: (err && err.name) || 'Error' }; }
         if (!(await adoptAdmKey(K))) return { wrong: true };
         try { localStorage.setItem(admStoreKey(), admKey); } catch (e2) {}
-        mirrorRoomState({ admin: true });
+        hostPwSaid(pass);
         return { ok: true };
       },
       roomPwReveal = () => roomPw || '',
       mintHostPassword = () => net.hostPassword(),   // the host password the lobby offers a new hosted room (js/gifos-net.js: 89 bits, typed by hand)
+      // OLD HOST PASSWORDS. V is public, and before 0.9.28.128 the lobby offered a host password of about 20 bits: whoever has
+      // such a room's link can work the password out. No page can make that room safe (its name includes V), so its host is
+      // offered a new password once: the same room name with a new V, a new room and a new link.
+      // WHICH ROOMS: the room's record on this computer (mirrorRoomState). `admin` is written only where a host password was
+      // typed or minted (never for a room made from a random key: a personal room, a private room), and `hpw` beside it only
+      // from this version on: when a room is made, or when the password typed to sign in has the new generator's shape. So
+      // `admin` without `hpw` is a room whose password MAY be an old one; the page cannot tell more, and the words say so.
+      //   hpwAsked  the host answered the offer (it is not made again; the Host popup still has it)
+      //   hpwNext   the V of the room that replaced this one
+      hostPwSay = (patch) => { hostPwNote = Object.assign({}, hostPwNote, patch); mirrorRoomState(patch); },
+      hostPwSaid = (pass) => hostPwSay(net.hostPasswordOk(pass) ? { admin: true, hpw: 1 } : { admin: true }),
+      hostPwOld = () => !!(av && amAdmin && hostPwNote && hostPwNote.admin === true && !hostPwNote.hpw),
+      // 'ask' offer it now | 'old' the Host popup has it | 'moved' it was replaced | '' nothing to say
+      hostPwState = () => (!hostPwOld() ? '' : hostPwNote.hpwNext ? 'moved' : hostPwNote.hpwAsked ? 'old' : 'ask'),
+      hostPwLater = () => { if (hostPwOld()) hostPwSay({ hpwAsked: Date.now() }); },
+      // The link people get for this room, with the new V in it (the form, the page and a broadcast's start time stay).
+      hostPwNextLink = () => (hostPwNote && hostPwNote.hpwNext ? viewerShareUrl().split(String(av)).join(hostPwNote.hpwNext) : ''),
+      hostPwOpenNext = () => { if (hostPwNote && hostPwNote.hpwNext) enterHostedRoom(room, hostPwNote.hpwNext); },
+      // Makes it. This meeting goes on as it is. What is the host's moves to the new room: the room password, the saved and
+      // recent links, a broadcast's start time, the personal room. Nothing is deleted: this room's key stays, so the host can still
+      // open the old link and tell people there. Resolves { pass, link, cards } (pass: shown once, kept nowhere).
+      renewHostPassword = async () => {
+        if (!hostPwOld() || hostPwNote.hpwNext || hostPwNote.busy) return null;
+        hostPwNote.busy = true;
+        try {
+          const was = String(av), rec = await readRoomRecord(room + '.' + was);
+          if (rec && rec.hpwNext) { hostPwNote = Object.assign({}, hostPwNote, { hpwNext: rec.hpwNext }); return null; }   // another tab made it: one new room, not two
+          const pass = mintHostPassword(), V = await mintHostedRoom(room, pass, roomPw || '');   // not kept: it throws, the old room stands, nothing moved
+          const M = __G.meetMyRoom; let cards = 0;
+          try { cards = M && M.moveMine ? (await M.moveMine(room, was, V)) || 0 : 0; } catch (e) { dropHostedRoom(room, V); throw e; }
+          for (const k of ['gifos_bcat_', 'gifos_ag_hide:']) { const x = localStorage.getItem(k + room + '.' + was); if (x) localStorage.setItem(k + room + '.' + V, x); }
+          for (const k of ['gifos_meet_history', 'gifos_cast_history', 'gifos_meet_bookmarks', 'gifos_cast_bookmarks']) {
+            const l = loadList(k), n = l.map((e) => { const p = e && e.url ? parseMeetInput(e.url) : null; return p && p.room === room && String(p.av || '').toLowerCase() === was ? Object.assign({}, e, { url: e.url.split(p.av).join(V) }, e.av ? { av: V } : {}) : e; });
+            if (JSON.stringify(n) !== JSON.stringify(l)) saveList(k, n);
+          }
+          hostPwSay({ hpwNext: V, hpwAsked: Date.now() });
+          return { pass, link: hostPwNextLink(), cards };
+        } finally { hostPwNote.busy = false; }
+      },
+      // Leave this room for a hosted room this device holds the key of: loaded fresh, I arrive as its host.
+      enterHostedRoom = (r, V) => {
+        location.replace(MEET_PATH + '#' + LINKS.hash({ room: r, v: V }));
+        doorLeft = 'admin-room';   // this seat leaves the room it was in
+        __G.host.reload('admin-room');
+      },
       hasRoomPw = () => !!roomPw;
     // Is this participant forging? Decided in whoHeard, once, and kept: their
     // device presented a relay statement that cannot be genuine (verifyIpAtt),
@@ -24907,9 +24964,7 @@
         ? location.origin + '/meet#' + LINKS.hash({ room: chosen, v: V })
         : location.origin + MEET_PATH + '#' + LINKS.hash({ room: chosen, v: V, rest: { relay } });
       if (postToChat && peers.size > 0) await postMoveNotice(newLink);
-      location.replace(MEET_PATH + '#' + LINKS.hash({ room: chosen, v: V }));
-      doorLeft = 'admin-room';   // this seat leaves the room it was in
-      __G.host.reload('admin-room'); // load the new admin room fresh — I arrive as its admin
+      enterHostedRoom(chosen, V);
     }
 
     // The viewer link only. A password, if the room has one, stays out of the
@@ -26968,7 +27023,7 @@
               const K = await deriveAdminKey(room, pw);
               if (!(await adoptAdmKey(K))) { sayState('adminWrong'); return no('That host password did not sign the bot in.'); }
               try { localStorage.setItem(admStoreKey(), admKey); } catch (e) {}
-              mirrorRoomState({ admin: true });
+              hostPwSaid(pw);
               sayState('adminSignedIn');
               try { changed('applyAdminUi'); } catch (e) {}
               broadcastStatus();   // the next signed heartbeat announces my adminship to every peer
