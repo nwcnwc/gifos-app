@@ -25924,9 +25924,11 @@
       }
       if (!appGoneAt) return;
       if (!keep) { appThaw(); appClear('ad-gone'); return; }
-      const cands = canIRunApp() ? [String(myId)] : [];
-      for (const pid of roomConsentIds()) if (pid !== myId && held(pid) && appAllowed(pid)) cands.push(String(pid));
-      cands.sort();
+      // The line is the ROOM's, not my section's: first the people the fold names (the same few on every page), lowest id
+      // first, then the ones only I know first-hand. A room within one section has no fold to read: everyone is first-hand.
+      const may = (pid) => (pid === myId ? canIRunApp() : pid !== appOwnerPid && !memberGone(pid) && appAllowed(pid));
+      const named = digLists() ? [...new Set(farPeople().flatMap((d) => d.people.map((p) => p.id)))].filter((pid) => pid && may(pid)).sort() : [];
+      const cands = named.concat([myId].concat(roomConsentIds().filter((pid) => pid !== myId && held(pid))).filter((pid) => may(pid) && !named.includes(pid)).map(String).sort());
       if (!pinned && now - appGoneAt > (cands.length + 5) * SUCC_STEP_MS) { appThaw(); appClear('no-successor'); return; }
       const rank = cands.indexOf(String(myId));
       if (rank < 0 || now - Math.max(appGoneAt, appAwayAt + SUCC_STEP_MS) < rank * SUCC_STEP_MS) return;
