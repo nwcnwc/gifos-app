@@ -509,6 +509,8 @@
     VERSION_ASK_MS: 1900,   // ms
     VERSION_FIRST_ASK_MS: 3900,   // ms
     VIEW_FPS: 30,   // count
+    VOTE_LIVE_MS: 180000,   // ms
+    VOTE_SIGN_MS: 60000,   // ms
     VOUCH_MS: 180000,   // ms
     VP8_PLI_GAP_MS: 500,   // ms
     WAKE_PROBE_MS: 1500,   // ms
