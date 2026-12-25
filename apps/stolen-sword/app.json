@@ -4,7 +4,7 @@
   "appId": "stolen-sword",
   "name": "Stolen Sword",
   "shortName": "Sword",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minBuild": 5861,
   "tagline": "One finger, a stolen blade, and a thief who will not stop running.",
   "description": "Someone took the sword and ran into the bamboo. You get one finger: press, pull back, and let go — you fly, and the blade goes with you. Grey marks wait in the air. Some throw fire. Some hide behind a shell. Four lands, from a pale grove to a dark river, and at the end of each the thief is still ahead.\n\nOn a phone it is the same press you use on a computer. There is nothing else to learn.\n\nSend the invite and extra swordsmen appear in the same grove, flying their own lines.\n\nAn unofficial port of Stolen Sword by chiaogu, the 2020 js13kGames entry. This copy adds the extra bodies over a meeting.",
@@ -41,14 +41,14 @@
   "cover": "/apps/stolen-sword/cover.jpg",
   "screenshots": [],
   "gif": "/apps/stolen-sword/stolen-sword.gif",
-  "bytes": 197818,
+  "bytes": 240555,
   "download": 0,
   "provides": null,
-  "sha256": "7818ae604e460d7ce7f35c7dadff3820d0a676056659f67b461faa1b00fc3ee5",
+  "sha256": "a97a653145d608182934c841d998e37cd216260e8eba9fa519d9d6884c00b5de",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

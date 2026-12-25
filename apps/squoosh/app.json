@@ -4,7 +4,7 @@
   "appId": "squoosh",
   "name": "Squoosh",
   "shortName": "Squoosh",
-  "version": "1.0",
+  "version": "1.1",
   "minBuild": 1178,
   "tagline": "Make images smaller, on this device. Nothing is uploaded.",
   "description": "Drop a photo and it comes back smaller. Pick JPEG, WebP, AVIF, JPEG XL, PNG or QOI, drag the quality, and watch the file size change next to a side-by-side of before and after. The encoders doing the work are the ones from Squoosh, running in this browser.\n\nAn unofficial port of Squoosh by GoogleChromeLabs. The picture you drop in stays on this device.\n\nThe first time you pick AVIF or JPEG XL it can take a moment on a phone; JPEG and WebP are ready immediately. Resize if you want, then download. What you choose — format, quality, resize — stays in the app so the next photo starts where you left off.",
@@ -46,14 +46,14 @@
   "cover": "/apps/squoosh/cover.jpg",
   "screenshots": [],
   "gif": "/apps/squoosh/squoosh.gif",
-  "bytes": 2632835,
+  "bytes": 2676296,
   "download": 0,
   "provides": null,
-  "sha256": "df4268e84470fc4cd803bdfd80ea668a89d7dd0adb255e5761a2e1a35a7e8b88",
+  "sha256": "40514e784c7785a7dcf353c343c6e06b23aeffb334a6108ebb709c54fe3dd987",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
