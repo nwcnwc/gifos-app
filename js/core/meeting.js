@@ -25870,7 +25870,7 @@
     let appOwnerPid = '', appOwnerAd = null, appOwnerSeenAt = 0;   // whose ad we are mounted on, the ad itself (the choice it carries, the share a stop names), when it was last seen
     let appAwayAt = 0, appGoneAt = 0, succSince = 0,   // when this pause began, when their seat was seen let go (kept: a goodbye's row does not stay), when the ad vanished INTO A CONTRADICTION (owner still seated)
       appWasGone = '';   // the word their row was gone by in this pause (a returner's rights are proved a moment after its status)
-    // THE SEAT, NOT THE FIRST DEATH WORD: placeHeld, the one rule for a place whose member is not here. One wait is shorter:
+    // THE SEAT, NOT THE FIRST DEATH WORD: GifOS.pure.placeHeld, the one rule for a place whose member is not here. One wait is shorter:
     // where a friend may keep the app going, a silence the mesh has called gone is held as long as a closed tab is
     // (RELOAD_HOLD_MS): a lost phone must not stop the game for two minutes.
     const appKept = () => (ROOM.appPinned ? !(ROOM.join && ROOM.join.owned) : !!(appOwnerAd && appOwnerAd.keep));   // the owner's choice: a friend may keep it going
@@ -25888,9 +25888,10 @@
         // past my section the fold names its people and their apps: the owner is there and the app is not
         if (r && r.state === 'live' && digLists() && appAwayAt && Date.now() - appAwayAt > SUCC_STEP_MS) return 'ended';
       }
+      const seat = meshSeat(), away = Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt);
       // a silence, and a friend may keep it going: waited for as long as a closed tab (the word is kept: its row does not stay)
-      if (appWasGone && appWasGone !== 'reload' && appWasGone !== 'bye' && appKept() && Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > __G.timings.RELOAD_HOLD_MS) return 'gone';
-      return placeHeld(pid, appOwnerSeenAt) ? 'held' : 'gone';
+      if (appWasGone && appWasGone !== 'reload' && appWasGone !== 'bye' && appKept() && away > __G.timings.RELOAD_HOLD_MS) return 'gone';
+      return __G.pure.placeHeld(r, !!(seat && seat.hasCoord && seat.state === 3), away, __G.timings.SEAT_MEM_MS) ? 'held' : 'gone';
     }
     // How long a live contradiction (stale status path, seated owner) may hold
     // the room frozen before we seize anyway. Past the Seat's own death and the transport blip this file already waits out.
