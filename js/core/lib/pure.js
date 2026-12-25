@@ -177,6 +177,17 @@
       }
       return awayMs <= leaseMs;
     }
+    // MAY A FRIEND KEEP THIS APP GOING, UNLESS ITS SHARER SAYS NO? Yes for a game with seats that holds nothing private, read from
+    // what the app itself declares and never from its name: it declares seats (room.seats) and its data, every collection of it is
+    // shared (read-only or read-write), and it answers no other app (provides). An app that does not say is a no.
+    function friendMayKeep(manifest) {
+      const m = manifest || {}, seats = m.room && m.room.seats, data = m.data;
+      if (!(typeof seats === 'number' ? seats > 0 : Array.isArray(seats) && seats.length)) return false;   // app-room.js spec
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+      const cols = Object.keys(data).map((k) => data[k] && data[k].visibility);
+      if (!cols.length || !cols.every((v) => v === 'read-only' || v === 'read-write')) return false;
+      return !(m.provides && Object.keys(m.provides).length);
+    }
   // PURE-END
-  GifOS.pure = Object.freeze({ placeHeld, fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, cleanName, addrShape, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
+  GifOS.pure = Object.freeze({ placeHeld, friendMayKeep, fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, cleanName, addrShape, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
 })(typeof window !== 'undefined' ? window : globalThis);

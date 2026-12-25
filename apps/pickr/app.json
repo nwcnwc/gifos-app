@@ -4,7 +4,7 @@
   "appId": "pickr",
   "name": "Pickr",
   "shortName": "Pickr",
-  "version": "1.0",
+  "version": "1.1",
   "minBuild": 947,
   "tagline": "A color picker you can actually use. Copy the code.",
   "description": "Pick a color with a finger or a mouse. The whole screen fills with it, so you can see what you chose. Drag the palette, the hue, the opacity. Tap a line to copy hex, RGB, HSL or CMYK — that code is yours to paste into whatever you are making.\n\nColors you picked recently are remembered — close it, open it later, they are still there.\n\nAn unofficial port of Pickr by simonwep. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/simonwep/pickr"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities"
   ],
@@ -39,14 +39,14 @@
   "cover": "/apps/pickr/cover.jpg",
   "screenshots": [],
   "gif": "/apps/pickr/pickr.gif",
-  "bytes": 200875,
+  "bytes": 244430,
   "download": 0,
   "provides": null,
-  "sha256": "4741d9a97d6ab2b0a0cd50475fa771944126de10e893d3ff30ad4a32de66e6fe",
+  "sha256": "b467d1929e9c7c678ff9a8148a319b4bed78cf785b9b6ef6fc319b1e153d98b1",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

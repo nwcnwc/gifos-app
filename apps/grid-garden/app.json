@@ -4,7 +4,7 @@
   "appId": "grid-garden",
   "name": "Grid Garden",
   "shortName": "Garden",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 5861,
   "tagline": "Write CSS grid, grow carrots — offline, and one invite shares the garden.",
   "description": "Close it on a plane and you are still on the same bed: the file is the save. Press Invite in the bar above, send the link, and a friend lands on the same plot with the same CSS. You water and poison together, no account, no site to keep open.\n\nOn your own it is Grid Garden. Twenty-eight levels. Type grid-column, grid-row, grid-area, order, and grid-template until the water covers the carrots and the poison covers the weeds. Next lights up when the beds match. The harvest scene is still Froggy's 20-carrot cake.\n\nAn unofficial port of Grid Garden by Thomas Park. The levels and the garden art are his.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/thomaspark/gridgarden"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Games",
     "Learning"
@@ -42,14 +42,14 @@
   "cover": "/apps/grid-garden/cover.jpg",
   "screenshots": [],
   "gif": "/apps/grid-garden/grid-garden.gif",
-  "bytes": 423950,
+  "bytes": 467403,
   "download": 0,
   "provides": null,
-  "sha256": "507abdfdfc4f67aed0cb27095679ffc6f0f0f3af1e229aa9e6474be854184526",
+  "sha256": "e0ae5000771e0480024d9e1b0d0a25f547df6b663604fb356a9f89bc14778ef1",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-22"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

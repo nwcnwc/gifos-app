@@ -677,6 +677,7 @@
       reason: sheetData.reason || '',
       payingTo: sheetData.payingTo,
       payingToType: sheetData.payingToType,
+      mode: sheetData.mode,
       at: Date.now(),
     };
     store.set(PAYPAL_KEY + co.id, rec);
@@ -691,10 +692,10 @@
     store.del(k); return true;
   }
   async function paypalStatus(rec) {
-    const k = PAYPAL_KEY + rec.id, mark = (asked) => { const w = store.get(k); if (w) { try { store.set(k, Object.assign({}, w, { asked })); } catch (e) {} } };
-    mark(true);
+    const k = PAYPAL_KEY + rec.id, mark = (x) => { const w = store.get(k); if (w) { try { store.set(k, Object.assign({}, w, x)); } catch (e) {} } };
+    mark({ asked: true, untouched: undefined });
     const st = await paypalAsk(rec);
-    if (st.status !== 'UNKNOWN') mark(undefined);
+    if (st.status !== 'UNKNOWN') mark({ asked: undefined, untouched: st.untouched });
     return st;
   }
   async function paypalAsk(rec) {
@@ -715,7 +716,7 @@
       return { status: 'COMPLETED', paid: { receipt, receiptJson: body.receiptJson, sig: body.sig } };
     }
     if (st === 'VOIDED' || st === 'CANCELLED') return { status: 'VOID' };
-    return { status: 'PENDING' };
+    return { status: 'PENDING', untouched: st === 'CREATED' || st === 'PAYER_ACTION_REQUIRED' || undefined };   // untouched: the person has not said yes at PayPal, so asking took nothing
   }
 
   async function filePaid(rec, paid, rail) {
@@ -723,6 +724,8 @@
     const tx = r.tx || r.orderId || null, at = r.at || Date.now();
     const scope = entScope(r.payeeId, rec.appId);
     if (!recordOnce(scope, { amount: String(rec.amount), rail, sku: rec.sku || null, reason: rec.reason, payeeId: r.payeeId, tx, at }, r)) return;   // another tab filed it
+    // A tip buys nothing, so nothing on this computer shows that it was given: the next press is told (tipBegun).
+    if (!rec.sku) { try { store.set(TIP_FOUND + entScope(rec.payingTo, rec.appId), { amount: String(rec.amount), rail, reason: rec.reason || '', payingTo: rec.payingTo, address: rec.address || null, mode: rec.mode, tx, at, found: Date.now() }); } catch (e) {} }
     if (rec.sku) {
       if (gifosMade(r.payeeId)) p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail, at, payeeId: r.payeeId });
     }
@@ -772,6 +775,42 @@
       paypalTimer = setTimeout(() => { paypalTimer = null; resumePaypalOrders().catch(() => {}); }, Math.max(PAYPAL_POLL_MS, (Date.now() - newest) / 20));   // an old unfinished checkout is asked about ever more rarely
     }
     return waiting;
+  }
+
+  // ---- a tip, pressed again --------------------------------------------------
+  // A tip that was begun and never answered is asked after before another one is offered. An item answers for itself (it is
+  // owned); a tip leaves no such mark, so the person is told what became of it and says whether they want to give one more.
+  // Null: nothing is open here. Else { found } (it went through and nobody was told) or { open } (still no answer).
+  const TIP_FOUND = 'pay.tipfound:';
+  function tipBegun(appId, who) {
+    const found = store.get(TIP_FOUND + entScope(who, appId));
+    if (found && Date.now() - Number(found.found || 0) < PAYPAL_KEEP_MS) return { found };
+    const open = store.keys().filter((k) => k.indexOf(X402_KEY) === 0 || k.indexOf(PAYPAL_KEY) === 0).map((k) => [k, store.get(k)])
+      .filter(([, w]) => w && !w.sku && w.appId === appId && w.payingTo === who && !w.stopped && !w.untouched && Date.now() - Number(w.at || 0) < PAYPAL_KEEP_MS)
+      .sort((a, b) => Number(b[1].at) - Number(a[1].at))[0];
+    return open ? { open: open[1], rail: open[0].indexOf(X402_KEY) === 0 ? 'x402' : 'paypal' } : null;
+  }
+  // 'again' (one more tip), 'keep' (no more), or null (another ask took its place)
+  function askTip(begun, name) {
+    const doc = root.document;
+    if (!doc || !doc.body) return Promise.reject(new Error('no display to ask the human on — payments need a visible page'));
+    return new Promise((resolve) => {
+      const old = doc.getElementById('gifos-pay-tip'); if (old) { if (old.__replaced) old.__replaced(); old.remove(); }
+      const p = { amount: fmtUsd(B.of((begun.found || begun.open).amount)), app: name }, ok = !!begun.found;
+      const bg = doc.createElement('div'); bg.id = 'gifos-pay-tip'; bg.__replaced = () => resolve(null);
+      bg.className = 'dlg-backdrop'; bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:70;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
+      const box = doc.createElement('div'); box.className = 'dlg-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'gpk-head');
+      box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:24rem;width:100%;padding:1.2rem;font:15px/1.55 system-ui,-apple-system,sans-serif;');
+      const btn = 'min-height:44px;padding:.5rem 1rem;border-radius:.5rem;border:1px solid #2a2a3f;cursor:pointer;font:inherit;';
+      box.innerHTML = '<h3 id="gpk-head" style="margin:0 0 .35rem;font-size:1.05rem">' + esc(ok ? trPay('charge.tip.foundHead', 'Your tip went through') : trPay('charge.tip.openHead', 'Your last tip is not confirmed yet')) + '</h3>' +
+        '<p id="gpk-msg" style="margin:0 0 1rem;color:#b6b6cf">' + esc(ok ? trPay('charge.tip.found', 'Your tip of {amount} to {app} was paid once. Nothing more was taken.', p)
+          : trPay('charge.tip.open', 'GifOS is still checking your tip of {amount} to {app}. It may have gone through. If you tip again now, you may pay twice.', p)) + '</p>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end"><button id="gpk-again" type="button" style="' + btn + 'background:transparent;color:#b6b6cf">' + esc(ok ? trPay('charge.tip.more', 'Give another tip') : trPay('charge.tip.anyway', 'Tip again anyway')) + '</button>' +
+        '<button id="gpk-keep" type="button" style="' + btn + 'background:#e8e8f4;color:#14141f;font-weight:600">' + esc(ok ? trPay('charge.tip.done', 'Done') : trPay('charge.tip.wait', 'Wait')) + '</button></div>';
+      bg.appendChild(box); doc.body.appendChild(bg);
+      const say = (v) => { bg.remove(); resolve(v); };
+      box.querySelector('#gpk-again').onclick = () => say('again'); box.querySelector('#gpk-keep').onclick = () => say('keep');
+    });
   }
 
   // Bought from another sheet (another tab) while this one was open: the words charge() itself says.
@@ -918,7 +957,7 @@
       if (pk) {
         store.set(pk, { line: permLine, evidence: null, share: String(transfers[0].amount), payTo: transfers[0].to, network, until: 0, at: Date.now() });
       }
-      const twice = () => { if (!permLine && x402Unanswered(manifest.appId, sheetData.payingTo, sheetData.sku, String(amount))) throw new Error(X402_UNCONFIRMED); notBought(sheetData); };
+      const twice = () => { if (!permLine && !sheetData.again && x402Unanswered(manifest.appId, sheetData.payingTo, sheetData.sku, String(amount))) throw new Error(X402_UNCONFIRMED); notBought(sheetData); };
       twice();   // two sheets open for one thing: the second does not pay while the first is unanswered
       let payloads;
       try {
@@ -943,7 +982,7 @@
       twice();
       if (settleBody.claim) {
         keepKey = X402_KEY + settleBody.claim; x402Live.add(keepKey);
-        try { store.set(keepKey, { claim: settleBody.claim, body: settleBody, appId: manifest.appId, appName: appName || manifest.name || manifest.appId, sku: sheetData.sku || null, amount: String(amount), reason: sheetData.reason || '', payingTo: sheetData.payingTo, payingToType: sheetData.payingToType, address: signed.to, at: Date.now() }); } catch (e) {}   // no room to remember it: the payment still goes on
+        try { store.set(keepKey, { claim: settleBody.claim, body: settleBody, appId: manifest.appId, appName: appName || manifest.name || manifest.appId, sku: sheetData.sku || null, amount: String(amount), reason: sheetData.reason || '', payingTo: sheetData.payingTo, payingToType: sheetData.payingToType, mode: sheetData.mode, address: signed.to, at: Date.now() }); } catch (e) {}   // no room to remember it: the payment still goes on
       }
       for (let t = 0; ; t++) {
         let resume = false;
@@ -1288,6 +1327,20 @@
     // wallet, or the Worker.
     const claimedAddr = req && (req.payTo != null ? req.payTo : req.baseAddress != null ? req.baseAddress : req.address != null ? req.address : (req.to != null ? req.to : null));
     if (claimedAddr != null) GifOS.charge.assertSignedPayTo(manifest, claimedAddr);
+    let again = false;
+    const begun = request.sku ? null : tipBegun(manifest.appId, elig.identity.id);
+    if (begun) {
+      const said = await askTip(begun, appName || manifest.name || manifest.appId), f = begun.found;
+      if (!said) throw new Error(GifOS.charge.DECLINED);
+      if (f) store.del(TIP_FOUND + scope);
+      if (said === 'keep') {
+        if (!f) throw new Error(begun.rail === 'x402' ? X402_UNCONFIRMED : PAYPAL_UNCONFIRMED);
+        const was = GifOS.charge.receipt({ amount: f.amount, sku: null, reason: f.reason, payingTo: f.payingTo, address: f.address }, f.tx, f.at, f.rail);
+        was.mode = f.mode === 'LIVE' ? 'LIVE' : 'test';
+        return was;   // the tip this press was for
+      }
+      again = true;
+    }
     // The proof is what the Worker verifies instead of consulting the store;
     // /rails narrows the author's allowed rails to what can be processed now.
     const proof = await proofFor(appBytes);
@@ -1298,6 +1351,7 @@
     const sheetData = GifOS.charge.sheet(elig, request, appName || manifest.name, thirdSku ? (now.accepted.x402 ? { x402: true } : {}) : now.accepted);
     sheetData.mode = now.mode;
     sheetData.claim = now.claim;
+    sheetData.again = again;   // the person was told of the tip still out and gives one more
     if (request.sku && !thirdSku) sheetData.bought = () => purse().entitled(scope, request.sku);
     const r = sheetData.rails;
     if (!r.paypal && !r.x402 && !r.transfer && !r.fednow && !r.mpp) {
@@ -1334,6 +1388,7 @@
     out.mode = sheetData.mode === 'LIVE' ? 'LIVE' : 'test';
     // (An agent payment another tab already wrote down is not written twice.)
     if (paid.recorded) return out;
+    if (!request.sku && (store.get(TIP_FOUND + scope) || {}).tx === out.tx) store.del(TIP_FOUND + scope);   // another tab found this one first: this press is told now
     if (request.sku && txSpentOn(out.tx, scope, request.sku)) throw new Error('that payment already bought something else on this computer — one payment, one purchase');
     if (!recordOnce(scope, { amount: String(choice.amount), rail: choice.rail, sku: request.sku || null, reason: request.reason, payeeId: receipt.payeeId, tx: out.tx, at: out.at }, receipt)) { if (paid.filed) paid.filed(); return out; }
     if (request.sku && gifosMade(receipt.payeeId)) p.grant(scope, request.sku, { tx: out.tx, amount: out.amount, rail: out.rail, at: out.at, payeeId: receipt.payeeId });

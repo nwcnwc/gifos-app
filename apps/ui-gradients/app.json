@@ -4,7 +4,7 @@
   "appId": "ui-gradients",
   "name": "uiGradients",
   "shortName": "Gradients",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minBuild": 5861,
   "tagline": "Beautiful colour gradients. Browse, copy the CSS, keep favourites.",
   "description": "A gallery of colour ramps people have made for each other. Flip through, or open the list and pick one by name. Tap a colour to copy it. Copy the recipe if you want the whole ramp. Turn the direction if you want it to run the other way.\n\nHearts stay on this device — close the app, come back, they are still there. Nobody else sees them.\n\nWant a friend looking at the same ramp? Press Share this pick, then Invite (in the GifOS menu) and send the link. You both see the same one. When you pick another, they get it. Browsing alone is the original gallery.\n\nAn unofficial port of uiGradients. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/ghosh/uiGradients"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Creativity"
   ],
@@ -41,14 +41,14 @@
   "cover": "/apps/ui-gradients/cover.jpg",
   "screenshots": [],
   "gif": "/apps/ui-gradients/ui-gradients.gif",
-  "bytes": 203680,
+  "bytes": 246875,
   "download": 0,
   "provides": null,
-  "sha256": "f6639680d4237507e1c977b2dce49c318c8ce1deca3c30e4c3aa18273cf35ecb",
+  "sha256": "8902ff767bfee1e2310dbe68b0948def150d224d49b636ba7c44f3a73818565c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

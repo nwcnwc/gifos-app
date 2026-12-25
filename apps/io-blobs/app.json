@@ -4,7 +4,7 @@
   "appId": "io-blobs",
   "name": "IO Blobs",
   "shortName": "Blobs",
-  "version": "1.2",
+  "version": "1.3",
   "minBuild": 5861,
   "tagline": "An agar-style arena. Everyone who opens your link swims in it with you.",
   "description": "Press Invite in the bar above the game and send the link. Everyone who opens it drops into the same arena.\n\nYou are a small coloured blob. Steer, swallow the dots, grow. Bigger blobs swallow smaller ones, and a spiked ball knocks a chunk off you if you get greedy. On your own, a few wandering blobs keep you company; they scatter the moment another person arrives.\n\nOn a computer, point the mouse, or use WASD or the arrows. Space is a burst of speed that costs a little size. On a phone, put a thumb down and drag; Boost is the same burst.\n\nAn unofficial port of example-.io-game by vzhou842, MIT-licensed.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/vzhou842/example-.io-game"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -39,14 +39,14 @@
   "cover": "/apps/io-blobs/cover.jpg",
   "screenshots": [],
   "gif": "/apps/io-blobs/io-blobs.gif",
-  "bytes": 203958,
+  "bytes": 246180,
   "download": 0,
   "provides": null,
-  "sha256": "c168e21e4d97725e4ab939ad6f1e27cfc4ae14836e36565666fdea88c520443a",
+  "sha256": "b0f397a44d8cdd5c822d8157535989efd3b2f85ac789bc100aae3384e75dfabd",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

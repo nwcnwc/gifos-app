@@ -7508,11 +7508,12 @@
     // owned rooms freeze when the owner leaves; resilient rooms heal.
     // "Share <app> live": who may host it while I am away and, for an app that already has a link, keep that link or
     // start a fresh one. The choice goes to go(owned, fresh).
-    function openShareLiveModal(nm, saved, go) {
+    // friend: what this app answers before its sharer says anything (core friendKeeps); a link that exists keeps its own answer.
+    function openShareLiveModal(nm, saved, go, friend) {
       const bg = document.createElement('div'); bg.className = 'name-modal';
       bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + __G.std.escapeHtml(nm) + ' live</h3>' +
         '<p>Friends join you with one link. ' + __G.std.escapeHtml(GifOS.viewKit.keepLead()) + '</p>' +
-        GifOS.viewKit.keepChoiceHtml(!saved || saved.owned, false) +
+        GifOS.viewKit.keepChoiceHtml(saved ? saved.owned : !friend, false) +
         (saved
           ? '<p style="margin-top:.9rem"><b>This app already has a link</b> — friends you invited before may still hold it.</p>' +
             '<label class="perm-row"><input type="radio" name="rmlink" value="same" checked><span><b>Keep the same link</b> — everyone you already invited can come right back.</span></label>' +
@@ -10879,7 +10880,9 @@
       }, true);
       document.addEventListener('click', (e) => {
         if (wakeOnClick) { wakeOnClick = false; showChrome(); }
-        if (swallowClick) {
+        // The waking touch's own click, and no other: that click comes from a pointer (detail 1 and up). A press that comes with no
+        // touch (a screen reader, a switch, a key: detail 0) is a real one: a touch that gave no click left it to be eaten.
+        if (swallowClick && e.detail) {
           swallowClick = false;
           try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
           return;
@@ -12942,7 +12945,7 @@
         : __G.pure.uiText('barCommunalStatus', '🧩 Communal control — anyone here can drive the shared app.'));
     };
     document.getElementById('app-cancel').onclick = () => { document.getElementById('app-modal').style.display = 'none'; };
-    yield 3319;
+    yield 3324;
     function appStageAskClose() { const el = document.getElementById('appstage-ask'); if (el) el.remove(); }
     function appStageAsk() {
       if (__C.model.apps.appStageConsent() !== null || document.getElementById('appstage-ask')) return;
@@ -12960,27 +12963,53 @@
       el.append(t, ok, no);
       document.body.appendChild(el);
     }
-    yield 3326;
+    yield 3327;
     window.appStagePlanForTest = __G.pure.appStagePlan;
-    yield 3328;
+    yield 3331;
     // ---- run a GIF app that isn't on this computer (file or link) ----
     function showAddErr(msg) { const el = document.getElementById('app-add-err'); if (!el) return; el.textContent = msg || ''; el.style.display = msg ? '' : 'none'; }
-    yield 3332;
+    yield 3344;
+    // The Run app sheet while it is open: { choices, sel, row, note, hand }. hand: the person picked who may keep the app themselves,
+    // and that stands for whatever they run from this sheet.
+    let pickSheet = null;
+    // The sheet shows what THIS app answers to "who keeps it?" (a game with seats and nothing private: a friend may; any other: only
+    // I) unless the person picked for themselves. True when the sheet already showed that.
+    async function keepFor(fileId) {
+      const p = pickSheet; if (!p || p.hand) return true;
+      const friend = await __C.model.apps.friendKeeps(fileId); if (p.hand || p !== pickSheet) return true;
+      const was = GifOS.viewKit.keepPicked('app-keep'); GifOS.viewKit.keepPick('app-keep', friend);
+      return was === friend || !friend;   // back to "only I" gives nothing away: nothing to see first
+    }
+    // Share an app of this device from the sheet. A friend never gets it by a default the person has not seen: then the sheet stays,
+    // the app picked and the choice showing, and Run shares it.
+    async function runPicked(fileId, name) {
+      const p = pickSheet;
+      if (!(await keepFor(fileId))) {
+        let i = p.choices.findIndex((c) => c.fileId === fileId);
+        if (i < 0) { i = p.choices.push({ name, fileId }) - 1; const o = document.createElement('option'); o.value = String(i); o.textContent = name; o.dataset.name = name; p.sel.appendChild(o); }
+        p.sel.value = String(i); p.row.style.display = ''; p.note.classList.remove('bad');
+        p.note.textContent = __G.pure.uiText('appKeepSee', 'A friend may keep {name} going if you drop off. Change that above, or press Run.').split('{name}').join(name);
+        p.go.disabled = false; p.go.focus();
+        return false;
+      }
+      document.getElementById('app-modal').style.display = 'none';
+      __C.act.runApp(fileId, name, GifOS.viewKit.keepPicked('app-keep'));
+      return true;
+    }
     async function importAndRunGif(bytes, rawName, arrived) {
       showAddErr('');
       const r = await __C.act.importGif(bytes, rawName, arrived);
       if (r.error) { showAddErr(r.error); return; }
-      document.getElementById('app-modal').style.display = 'none';
-      __C.act.runApp(r.fileId, r.name, GifOS.viewKit.keepPicked('app-keep'));
+      await runPicked(r.fileId, r.name);
     }
-    yield 3344;
+    yield 3359;
     async function runChoice(c, say) {
-      if (c.fileId) { document.getElementById('app-modal').style.display = 'none'; __C.act.runApp(c.fileId, c.name, GifOS.viewKit.keepPicked('app-keep')); return true; }
+      if (c.fileId) { await runPicked(c.fileId, c.name); return true; }
       say(__G.pure.uiText('appInstalling', 'Getting {name}…').split('{name}').join(c.name));
       let r; try { r = await __C.act.installRunApp(c.install); } catch (e) { r = { error: String(e && e.message || e) }; }
       if (!r || r.error) { say(__G.pure.uiText('appInstallFail', 'Couldn’t get {name}. Check the connection and try again.').split('{name}').join(c.name), true); return false; }
-      document.getElementById('app-modal').style.display = 'none';
-      __C.act.runApp(r.fileId, r.name, GifOS.viewKit.keepPicked('app-keep'));
+      c.fileId = r.fileId; c.install = undefined;   // on this device now
+      await runPicked(r.fileId, r.name);
       return true;
     }
     document.getElementById('app-file').onclick = () => document.getElementById('app-file-input').click();
@@ -13032,7 +13061,7 @@
       const go = document.createElement('button'); go.type = 'button'; go.id = 'app-pick-go'; go.textContent = __G.pure.uiText('appSheetRun', 'Run');
       const note = document.createElement('small'); note.id = 'app-pick-note'; note.className = 'app-pick-note';
       const noteFor = () => { const c = choices[+sel.value]; note.textContent = c && c.install ? __G.pure.uiText('appPickMissing', 'Not on this device yet. Run puts it here first, then starts it.') : ''; note.classList.remove('bad'); };
-      sel.addEventListener('change', noteFor);
+      sel.addEventListener('change', () => { noteFor(); const c = choices[+sel.value]; if (c && c.fileId) keepFor(c.fileId); else if (pickSheet && !pickSheet.hand) GifOS.viewKit.keepPick('app-keep', false); });
       go.addEventListener('click', async () => {
         const c = choices[+sel.value]; if (!c) return;
         go.disabled = true; sel.disabled = true;
@@ -13060,18 +13089,21 @@
       // asked afresh each time the sheet opens: a choice made for a game never carries over to an app with private data
       const keepBox = document.createElement('div'); keepBox.id = 'app-keep'; keepBox.setAttribute('role', 'radiogroup'); keepBox.setAttribute('aria-label', GifOS.viewKit.keepLead());
       keepBox.innerHTML = '<p>' + __G.std.escapeHtml(GifOS.viewKit.keepLead()) + '</p>' + GifOS.viewKit.keepChoiceHtml(true, true);
+      const sheet = pickSheet = { choices, sel, row, note, go, hand: false };
+      keepBox.addEventListener('click', (e) => { if (e.target && e.target.name === 'rmcls') sheet.hand = true; });   // a default set by this page is no click
       list.appendChild(keepBox);
+      if (choices[0] && choices[0].fileId) keepFor(choices[0].fileId);   // the app the dropdown opens on
       list.appendChild(quick); list.appendChild(allLb); list.appendChild(row); list.appendChild(note);
       // The not-on-this-device note speaks of the dropdown's pick, so it waits for one (the quick buttons say "Getting…").
       // More apps: the App Store, in a new tab (the meeting stays open; Run app lists what it adds).
       const more = document.createElement('a'); more.className = 'app-empty-link app-empty-store'; more.href = '/store'; more.target = '_blank'; more.rel = 'noopener';
       more.textContent = __G.pure.uiText('appEmptyStore', 'Find more apps in the App Store'); list.appendChild(more);
     }
-    yield 3361;
+    yield 3391;
 
     // The bot's eyes (the agent's watch): the page marks itself watched.
     function paintBotEyes(on) { document.body.classList.toggle('bot-eyes', on); }
-    yield 3388;
+    yield 3401;
     function paintAiNotesAdmin() {
       const sel = document.getElementById('adm-ai-notes');
       if (sel) { sel.value = __C.model.cc.aiNotesSetting(); sel.disabled = !(__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()); }
@@ -13100,7 +13132,6 @@
       const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ id: l.id, name: l.by || '', text: l.text || '' }));
       GifOS.meetAgent.renderBotView(document.getElementById('botview'), Object.assign({}, st, { transcript: rows(__C.model.chat.trs()), chat: rows(__C.model.chat.lines()) }), __G.pure.uiText);
     }
-    yield 3393;
     function setBotView(on) {
       on = !!on;
       if (__C.act.botView(on) !== true) return;   // the core decides (lobby: kept for the boot; unchanged: nothing to paint)
@@ -13117,7 +13148,7 @@
       try { if (pipAimed) { pipAimed.autoPictureInPicture = false; pipAimed = null; } } catch (e) {}
       try { __C.act.sendVisPark(); } catch (e) {}
     }
-    yield 3400;
+    yield 3437;
     (function wireBotView() {
       const back = document.getElementById('bot-back');
       let hideBotsT = null;   // the Hide bots repaint tick (the view's own clock)
@@ -13164,11 +13195,10 @@
       let saved = false; try { saved = localStorage.getItem('gifos_hide_bots') === '1'; } catch (e) {}
       if (hb) { hb.checked = saved; hb.onchange = () => setHide(hb.checked); }
       if (saved) setHide(true);
-    })();
-    yield 3403; // var: the debug log's ring reader (above) may ask for it before this line runs
+    })(); // var: the debug log's ring reader (above) may ask for it before this line runs
     // the panel and its once-a-second paint of the core's kit
     let dbgMeterPanel = null, dbgMeterPaint = 0;
-    yield 3435;
+    yield 3484;
     function dbgMeterShow(on) {
       if (!on) { if (dbgMeterPanel) dbgMeterPanel.remove(); dbgMeterPanel = null; return false; }
       if (!dbgMeterPanel) {
@@ -13179,7 +13209,7 @@
       if (!dbgMeterPaint) dbgMeterPaint = setInterval(() => { const k = __C.model.net.meterKit(); if (dbgMeterPanel && k) GifOS.meetMeters.paint(dbgMeterPanel, k.read()); }, 1000);
       return true;
     }
-    yield 3482;
+    yield 3486;
     function viewTestHooks(v) {
       // the content area's test door (the core's window.__meetContentDo) gets the view's half: present, the agenda, the faces
       if (window.__meetContentDo) Object.assign(window.__meetContentDo, { present: (on) => ctPresent(!!on, 'test'), agendaOpen: () => ctAgendaOpen(), faces: (hidden) => ctFaces(hidden) });
@@ -13769,7 +13799,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 839, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 842, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

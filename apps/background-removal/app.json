@@ -4,7 +4,7 @@
   "appId": "background-removal",
   "name": "Background Removal",
   "shortName": "Cut BG",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 1381,
   "tagline": "Cut a photo's background on your device. No upload, no account, no watermark.",
   "description": "Drop a picture or take a still. The subject stays, the background goes — on this device. There is no account, no credit, no watermark and no queue. The picture never leaves this browser.\n\nAn unofficial port of IMG.LY's in-browser background-removal library (IS-Net). The same models do the work: a small one (~44 MB) when you want it faster, a medium one (~88 MB, the usual choice), and a large one (~176 MB). The first cut downloads only the model you picked, checks it against a fingerprint baked into this app, and then the model lives on this device. After that it works on a plane.\n\nPaint a new background — checkerboard, a colour, another picture — without cutting again. Hold the result to see the original. Download a transparent PNG, or a JPEG with the colour you picked. Close it and come back: the last picture and the last cut are still here, inside the file.\n\nBe ready for it to think for a few seconds. A device with a graphics chip is faster; the line at the top says which this one is using.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/imgly/background-removal-js"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Creativity",
     "Media"
@@ -45,16 +45,16 @@
   "cover": "/apps/background-removal/cover.jpg",
   "screenshots": [],
   "gif": "/apps/background-removal/background-removal.gif",
-  "bytes": 12453694,
+  "bytes": 12496613,
   "download": 0,
   "optionalCount": 3,
   "optionalDownload": 308651454,
   "provides": null,
-  "sha256": "be7b804622d276c68896177d6781009ef5e39ceee7b8e476392eefbbeb332680",
+  "sha256": "c44c8d5e45e288bf51c2867149aab3471e2925c70c982f3f87be0281e88496a2",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

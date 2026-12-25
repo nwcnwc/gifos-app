@@ -368,9 +368,10 @@
     return line('owned', owned, keepText('appKeepOwned', 'Only I can host it'), meeting
       ? keepText('appKeepOwnedMeet', 'the app pauses for everyone, and closes if I’m not back soon. Safest for private data.')
       : keepText('appKeepOwnedRoom', 'the app pauses for everyone until I return. Safest for private data.'))
-      + line('heal', !owned, keepText('appKeepHeal', 'Let a friend keep it going'), keepText('appKeepHealRest', 'someone still connected takes over hosting. Best for casual shared apps and games.'));
+      + line('heal', !owned, keepText('appKeepHeal', 'Let a friend keep it going'), keepText('appKeepHealRest', 'someone still connected takes over hosting. They get the app and what it showed everyone, never what it kept to you.'));
   }
   function keepPicked(boxId) { var r = document.querySelector('#' + boxId + ' input[name="rmcls"][value="heal"]'); return !!(r && r.checked); }
+  function keepPick(boxId, friend) { var r = document.querySelector('#' + boxId + ' input[name="rmcls"][value="' + (friend ? 'heal' : 'owned') + '"]'); if (r) r.checked = true; }
   function armAppGif(img, full, onTap) {
     if (!img) return;
     img.__agFull = full || null; img.__agClean = null;
@@ -1266,5 +1267,5 @@
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, keepLead: keepLead, keepChoiceHtml: keepChoiceHtml, keepPicked: keepPicked, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, keepLead: keepLead, keepChoiceHtml: keepChoiceHtml, keepPicked: keepPicked, keepPick: keepPick, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

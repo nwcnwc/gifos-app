@@ -4,7 +4,7 @@
   "appId": "io-808",
   "name": "iO-808",
   "shortName": "808",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minBuild": 5861,
   "tagline": "A silver 808 on the table. Tap the steps. Share a beat.",
   "description": "Sixteen yellow buttons in a row, cream labels, orange knobs. Bass drum, snare, toms, hats, cowbell, clap — the usual kit. Tap a step to put a hit on it, twist a knob for tone or decay, press Start, and the lights walk.\n\nYour patterns stay on this device, inside the app. Close it, come back, the beat is where you left it.\n\nPress Share a pattern, then Invite (in the GifOS menu), and send the link. The friend who opens it gets the same beat — same steps, same knobs, same tempo.\n\nAn unofficial port of io-808 by Vincent Riemer. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/vincentriemer/io-808"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Creativity",
     "Media"
@@ -41,14 +41,14 @@
   "cover": "/apps/io-808/cover.jpg",
   "screenshots": [],
   "gif": "/apps/io-808/io-808.gif",
-  "bytes": 204776,
+  "bytes": 247564,
   "download": 0,
   "provides": null,
-  "sha256": "9831e453ff007afec85799a7b7139e0191bd9e3d32968b774ab1ec099591da5d",
+  "sha256": "8d6691544d49eff75de1656a3399e699991e137ef1cb5dfb5936724162a6e96d",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

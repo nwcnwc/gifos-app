@@ -4,7 +4,7 @@
   "appId": "pixelit",
   "name": "Pixel It",
   "shortName": "PixelIt",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 947,
   "tagline": "Turn a photo into pixel art, right on your device.",
   "description": "A photo becomes pixel art on this device. Take a still or open a picture — nothing is sent anywhere. Drag the block size, tick greyscale, or snap the colours to a palette. Hold the picture to see the original.\n\nThe last picture and the last recipe are remembered.\n\nThis is a converter, not a drawing app: you start from a photo. An unofficial port of Pixel It by giventofly.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/giventofly/pixelit"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Creativity"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/pixelit/cover.jpg",
   "screenshots": [],
   "gif": "/apps/pixelit/pixelit.gif",
-  "bytes": 193979,
+  "bytes": 237087,
   "download": 0,
   "provides": null,
-  "sha256": "41abd9a80cfee6cf0e4dbd50485fe61c13f01110378d278b9e6005ffdf4f9bf3",
+  "sha256": "ed5345f7013509d2fc749a41e786c118521c4d558481bd6677a920ae89c7332d",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

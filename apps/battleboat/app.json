@@ -4,7 +4,7 @@
   "appId": "battleboat",
   "name": "Battleboat",
   "shortName": "Battleboat",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 5861,
   "tagline": "Hide a fleet on your phone, send the link, sink theirs.",
   "description": "Send a friend the invite. They hide a fleet on their phone, you hide one on yours. Hits and misses show up on both screens. First to sink all five wins.\n\nOn your own you play the original computer. It hunts by where a ship is most likely to sit, then finishes it off once it has a hit. Place the five ships or scatter them, then tap the other map. It fires back at once.\n\nAn unofficial port of Battleboat by Bill Mei. The computer is his.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/billmei/battleboat"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -38,14 +38,14 @@
   "cover": "/apps/battleboat/cover.jpg",
   "screenshots": [],
   "gif": "/apps/battleboat/battleboat.gif",
-  "bytes": 233519,
+  "bytes": 276291,
   "download": 0,
   "provides": null,
-  "sha256": "79ee45247cb8573f8390ac1693682bc45a9a0a77dbd81cb48cf834e4ab8e725f",
+  "sha256": "088de40b288c1ffe8c9d49d1c6e4e1497ade2675531c363e4b8ac496d3b699a5",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-21"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
