@@ -1646,9 +1646,9 @@
         if (!p || stg.includes(pid) || C.isHeld(pid)) continue;
         add(p.relayed ? 'friend' : 'direct', String(pid).slice(0, 8), nm(pid), p.relayed ? (C.relayVia.get(pid) || {}).stream : p.stream);
       }
-      let stad = false;
+      let stad = false; const line = C.lineVoice(); if (line) add('stage', 'door', null, line.ear || line.stream);   // L53.4: a door's one voice, or my cell's feeds
       for (const [k, f] of C.mosIn) {
-        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && (f.ear || f.stream));   // the ear's copy (claimRedun f.ear)
+        if (k.indexOf('stg:') === 0) { if (!line) add('stage', 'stage', null, f && (f.ear || f.stream)); }   // the ear's copy (claimRedun f.ear)
         else if ((k === 'sdm' || k === 'sd') && !(k === 'sdm' && slotDark('sdm') && downStreams.get('earView')) && add('stadium', k, null, f && f.stream)) stad = true;   // SUB.4.1.5: a dark head's view gives way to my own ear
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
@@ -1685,7 +1685,8 @@
         out.audible = listed && out.trackLive && !C.myStatus.muted && !out.modMuted;
         return out;
       }
-      const k2 = [...C.mosIn.keys()].find((k) => k.indexOf('stg:') === 0 && k.slice(4).split('^')[0] === id);
+      const line = C.lineVoice();   // L53.4: this voice reaches me inside a door's one
+      const k2 = line && ((line.meta && line.meta.ids) || []).indexOf(id) >= 0 ? 'ldm' : [...C.mosIn.keys()].find((k) => k.indexOf('stg:') === 0 && k.slice(4).split('^')[0] === id);
       const f = k2 ? C.mosIn.get(k2) : null;
       if (!f) return out;
       const fb = mosFb.get(k2);
@@ -2006,6 +2007,7 @@
     def('blockLive', blockLive);
     def('overlayTiny', overlayTiny);
     def('mixReady', mixReady);
+    def('lineWarm', () => true);   // L53.4: the agent's ear reads the tracks themselves, no element has to start
     def('mosHeld', mosHeld);
     def('xvSync', xvSync);
     def('xvState', xvState);

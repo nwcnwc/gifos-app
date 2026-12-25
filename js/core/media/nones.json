@@ -53,6 +53,7 @@
    "$": "Map"
   },
   "wspPaused": false,
-  "wspQ": null
+  "wspQ": null,
+  "lineWarm": null
  }
 }
