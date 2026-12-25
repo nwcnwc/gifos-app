@@ -1211,7 +1211,7 @@
       // Stands in for the file record everywhere the paint used one. It carries
       // no bytes, on purpose: nothing on this path may need them.
       return { id: it.fileId, name: a.name, kind: a.kind, mime: a.mime,
-               isApp: a.isApp, appId: a.appId };
+               isApp: a.isApp, appId: a.appId, isDefault: a.isDefault === true };
     });
     const dec = visible.map((it) => decor.get(it.fileId) || null);
     const fresh = dec.map((d) => !!(d && d.fresh));
@@ -1477,7 +1477,9 @@
           sys.textContent = dt('desktop.badge.sys');
           sys.title = dt(sysTip(file.appId));
           thumb.appendChild(sys);
-        } else if (meta && meta.signed && meta.shortName) {
+        } else if (meta && meta.signed && meta.shortName && !file.isDefault) {
+          // (Not one of the Home's own default apps: nobody else's name is claimed there, and the icon keeps the name the
+          // person gave it.)
           // A NAME is what the plate is for. A signed app with a version but no
           // shortName has nothing to put there, so it keeps its filename — and
           // still gets its version on the fresh pill.
