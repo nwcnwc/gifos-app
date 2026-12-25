@@ -1,0 +1,53 @@
+{
+  "catalog": "1.0",
+  "slug": "mymedia",
+  "appId": "mymedia",
+  "name": "My Media",
+  "shortName": "My Media",
+  "version": "1.0",
+  "minBuild": 9063,
+  "tagline": "Your private library of photos, audio and video.",
+  "description": "Add files with the plus button, or drop them onto the window, or capture a photo, audio or video straight in. Filter by type or category, select several to categorize or delete, and open an item to rename it, download it, flip it, clip or reverse it, or make a GIF from a video. Items over 25 MB will not import.\n\nThe whole library is private. Invite shows guests nothing until you open an item and turn on Visible to invited guests. Deleted items move to a Deleted category until you delete them again.\n\nEvery Home Screen has My Media on the Home Screen itself. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-23",
+  "updated": "2026-12-23",
+  "categories": [
+    "Media",
+    "Creativity"
+  ],
+  "tags": [
+    "photos",
+    "video",
+    "audio",
+    "library",
+    "gifs"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/mymedia",
+  "accent": [
+    255,
+    120,
+    80
+  ],
+  "capabilities": {
+    "db": true,
+    "microphone": true,
+    "camera": true
+  },
+  "cover": "/apps/mymedia/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/mymedia/mymedia.gif",
+  "bytes": 98343,
+  "download": 0,
+  "provides": null,
+  "sha256": "81e39c5a55d0cf5e222db545ac7eafff5f3a423f3ddd3b7a3850b818a94861b1",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}
