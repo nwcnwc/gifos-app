@@ -262,7 +262,7 @@
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
       members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st), roomHeadCount: () => roomHeadCount() })),
       roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key), cardFor: (pid) => cardFor(pid) })),
-      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp(), hostPwState: () => hostPwState(), hostPwNextLink: () => hostPwNextLink() })),
+      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp(), hostPwState: () => hostPwState(), hostPwNextLink: () => hostPwNextLink(), hostPwNextBy: () => hostPwNextBy(), movedLink: () => movedLink() })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
@@ -440,6 +440,7 @@
       renewHostPassword: () => renewHostPassword(),
       hostPwLater: () => hostPwLater(),
       hostPwOpenNext: () => hostPwOpenNext(),
+      followMeetLink: (link) => followMeetLink(link),   // a Join link in the chat, the moved room's Join
       lobbyPw: (kind, r, a, pw) => lobbyPwHandOver(kind, r, a, pw),
       lobbyPwJoin: () => lobbyPwJoin(),
       // REMOTE CONTROL: a frame to the other seat of the session; a voice, a camera or a screen this surface made itself
@@ -3748,6 +3749,7 @@
           if (!mine[field] || inc.at > mine[field].at) { mine[field] = inc; took = true; if (field === 'dadm' && inc.on) { try { meshNode.doorForgive(target); } catch (e) {} try { const s5 = meshSeat(); if (s5 && s5.recheckEntry) s5.recheckEntry([target]); } catch (e) {} try { linkAskAgain(target); } catch (e) {} if (Array.from(heldSaidAt.keys()).some((k) => k === target || k.indexOf(target + ' ') === 0)) sayLetIn(target);   /* my door told that page to wait: it tells it the wait is over */ } }
         }
       }
+      if (incoming && incoming['*'] && mergeNext(incoming['*'].next)) took = true;   // the room's next room: the first one made stands (hostPwNext), not the latest word
       if (took) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
     }
     // A DEPARTURE VERDICT CAN BE WRONG, AND THE ORDERS MUST OUTLIVE IT.
@@ -4449,7 +4451,7 @@
       try { stopRoomClocks(); } catch (e) {}
       for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} } if (typeof clearRosterTiles === 'function') clearRosterTiles();
       try { releaseAudioContext(); } catch (e) {}
-      changed('showClosedDialog');
+      changed('showClosedDialog');   // it names the next room when a host made one (movedLink)
     }
     // One path whether the admin never came or has left: `admins` is adminsNow(),
     // the proven hosts the mesh holds live or late, not from the
@@ -6477,6 +6479,7 @@
       if (signed && signed.then) signed.then(modFlood, modFlood); else modFlood();
     }
     function applyHostOrders() {
+      try { nextApply(); } catch (e) {}
       // An admin back from a reload picks its own switch up again from the table the guests carried.
       try { const dh = (modTable['*'] || {}).dhold; if (dh && dh.on && !holdDoor && amAdmin && hasAdminRoom()) { holdDoor = true; changed('waitPaint'); } } catch (e) {}
       // A rename order is this room's: the name shows here (myName reads the meeting's name first) and never becomes
@@ -13897,6 +13900,7 @@
     const MEET_STATE_PREFIX = 'meet::';
     const MIRROR_AT_PFX = 'gifos_vmirror_';
     let mirrorQ = Promise.resolve(), // one writer at a time — bans and epochs land together
+      NEXT_LINE = 'next-', MOVE_WORDS = 'I moved this meeting to a room I run — follow me:',   // the follow-me line: its id for a next room (nextLine), its words
       hostPwNote = null;             // this room's record as last read or written here: only its host-password words (OLD HOST PASSWORDS, below)
     function mirrorRoomState(patch, base) {
       const st = __G.store;
@@ -15438,7 +15442,7 @@
       // adminWatch rides the SAME beat: a host the mesh reads gone leaves `admins` here,
       // so the absence grace/countdown must be armed here too — a roster
       // frame alone never reaches a quiet or socketless member.
-      if (hasAdminRoom()) { refreshRoleSig(); const hadAdm = admins.join(); admins = adminsNow(); if (admins.join() !== hadAdm) scheduleRoomReact(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
+      if (hasAdminRoom()) { refreshRoleSig(); const hadAdm = admins.join(); admins = adminsNow(); if (admins.join() !== hadAdm) scheduleRoomReact(); nextSay(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
       reactStageSelf(); // staged (gossiped stageIds) ⇒ my MAIN senders park; step-down restores them
       reactStageVotes(); // room majorities move ME (self-owned): voted up ⇒ step up, voted down ⇒ step down
       reactStageLost();  // a step-up the room's arithmetic excludes (cap, grant) disarms instead of lurking
@@ -15732,32 +15736,110 @@
       //   hpwNext   the V of the room that replaced this one
       hostPwSay = (patch) => { hostPwNote = Object.assign({}, hostPwNote, patch); mirrorRoomState(patch); },
       hostPwSaid = (pass) => hostPwSay(net.hostPasswordOk(pass) ? { admin: true, hpw: 1 } : { admin: true }),
+      // ONE NEXT ROOM, SAID BY A HOST. The new room is one more room-wide order in the hosts' signed table: modTable['*'].next =
+      // { v: its V, on, at: when it was made, by, byId }. Every page checks the table's signature under this room's host key
+      // (takeMod), so nobody but a host can say it, and each page builds the link itself from its own address and that V.
+      // Made: the order goes out with on:false. The other hosts here stop being offered a room of their own; guests see nothing.
+      // Opened: on:true, and everyone here gets the follow-me line. The password is never in it.
+      // TWO HOSTS AT ONCE: the room made first stands (`at`, then the lower V), on every page alike, whichever word came first.
+      // Another host's word changes nothing kept on this device: whoever worked an old password out is a host here too, and must
+      // not undo the new room its real host just made. This device takes another host's room when its person opens it, not before.
+      //   hpwAt, hpwOn   when the next room was made; it was opened    hpwBy   the host who made it, when it was not this device
+      nextOk = (n) => !!(av && n && typeof n === 'object' && typeof n.v === 'string' && /^[a-f0-9]{24}$/.test(n.v) && n.v !== String(av).toLowerCase() && +n.at > 0 && Number.isFinite(+n.at)),
+      nextNow = () => { const n = modTable['*'] && modTable['*'].next; return nextOk(n) ? n : null; },
+      mergeNext = (inc) => {
+        if (!nextOk(inc)) return false;
+        const cur = nextNow();
+        if (cur && (cur.v === inc.v ? (cur.on || !inc.on) : (cur.at < +inc.at || (cur.at === +inc.at && cur.v < inc.v)))) return false;
+        (modTable['*'] = modTable['*'] || {}).next = { v: inc.v, on: !!inc.on, at: +inc.at, by: String(inc.by || '').slice(0, NAME_MAX), byId: String(inc.byId || '') };
+        return true;
+      },
+      nextV = () => { const n = nextNow(); return n ? n.v : (hostPwNote && hostPwNote.hpwNext) || ''; },
+      // A host back in the old room says it again, as it was made: the table lives only in the pages that are here.
+      nextSay = () => { const h = hostPwNote; if (amAdmin && myId && h && h.hpwNext && h.hpwAt && mergeNext({ v: h.hpwNext, on: !!h.hpwOn, at: h.hpwAt, by: h.hpwBy || myName(), byId: myId })) nextApply(); },
+      nextApply = () => {
+        const n = nextNow(); if (!n) return;
+        if (n.on) nextLine(n);
+        changed('applyAdminUi'); changed('paintMoved');
+      },
+      // The follow-me line, made by each page from the order it proved, never taken from a chat frame (takeChat refuses the id).
+      nextLine = (n) => {
+        const id = NEXT_LINE + n.v; if (chat.has(id)) return;
+        for (const k of Array.from(chat.keys())) if (String(k).startsWith(NEXT_LINE)) chat.delete(k);
+        const m = { id, by: n.by || 'Someone', byId: n.byId, at: Date.now(), hs: Date.now(), text: MOVE_WORDS, link: hostPwNextLink(), host: 1 };
+        chat.set(id, m); changed('renderChat');
+        if (n.byId === myId) return;
+        chatUnseen(m); changed('countClosedChat', m);
+        sendChatAck(id, n.byId);
+      },
+      // Where the people still here go: the room's next room, once it is open or once no host is left here to open it.
+      movedLink = () => { const n = nextNow(); return n && (n.on || !admins.length) ? hostPwNextLink() : ''; },
       hostPwOld = () => !!(av && amAdmin && hostPwNote && hostPwNote.admin === true && !hostPwNote.hpw),
       // 'ask' offer it now | 'old' the Host popup has it | 'moved' it was replaced | '' nothing to say
-      hostPwState = () => (!hostPwOld() ? '' : hostPwNote.hpwNext ? 'moved' : hostPwNote.hpwAsked ? 'old' : 'ask'),
+      hostPwState = () => (!(av && amAdmin) ? '' : nextV() ? 'moved' : !hostPwOld() ? '' : hostPwNote.hpwAsked ? 'old' : 'ask'),
+      // The other host who made the next room, by name; '' when it was made on this device.
+      hostPwNextBy = () => { const n = nextNow(), h = hostPwNote || {}; return h.hpwNext && (!n || h.hpwNext === n.v) ? h.hpwBy || '' : n ? n.by || 'Someone' : ''; },
       hostPwLater = () => { if (hostPwOld()) hostPwSay({ hpwAsked: Date.now() }); },
       // The link people get for this room, with the new V in it (the form, the page and a broadcast's start time stay).
-      hostPwNextLink = () => (hostPwNote && hostPwNote.hpwNext ? viewerShareUrl().split(String(av)).join(hostPwNote.hpwNext) : ''),
-      hostPwOpenNext = () => { if (hostPwNote && hostPwNote.hpwNext) enterHostedRoom(room, hostPwNote.hpwNext); },
+      hostPwNextLink = () => (nextV() ? viewerShareUrl().split(String(av)).join(nextV()) : ''),
+      // Open it. The host who made it tells the room first and waits until the people here have it (the follow-me wait). Another
+      // host goes there as a guest (its password is theirs to give), and only then does this device keep it as the next room.
+      hostPwOpenNext = async () => {
+        const V = nextV(), n = nextNow(), by = hostPwNextBy(); if (!V || hostPwOpenNext.busy) return;
+        hostPwOpenNext.busy = true;
+        if (by) {
+          const h = hostPwNote || {}, mine = h.hpwBy ? '' : h.hpwNext, M = __G.meetMyRoom;
+          if (!(mine && h.hpwOn)) {   // a room of my own that I opened already stays mine
+            moveLinks(String(av), V);
+            if (mine && mine !== V) { moveLinks(mine, V); if (!(M && M.isMine && M.isMine(room, mine))) dropHostedRoom(room, mine); }
+            hostPwSay({ hpwNext: V, hpwAt: n ? n.at : h.hpwAt, hpwBy: by, hpwOn: 1, hpwAsked: Date.now() });
+          }
+        } else {
+          hostPwSay({ hpwOn: 1 });
+          if (n && mergeNext(Object.assign({}, n, { on: true, by: myName(), byId: myId }))) {
+            const here = Array.from(peers.keys()).filter((pid) => !isHeld(pid)), told = waitForFollowAcks(NEXT_LINE + V, here);
+            nextApply(); hostFlood();
+            await told;
+          }
+        }
+        await mirrorQ;
+        enterHostedRoom(room, V);
+      },
+      // A link to a hosted room on this site, pressed here: this page goes there. Only the fragment differs from this page's own
+      // address, so the page has to be loaded again or nothing happens.
+      followMeetLink = (link) => {
+        if (!followMoveLink(link)) return;
+        const u = new URL(String(link), location.origin);
+        if (u.pathname !== location.pathname) { location.assign(u.href); return; }
+        location.replace(u.pathname + u.hash); doorLeft = 'admin-room'; __G.host.reload('admin-room');
+      },
+      moveLinks = (from, to) => {
+        for (const k of ['gifos_meet_history', 'gifos_cast_history', 'gifos_meet_bookmarks', 'gifos_cast_bookmarks']) {
+          const l = loadList(k), n = l.map((e) => { const p = e && e.url ? parseMeetInput(e.url) : null; return p && p.room === room && String(p.av || '').toLowerCase() === from ? Object.assign({}, e, { url: e.url.split(p.av).join(to) }, e.av ? { av: to } : {}) : e; });
+          if (JSON.stringify(n) !== JSON.stringify(l)) saveList(k, n);
+        }
+      },
       // Makes it. This meeting goes on as it is. What is the host's moves to the new room: the room password, the saved and
       // recent links, a broadcast's start time, the personal room. Nothing is deleted: this room's key stays, so the host can still
       // open the old link and tell people there. Resolves { pass, link, cards } (pass: shown once, kept nowhere).
       renewHostPassword = async () => {
-        if (!hostPwOld() || hostPwNote.hpwNext || hostPwNote.busy) return null;
+        if (!hostPwOld() || nextV() || hostPwNote.busy) return null;
         hostPwNote.busy = true;
         try {
           const was = String(av), rec = await readRoomRecord(room + '.' + was);
-          if (rec && rec.hpwNext) { hostPwNote = Object.assign({}, hostPwNote, { hpwNext: rec.hpwNext }); return null; }   // another tab made it: one new room, not two
+          if (rec && rec.hpwNext) { hostPwNote = Object.assign({}, hostPwNote, { hpwNext: rec.hpwNext, hpwAt: rec.hpwAt, hpwBy: rec.hpwBy, hpwOn: rec.hpwOn }); return null; }   // another tab made it: one new room, not two
           const pass = mintHostPassword(), V = await mintHostedRoom(room, pass, roomPw || '');   // not kept: it throws, the old room stands, nothing moved
+          if (nextNow()) { dropHostedRoom(room, V); return null; }   // another host's came while this one was being made
           const M = __G.meetMyRoom; let cards = 0;
           try { cards = M && M.moveMine ? (await M.moveMine(room, was, V)) || 0 : 0; } catch (e) { dropHostedRoom(room, V); throw e; }
           for (const k of ['gifos_bcat_', 'gifos_ag_hide:']) { const x = localStorage.getItem(k + room + '.' + was); if (x) localStorage.setItem(k + room + '.' + V, x); }
-          for (const k of ['gifos_meet_history', 'gifos_cast_history', 'gifos_meet_bookmarks', 'gifos_cast_bookmarks']) {
-            const l = loadList(k), n = l.map((e) => { const p = e && e.url ? parseMeetInput(e.url) : null; return p && p.room === room && String(p.av || '').toLowerCase() === was ? Object.assign({}, e, { url: e.url.split(p.av).join(V) }, e.av ? { av: V } : {}) : e; });
-            if (JSON.stringify(n) !== JSON.stringify(l)) saveList(k, n);
-          }
-          hostPwSay({ hpwNext: V, hpwAsked: Date.now() });
-          return { pass, link: hostPwNextLink(), cards };
+          moveLinks(was, V);
+          const at = Date.now();
+          hostPwSay({ hpwNext: V, hpwAt: at, hpwAsked: at });
+          hostPwNote.busy = false;
+          mergeNext({ v: V, on: false, at, by: myName(), byId: myId }); nextApply();   // an earlier one heard meanwhile stands: this device takes it
+          hostFlood();
+          return nextV() === V ? { pass, link: hostPwNextLink(), cards } : null;
         } finally { hostPwNote.busy = false; }
       },
       // Leave this room for a hosted room this device holds the key of: loaded fresh, I arrive as its host.
@@ -18251,7 +18333,7 @@
       });
     }
     function takeChat(m, backfill, opts) { // backfill: a 'hi' replay — bounded by its frame, not by the live limiter
-      if (!m || !m.id || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
+      if (!m || !m.id || String(m.id).startsWith(NEXT_LINE) || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
       const kept = chatTombs.get(m.id);
       if (kept && (!kept.ownBy || m.byId === kept.ownBy)) return false;
       // History off drops the replay. A question still lands: it is the Questions sheet, not the log.
@@ -24567,7 +24649,7 @@
     // at this instant hears the line from the room's gossip replay, not from
     // the door, and its ack is what this wait is listening for.
     async function postMoveNotice(newLink) {
-      const m = { id: __G.pure.uid('m'), by: myName(), byId: myId, at: Date.now(), text: 'I moved this meeting to a room I run — follow me:', link: newLink, ackReq: true };
+      const m = { id: __G.pure.uid('m'), by: myName(), byId: myId, at: Date.now(), text: MOVE_WORDS, link: newLink, ackReq: true };
       const needAck = Array.from(peers.keys());
       chat.set(m.id, m); sendAll({ k: 'chat', m }); changed('renderChat');
       await flushOutbound(600); // seals queued, channels drained, never longer than 600 ms

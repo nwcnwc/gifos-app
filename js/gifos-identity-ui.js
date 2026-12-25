@@ -108,6 +108,22 @@
     return tx('noteFirst', 'Your private rooms live only in this browser. Save your Me & My Contacts file: if this browser\'s data is cleared or the device is lost, the file is the only way back to them.') + more;
   }
 
+  // An older file this browser can no longer open by itself (js/gifos-identity.js putAside): it was kept, and the person is
+  // told once, with the way to open it. One with no passphrase or passkey opens nowhere: said plainly.
+  const keptNow = (st) => (st.exists && (st.kept || []).find((k) => !k.seen)) || null;
+  const keptWords = (k) => (k.ways ? tx('keptNote', 'Part of this browser\'s data was cleared, so this device started a new Me & My Contacts file. Your older file is still here. Open it to get your rooms and contacts back.')
+    : tx('keptNoWay', 'Part of this browser\'s data was cleared, so this device started a new Me & My Contacts file. Your older file is still here, but it was never given a passphrase or passkey, so it can\'t be opened. If another device has your file, copy it from there.'));
+  const keptHtml = (k) => esc(keptWords(k)) + '<div class="idn-row">' + (k.ways ? '<button type="button" class="ok lob-ghost" id="idn-kept-open">' + esc(tx('keptOpen', 'Open my older file')) + '</button><button type="button" class="lob-ghost" id="idn-kept-no">' + esc(tx('later', 'Later')) + '</button>' : '<button type="button" class="ok lob-ghost" id="idn-kept-no">OK</button>') + '</div>';
+  async function openOlder(id) {
+    try { if (await openFile(await ID().fileBytes(id))) { ID().keptSeen(id); paintAll(); } } catch (e) { say('Could not open the file', (e && e.message) || 'The file is damaged.'); }
+  }
+  const saveOlder = async (id) => download(await ID().fileBytes(id), 'Me & My Contacts (older).gif');
+  function keptWire(k) {
+    const open = $('idn-kept-open'), no = $('idn-kept-no');
+    if (open) open.onclick = () => openOlder(k.id);
+    if (no) no.onclick = () => { ID().keptSeen(k.id); paintAll(); };
+  }
+
   // ---- save: download the sealed GIF -------------------------------------------------------------------------------
   function download(bytes, name) {
     if (GifOS.remoteCtl.refuse('identity')) return;   // no identity file leaves this computer over Remote Control
@@ -398,27 +414,32 @@
     css();
     const st = ID().status();
     let h = '<div class="lob-hist-h">Me & My Contacts</div>';
+    const kept = keptNow(st);
     if (st.exists) {
-      if (st.nudge) h += '<div class="idn-note" id="idn-nudge">' + esc(noteWords(st.nudge, st)) + '<div class="idn-row"><button type="button" id="idn-nudge-save" class="lob-ghost">' + esc(tx('save', 'Save this file')) + '</button><button type="button" id="idn-nudge-later" class="lob-ghost">Later</button></div></div>';
+      if (kept) h += '<div class="idn-note" id="idn-kept">' + keptHtml(kept) + '</div>';
+      else if (st.nudge) h += '<div class="idn-note" id="idn-nudge">' + esc(noteWords(st.nudge, st)) + '<div class="idn-row"><button type="button" id="idn-nudge-save" class="lob-ghost">' + esc(tx('save', 'Save this file')) + '</button><button type="button" id="idn-nudge-later" class="lob-ghost">Later</button></div></div>';
       h += '<div class="mr-mine"><span class="li-name lob-quiet">' + (st.devices.length > 1 ? 'On ' + st.devices.length + ' devices. ' : '') + (st.saved ? 'File saved ' + esc(dayOf(st.saved.at)) + '.' : 'File not saved yet.') + '</span>' +
         '<button type="button" id="idn-open" class="lob-ghost">Me & My Contacts</button><button type="button" id="idn-copy" class="lob-ghost">' + esc(tx('copyOut', 'Copy to another device')) + '</button></div>';
     } else {
       h += '<div class="mr-mine"><span class="li-name lob-quiet">Already have a room on another device?</span><button type="button" id="idn-get" class="lob-ghost">' + esc(tx('copyFrom', 'Copy from another device')) + '</button></div>';
     }
-    { const seg = $('lob-contacts-seg'); if (seg) seg.classList.toggle('has-note', !!(st.exists && st.nudge)); }   // a dot on the tab: the note inside is waiting
+    { const seg = $('lob-contacts-seg'); if (seg) seg.classList.toggle('has-note', !!(st.exists && (st.nudge || kept))); }   // a dot on the tab: the note inside is waiting
     if (box.getAttribute('data-h') === h) return;
     box.setAttribute('data-h', h); box.innerHTML = h;
     const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
     on('idn-open', manage); on('idn-copy', copyOut); on('idn-get', getFrom);
+    if (kept) keptWire(kept);
     on('idn-nudge-save', save); on('idn-nudge-later', () => { ID().noteLater(); paintLobby(); });
   }
   function paintHome() {
     if (onMeet() || !doc.querySelector('#desktop, .desktop, #surface')) return;
-    const st = ID().status(), n = st.exists && st.nudge;
+    const st = ID().status(), n = st.exists && st.nudge, kept = keptNow(st);
     let el = $('idn-home-note');
-    if (!n) { if (el) el.remove(); return; }
+    if (!n && !kept) { if (el) el.remove(); return; }
     css();
     if (!el) { el = doc.createElement('div'); el.id = 'idn-home-note'; el.className = 'idn-note idn-home-note'; doc.body.appendChild(el); }
+    if (kept) { if (el.getAttribute('data-kept') !== kept.id) { el.setAttribute('data-kept', kept.id); el.innerHTML = keptHtml(kept); keptWire(kept); } return; }
+    el.removeAttribute('data-kept');
     el.innerHTML = esc(noteWords(n, st)) + '<div class="idn-row"><button type="button" class="ok" id="idn-home-save">' + esc(tx('save', 'Save this file')) + '</button><button type="button" id="idn-home-later">Later</button></div>';
     $('idn-home-save').onclick = save;
     $('idn-home-later').onclick = () => { ID().noteLater(); paintHome(); };
@@ -468,7 +489,7 @@
     scopeRows(); new root.MutationObserver(scopeRows).observe(m, { childList: true, subtree: true });
   }
 
-  GifOS.identityUI = { manage, save, openFile, pickFile, copyOut, getFrom, paint: paintAll };
+  GifOS.identityUI = { manage, save, openOlder, saveOlder, openFile, pickFile, copyOut, getFrom, paint: paintAll };
   const go = () => { try { watchScopes(); } catch (e) {} start().catch((e) => { try { console.error('identity: ' + (e && e.stack || e)); } catch (x) {} }); };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', go); else go();
 })(typeof window !== 'undefined' ? window : globalThis);

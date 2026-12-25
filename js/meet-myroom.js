@@ -466,11 +466,14 @@
   }
   function privFor(room, v) { const k = roomKey(room, v); return privates().find((x) => roomKey(x.room, x.v) === k) || null; }
   const setKey = (keys) => Array.from(new Set((keys || []).map(String))).sort().join(',');
+  // A ROOM BELONGS TO THE KEYS THAT PROVED IT. A swap's two keys signed for their room; a list that only came with a room (a
+  // group's key from its caller, another identity's copy) names people, and anyone can name anyone. Such a record keeps the
+  // members that have not proved it (`unp`), and is nobody's room to call until each has signed for it, inside it (onKeyWord).
   // roomFor(keys) -> the one room for this set of other people (by the keys this device knows them by), or null. Two rooms
   // for one set (two members minted at once): the one whose name sorts lowest, on every device alike.
   function roomFor(keys) {
     const want = setKey(keys); if (!want) return null;
-    const hits = privates().filter((x) => setKey(x.set) === want && hostSecret(x.room, x.v)).sort((a, b) => (a.room < b.room ? -1 : a.room > b.room ? 1 : 0));
+    const hits = privates().filter((x) => setKey(x.set) === want && !(x.unp || []).length && hostSecret(x.room, x.v)).sort((a, b) => (a.room < b.room ? -1 : a.room > b.room ? 1 : 0));
     return hits[0] || null;
   }
   // The room of two with one person (by the key I know them by): the same room every time.
@@ -492,8 +495,8 @@
   const isFresh = (room, v) => freshCalls().some((x) => roomKey(x.room, x.v) === roomKey(room, v));
   // keepPrivate(K, all, myPub, name): store a private room from its key and its members (my own key among them).
   // at: the room's name when it is a room we are in already (a call room adopted at a swap), not one minted from K.
-  // set: the keys this device knows the other members by (default: their keys in this room).
-  async function keepPrivate(K, all, myPub, name, meSeed, at, set) {
+  // set: the keys this device knows the other members by (default: their keys in this room). unp: the members only named to me.
+  async function keepPrivate(K, all, myPub, name, meSeed, at, set, unp) {
     if (!PK_RE.test(String(K || '')) || !Array.isArray(all) || all.length < 2 || all.length > 50) return null;
     const pubs = Array.from(new Set(all.map(String))).filter((p) => p.length <= 64);
     if (pubs.indexOf(myPub) < 0 || pubs.length < 2) return null;
@@ -507,6 +510,7 @@
     const others = pubs.filter((p) => p !== myPub);
     const rec = Object.assign({ room, v, pubs: others, set: Array.isArray(set) ? set.map(String) : (was && Array.isArray(was.set) ? was.set : others), name: String(name || (was && was.name) || '').slice(0, 60), at: (was && was.at) || Date.now(), pw }, was && was.bt ? { bt: was.bt } : {},
       PK_RE.test(String(meSeed || '')) ? { me: meSeed, mepub: myPub } : (was && was.me ? { me: was.me, mepub: was.mepub } : {}));
+    const un = was ? was.unp || [] : (unp || []).filter((p) => others.indexOf(p) >= 0); if (un.length) rec.unp = un;
     writeJson(KEY.priv, [rec].concat(privates().filter((x) => roomKey(x.room, x.v) !== roomKey(room, v))).slice(0, 500));
     return rec;
   }
@@ -886,6 +890,7 @@
       if (rec.pubs.indexOf(w.pub) < 0 && !(me && w.pub === me.pub)) return why(pid, 'priv-stranger');
       if (o.l) listeners2.add(pid); else listeners2.delete(pid);
       if (!proved.has(pid)) { proved.set(pid, w.pub); why(pid, 'priv-ok'); emit({ type: 'proved', pid }); }
+      if ((rec.unp || []).indexOf(w.pub) >= 0) patchPrivate(room, v, { unp: rec.unp.filter((p) => p !== w.pub) });
       // DOORBELL: a proved member that is not me gets my doorbell handle for this room; a handle it sent before it proved is taken now.
       if (!(me && w.pub === me.pub)) bellGive(pid, room, v, w.pub, rec.name);
       if (bellWait.has(pid) && GifOS.bell) { const f = bellWait.get(pid); bellWait.delete(pid); GifOS.bell.take(f, room, v).catch(() => {}); }
@@ -1384,7 +1389,7 @@
           const g = pendingGo; pendingGo = null;
           // My set index: the caller (roster first) by the key I know it by (its proved ring); others as named until matched here.
           const others = pp.filter((x, i) => i !== mineAt), set = others.map((x) => (x === pp[0] && g.by ? g.by : x));
-          const rec = await keepPrivate(m.pk, pp, pp[mineAt], g.label, seedFor(pp[mineAt], mk), '', set);
+          const rec = await keepPrivate(m.pk, pp, pp[mineAt], g.label, seedFor(pp[mineAt], mk), '', set, others.filter((x) => !(x === pp[0] && g.by)));   // the caller proved its ring; the rest are named
           const ok = !!rec && roomKey(rec.room, rec.v) === g.to;
           emit({ type: 'go', room: g.room, v: g.v, label: g.label, priv: ok });
           return;
@@ -1397,7 +1402,6 @@
           const tok = b64u(JSON.stringify(m.s ? [m.c.sp, m.c.sig, m.c.pub, m.s] : [m.c.sp, m.c.sig, m.c.pub]));
           const f = await readCard(tok, at[1], at[2]); if (!f) return;
           cardFrom.set(pid, roomKey(at[1], at[2]));   // its doorbell handle may follow
-          if (f.bound && PK_RE.test(String(m.pk || '')) && Array.isArray(m.pp) && m.pp.length === 2) f.pair = { pk: m.pk, pp: m.pp.map(String) };   // our pair room, kept when the card is saved
           if (f.bound && swapNamed.has(pid)) { keep(Object.assign({}, f, { name: swapNamed.get(pid) })); emit({ type: 'card-kept', name: swapNamed.get(pid) }); return; }   // a swap's card back: the swap was the consent
           emit({ type: 'offer', card: f, from: String(m.from || '').slice(0, NAME_MAX()), back: !(at[1] === room && at[2] === v) });
           return;
@@ -1467,7 +1471,6 @@
     }
     function save(f, name) {
       const c = keep(Object.assign({}, f, { name }));
-      if (f.pair) myKey().then((k) => (k ? keepPrivate(f.pair.pk, f.pair.pp, k.pub, name) : null)).catch(() => null);
       if (f.room !== room || String(f.v) !== v) return c;   // a card to another room (a card back): this call's label stays
       if (linkCard && linkCard.token === f.token) { linkCard = null; try { root.sessionStorage.removeItem(SS); } catch (e) {} }   // kept in Contacts now: one copy
       if (call) { call.label = c.name; emit({ type: 'call', call }); } return c; }
