@@ -38,7 +38,7 @@
  *             passkey or by a passphrase. A file opens with any one of them; the device that wrote it needs none to
  *             write it again. The GIF's pixels and identity.json (the ways to open, no names, no rooms) stay clear.
  *   become    MAKE THIS DEVICE ONE OF MINE: a device that has an identity of its own becomes a device of the identity in a
- *             file the person opened with its passphrase (never a link, a code, a device's copy or a passkey). The file's
+ *             file the person opened with its passphrase or a passkey of this device (never a link, a code or a device's copy). The file's
  *             word stands; what this device had comes along. To go back: the same act with this device's own saved file.
  *   copy      Device to device: both devices in my personal room; the device that has the identity shows a one-time
  *             code (a QR carries it); the other proves it knows the code, says which device answered, and only after
@@ -542,8 +542,13 @@
   // ---- make this device one of mine ----------------------------------------------------------------------------------------
   // A PASSPHRASE PROVES NOTHING ABOUT WHOSE FILE IT IS: whoever made the file knows it too. So nothing here decides that
   // the file is mine; the person does, told whose it says it is (about) and what this device gives up and hands over
-  // (js/gifos-identity-ui.js). What this file does hold to: only a copy open() opened with a passphrase in this page.
-  const opened = new WeakSet();
+  // (js/gifos-identity-ui.js). What this file does hold to: only a copy open() opened in this page, and by what:
+  //   'passphrase'
+  //   'passkey'      a passkey this device keeps, used just now by its person (the browser checks them), really unsealed it. Not one on
+  //                  another phone (over a QR code) or a security key held to this device: those may be the sender's own. A passkey in
+  //                  a shared keeper (a family's, a password manager's) is as good as mine here: nothing can tell, so the person is told.
+  // What the file says about its own locks counts for nothing.
+  const opened = new WeakMap(), openedBy = (copy) => opened.get(copy) || '';
   // canBecome(copy): is the choice there at all? Only for another identity's file, on a device that has its own.
   const canBecome = (copy) => okCopy(copy) && opened.has(copy) && okSealOf(copy) && kin(copy) === 'other' && !rcNo();
   // about(copy) -> what a file says about whose it is (its own word, for the person to know it by).
@@ -559,7 +564,7 @@
   // file's from here on; its rooms, contacts, private rooms, cards and purchases come along (moved). Its plans, saved links
   // and saved files are not part of an identity and are not touched.
   async function become(copy, here) {
-    if (!canBecome(copy)) throw fail('Open the file with its passphrase first.', 'not-opened');
+    if (!canBecome(copy)) throw fail('Open the file with its passphrase or passkey first.', 'not-opened');
     if (here && (shadow() || {}).id !== here) throw fail('This device changed since you were asked. Open the file again.', 'busy');
     const s = store(), A = GifOS.atRest; if (!s || !A) throw fail('This page cannot do that.', 'no-storage');
     finish(); if (held()) throw fail('Another tab is changing Me & My Contacts right now. Try again in a moment.', 'busy');
@@ -735,12 +740,12 @@
     if (rcNo()) throw rcFail();
     const seen = await look(bytes); if (!seen) throw fail('That is not a GifOS identity.', 'not-identity');
     how = how || {};
-    const tryMk = async (mk) => {
+    const tryMk = async (mk, by) => {
       const r = await seal().openGif(bytes, { key: await mkKey(mk) });
       const raw = r.files && r.files[DOC_PATH]; if (!raw) throw fail('The identity file is damaged.', 'damaged');
       const d = JSON.parse(typeof raw === 'string' ? raw : dec(raw));
       if (!d || d.kind !== 'gifos-identity') throw fail('The identity file is damaged.', 'damaged');
-      if (how.passphrase) opened.add(d);
+      if (by) opened.set(d, by);
       return Object.assign(d, { mk, slots: Array.isArray(d.slots) ? d.slots : seen.slots });
     };
     const sh = shadow();
@@ -749,10 +754,10 @@
     for (const s of seen.slots) {
       if (s.gone) continue;
       try {
-        let raw = null;
-        if (s.kind === 'passphrase' && typeof how.passphrase === 'string') raw = await seal().openBytes(unb64(s.wrap), { passphrase: how.passphrase });
-        else if (s.kind === 'passkey' && how.passkey && (!how.slot || how.slot === s.id)) raw = await seal().openBytes(unb64(s.wrap), { key: await seal().passkey.key(s.meta) });
-        if (raw && raw.length === 32) return await tryMk(b64(raw));
+        let raw = null, by = '';
+        if (s.kind === 'passphrase' && typeof how.passphrase === 'string') { raw = await seal().openBytes(unb64(s.wrap), { passphrase: how.passphrase }); by = 'passphrase'; }
+        else if (s.kind === 'passkey' && how.passkey && (!how.slot || how.slot === s.id)) { let kept = ''; const key = await seal().passkey.key(s.meta, (a) => { kept = a; }); raw = await seal().openBytes(unb64(s.wrap), { key }); if (kept === 'platform') by = 'passkey'; }
+        if (raw && raw.length === 32) return await tryMk(b64(raw), by);
       } catch (e) { last = e; }
     }
     if (last && last.code && last.code !== 'wrong-secret') throw last;
@@ -1067,7 +1072,7 @@
     useStore, collect, put, canon, mergeRecs,
     dropHostPw,
     FOLLOW: Object.keys(FOLLOW), DEVICE_ONLY: DEVICE_ONLY.slice(), follows: (k) => !!FOLLOW[k],
-    exists, worth, begin, scan, doc, take, peek, kin, canBecome, about, become, counts, status,
+    exists, worth, begin, scan, doc, take, peek, kin, canBecome, openedBy, about, become, counts, status,
     syncState, syncSet, syncView, SYNC_RID,
     slots, addPassphrase, addPasskey, removeSlot,
     pack, look, open, sync, fileBytes, FILE_ID, FILE_NAME, MANIFEST,

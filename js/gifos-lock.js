@@ -438,6 +438,7 @@
     });
     const prf = prfFrom(got);
     if (!prf) throw new Error('This passkey is not on this device.');
+    if (opts && opts.seen) opts.seen(got.authenticatorAttachment || '');   // 'platform': kept by this device (or the password manager in it), not on a phone or a key held to it
     return keyFromPrf(prf);
   }
 
@@ -835,7 +836,7 @@
     passkey: {
       available: canPasskeyLock,
       create: createLock,
-      key: (meta) => assertLock(meta),
+      key: (meta, seen) => assertLock(meta, { seen }),
     },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

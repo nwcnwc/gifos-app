@@ -527,8 +527,12 @@ function revalidate(req, cache, ms, passRouted, key, hold) {
       var gone = !ok && res && res.status === 404;
       if (gone && key) cache.delete(key).catch(function () {});
       var routed = !ok && res && (redirected ? passRouted : gone);
-      if (!settled) { settled = true; clearTimeout(t); resolve(ok || routed ? res : null); return null; }
-      return ok || routed ? res : null;   // came after the race: the caller may still take it (hold.net)
+      // An answer that followed a redirect (meet.html -> /meet) is handed on plain, as it is kept plain: a browser may refuse
+      // a request answered with the redirected response itself, and then the page's fetch never settles.
+      return ok ? plain(res) : routed ? res : null;
+    }).then(function (out) {
+      if (!settled) { settled = true; clearTimeout(t); resolve(out); return null; }
+      return out;   // came after the race: the caller may still take it (hold.net)
     }, function () { if (!settled) { settled = true; clearTimeout(t); resolve(null); } return null; });
     if (hold) hold.net = net;
   });
