@@ -1913,6 +1913,7 @@
       if (!p || !dc || p.dc !== dc || dc.__authBy !== p.id) return false;
       if (m.k === 'mx' && lineLong(p.id)) return false;
       if (m.k === 'mx' || m.k === 'mx-end') { const ok = lineDoor(p.id) && !(door && seatHas()); if (ok && m.k === 'mx' && !lineTold.has(p.id)) { lineTold.set(p.id, Date.now()); while (lineTold.size > 512) lineTold.delete(lineTold.keys().next().value); } return ok; }
+      if (!door && m.r) lineSeated(p.id);   // its rest came under the seat key: it sits
       return lineEar(p.id) && !(door && seatProvedCh(p.id));
     },
     // A door that never proved a seat (before I sit none can) is heard L16_GW_IDLE from its first word, the time a door that led to no seat
@@ -1977,11 +1978,11 @@
       // L53.4: at most so many listeners a page, by class, and only one who may hear takes a place. Its time runs from the first time I spoke
       // to that page or device: who knocks again and never sits gets no second one (lineSince). With no seat it is L16_GW_IDLE, the time a
       // door that led nowhere may stand; seated, L16_GW_LIFE bounds what its own cell normally ends in seconds.
+      for (const t of lineSince.keys()) if (meshKnows(t)) lineSeated(t);
       const life = (t) => (meshKnows(t) ? K.L16_GW_LIFE : K.L16_GW_IDLE) * meshNode.tickMs();
       for (const t of open) if (!doorLines.has(t) && n < cap && lineMay(t, peers.get(t))) { const at = lineAt(t, now); if (now - at <= life(t)) { doorLines.set(t, { at }); n++; } }
       for (const [t, l] of Array.from(doorLines)) {
         const p = peers.get(t), j = mosJobs.get('ldm>' + t), at = open.indexOf(t) >= 0;
-        if (meshKnows(t)) lineSeated(t);
         if (!p || !p.connected || now - l.at > life(t)) { lineCut(t); continue; }
         if (p.lineHeld === 'out' && !lineMay(t, p)) { lineCut(t); continue; }   // barred since: a line held for sound alone has no other reason to stand
         if (l.done || (!at && !j && seatLinks(t))) { if (!at) doorLines.delete(t); continue; }
