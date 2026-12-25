@@ -388,7 +388,7 @@
           ? '<div class="warn"><b>Careful.</b> This one wants to reach <b>any</b> website, so it could quietly send what it sees to a stranger. Only leave this on for something you really trust — otherwise uncheck it below.</div>'
           : '';
         var netBlock = netOn ? unsafeNote + rows : '';
-        var fromNote = ab.arrived && list.length ? '<p class="lead">This app came from someone else. It can do none of this until you press the button below.</p>' : '';
+        var fromNote = ab.arrived && list.length ? '<p class="lead">This app came from someone else. Untick what it may not do, then press the button below.</p>' : '';
         // THE LINK'S ASK, FIRST AND IN ITS OWN WORDS. Whoever sent the link
         // wrote these values, so they are shown as quoted DATA — the app's
         // manifest supplies the sentence around them, the link only fills the
