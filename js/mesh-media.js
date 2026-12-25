@@ -1340,6 +1340,8 @@
       play() { if (stopped) return Promise.resolve(); paused = false; sync(); return Promise.all([...kids.values()].map((k) => k.el.play().then(() => { k.ok = true; }))).then(() => undefined); },
       pause() { paused = true; for (const k of kids.values()) { try { k.el.pause(); } catch (e) {} } },
       sync, stop, fold,
+      // this track plays here already (at whatever gain, 0 included): what waits for it can be let go without a hole
+      ready: (t) => { const k = kids.get(t); return !!k && !k.el.paused && k.el.currentTime > 0; },
       kids: () => [...kids].map(([t, k]) => ({ tid: String(t.id).slice(0, 12), g: +k.gain.toFixed(2), p: !!k.el.paused, m: !!k.el.muted, v: +(+k.el.volume || 0).toFixed(2) })),
     };
     sync();

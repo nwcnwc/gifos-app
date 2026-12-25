@@ -438,6 +438,23 @@
     for (const [k, el] of cards) if (!keep.has(k)) { el.remove(); cards.delete(k); }
     return list.length;
   }
+  // THIS PAGE IS TOO OLD FOR A ROOM (the relay turned one away for its version): the wall says it once, at the top, with the
+  // meeting's own words and its one button (js/gifos-update.js). In the app it needs no tap: the app fetches the newer page
+  // and the wall opens again on it. What the wall knows is kept over that (keepKnown): a camera's live alarm is raised
+  // again at first sight, a camera that went missing meanwhile is missed, an offline ring carries on where it was.
+  // The wall's other rooms may still be live between their people, so it waits while someone talks through it or a camera it
+  // sees has an alarm; not longer, or the room that was turned away would stay unseen for as long as another one is watched.
+  if (GifOS.update) GifOS.update.wait = () => Array.from(frames.values()).some((f) => f.mic) || Array.from(last ? last.values() : []).some((t) => t.here && t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up'));
+  function paintTooOld() {
+    const U = GifOS.update, box = doc.getElementById('too-old');
+    const old = !!(U && U.refusedTooOld) && Array.from(frames.values()).some((f) => f.st && f.st.door && U.refusedTooOld({ code: f.st.door.refused }));
+    box.hidden = !old;
+    if (!old) return;
+    const w = U.tooOldWords(), b = box.querySelector('button');
+    for (const [el, t] of [[box.querySelector('b'), w.title], [box.querySelector('p'), w.body], [b, w.action]]) if (el.textContent !== t) el.textContent = t;
+    b.hidden = !w.action;
+    b.onclick = () => { b.disabled = true; U.now().then(() => { b.disabled = false; }); };
+  }
   function removeRoom(k) {
     dropSaved(k);
     const f = frames.get(k);
@@ -596,6 +613,7 @@
     for (const [k, t] of cur) { const o = last.get(k); if (o && t.id === undefined) t.id = o.id; }
     last = cur;
     paint(cur, list);
+    paintTooOld();
     if (offl.size) ringOffline().catch(() => {});
     // The app keeps the wall running with the screen off (a foreground service naming how many rooms it watches).
     const N = native(), n = frames.size;

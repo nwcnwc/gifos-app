@@ -308,7 +308,7 @@
       if (L.state === LK_OPEN) linkDeliver(me, m.to, m, L); else if (L.state === LK_DIALING && L.q.length < K.LINK_QCAP) { m.from = me; L.q.push(m); }
     }
     // C++: mesh.cpp:schedL10   [an early frame rides an open link only]
-    function schedL10(from, to, m) { const L = LINKS.get(to); if (!L || L.state !== LK_OPEN) return; linkDeliver(from, to, m, L); }
+    function schedL10(from, to, m) { const L = LINKS.get(to); if (!L || L.state !== LK_OPEN) return; const s = mySeat(); if (s) m.sr = s.sr; linkDeliver(from, to, m, L); }   // SUB.1: every frame carries its sender's door number, the link's own words (L22) too
 
     const pc = PCL.createPcLaws(P);
     greetRelease = (me, holder) => pc.l23GreetRelease(me, holder);
@@ -705,7 +705,8 @@
     const fns = Object.assign({}, F, {
       fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricUpDecline, fabricKickClose, fabricLinkOpen, fabricOpenPeers, fabricDoorDrop,
       // L53: the knockers at my door I ship the room's sound to; the greeters whose door I knocked at and still hold open
-      fabricDoorServed: (a) => { const out = []; if (a !== me) return out; for (const [x, L] of LINKS) if (L.outside && pc.l53Serves(me, x)) out.push(x); return out; },
+      fabricDoorRoom: (a) => a === me && pc.l53Room(me),
+      fabricDoorServed: (a) => { const out = []; if (a !== me) return out; for (const [x, L] of LINKS) if (L.outside && !pc.doorHeard(L, me, x) && pc.l53Serves(me, x)) out.push(x); return out; },   // until it told me it sits (K5): a seated page that dials me again is no newcomer
       fabricDoorGreeters: (a) => { const out = []; if (a !== me) return out; for (const [x, L] of LINKS) if (L.state === LK_OPEN && (L.outside & (1 << mine(x)))) out.push(x); return out; },
       fabricMyDoors: (a) => (a === me ? (S.DOORN[me] || 0) : 0), fabricMyKnocks: (a) => (a === me ? (S.DOORK[me] || 0) : 0),
       fabricL23Busy: (a, x) => (a === me ? F.fabricL23Busy(a, x) : false),
