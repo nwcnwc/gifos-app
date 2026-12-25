@@ -1971,8 +1971,10 @@
     lineVoice = function () {
       const l = mosIn.get('ldm'); if (!l || !l.stream || l.deadAt) return null;
       if (!meshCoord()) return l;
+      const on = stageIds();
       for (const id of (l.meta && l.meta.ids) || []) {   // whom it carries is the greeter's word, kept fresh (mixIn): a page that has just sat holds no Stage word of its own yet
         if (id === myId) continue;
+        if (on.indexOf(id) < 0) return l;   // and until it holds it, this person's feed is dropped as off the Stage (stgOffStage): a hole, were the voice gone
         const f = mosIn.get('stg:' + id), t = f && f.stream && !f.deadAt && !doorFrom(f.via) ? f.stream.getAudioTracks()[0] : null;
         if (!t || t.readyState !== 'live' || t.muted || !(0, /*()*/__M.lineWarm)(id)) return l;
       }
