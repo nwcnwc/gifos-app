@@ -44,13 +44,17 @@
   //    launcher's page answer to), it must be signed by the site's own signer, and a newer listing replaces its bytes
   //    in place;
   //  - a LAZY default (the Whisper provider, 13 MB) waits for the first paint, an idle moment and the network.
-  // name: what the icon says while the app arrives (the listing's own name). folder: a Home default's folder, a path of
-  // folder names; `at` instead for one on the Home Screen itself (desktop.js homeSpot); a system folder's id for a lazy
-  // one. system: the page of this site a launcher opens (its GIF's own manifest says the same), so a launcher works from
-  // the first paint, before its GIF is here. appId: when it is not the slug. was: the ids a copy an older page made may still carry. builtSince: the first
-  // release build whose page built this app itself; a Home last set up by such a build and holding no copy had it
-  // deleted (desktop.js noteDeletedDefaults). A default added from now on has none. on: the one themed computer (the site's
-  // subdomain, gifos-themes.js) whose Home Screen comes with it.
+  // A Home default's fields:
+  //   name        what the icon says while the app arrives (the listing's own name)
+  //   folder      its folder, a path of folder names; or `at`, its place on the Home Screen itself (desktop.js homeSpot)
+  //   system      the page of this site a launcher opens (its GIF's own manifest says the same), so a launcher works from
+  //               the first paint, before its GIF is here
+  //   appId       when it is not the slug
+  //   was         the ids a copy an older page made may still carry
+  //   builtSince  the first release build whose page built this app itself: a Home last set up by such a build and holding
+  //               no copy had it deleted (desktop.js noteDeletedDefaults). A default added from now on has none.
+  //   on          the one themed computer (the site's subdomain, gifos-themes.js) whose Home Screen comes with it
+  // A lazy default's `folder` is a system folder's id.
   const home = (slug, name, folder, more) => Object.assign({ slug, name, folder, seed: true, builtSince: 0 }, more);
   const onHome = (slug, name, at, more) => home(slug, name, null, Object.assign({ at }, more));
   const builtInDefaults = [
