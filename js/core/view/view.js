@@ -10949,11 +10949,12 @@
       // nor Tab behind it goes back to where the person had it. The press that moved it can be heard a moment later: the first time, two
       // frames are waited for that; an app found grabbing loses it at once from then on. (A browser gives no way to refuse the focus: an
       // app that grabs without a pause still gets some of the keys. The pointer and a finger always reach the bar.)
-      let keysAt = 0, keysEl = null, tabbed = false, moving = false, grabs = false;
-      const keysHere = (e) => { if (moving) return; if (performance.now() - keysAt > CHROME_IDLE_MS) grabs = false; keysAt = performance.now(); tabbed = e.type === 'keydown' && e.key === 'Tab'; if (e.type === 'focusin') keysEl = e.target; };
+      let keysAt = 0, keysEl = null, tabbed = false, back = null, grabs = false;
+      const keysHere = (e) => { back = null; if (performance.now() - keysAt > CHROME_IDLE_MS) grabs = false; keysAt = performance.now(); tabbed = e.type === 'keydown' && e.key === 'Tab'; if (e.type === 'focusin') keysEl = e.target; };
       const giveApp = () => { const f = appFrame(); keysAt = 0; grabs = false; if (f) f.focus(); };
       const stray = (f) => !!f && document.activeElement === f && !tabbed && performance.now() - keysAt <= CHROME_IDLE_MS;
-      const takeKeys = (f) => { moving = true; grabs = true; try { window.focus(); if (keysEl && keysEl.isConnected && keysEl !== f) keysEl.focus({ preventScroll: true }); else f.blur(); } finally { moving = false; } };
+      // back: the focus this page moves itself is no act of the person's, and the browser may say it late (after a press in the app)
+      const takeKeys = (f) => { grabs = true; window.focus(); if (keysEl && keysEl.isConnected && keysEl !== f) { back = keysEl; keysEl.focus({ preventScroll: true }); } else f.blur(); };
       window.addEventListener('blur', () => {
         const f = appFrame(), at = keysAt;
         if (!stray(f)) return;
@@ -10962,7 +10963,7 @@
       });
       let pageAt = 0;
       const toMeeting = (e) => {
-        if (moving || e.target === appFrame()) return;
+        if (e.target === appFrame() || (e.type === 'focusin' && e.target === back)) return;
         pageAt = performance.timeOrigin + e.timeStamp;
         if (e.type === 'pointermove' || e.type === 'pointerdown') overApp = false;
         if (e.type !== 'pointermove') keysHere(e);
