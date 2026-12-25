@@ -4,7 +4,7 @@
   "appId": "v86",
   "name": "v86",
   "shortName": "v86",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 1314,
   "tagline": "A PC inside a GIF — FreeDOS boots offline, and the floppy is the save.",
   "description": "copy.sh/v86 needs the network for BIOS and disks. This copy does not: SeaBIOS, the VGA BIOS, and a 720K FreeDOS floppy ride inside the file, so it boots on a plane.\n\nIt is a real x86 PC (Pentium-class, 16 MB RAM) running FreeDOS. Type DIR. Play invaders, snake, tetris or rogue. Assemble HELLO.ASM with nasm, edit with vim. Files you write on the floppy stay in the icon — close it, open it, the disk is still yours. Sleep keeps the running machine too, when the snapshot fits.\n\nThis floppy is the FreeDOS Ripcord boot disk (GPL). No Windows, no macOS, no remote BIOS fetch. An unofficial port of v86 by copy.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/copy/v86"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities"
   ],
@@ -42,14 +42,14 @@
   "cover": "/apps/v86/cover.jpg",
   "screenshots": [],
   "gif": "/apps/v86/v86.gif",
-  "bytes": 2231477,
+  "bytes": 2274417,
   "download": 0,
   "provides": null,
-  "sha256": "800394628de25012b6fff8e1a18f27d6fe12b9b1e89bd9a01d9e5b78d6e8dfd2",
+  "sha256": "2eb363d134d023fe353fdbdc1f21616363297dc0d0ba444c5fb1c73908e33130",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
