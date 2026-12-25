@@ -1516,11 +1516,7 @@
         tracks: () => ({ video: (localStream && localStream.getVideoTracks()[0]) || null, audio: (localStream && localStream.getAudioTracks()[0]) || null }),
         recOn: () => !!myStatus.rec,
         // The recording chip is the consent: this seat's rec shows while either recorder runs (the meeting's or the bodycam's).
-        setRec(on) {
-          myStatus.rec = !!on || recOn();
-          try { updateTile('me'); broadcastStatus(); } catch (e) {}
-          try { changed('paintRoomTrust'); } catch (e) {}
-        },
+        setRec: (on) => recMark('bodycam', on),
         // A van seat records the meeting it is in, with the meeting's own recorder, into the bodycam's own storage (sink).
         meetingRec(on, sink) {
           if (on) return Promise.resolve(recStartGated({ scope: 'all', quality: 'low', matchMix: true, keep: true, sink }));
@@ -1806,7 +1802,10 @@
     // stage and nothing else (not run apps, not share), and it lapses unless the
     // granting page renews it: an admin who leaves abruptly leaves no grant behind.
     const stageGrantLive = (id) => { const g = modOf(id).stg; return !!(g && g.on && Date.now() - (+g.at || 0) < __G.timings.APP_STAGE_GRANT_TTL_MS); };
-    const canStage = (id) => !hasAdminRoom() || admins.includes(id) || !!(modOf(id).app && modOf(id).app.on) || stageGrantLive(id);
+    const canStage = (id) => !hasAdminRoom() || admins.includes(id) || !!(modOf(id).app && modOf(id).app.on) || stageGrantLive(id),
+      // A BROADCAST'S WATCHER (no host's word that it may be on the Stage) IS NOT SEEN by the other watchers: its picture
+      // never leaves its device (sendAvatarTo), and no seat draws one that arrives anyway (takeAvatar).
+      bcWatcherSeat = (id) => BROADCAST && !(av && canStage(id));
     // SCREEN SHARE IS ITS OWN GRANT, NOT THE STAGE GRANT. In an admin room a
     // guest cannot share until an admin allows it, and allowing apps or the
     // stage does not allow the screen. Two signed orders, both off until an
@@ -2181,14 +2180,29 @@
         if (m.on) { if (BROADCAST && bcHostStored()) bcKeepUserStop = true; (0, /*()*/__M.order)('recStop'); return 'stopped'; }
         return 'options';
       },
+      // THE RECORDING MARK (myStatus.rec: this seat's chip and the room's REC): up while any recorder of this seat runs, each
+      // named here (the meeting's own recorder 'meeting', a recording bot's 'speakers', the 'bodycam'), so one that stops
+      // never takes the mark from one that still records. A recorder raises it before it keeps its first sample.
+      recMarks = new Set(),
+      recMark = (who, on) => {
+        if (on) recMarks.add(who); else recMarks.delete(who);
+        const up = recMarks.size > 0;
+        if (!!myStatus.rec === up) return;
+        myStatus.rec = up;
+        try { updateTile('me'); broadcastStatus(); } catch (e) {}
+        try { changed('paintRoomTrust'); } catch (e) {}
+      },
       // WHO MAY RECORD is the core's app policy, asked before the plane is told to start (every start: the sheet, a bot, a
       // watcher, a van seat, a kept service). A care site's monitoring room records only when its agency allowed it (the
       // host's monitorRecord: monitorRoomNoRecord from the room's line items, js/care-monitor.js profile); the Remote Control
-      // surface opens no capture of its own; at a care site only roles that record (caregiver, admin) may. The refusal is the
-      // sentence the sheet keeps on screen.
+      // surface opens no capture of its own; at a care site only roles that record (caregiver, admin) may. Where the host has
+      // ordered a recorder in, a bot (a declared one, or any seat an app drives) records only if the order names it. The
+      // refusal is the sentence the sheet keeps on screen.
       recRefusal = () => {
         if (__G.monitorRoomNoRecord === true) return 'Recording is off in this monitoring room. The care agency can turn it on.';
         if (rcSealed()) return 'Recording is not available over Remote Control.';
+        const o = hostRecOrder();
+        if (o && (myStatus.bot || params.get('mb') === '1') && __G.pure.cleanName(o.bot, NAME_MAX) !== myName()) return 'The host chose another bot to record this meeting.';
         return (__G.care ? __G.care.allow('record', 'recording') : null) || null;
       },
       recStartGated = (o) => {
@@ -4943,7 +4957,10 @@
         if (isMe) {
           const mine = (__G.store.identity() || {}).avatar;
           changed('paintAvatarImg', t.avatar, mine && mine.url, mine && mine.hash);
-        } else changed('paintAvatarImg', t.avatar, t.avatarUrl || '', t.avatarHash || '', t.avatarNote || '');
+        } else {
+          takeAvatar(t);
+          changed('paintAvatarImg', t.avatar, t.avatarUrl || '', t.avatarHash || '', t.avatarNote || '');
+        }
         changed('tileLetter', id, __G.pure.nameInitial(isMe ? myName() : (hostRename(id) || displayName(id))));
       }
       if (BROADCAST) changed('paintBroadcastIdent');
@@ -8289,7 +8306,9 @@
     function sendAvatarTo(p) {
       if (!p || !p.dc || p.dc.readyState !== 'open' || !__G.avatar || rcBlocks(p)) return Promise.resolve();   // Remote Control: only the proven seat
       const ident = __G.store.identity();
-      const hash = (ident.avatar && ident.avatar.hash) || '';
+      // A seat that only watches (a broadcast's viewer, an embed that has not joined) sends no picture; one that stops
+      // being on air takes back the picture it had sent.
+      const hash = (!(BC_SEAT && !bcMayPublishAv()) && ident.avatar && ident.avatar.hash) || '';
       // The picture goes at my own blur (a camera that is off sends no video; the avatar is a still under the same
       // rule as my camera): a new blur level sends it again.
       let lvl = 0;
@@ -8337,20 +8356,31 @@
       }, () => finish(false));
     }
     yield 1093;
+    // m: a piece of the picture as it arrives; none: the host's word for this seat may have changed (every tile update asks).
     function takeAvatar(p, m) {
       if (!p || !__G.avatar) return;
-      let ib = avInboxes.get(p.id);
-      if (!ib) { ib = __G.avatar.makeInbox(); avInboxes.set(p.id, ib); }
-      const box = ib.push(m);
-      if (!box) return;
-      if (box.clear) {
+      const off = () => {
         p.avatarUrl = '';
         p.avatarHash = '';
         changed('paintAvatarImg', p.avatar, '', '');
         changed('refreshAvatarSurfaces');
-        return;
+      };
+      if (m) {
+        let ib = avInboxes.get(p.id);
+        if (!ib) { ib = __G.avatar.makeInbox(); avInboxes.set(p.id, ib); }
+        const got = ib.push(m);
+        if (!got) return;
+        if (got.clear) { p._avBox = null; off(); return; }
+        if (got.error || !got.done) return;
+        p._avBox = got; p._avTried = null;
       }
-      if (box.error || !box.done) return;
+      // A broadcast's watcher: kept, not drawn (the host's word for a seat may land after its picture); one drawn while the
+      // seat was a Stage guest goes when the word is taken back.
+      if (bcWatcherSeat(p.id)) { p._avTried = null; if (p.avatarUrl) off(); return; }
+      const box = p._avBox;
+      if (!box || p._avTried === box) return;
+      if (!BROADCAST) p._avBox = null;   // only a broadcast asks again
+      p._avTried = box;   // one check per picture, whatever it finds (a new send, or a new word from the host, asks again)
       // ONE CHECK AT A TIME PER SENDER, THE NEWEST PICTURE NEXT: a picture that lands while that sender's last one is
       // still being checked waits in one slot (a newer one replaces it), so a burst of pictures costs this page two checks.
       if (p._avBusy) { p._avNext = box; return; }
@@ -8372,6 +8402,7 @@
             if (v.why === 'error' || v.why === 'unsupported') return;   // not judged here: the letter shows
             if (!v.ok) { url = await G.blurredUrl(bytes, mime); note = G.words('blurred'); if (!url) return; }
           }
+          if (bcWatcherSeat(p.id)) return;   // stepped off while it was checked
           p.avatarUrl = url;
           p.avatarHash = h;
           p.avatarNote = note;
@@ -8789,7 +8820,7 @@
     // dials (MP) and keeps the parked state; touched is a touch or a return to the tab (activity, as a voice is).
     // 'rung': the camera rung adapt() last applied. 'sing': the song the plane acted on (true at its start, false at its
     // end; the plane switched the mic mode): the core holds the song's preset mix (singMix); the Song pill repaints.
-    // 'rec': the recorder's state (the plane's recSay; the core reads it through recNow). 'recdone': a finished recording.
+    // 'rec': the recorder's state (the plane's recSay; the core reads it through recNow, and holds this seat's mark by it). 'recdone': a finished recording.
     // 'rb': the rebroadcast's film (rbNow), 'rbt': its clock { t, dur, paused }.
     // 'cam': the camera chooser's rows and the camera the plane holds ({ phone, cams, cur, facing, deviceId }; change: a
     // device came or went, so the person's request is tried again); 'camBack': the camera comeback mark (true, 'fail' or false);
@@ -8816,7 +8847,8 @@
         if (m.touched) lastActive = m.touched;
         powNow = MP.level({ mobile: IS_MOBILE, battery: battNow, losing: !!m.losing, parked: idleNow });
         powDials = MP.dials(powNow.level);
-      } else if (kind === 'rung') lastQ = m;
+      } else if (kind === 'rec' && m) recMark('meeting', !!m.mark);   // the recorder says when its mark must be up: this seat raises it before the first sample
+      else if (kind === 'rung') lastQ = m;
       else if ((kind === 'cam' || kind === 'mic') && m) {
         // The plane's first held stream comes up with its kind's report (m.stream): the core holds it as localStream.
         // The kept copy never holds the stream. 'mic' carries the mode the microphone is grabbed in (voice, sing, music).
@@ -26666,22 +26698,26 @@
           return { on: true, inRoom, bot: o.bot, tok: o.tok, by: o.by || '', byId: o.byId || '', at: o.at || 0, hostHere: !!(o.byId && peers.has(o.byId)), people: roomPeople().filter((x) => !x.me && !x.bot).length };
         },
         speakers(msg) {
-          const on = !!(msg && msg.on);
-          if (!on) {
+          // The recorder stops: its last clip is cut, and the mark goes down once nothing is being recorded.
+          const stop = () => {
             const r = spkRec; spkRec = null;
             window.__gifosRecBot = false;
-            if (!r) return { on: false, held: spkDone ? spkDone.held() : 0 };
+            if (!r) return Promise.resolve();
             spkDone = r;
-            return r.stop().then(() => ({ on: false, held: r.held() }));
-          }
+            const down = () => { if (!spkRec) recMark('speakers', false); };
+            return Promise.resolve(r.stop()).then(down, down);
+          };
+          if (!(msg && msg.on)) return stop().then(() => ({ on: false, held: spkDone ? spkDone.held() : 0 }));
           if (!(__G.speakerRec)) return { on: false, error: 'This page cannot record speakers.' };   // fail closed without meet-host.js
-          const no = recRefusal();   // WHO MAY RECORD (recStartGated): a monitoring room with recording off, Remote Control, a care role that does not record
-          if (no) { if (spkRec) { const r = spkRec; spkRec = null; spkDone = r; try { r.stop(); } catch (e) {} } window.__gifosRecBot = false; return { on: false, error: no }; }
-          window.__gifosRecBot = true;
+          const no = recRefusal();   // WHO MAY RECORD, the same rule as every recorder (recStartGated)
+          if (no) { stop(); return { on: false, error: no }; }
           if (!spkRec) {
+            recMark('speakers', true);   // everyone is told first, then the first sample is kept
+            window.__gifosRecBot = true;
             // every voice in the room gets its own clips: a declared bot is a person on the Stage (bots are people)
-            spkRec = __G.speakerRec.start(() => {
+            const voices = () => {
               const out = [];
+              if (spkRec && recRefusal()) { stop(); return out; }   // the rule changed while it records (the host named another bot)
               for (const [pid, p] of peers) {
                 const m = meters.get(pid);
                 const st = statusOf.get(pid) || {};
@@ -26689,7 +26725,8 @@
                 out.push({ id: pid, name: (p && p.name) || rosterNames[pid] || '', lang: __G.pure.trLangOf(st.lang || st.dl), stream: new MediaStream([m.track]) });
               }
               return out;
-            });
+            };
+            try { spkRec = __G.speakerRec.start(voices); } catch (e) { stop(); recMark('speakers', false); throw e; }
           }
           return { on: true, speakers: spkRec.speakers() };
         },
