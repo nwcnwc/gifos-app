@@ -683,7 +683,21 @@
     return rec;
   }
 
+  // Asking for an approved order is what takes its money. So an order for something that was bought another way meanwhile (a
+  // second sheet, another tab) is dropped, not asked for. Not one whose last answer was lost (asked): its money may be taken.
+  function boughtElsewhere(rec) {
+    const k = PAYPAL_KEY + rec.id, w = store.get(k);
+    if (!w || !w.sku || w.asked || !purse().entitled(entScope(w.payingTo, w.appId), w.sku)) return false;
+    store.del(k); return true;
+  }
   async function paypalStatus(rec) {
+    const k = PAYPAL_KEY + rec.id, mark = (asked) => { const w = store.get(k); if (w) { try { store.set(k, Object.assign({}, w, { asked })); } catch (e) {} } };
+    mark(true);
+    const st = await paypalAsk(rec);
+    if (st.status !== 'UNKNOWN') mark(undefined);
+    return st;
+  }
+  async function paypalAsk(rec) {
     let rr;
     try {
       rr = await GifOS.net.payFetch(workerBase(), '/receipt/' + encodeURIComponent(rec.id) + '?claim=' + encodeURIComponent(rec.claim || '') + whoQuery(rec), undefined, { own: true });
@@ -734,6 +748,7 @@
       if (paypalLive.has(rec.id)) { waiting++; note(3, PAYPAL_UNCONFIRMED, rec.id); continue; }
       if (rec.unfiled) { note(5, PAYPAL_UNFILED, rec.id); continue; }
       if (Date.now() - Number(rec.at || 0) > PAYPAL_KEEP_MS) { note(4, PAYPAL_STOPPED, rec.id); continue; }
+      if (boughtElsewhere(rec)) continue;
       let st;
       try { st = await paypalStatus(rec); } catch (e) { st = { status: 'UNKNOWN' }; }
       if (store.get(k) === undefined) continue;
@@ -758,6 +773,9 @@
     }
     return waiting;
   }
+
+  // Bought from another sheet (another tab) while this one was open: the words charge() itself says.
+  const notBought = (sheetData) => { if (sheetData.bought && sheetData.bought()) throw new Error(GifOS.charge.alreadyBought(sheetData.sku)); };
 
   async function payWithPaypal(manifest, sheetData, amount, win, proof, appName) {
     const base = workerBase();
@@ -788,6 +806,7 @@
       busyUi.say('Finish the payment in the PayPal window. Closing that window does not cancel a payment PayPal has accepted.');
       const busyUntil = Date.now() + 5 * 60 * 1000;
       while (Date.now() < busyUntil) {
+        if (boughtElsewhere(rec)) notBought(sheetData);
         const st = await paypalStatus(rec);
         if (st.status === 'COMPLETED') {
           store.del(PAYPAL_KEY + rec.id);
@@ -825,7 +844,8 @@
   const x402Live = new Set();
   let x402Timer = null;
   // A payment of this very thing whose answer is still out (or is being sent right now, here or in another tab).
-  const x402Unanswered = (appId, who, sku) => !!sku && store.keys().some((k) => { const w = k.indexOf(X402_KEY) === 0 && store.get(k); return !!w && !w.stopped && w.sku === sku && w.appId === appId && w.payingTo === who; });
+  // Without an sku (a tip) the same amount is the same thing: two sheets left open do not both pay at once.
+  const x402Unanswered = (appId, who, sku, amount) => (!!sku || !!amount) && store.keys().some((k) => { const w = k.indexOf(X402_KEY) === 0 && store.get(k); return !!w && !w.stopped && (sku ? w.sku === sku : !w.sku && w.amount === amount) && w.appId === appId && w.payingTo === who; });
   async function resumeX402() {
     let waiting = 0, newest = 0, note = ''; const about = [];
     const say = (t, k) => { note = t; about.push(k); };
@@ -898,7 +918,7 @@
       if (pk) {
         store.set(pk, { line: permLine, evidence: null, share: String(transfers[0].amount), payTo: transfers[0].to, network, until: 0, at: Date.now() });
       }
-      const twice = () => { if (!permLine && x402Unanswered(manifest.appId, sheetData.payingTo, sheetData.sku)) throw new Error(X402_UNCONFIRMED); };
+      const twice = () => { if (!permLine && x402Unanswered(manifest.appId, sheetData.payingTo, sheetData.sku, String(amount))) throw new Error(X402_UNCONFIRMED); notBought(sheetData); };
       twice();   // two sheets open for one thing: the second does not pay while the first is unanswered
       let payloads;
       try {
@@ -936,7 +956,7 @@
           text = await r.text();
           let a = null; try { a = JSON.parse(text); } catch (e) {}
           final = !!(a && a.final === true); refused = !!(a && a.error); resume = !!(a && a.resume === true); if (a && a.resumeToken) half = '?resume=' + encodeURIComponent(a.resumeToken);
-          if (r.status === 500 || (r.status > 500 && !a) || (a && a.unsure)) unsure = resume = true;   // no verdict on the payment
+          if (r.status === 500 || !refused || a.unsure) unsure = resume = true;   // no verdict on the payment (a page that is not the payment service's own answer is none either)
         } catch (e) { r = null; text = String((e && e.message) || e); unsure = resume = true; }
         if (!resume || (t + 1 >= (T.X402_RESUME_TRIES || 3) && !(unsure && Date.now() < unsureUntil))) break;
         settleBody.again = true;
@@ -1256,10 +1276,11 @@
       if (kinds && kinds.indexOf('base-usdc') < 0) throw new Error('this app takes no USDC payments for its permissions (manifest.pay.evidence)');
       await settlePending(manifest, elig.identity.id, scope, req.sku);
     }
+    // "already purchased": a held line, or a paid one still waiting for its chain read
+    const bought = (sku) => (thirdSku ? !!(heldOf(scope, sku) || store.get(pendKey(scope, sku))) : p.entitled(scope, sku));
     const request = GifOS.charge.validateRequest(req, {
       maxAmount: maxAmountFor(scope),
-      // "already purchased": a held line, or a paid one still waiting for its chain read
-      entitled: (sku) => (thirdSku ? !!(heldOf(scope, sku) || store.get(pendKey(scope, sku))) : p.entitled(scope, sku)),
+      entitled: bought,
       prices: elig.prices,
     });
     // A request may name an address. It cannot choose one. Anything other
@@ -1277,6 +1298,7 @@
     const sheetData = GifOS.charge.sheet(elig, request, appName || manifest.name, thirdSku ? (now.accepted.x402 ? { x402: true } : {}) : now.accepted);
     sheetData.mode = now.mode;
     sheetData.claim = now.claim;
+    if (request.sku && !thirdSku) sheetData.bought = () => purse().entitled(scope, request.sku);
     const r = sheetData.rails;
     if (!r.paypal && !r.x402 && !r.transfer && !r.fednow && !r.mpp) {
       const reasons = elig.rails.map((k) => now.why[k]).filter((w, i, all) => w && all.indexOf(w) === i);
@@ -1285,6 +1307,8 @@
 
     const choice = await showSheet(sheetData);
     if (choice.declined) throw new Error(GifOS.charge.DECLINED);
+    notBought(sheetData);
+    if (request.sku && !thirdSku && x402Unanswered(manifest.appId, elig.identity.id, request.sku)) throw new Error(X402_UNCONFIRMED);
     if (thirdSku && choice.rail !== 'x402') throw new Error('a permission is paid in USDC on Base only');
 
     // An edited (tip) amount still honors the app's ceiling — the human can
@@ -1445,7 +1469,7 @@
   async function findPaid(line, p) {
     const life = (GifOS.timings || {}).X402_AUTH_MAX_LIFE_S, at = Math.floor(Number((p && p.at) || 0) / 1000), end = Number(p && p.until);
     // no end: the wallet was never seen to answer, so nothing should have been sent; the hour after the start is looked through
-    const got = await chain().authUse({ nonce: await GifOS.appPerm.nonceHex(line), payer: p && p.payer, since: (end || at) - life, until: end || at + 4 * life }).catch(() => ({}));
+    const got = await chain().authUse({ nonce: await GifOS.appPerm.nonceHex(line), payer: p && p.payer, all: true, since: (end || at) - life, until: end || at + 4 * life }).catch(() => ({}));
     return got.tx || (end && got.past >= 2 ? null : undefined);
   }
   // holdLine(manifest, who, x, fixed?) -> true when {line, evidence} is this app's, names this person's key for it, and the

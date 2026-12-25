@@ -179,9 +179,9 @@
       }
       return null;
     }
-    // authUse({nonce, payer?, since, until}) (seconds): was this USDC authorization used?
+    // authUse({nonce, payer?, since, until, all?}) (seconds): was this USDC authorization used?
     //   {tx}          used, in this transaction
-    //   {none, past}  how many nodes saw no use (two are asked), and how many of those had a chain already well past `until`,
+    //   {none, past}  how many nodes saw no use (two are asked; all: every one, for the final word), and how many of those had a chain already well past `until`,
     //                 when it can never be used any more. past >= 2 is the FINAL word: two nodes, each past the end.
     // Throws when no node could say, or one says it was used and none could show where.
     async function authUse(q) {
@@ -215,7 +215,7 @@
         if (hit) return String(hit.transactionHash);
         if (q.payer) throw new Error('used, but not found');
         return unseen(top);
-      }, () => none >= 2);
+      }, () => !q.all && none >= 2);
       if (tx) return { tx };
       if (used) throw new Error('the authorization was used, but no node shows where');
       return { none, past };
