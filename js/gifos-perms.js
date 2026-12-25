@@ -485,7 +485,7 @@
         // An app from somebody else is asked about until this person said yes or no to each.
         var todo = unasked();
         if (asked.length) openModal();
-        else if (todo.length) openModal(shown.some(function (k) { return QUIET_CAPS.indexOf(k) < 0 && ab.answered(k); }) ? todo : null);
+        else if (todo.length) openModal(shown.some(function (k) { return QUIET_CAPS.indexOf(k) < 0 && ab.answered(k) && ab.ticked(k); }) ? todo : null);   // answered before: only what is new
       }
 
       // ---- REQUIRED capabilities gate (settings-backed only) ----
