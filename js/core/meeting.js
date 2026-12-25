@@ -17924,7 +17924,7 @@
         // the redun-drill caught).
         const jw = mosJobs.get(m.key + '>' + p.id), copy = lgWakeIsSpare(jw, m); // a duty is never refused and never a wake (L29.2)
         if (jw && !jw.active && copy && lgRefuseWake()) { /* L29.2: nothing to spare */ }
-        else if (jw && (!m.streamId || jw.streamId === m.streamId)) { if (!jw.active && copy) lgWoken.add(m.key + '>' + p.id); else if (!copy) lgWoken.delete(m.key + '>' + p.id); jw.prim = m.pr === 1; jw.rest = false; setJobActive(m.key + '>' + p.id, true); chainDemandUp(jw, true); if (typeof viewTakenChanged === 'function') viewTakenChanged(m.key); }
+        else if (jw && (!m.streamId || jw.streamId === m.streamId)) { if (!jw.active && copy) lgWoken.add(m.key + '>' + p.id); else if (!copy) lgWoken.delete(m.key + '>' + p.id); jw.prim = m.pr === 1; jw.rest = false; jw.sn = m.sn; setJobActive(m.key + '>' + p.id, true); chainDemandUp(jw, true); if (typeof viewTakenChanged === 'function') viewTakenChanged(m.key); }
         else if (jw && m.streamId && jw.streamId !== m.streamId) {
           // STALE SID ON A WANT — ANSWER IT, DO NOT JUST DROP IT.
           //
@@ -17954,7 +17954,8 @@
         // A receiver keeps this spare parked at zero bandwidth (ONE-PIPE law). v:1 parks the picture only (a decoder
         // restart): the copy stays active, its voice flows on, and nothing upstream changes.
         const ji = mosJobs.get(m.key + '>' + p.id);
-        if (ji && (!m.streamId || ji.streamId === m.streamId)) {
+        if (ji && m.sn < ji.sn) { /* an older word than the want I follow: it was held, or came over a channel that was replaced */ }
+        else if (ji && (!m.streamId || ji.streamId === m.streamId)) {
           if (m.v === 1) parkJobVideo(m.key + '>' + p.id);
           else if (m.key === 'ldm' && m.r === 1) { const l = doorLines.get(p.id); if (l) l.done = true; unshipJob('ldm>' + p.id, true); }   // L53.4: its own cell speaks: my voice to it has done its work, now and for good
           else { ji.prim = false; ji.rest = m.r === 1; setJobActive(m.key + '>' + p.id, false); chainDemandUp(ji, false); if (typeof viewTakenChanged === 'function') viewTakenChanged(m.key); }
@@ -19839,6 +19840,7 @@
       const parked = job ? mosStandby.get(job.upKey) : null; // E2 up: the copy I climb with can be one I hold parked
       if (want && parked && stgFedBy(job, parked)) demand(parked.via, parked.key, parked.streamId, true, !!job.prim);
       const uk = job ? chainUpKey(job.upKey) : null; if (!uk) return;
+      if (!want && [...mosJobs.values()].some((j) => j.active && j.upKey === job.upKey)) return;   // another hop of mine still sends it on
       const up = mosIn.get(job.upKey);
       if (up) demand(up.via, uk, up.streamId, want);
     }
@@ -20400,7 +20402,9 @@
       if (!(p && p.dc && p.dc.readyState === 'open')) return;
       subWant.set(dk, { st, at: now });
       if (want) (0, /*()*/__M.stgFoNote)(key, 'want', from);
-      dcSend(p, want ? (prim ? { k: 'mx-want', key, streamId: sid, pr: 1 } : { k: 'mx-want', key, streamId: sid }) : (vOnly ? { k: 'mx-idle', key, streamId: sid, v: 1 } : rest ? { k: 'mx-idle', key, streamId: sid, r: 1 } : { k: 'mx-idle', key, streamId: sid }));
+      const m = { k: want ? 'mx-want' : 'mx-idle', key, streamId: sid, sn: demand.at = Math.max(now, (demand.at || 0) + 1) };   // sn: which word is the newer one (the sender's side)
+      if (want && prim) m.pr = 1; else if (!want && vOnly) m.v = 1; else if (!want && rest) m.r = 1;
+      dcSend(p, m);
     }
     yield 2299;
     // Swap picture forensics (debugDump swapPic, DEBUG only, bounded, no behaviour): on every stage primary/standby decision, the pic state of
@@ -21209,6 +21213,14 @@
         annRes.push([from, key, ann, rk]); annFrom.add(from);
         if (rk && !isRedun(rk)) structBy.add(from + '|' + rk);
       }
+      // WHO TAKES A COPY ASKS FOR IT (the demand law, docs/media-plane.md), and "I do not use this" is only ever about now. A slot with one source has no second announcer
+      // and no claimRedun pass that asks each time round: a copy I once asked to rest (the room from beyond a pipe, announced before I knew
+      // the link for my pipe) would stay silent for good. demand() says it when it changes and again every few seconds, as for every other
+      // feed. A chain copy is born parked: it is in use only while I send it on to somebody who wants it.
+      const takenAsk = (rk, key, cur) => {
+        const chain = !!chainUpKey(rk);
+        if (!chain || [...mosJobs.values()].some((j) => j.active && j.upKey === rk)) demand(cur.via, key, cur.streamId, true, !chain);
+      };
       for (const [from, key, ann, rk] of annRes) {
         // A feed that ends at a broadcast seat unused is asked to rest (the demand law: zero media, the line kept). Only
         // the copies a head would take and never pass on; a duty slot and a copy this seat relays are never asked to rest.
@@ -21223,6 +21235,7 @@
         // transport rebuild — follow the object, keep the claim.
         if (cur && mosLive(cur.via, cur.streamId) && (structBy.has(cur.via + '|' + rk) || !annFrom.has(cur.via))) {
           if (cur.via === from && cur.streamId === ann.streamId) {
+            takenAsk(rk, key, cur);
             cur.meta = annMeta(ann);
             const vp2 = peers.get(cur.via);
             const st2 = vp2 && vp2.incoming ? vp2.incoming.find((s) => s.id === cur.streamId && s.id !== vp2.ownSid) : null;
@@ -21240,7 +21253,7 @@
         if (!st) continue;
         if (cur) dropMosIn(rk);
         const entry = { via: from, streamId: ann.streamId, stream: st, el: null, meta: annMeta(ann) };
-        mosIn.set(rk, entry);
+        mosIn.set(rk, entry); takenAsk(rk, key, entry);
         // SUB.4.1.3: my head's mix for my pipe end is watched for flow (no standby, no wake): the end's path choice reads it
         if (rk.indexOf('sdxu:') === 0) { const fb = mkFb(); fb.claimAt = Date.now(); __M.mosFb.set(rk, fb); }
         if (mosNeedsVideo(rk)) (0, /*()*/__M.bindClaim)(rk, entry);
