@@ -3586,7 +3586,7 @@
     const bg = doc.createElement('div'); bg.id = id; bg.className = 'perm-modal modal-bg';
     bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
     const box = doc.createElement('div'); box.className = 'perm-box modal';
-    box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:25rem;width:100%;max-height:86vh;display:flex;flex-direction:column;font:15px/1.55 system-ui,-apple-system,sans-serif;');
+    box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:25rem;width:100%;max-height:100%;display:flex;flex-direction:column;font:15px/1.55 system-ui,-apple-system,sans-serif;');
     const btn = (b) => '<button data-act="' + b.act + '" style="padding:.5rem 1rem;border-radius:.5rem;cursor:pointer;font:inherit;min-height:44px;' +
       (b.main ? 'border:none;background:#7b5cff;color:#fff' : 'border:1px solid #2a2a3f;background:transparent;color:#b6b6cf') + '">' + escHtml(b.label) + '</button>';
     box.innerHTML = '<div class="dlg-head" style="padding:1rem 1.2rem .4rem"><h3 style="margin:0;font-size:1.08rem">' + titleHtml + '</h3></div>' +
