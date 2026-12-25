@@ -4,7 +4,7 @@
   "appId": "super-sudoku",
   "name": "Super Sudoku",
   "shortName": "Sudoku",
-  "version": "1.2",
+  "version": "1.3",
   "minBuild": 5861,
   "tagline": "A full sudoku. Race a friend on the same puzzle.",
   "description": "Fill every square so each row, column and box has the numbers 1 to 9. Tap a square, then tap a number. Pencil notes if you want to keep your options open. Five difficulties — easy through evil — and thousands of puzzles.\n\nOn your own it is the original game, saved on this device inside the app. Close it and pick up where you left off. Send the invite and you both get the same puzzle: first to finish wins, and you can see each other's times as you go.\n\nAn unofficial port of Super Sudoku by TN1ck. This copy adds the race.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/TN1ck/super-sudoku"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/super-sudoku/cover.jpg",
   "screenshots": [],
   "gif": "/apps/super-sudoku/super-sudoku.gif",
-  "bytes": 341968,
+  "bytes": 343703,
   "download": 0,
   "provides": null,
-  "sha256": "2936645506b65d7fadbb71db25fbcc915df9ac71bc2c7418f07fa1212c751268",
+  "sha256": "d6c0d45cd3ec768d1e1f9c56d6c32bc7e9441519fe2e6bc0ff1f94e604fdf9e9",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

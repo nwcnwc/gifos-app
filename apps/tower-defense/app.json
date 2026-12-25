@@ -4,7 +4,7 @@
   "appId": "tower-defense",
   "name": "Tower Defense",
   "shortName": "TD",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minBuild": 5861,
   "tagline": "Pick a tower, tap a square. Don't let them through.",
   "description": "Creatures walk from one corner of the map to the other. You place guns in their way. A cannon hits hard, a machine gun hits often, a laser never misses. A wall is just a wall. If they reach the far corner, you lose a life.\n\nTap a gun on the side, then tap a square. You cannot close the path entirely — they always need a way through. Upgrade a gun that is already earning its keep, or sell one that is not. On a phone it is the same taps.\n\nPress Share the map, then Invite (in the GifOS menu). Everyone who opens the link places towers on the same map. Each person puts down their own. The creatures keep coming.\n\nAn unofficial port of HTML5 Tower Defense by oldj. This copy adds the shared map over a meeting. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/oldj/html5-tower-defense"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -39,14 +39,14 @@
   "cover": "/apps/tower-defense/cover.jpg",
   "screenshots": [],
   "gif": "/apps/tower-defense/tower-defense.gif",
-  "bytes": 273670,
+  "bytes": 276014,
   "download": 0,
   "provides": null,
-  "sha256": "818ea735f211e331c033d779ccfbdfba581c9e36126078aa3f645029d468e2a2",
+  "sha256": "ee53a469b56f4c05f98e3620bfed10280a173658b14c423b25b9b22ad9f56d2e",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

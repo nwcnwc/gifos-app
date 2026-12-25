@@ -4,7 +4,7 @@
   "appId": "gomoku",
   "name": "Gomoku",
   "shortName": "Gomoku",
-  "version": "1.2",
+  "version": "1.3",
   "minBuild": 5861,
   "tagline": "Five in a row. Play the computer, or a friend from one invite.",
   "description": "Five in a row. The computer thinks on this device. Press Play a friend, send the invite, and they sit the other colour on the same board.\n\nA wooden 15-by-15. Black and white take turns putting a stone down. First to get five in a line — across, down, or diagonal — wins. Play the computer at novice, medium, or expert, or pass the phone. Close it and come back: the game keeps.\n\nAn unofficial port of HTML5 Gomoku by yyjhao. The computer is the same one that shipped with that game.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/yyjhao/HTML5-Gomoku"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -39,14 +39,14 @@
   "cover": "/apps/gomoku/cover.jpg",
   "screenshots": [],
   "gif": "/apps/gomoku/gomoku.gif",
-  "bytes": 266315,
+  "bytes": 308862,
   "download": 0,
   "provides": null,
-  "sha256": "55fd6778ff6421b45ecd6ce2c8367a49de22198cb81369e2761e73499091d0ea",
+  "sha256": "1a37e274806666b06f6c7f7cfcb458d54ca5d8cb7fb946c3aa758a7feb8f00e7",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-22"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
