@@ -2016,13 +2016,25 @@
       if (v && e.target === v) exitPip();
     }, true);
     yield 463;
-    const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
+    paintMoved = () => {   // the host made a new room for this meeting (the core proved it): where the "No host present" line stands, the way there. True when it is up
+      const el = document.getElementById('admcount'), link = __C.model.door.movedLink(); if (!el) return false;
+      if (!link) { if (el.dataset.moved) { delete el.dataset.moved; el.textContent = ''; el.style.display = 'none'; } return false; }
+      if (el.dataset.moved !== link) {
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'moved-join'; b.textContent = __G.pure.uiText('movedJoin', 'Join the new room');
+        b.onclick = () => __C.act.followMeetLink(__C.model.door.movedLink());
+        el.textContent = __G.pure.uiText('movedLine', 'The host moved this meeting to a new room.') + ' '; el.append(b); el.dataset.moved = link;
+      }
+      el.style.display = '';
+      return true;
+    };
     function clearAdminClose() {
       const el = document.getElementById('admcount');   // the core stopped its clocks (adminCloseOff)
-      if (el) el.style.display = 'none';
+      if (el && !paintMoved()) el.style.display = 'none';
     }
     function tickAdminClose() {
-      const el = document.getElementById('admcount'); if (!el) return;
+      const el = document.getElementById('admcount'); if (!el || paintMoved()) return;
+      if (!__C.model.door.admDeadline()) { el.style.display = 'none'; return; }   // nothing is counting
       const left = __C.model.door.admDeadline() - Date.now();
       // A caller waiting in someone's room (My Room, js/meet-myroom.js) reads who it waits for, not an alarm.
       let call = null; try { const st = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.state(); call = st && st.call && st.call.state !== 'answered' ? st.call : null; } catch (e) { call = null; }
@@ -2049,7 +2061,15 @@
     function homeHref() { return __G.update ? __G.update.homeHref() : './'; }   // the update library's one answer (it knows the pin and the running build)
     document.querySelectorAll('a.title[href="./"], a.brand[href="./"]').forEach((a) => { a.setAttribute('href', homeHref()); });
     // The "meeting closed" screen (closeRoomNoHost).
-    function showClosedDialog() { const cm = document.getElementById('closed-modal'); if (cm) cm.style.display = 'flex'; }
+    function showClosedDialog() {
+      const cm = document.getElementById('closed-modal'); if (!cm) return;
+      const link = __C.model.door.movedLink();
+      if (link) {
+        document.getElementById('closed-msg').textContent = __G.pure.uiText('movedLine', 'The host moved this meeting to a new room.');
+        const b = document.getElementById('closed-reload'); b.textContent = __G.pure.uiText('movedJoin', 'Join the new room'); b.onclick = () => __C.act.followMeetLink(link);
+      }
+      cm.style.display = 'flex';
+    }
     yield 483;
 
     // ---- FULLSCREEN VIEW with a filmstrip (standard call UX) ------------------
@@ -6444,8 +6464,11 @@
 
     // ---- admin UI --------------------------------------------------------------
     const admModal = document.getElementById('adm-modal'),
+    hpwShown = { end: null },   // the new password's dialog, while it is up for a room that moved: what closes it
     // THE OFFER, once per old room: a card in the host's own meeting, beside everything else (nothing waits for it).
     paintHostPwOffer = () => {
+      // My new password is on screen and another host's room, made a moment before mine, is the one that stands: this one hosts nothing people will be in.
+      if (hpwShown.end && __C.model.door.hostPwNextBy()) { hpwShown.end(); showAdmModal(); }
       const ask = __C.model.door.hostPwState() === 'ask'; let card = document.getElementById('hpw-offer');
       document.body.classList.toggle('hpw-ask', ask);
       if (!ask) { if (card) card.remove(); return; }
@@ -6506,7 +6529,8 @@
       const box = document.createElement('div'); box.id = 'hpw-old';
       const p = document.createElement('p'), b = document.createElement('button'); b.type = 'button';
       if (st === 'moved') {
-        p.textContent = t('hpwMoved', 'You made a new host password for this room, and it has a new link. This is the old room: tell people here to use the new link.') + ' ';
+        const by = __C.model.door.hostPwNextBy();   // another host made it
+        p.textContent = by ? t('hpwMovedBy', '{name} made a new host password for this room, and it has a new link. This is the old room. To be a host in the new one, ask {name} for the new password.').split('{name}').join(by) + ' ' : t('hpwMoved', 'This room has a new host password and a new link. This is the old room: tell people here to use the new link.') + ' ';
         const a = document.createElement('input'); a.readOnly = true; a.value = __C.model.door.hostPwNextLink(); a.setAttribute('aria-label', t('hpwNewLink', 'New link')); a.id = 'hpw-old-link';
         b.id = 'hpw-old-open'; b.textContent = t('hpwOpenNew', 'Open the new room'); b.onclick = () => __C.act.hostPwOpenNext();
         box.append(p, a, b);
@@ -6583,12 +6607,13 @@
       try { val.focus(); val.select(); } catch (e) {}
       return new Promise((resolve) => {
         const end = () => {
-          ok.onclick = open.onclick = null;
+          ok.onclick = open.onclick = null; hpwShown.end = null;
           val.value = '';
           box.style.display = 'none';
           resolve();
         };
         ok.onclick = end;
+        hpwShown.end = moved ? end : null;
         open.onclick = () => { end(); __C.act.hostPwOpenNext(); };
       });
     }
@@ -7830,8 +7855,8 @@
       let html = ms.map((m) => {
         const allowLinks = __C.model.chat.linksAllowed(m.byId);
         const showReact = __C.model.chat.viewerMayReact();
-        const body = (allowLinks && m.link)
-          ? withMentions(m.text, true) + ' <a href="' + __G.std.escapeHtml(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
+        const body = ((allowLinks || m.host) && m.link)   // host: the core proved a host said it (nextLine), and that host may have left
+          ? withMentions(m.text, true) + ' <a data-follow href="' + __G.std.escapeHtml(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
           : withMentions(m.text, allowLinks);
         // The signed-in admin moderates line by line: the standard row-delete
         // glyph mints a signed 'cdel' (see the #chatlog click delegate).
@@ -8043,6 +8068,8 @@
       paintChatNew(true);
     };
     document.getElementById('chatlog').addEventListener('click', (e) => {
+      const go = e.target.closest('a[data-follow]');
+      if (go && !e.ctrlKey && !e.metaKey && !e.shiftKey && go.pathname === location.pathname) { e.preventDefault(); __C.act.followMeetLink(go.href); return; }   // another page of this site: the browser follows it
       const replyBtn = e.target.closest('[data-reply]');
       if (replyBtn) {
         const id = replyBtn.getAttribute('data-reply');
@@ -12836,9 +12863,9 @@
     // ---- run a GIF app that isn't on this computer (file or link) ----
     function showAddErr(msg) { const el = document.getElementById('app-add-err'); if (!el) return; el.textContent = msg || ''; el.style.display = msg ? '' : 'none'; }
     yield 3333;
-    async function importAndRunGif(bytes, rawName) {
+    async function importAndRunGif(bytes, rawName, arrived) {
       showAddErr('');
-      const r = await __C.act.importGif(bytes, rawName);
+      const r = await __C.act.importGif(bytes, rawName, arrived);
       if (r.error) { showAddErr(r.error); return; }
       document.getElementById('app-modal').style.display = 'none';
       __C.act.runApp(r.fileId, r.name);
@@ -12874,7 +12901,7 @@
         let r = await __C.act.fetchGif(run ? run.url : raw);
         if (r.error && run && run.official && run.official !== run.url) r = await __C.act.fetchGif(run.official);
         if (r.error) { showAddErr(r.error); return; }
-        await importAndRunGif(r.bytes, r.name);
+        await importAndRunGif(r.bytes, r.name, 'link');
       }
       finally { go.disabled = false; go.textContent = was; }
     };

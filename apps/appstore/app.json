@@ -1,0 +1,51 @@
+{
+  "catalog": "1.0",
+  "slug": "appstore",
+  "appId": "appstore",
+  "name": "App Store",
+  "shortName": "App Store",
+  "version": "1.0",
+  "minBuild": 9072,
+  "tagline": "Where more apps come from: browse, read each app's Help, and install.",
+  "description": "Tap the icon and the built-in App Store opens. Browse by category or search, read what an app does and what it may use, and tap Install. The new icon lands on your Home Screen.\n\nInstalling writes to your Home Screen, so GifOS opens its own signed page instead of running this app in its sandbox.\n\nEvery Home Screen has the App Store. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-24",
+  "updated": "2026-12-24",
+  "categories": [
+    "Utilities"
+  ],
+  "tags": [
+    "store",
+    "apps",
+    "install",
+    "browse"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/appstore",
+  "accent": [
+    123,
+    92,
+    255
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "network": []
+  },
+  "cover": "/apps/appstore/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/appstore/appstore.gif",
+  "bytes": 74315,
+  "download": 0,
+  "provides": null,
+  "sha256": "fc928f8db3af7f62d9300bea619b9cff7abbeb8b483634110df3144b37871745",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}

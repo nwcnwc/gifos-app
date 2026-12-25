@@ -12,9 +12,10 @@
  *     again in the SAME meeting (a reload, a re-share) it keeps its seats; in another meeting a saved seat stays only
  *     with a holder this meeting's room hears (the owner herself, a player who came along): every other saved seat
  *     is open from the moment the owner knows which meeting it is in. The game (turn, round) carries on.
- *   - A holder the room stops hearing is "away" and keeps the seat for exactly as long as the roster keeps them; the
- *     seat frees in the same pass as the roster lets them go.
- *   - A freed seat goes to the first person in line; the turn stays with the seat.
+ *   - A holder the room stops hearing (a reload, a sleep, a lost network) is "away" and keeps the seat, as a person in
+ *     line keeps their place, for exactly as long as the roster keeps them: the meeting holds their place there. The
+ *     seat frees in the same pass as the roster lets them go, or says they left.
+ *   - A freed seat goes to the first person in line who is here; the turn stays with the seat.
  *   - turns "order": the turn rests only on a held seat. It passes to the next HELD seat in seat order, skipping open
  *     seats; if the holder of the turn leaves and nobody is in line, it moves on at once. With only ONE held seat (a
  *     player waiting for company) it goes round to the next seat as it always did, open or not, so whoever sits
@@ -89,7 +90,10 @@
     s.moved = !!saved.moved;
     // The last answer to each seat holder: a request the last share took is never taken twice (by its id).
     if (saved.res && typeof saved.res === 'object') for (const k of Object.keys(saved.res)) { const r = saved.res[k]; if (r && typeof r === 'object' && s.seats.some((y) => y.k === k)) s.res[k] = addAnswer(Array.isArray(r.prev) ? { q: '', prev: r.prev.slice(0, MAX_ANSWERS) } : null, cleanAns(r)); }
-    // The line and the asks name people who were here then; a re-share asks them again.
+    // The line and the asks come along: when the owner reloads or the app passes to a friend, the other copies run on and
+    // their people do not ask twice.
+    const waits = (v) => { const out = []; for (const x of Array.isArray(v) ? v.slice(0, MAX_LINE) : []) if (x && x.k && typeof x.k === 'string' && ![s.seats, s.line, out].some((l) => l.some((y) => y.k === x.k))) out.push({ k: x.k, nm: str(x.nm, 40), seat: x.seat != null ? str(x.seat, 32) : null }); return out; };
+    s.line = waits(saved.line).map((x) => ({ k: x.k, nm: x.nm })); s.asks = waits(saved.asks);
     return s;
   }
 
@@ -116,11 +120,12 @@
     const inLine = (k) => s.line.findIndex((x) => x.k === k);
     const asked = (k) => s.asks.findIndex((x) => x.k === k);
     const nameOf = (k) => (roster.get(k) && roster.get(k).name) || '';
-    const holds = (seat, now) => {
-      if (!seat.k) return false;
-      if (roster.has(seat.k)) return true;
-      if (heard.has(seat.k)) return false;                 // the room let them go
-      return now - startedAt < resumeMs;                    // saved, not yet heard: the room's hold
+    // Is what person k holds (a seat, a place in the line, an ask) still theirs?
+    const holds = (k, now) => {
+      if (!k) return false;
+      if (roster.has(k)) return true;
+      if (heard.has(k)) return false;                 // the room let them go
+      return now - startedAt < resumeMs;               // saved, not yet heard: the room's hold
     };
     // A freed seat goes to the line, except mid-round in an app that lets nobody join late: then the line is seated
     // when the next round starts (newRound clears moved, and the request's sync runs this).
@@ -128,9 +133,9 @@
       if (!(sp.joinLate || !s.moved)) return;
       for (const seat of s.seats) {
         if (seat.k) continue;
-        while (s.line.length && !roster.has(s.line[0].k)) s.line.shift();
-        if (!s.line.length) break;
-        const p = s.line.shift();
+        const i = s.line.findIndex((x) => roster.has(x.k) && roster.get(x.k).here !== 'away');   // somebody away keeps their place in line, but nobody waits for them
+        if (i < 0) break;
+        const p = s.line.splice(i, 1)[0];
         seat.k = p.k; seat.nm = nameOf(p.k) || p.nm; seat.h = 'here';
       }
     }
@@ -139,13 +144,13 @@
       for (let i = 0; i < s.seats.length; i++) {
         const seat = s.seats[i];
         if (!seat.k) { seat.h = 'open'; continue; }
-        if (!holds(seat, now)) { free(i); continue; }
+        if (!holds(seat.k, now)) { free(i); continue; }
         const r = roster.get(seat.k);
         seat.h = r ? (r.here === 'away' ? 'away' : 'here') : 'away';
         if (r && r.name) seat.nm = str(r.name, 40);
       }
-      s.line = s.line.filter((x) => roster.has(x.k) && seatOf(x.k) < 0);
-      s.asks = s.asks.filter((x) => roster.has(x.k) && seatOf(x.k) < 0 && inLine(x.k) < 0);
+      s.line = s.line.filter((x) => holds(x.k, now) && seatOf(x.k) < 0);
+      s.asks = s.asks.filter((x) => holds(x.k, now) && seatOf(x.k) < 0 && inLine(x.k) < 0);
       for (const x of s.line) x.nm = nameOf(x.k) || x.nm;
       for (const x of s.asks) x.nm = nameOf(x.k) || x.nm;
       for (const k of Object.keys(s.res)) if (!roster.has(k) && seatOf(k) < 0) delete s.res[k];
@@ -172,14 +177,16 @@
     function meet(mt) {
       if (!mt || typeof mt !== 'string') return;
       mt = str(mt, 64);
-      if (mt !== s.mt) { for (let i = 0; i < s.seats.length; i++) if (savedK.has(s.seats[i].k) && !heard.has(s.seats[i].k)) free(i); s.mt = mt; }
+      if (mt !== s.mt) { for (let i = 0; i < s.seats.length; i++) if (savedK.has(s.seats[i].k) && !heard.has(s.seats[i].k)) free(i); s.line = s.line.filter((x) => heard.has(x.k)); s.asks = s.asks.filter((x) => heard.has(x.k)); s.mt = mt; }
       savedK.clear();
     }
 
-    // The roster the owner's page hears: [{ k, name, admin, here: 'here' | 'away' }], the room type and the meeting.
-    function tick(ros, roomKind, now, mt) {
+    // The roster the owner's page hears: [{ k, name, admin, here: 'here' | 'away' }], the room type, the meeting, and who
+    // left it (keys): a saved seat of somebody the room knows is gone is not held.
+    function tick(ros, roomKind, now, mt, left) {
       roster = new Map();
       for (const r of ros || []) if (r && typeof r.k === 'string' && r.k) { roster.set(r.k, { k: r.k, name: str(r.name, 40), admin: !!r.admin, here: r.here === 'away' ? 'away' : 'here' }); heard.add(r.k); }
+      for (const k of left || []) heard.add(k);
       kind = roomKind === 'admin' ? 'admin' : 'open';
       const before = copy(s);
       meet(mt);

@@ -146,8 +146,14 @@
       return sha256hex('gifos-room-app|' + seed + '|' + app).then((appSeed) => Promise.all([keyOf(appSeed), keyOf(seed)])).then(([mine, old]) => {
         let lastT = 0;
         // t: this browser's own clock, made strictly increasing; the owner keeps the last t per person, so a
-        // copied request is never taken twice. It orders ONE sender's requests and dates nothing.
-        const stamp = () => { const n = Date.now(); lastT = n > lastT ? n : lastT + 1; return lastT; };
+        // copied request is never taken twice. It orders ONE sender's requests and dates nothing. The last one is kept
+        // beside the seed: a clock set back between two loads must not start a person below what the owner has seen.
+        const stamp = () => {
+          let kept = 0; try { kept = Number(root.localStorage.getItem('gifos_room_t')); } catch (e) {}
+          lastT = Math.max(Date.now(), lastT + 1, Number.isSafeInteger(kept) ? kept + 1 : 0);
+          try { root.localStorage.setItem('gifos_room_t', String(lastT)); } catch (e) {}
+          return lastT;
+        };
         return { id: mine.id, signer: mine.signer, stamp, old };
       });
     });
@@ -229,7 +235,7 @@
       // the app was stopped (its frame left the page): this share's session ends here
       if (mounted && ![...frames].some((f) => f.isConnected)) { if (timer) clearInterval(timer); timer = null; roomAskBar(null); return; }
       ros = roomRoster(me, manifest);
-      if (eng.tick(ros.people, ros.kind, Date.now(), meetingOf(ros))) save();
+      if (eng.tick(ros.people, ros.kind, Date.now(), meetingOf(ros), ros.left)) save();
       push();
     };
     // one request from person k: the engine's verdict, the move's record written with it
@@ -510,15 +516,17 @@
   // (an update keeps your answer); an unsigned app is its code (any change of code asks again).
   const appKeys = new WeakMap();   // manifest -> key, once known
   const appKeyPs = new WeakMap();  // manifest -> Promise<key>
-  function noteAppKey(manifest, files, bytes) {
+  function noteAppKey(manifest, files, bytes, fileId) {
     if (!manifest || appKeyPs.has(manifest)) return;
     const app = String(manifest.appId || manifest.name || 'app');
     const subtle = root.crypto && root.crypto.subtle;
+    // A pinned download is named by its hash in the manifest; any other file of the app is its code.
+    const pinned = (x) => Array.isArray(manifest.assets) && manifest.assets.some((a) => a && String(a.path || '').replace(/^\.?\/+/, '') === x);
     const codeKey = () => {
       if (!subtle || !files) return Promise.resolve('code:?|' + app);
       const enc = new TextEncoder(), parts = [];
       for (const pth of Object.keys(files).sort()) {
-        if (pth.startsWith('.state/') || pth.startsWith('.lock/') || pth.startsWith('.assets/')) continue;
+        if (pth.startsWith('.state/') || pth.startsWith('.lock/') || (pth.startsWith('.assets/') && pinned(pth.slice(8)))) continue;
         const v = files[pth];
         parts.push(enc.encode(pth + '\u0000'), v instanceof Uint8Array ? v : enc.encode(String(v)), enc.encode('\u0000'));
       }
@@ -526,48 +534,103 @@
       const all = new Uint8Array(n); let o = 0; for (const x of parts) { all.set(x, o); o += x.length; }
       return subtle.digest('SHA-256', all).then((d) => 'code:' + hexOf(d).slice(0, 32) + '|' + app);
     };
+    // A signer whose key cannot be looked up now (offline) never holds the app back: it is known by its code this time.
+    const soon = (q) => { const ms = GifOS.timings && GifOS.timings.SIGN_KEY_MS; return ms ? Promise.race([q, new Promise((res) => setTimeout(() => res(null), ms))]) : q; };
     const signedKey = () => (bytes && GifOS.sign && GifOS.sign.verify)
-      ? Promise.resolve(GifOS.sign.verify(bytes)).then((v) => (v && v.status === 'valid' && v.id ? 'signed:' + v.type + ':' + v.id + '|' + app : null), () => null)
+      ? soon(Promise.resolve(GifOS.sign.verify(bytes))).then((v) => (v && v.status === 'valid' && v.id ? 'signed:' + v.type + ':' + v.id + '|' + app : null), () => null)
       : Promise.resolve(null);
-    const p = signedKey().then((k) => k || codeKey()).catch(() => 'code:?|' + app)
-      .then((k) => (subtle ? subtle.digest('SHA-256', new TextEncoder().encode(k)).then((d) => hexOf(d).slice(0, 24)) : k))
-      .then((k) => { appKeys.set(manifest, k); return k; });
+    const short = (k) => (subtle ? subtle.digest('SHA-256', new TextEncoder().encode(k)).then((d) => hexOf(d).slice(0, 24)) : k);
+    // A file on this computer remembers its own app key (state '<fileId>::appkey'): a signed app opens with it at once,
+    // offline too, while its bytes are the same; and when the key changed (an unsigned app that was rebuilt), the
+    // answers this person gave the file's earlier code come along (carryAbilities).
+    const slot = fileId ? fileId + '::appkey' : null;
+    const known = slot && subtle && bytes
+      ? Promise.all([store.getState(slot), subtle.digest('SHA-256', bytes)]).then(([was, d]) => ({ was: was && was.key ? was : null, sha: hexOf(d) })).catch(() => ({ was: null, sha: '' }))
+      : Promise.resolve({ was: null, sha: '' });
+    const p = known.then(({ was, sha }) => {
+      if (was && was.signed && was.sha === sha) return was.key;
+      let signed = false;
+      return signedKey().then((k) => { signed = !!k; return k || codeKey(); }).catch(() => 'code:?|' + app).then(short).then((k) => {
+        if (was && was.key !== k) { if (G()) G().carryAbilities(was.key, k, { name: appLabel(manifest), appId: manifest.appId }); try { if (GifOS.hostBot && GifOS.hostBot.follow) GifOS.hostBot.follow(was.key, k); } catch (e) {} }
+        if (sha && (!was || was.key !== k || was.sha !== sha)) store.setState(slot, { key: k, sha, signed }).catch(() => {});
+        return k;
+      });
+    }).then((k) => { appKeys.set(manifest, k); return k; });
     appKeyPs.set(manifest, p);
   }
-  // ---- an app someone else shared asks THIS person first ----
-  // A guest mount (bootClientBus: an app shared in a meeting or an app room)
-  // runs the sharer's app under the sharer's manifest. Nothing that reaches
-  // this person's device, accounts, AI, meetings or network runs until this
-  // person said yes on the Abilities sheet: for this app's unfakeable key
-  // (appKeys) and this exact list of abilities, so a copy that claims another
-  // app's appId, or an app that asks for more, asks again. The shared app
-  // itself (its data, the room, the people in it) works at once. These are the
-  // abilities that reach past the app frame; the rest (data, multiplayer,
-  // wasm, gpu, fullscreen, ...) need no yes, the meeting asks about the stage
-  // itself, and a payment, a name, a contact or a calendar answer is asked on
-  // its own sheet at the moment of use.
-  const roomMounts = new WeakSet();     // manifests mounted for a guest
-  const GUEST_GATED = ['meet', 'remote', 'api', 'ai', 'camera', 'microphone', 'agent', 'rooms', 'alarms', 'pool', 'assets', 'network'];
-  const GUEST_YES_PREFIX = 'gifos_guestyes_';
+  // ---- THE ABILITY GATE ----
+  // Everything an app can reach past its own frame goes through ONE question: abilityOn(manifest, ability). The table of
+  // abilities, the rule and the answers are js/gifos-grants.js (ABILITIES, ability()); this is where a mounted app meets
+  // them. An answer belongs to the app's unfakeable key (appKeys) and to what the app asked for then, so a copy that
+  // claims another app's appId has no answers, and an app that later asks for more is asked for the new part. Apps
+  // differ in the starting answer only:
+  //   own     this person installed it, or it came with GifOS: what it declares works until switched off;
+  //   other   it came from somebody else (a guest's mount in a room, a copy taken from one, a ?run= link: the file
+  //           record's `arrived`): nothing works until this person presses the button on the Abilities sheet. The app's
+  //           own data, the room and the people in it need no ability.
+  // The key is known before an app mounts (readyMount), so the question is answered at once, at the moment of use.
+  const appMounts = new WeakMap();     // manifest -> { own, guest, fileId }; a mount nobody described is not own
+  const mountOf = (manifest) => { const w = manifest && appMounts.get(manifest); return w ? { own: !!w.own, guest: !!w.guest, key: appKeys.get(manifest) || '' } : null; };
+  const arrivedApp = (manifest) => { const w = mountOf(manifest); return !(w && w.own); };
+  const abilityOn = (manifest, cap) => { const g = GifOS.grants; return !!g && g.ability(manifest, cap, mountOf(manifest)); };
+  // Why not, in words: null when the ability is on.
+  function abilityNo(manifest, cap) {
+    if (abilityOn(manifest, cap)) return null;
+    const g = GifOS.grants, w = mountOf(manifest);
+    if (!g || !g.declared(manifest, cap)) return new Error(cap === 'meet' || cap === 'remote' ? 'This app did not declare the ' + (cap === 'meet' ? 'Meet' : 'Remote') + ' ability.' : 'This app did not declare the "' + cap + '" capability.');
+    return new Error(g.abilityAnswer(manifest, cap, w && w.key) === 'never' ? CAP_OFF_MSG(cap) : GUEST_ASK_MSG());
+  }
   const stableJson = (v) => (Array.isArray(v) ? '[' + v.map(stableJson).join(',') + ']'
     : (v && typeof v === 'object') ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}'
     : JSON.stringify(v === undefined ? null : v));
-  function guestAsks(manifest) {
-    if (!manifest || !roomMounts.has(manifest)) return false;
-    const c = (manifest.capabilities && typeof manifest.capabilities === 'object') ? manifest.capabilities : {};
-    return GUEST_GATED.some((k) => !!c[k]);
+  const aboutApp = (manifest) => ({ name: appLabel(manifest), appId: manifest && manifest.appId });
+  // Say whose app this is and learn its key, before it mounts.
+  function readyMount(manifest, files, bytes, who) {
+    if (!manifest) return Promise.resolve(null);
+    appMounts.set(manifest, who);
+    noteAppKey(manifest, files, bytes, who.fileId);
+    return (appKeyPs.get(manifest) || Promise.resolve(null)).then((k) => { if (k) adoptAnswers(manifest, k); return k; });
   }
-  const abilitySig = (manifest) => stableJson((manifest && manifest.capabilities) || {});
-  function guestYes(manifest) {
-    if (!guestAsks(manifest)) return true;
-    const k = appKeys.get(manifest);
-    if (!k) return false;                              // not known yet: no
-    try { return root.localStorage.getItem(GUEST_YES_PREFIX + k) === abilitySig(manifest); } catch (e) { return false; }
+  // Answers kept before there was one list move onto it once: the abilities switched off per appId (a No counts for
+  // every app that claims the id; it can only take away), a guest's yes, and the Remote Control switch.
+  function adoptAnswers(manifest, k) {
+    const g = GifOS.grants; if (!g) return;
+    const get = (x) => { try { return root.localStorage.getItem(x); } catch (e) { return null; } };
+    const ch = {};
+    let off = []; try { off = JSON.parse(get('gifos_capoff_' + ((manifest && manifest.appId) || 'app')) || '[]'); } catch (e) {}
+    const yes = get('gifos_guestyes_' + k) === stableJson((manifest && manifest.capabilities) || {});
+    for (const cap of Object.keys(g.ABILITIES)) {
+      if (!g.declared(manifest, cap) || g.abilityEntry(k, cap)) continue;
+      // wasm and pay had a box that never did anything: an old No there would break an app that works
+      if (Array.isArray(off) && off.indexOf(cap) >= 0 && cap !== 'wasm' && cap !== 'pay') ch[cap] = { level: 'never' };
+      else if (cap === 'remoteAware' && get('gifos_rcaware_app:' + k) === '0') ch[cap] = { level: 'never' };
+      else if (yes && !g.ABILITIES[cap].start) ch[cap] = { level: 'always', items: g.itemsOf(manifest, cap) };
+    }
+    if (Object.keys(ch).length) g.setAbilities(k, ch, aboutApp(manifest));
+    try { root.localStorage.removeItem('gifos_guestyes_' + k); root.localStorage.removeItem('gifos_rcaware_app:' + k); } catch (e) {}
   }
-  function giveGuestYes(manifest) {
-    const p = appKeyPs.get(manifest);
-    if (!p) return Promise.resolve(false);
-    return p.then((k) => { try { root.localStorage.setItem(GUEST_YES_PREFIX + k, abilitySig(manifest)); return true; } catch (e) { return false; } });
+  // The Abilities sheet's side of the gate (js/gifos-perms.js): the only place an answer is written.
+  function abilitySheet(manifest, policy, onYes) {
+    const g = GifOS.grants, k = appKeys.get(manifest) || '', w = appMounts.get(manifest) || {};
+    if (!g || !k) return null;
+    const put = (ch) => g.setAbilities(k, ch, aboutApp(manifest));
+    const ans = (cap) => g.abilityAnswer(manifest, cap, k);
+    const entry = (cap, level) => Object.assign({ level, items: g.itemsOf(manifest, cap) }, cap === 'network' ? { no: policy.denied() } : null);
+    return {
+      arrived: !w.own,
+      key: k,
+      declared: (cap) => g.declared(manifest, cap),
+      // the answers of before, acknowledged on this computer under the appId: only a store or built-in app takes them
+      vouched: !!(w.own && w.vouched),
+      ticked: (cap) => ans(cap) !== 'never',
+      answered: (cap) => { const a = ans(cap); return a === 'always' || a === 'never' || (!!w.own && a === 'seen'); },
+      // A box: a No counts at once. A yes counts at once in an app of this person's own; an app from somebody else waits for the button.
+      tick: (cap, on) => put({ [cap]: on ? (w.own ? entry(cap, 'always') : null) : entry(cap, 'never') }),
+      // The button: a yes to every ticked row, a No to the others. rows: { <ability>: ticked }
+      give: (rows) => { const ch = {}; for (const cap of Object.keys(rows)) ch[cap] = entry(cap, rows[cap] ? 'always' : 'never'); put(ch); if (onYes) onYes(); },
+      // Closed with no button: an own app is not asked about these again; an app from somebody else got nothing.
+      seen: (l) => { if (!w.own) return; const ch = {}; for (const cap of l) if (!ans(cap)) ch[cap] = entry(cap, 'seen'); put(ch); },
+    };
   }
   const GUEST_ASK_MSG = () => T('runtime.guestAsk');
   const appIds = new Map();
@@ -613,8 +676,8 @@
   }
   const idLevel = (manifest, kind) => { const k = appKeys.get(manifest); if (!k || !G()) return ''; migrateIdShare(manifest, k); return G().level(ID_PROVIDER, kind, k); };
   const idDecided = (manifest) => { const l = idLevel(manifest, 'name'); return l === 'always' ? '1' : l === 'never' ? '0' : ''; };
-  const idShared = (manifest) => !!meetingSelf() || (idDecided(manifest) === '1' && !capDisabled(manifest, 'identity'));
-  const avatarShared = (manifest) => !!meetingSelf() || (idLevel(manifest, 'avatar') === 'always' && !capDisabled(manifest, 'identity'));
+  const idShared = (manifest) => !!meetingSelf() || (idDecided(manifest) === '1' && abilityOn(manifest, 'identity'));
+  const avatarShared = (manifest) => !!meetingSelf() || (idLevel(manifest, 'avatar') === 'always' && abilityOn(manifest, 'identity'));
   function setIdShare(manifest, yes) {
     const k = appKeys.get(manifest); if (!k || !G()) return;
     G().set(ID_PROVIDER, 'name', k, yes ? 'always' : 'never', appLabel(manifest), manifest && manifest.appId);
@@ -772,8 +835,9 @@
   } catch (e) {}
   GifOS.display = { snap: displaySnap, apply: applyDisplay, refresh: publishDisplay };
   // An app's words (gifos.i18n.load): its own i18n/<locale>.json files when
-  // the GIF carries them; for a built-in app (manifest "i18n": "gifos") the
-  // site's i18n/<locale>/apps/<appId>.json. -> { order, catalogs }.
+  // the GIF carries them, as every app's does now; a copy of a default app that
+  // a page up to 0.9.28.129 built (manifest "i18n": "gifos"), stolen, shared or
+  // saved as a file, reads the site's i18n/<locale>/apps/<appId>.json. -> { order, catalogs }.
   function appCatalogs(files, manifest) {
     const I = GifOS.i18n;
     if (!I) return Promise.resolve({ order: ['en'], catalogs: {} });
@@ -1720,7 +1784,7 @@
     .replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'")
     .replace("connect-src 'none'", 'connect-src blob: data:')
     .replace("object-src 'none'", "worker-src blob:; object-src 'none'");
-  const appCsp = (manifest) => hasCap(manifest, 'wasm') ? APP_CSP_WASM : APP_CSP;
+  const appCsp = (manifest) => abilityOn(manifest, 'wasm') ? APP_CSP_WASM : APP_CSP;
 
   /*
    * THE APP'S BASE URL IS ITS OWN DOCUMENT — NEVER THE OS PAGE'S.
@@ -1758,12 +1822,12 @@
 
   // ---- build a runnable, self-contained HTML doc from the archive ----------
   function buildAppHtml(files, manifest, gen, nonce, entry, withCalendar) {
-    const withAgent = hasCap(manifest, 'agent');
+    const withAgent = abilityOn(manifest, 'agent');
     const CSP = appCsp(manifest);
     const main = !(entry && files[entry]);
     let html = gif.bytesToText(files[main ? 'index.html' : entry]);
     // The OS look: an app that asks for it ("theme" in its manifest) wears this computer's palette (js/gifos-themes.js),
-    // on its own document as written, the way the Home Screen bakes it into the apps it builds.
+    // on its own document as written.
     if (main && manifest && typeof manifest.theme === 'string' && GifOS.theme && GifOS.theme.appHtml) html = GifOS.theme.appHtml(html, manifest.theme);
     html = html.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*><\/script>/gi, (m, src) => {
       const key = norm(src); return files[key] ? '<script>' + gif.bytesToText(files[key]) + '</script>' : m;
@@ -1900,6 +1964,7 @@
   // allow/deny choices (persisted with the icon under '<fileId>::netperms', so a
   // veto sticks across launches). The runtime gates every bridged fetch on this,
   // and run.html renders it (the launch acknowledgement + the tab control).
+  // A guest's mount has no file here: what this person switched off is kept with the app's answers (GifOS.grants).
   function makeNetPolicy(fileId, manifest) {
     const declared = networkHosts(manifest);
     const denied = Object.create(null);
@@ -1909,10 +1974,18 @@
     // itself changes (a new/removed host in its manifest), so we can prompt once
     // and stay quiet until the request actually changes.
     const fingerprint = () => declared.slice().sort().join('\x01');
-    const persist = () => (key ? store.setState(key, { denied: Object.keys(denied), ack }) : Promise.resolve());
+    const answers = () => { const k = !key && appKeys.get(manifest), g = GifOS.grants; return k && g ? { k, g, e: g.abilityEntry(k, 'network') } : null; };
+    { const a = answers(); if (a && a.e) for (const h of a.e.no || []) denied[h] = 1; }
+    const persist = () => {
+      if (key) return store.setState(key, { denied: Object.keys(denied), ack });
+      const a = answers();
+      if (a && a.e) a.g.setAbilities(a.k, { network: Object.assign({}, a.e, { no: Object.keys(denied) }) }, aboutApp(manifest));
+      return Promise.resolve();
+    };
     return {
       declared: () => declared.slice(),
       hasNetwork: () => declared.length > 0,
+      denied: () => Object.keys(denied),
       unsafe: () => declared.indexOf('*') >= 0 && !denied['*'],
       list: () => declared.map((h) => ({ host: h, allowed: !denied[h] })),
       allow: (host) => { host = canonHost(host); return declared.some((p) => !denied[p] && (p === '*' || host === p || host.endsWith('.' + p))); },
@@ -2099,7 +2172,7 @@
         : Promise.resolve(null);
     if (toDesktop) {
       return Promise.all([stripState(originalBytes, files), stateFor(), ensureStolenFolder()])
-        .then(([bytes, state, folder]) => saveAppToDesktop(bytes, manifest, state, folder))
+        .then(([bytes, state, folder]) => saveAppToDesktop(bytes, manifest, state, folder, opts.arrived))
         .then(() => ({ toDesktop: true, data: mode }));
     }
     const bakedBytes = () => {
@@ -2143,14 +2216,15 @@
     }
     return { x: ORIGIN + PITCH, y: ORIGIN };
   }
-  function saveAppToDesktop(appBytes, manifest, state, parent) {
+  // arrived: the copy came from somebody else ('room', 'link'), so its abilities wait for this person's yes (abilityOn).
+  function saveAppToDesktop(appBytes, manifest, state, parent, arrived) {
     const fileId = store.uid('file');
     const name = (manifest.name || manifest.appId || 'App') + '.gif';
     return store.allItems()
       .then((all) => {
         const spot = freeFolderCell(all, parent || null);
         return store.putFile({ id: fileId, name, bytes: appBytes, kind: 'gif', isApp: true,
-          appId: manifest.appId, accent: manifest.accent, mime: 'image/gif' })
+          appId: manifest.appId, accent: manifest.accent, mime: 'image/gif', arrived: arrived || undefined })
           .then(() => store.putItem({ id: store.uid('item'), kind: 'file', fileId, name,
             parent: parent || null, x: spot.x, y: spot.y, iconSize: 64 }));
       })
@@ -2425,27 +2499,8 @@
     if (!frame || frame.tagName !== 'IFRAME' || !frame.contentWindow || !ev) return false;
     try { frame.contentWindow.postMessage({ ns: 'gifos', type: 'rc-input', ev: { t: ev.t === 'press' ? 'press' : 'tap', x: +ev.x, y: +ev.y } }, '*'); return true; } catch (e) { return false; }
   };
-  const hasCap = (manifest, cap) => !!(manifest && manifest.capabilities && manifest.capabilities[cap]);
-  // capabilities.stage: only an app that declares it may ask the meeting page
-  // to move people on or off the stage, never while its person has switched it
-  // off in Abilities, and only inside a meeting (no hook outside one -> 'none').
-  function stageGate(manifest, disabled, inMeeting) {
-    if (!hasCap(manifest, 'stage')) return 'This app did not declare the "stage" capability.';
-    if (disabled) return 'Stage control is turned off for this app.';
-    return inMeeting ? 'ok' : 'none';
-  }
-  // A capability the manifest declares can still be turned OFF by the user, per
-  // app, from run.html's Abilities panel — stored as a list of vetoed cap names
-  // under gifos_capoff_<appId>. The brokers below honour it, so unchecking "Use
-  // your AI" (or mic/camera/API/agent/extra files) actually stops the app from using it.
-  function capOff(manifest) {
-    try { const id = (manifest && manifest.appId) || 'app';
-      const v = JSON.parse(root.localStorage.getItem('gifos_capoff_' + id) || '[]'); return Array.isArray(v) ? v : []; }
-    catch (e) { return []; }
-  }
-  // Off = the person turned it off here, or (an app someone else shared) has not said yes to it yet.
-  const capDisabled = (manifest, cap) => capOff(manifest).indexOf(cap) >= 0 || (GUEST_GATED.indexOf(cap) >= 0 && !guestYes(manifest));
-  const CAP_OFF_MSG = (what) => T('runtime.capOff', { what: T('runtime.capOff.' + what) });
+  const CAP_NAMED = ['camera', 'microphone', 'ai', 'assets', 'api', 'agent', 'meet', 'remote'];
+  const CAP_OFF_MSG = (what) => T('runtime.capOff', { what: T('runtime.capOff.' + (CAP_NAMED.indexOf(what) >= 0 ? what : 'other')) });
   // The capture indicator the runtime owns (an app can never fake or hide it).
   // For camera kinds it now shows a LIVE preview of exactly what's being
   // recorded, with a flip button to switch front/back camera. opts: { onStop,
@@ -2523,18 +2578,43 @@
     return '';
   }
   let captureBusy = false; // a brokered photo/audio/video capture is open
+  // A FRESH TAP. A device that goes on, or a file that lands on the disk, has this person's own tap behind it: the tap
+  // in the app a moment ago, or, where there was none, the tap on this question (GifOS draws it, no app can). An app
+  // from somebody else always gets the question for the microphone and the camera: its own page cannot vouch for a tap.
+  // One question at a time per app; a second ask meanwhile is refused.
+  const tapAsks = new WeakSet();
+  const liveTap = () => { try { const ua = root.navigator && root.navigator.userActivation; return !!(ua && ua.isActive); } catch (e) { return false; } };
+  function askTap(manifest, what, p) {
+    const no = () => new Error(T('runtime.tap.refused'));
+    if (tapAsks.has(manifest)) return Promise.reject(no());
+    tapAsks.add(manifest);
+    return new Promise((resolve, reject) => {
+      const { bg, box } = sheetShell('gifos-tap-modal', escHtml(T('runtime.tap.' + what, Object.assign({ app: appLabel(manifest) }, p))), '',
+        [{ act: 'no', label: T('runtime.tap.no') }, { act: 'yes', label: T('runtime.tap.' + what + 'Yes'), main: true }]);
+      const done = (yes) => { tapAsks.delete(manifest); bg.remove(); if (yes) resolve(true); else reject(no()); };
+      box.querySelector('[data-act="yes"]').onclick = (e) => { if (e.isTrusted) done(true); };
+      box.querySelector('[data-act="no"]').onclick = () => done(false);
+      bg.addEventListener('click', (e) => { if (e.target === bg) done(false); });
+    }).finally(() => tapAsks.delete(manifest));
+  }
+  const freshTap = (manifest, what, p) => (!arrivedApp(manifest) && liveTap() ? Promise.resolve(true) : askTap(manifest, what, p));
+  // Saving a file: an own app needs a tap since the page opened; an app from somebody else a live one, or the question.
+  const saveTap = (manifest, name) => (!arrivedApp(manifest)
+    ? (gestured() ? Promise.resolve(true) : Promise.reject(new Error('Saving needs a tap or click first.')))
+    : (liveTap() ? Promise.resolve(true) : askTap(manifest, 'save', { name: String(name || '').slice(0, 80) })));
   function brokerCapture(manifest, d, onShot) {
     if (d && d.studio && !GifOS.cameraStudio) return afterLib('cameraStudio', 'camera').then((CS) => (CS ? brokerCapture(manifest, d, onShot) : Promise.reject(new Error('Camera studio is not available.'))));
     if (d && d.studio) {
       const CS = GifOS.cameraStudio;
       if (!CS || !CS.open) return Promise.reject(new Error('Camera studio is not available.'));
-      if (!hasCap(manifest, 'camera')) return Promise.reject(new Error('This app did not declare the "camera" capability.'));
-      if (capDisabled(manifest, 'camera')) return Promise.reject(new Error(CAP_OFF_MSG('camera')));
+      const no = abilityNo(manifest, 'camera'); if (no) return Promise.reject(no);
       const nav = root.navigator;
       if (!(nav && nav.mediaDevices && nav.mediaDevices.getUserMedia)) return Promise.reject(new Error('No camera available here.'));
-      const hasMic = hasCap(manifest, 'microphone') && !capDisabled(manifest, 'microphone');
+      const hasMic = abilityOn(manifest, 'microphone');
       const label = manifest.name || manifest.appId || 'Camera';
-      return CS.open(Object.assign({}, d, { label: label, audio: d.audio !== false && hasMic }), { hasMic: hasMic, onShot: onShot })
+      // The studio keeps nothing until its own shutter is pressed, so an own app may open on it.
+      return (arrivedApp(manifest) ? askTap(manifest, 'photo') : Promise.resolve(true))
+        .then(() => CS.open(Object.assign({}, d, { label: label, audio: d.audio !== false && hasMic }), { hasMic: hasMic, onShot: onShot }))
         .catch((err) => { throw new Error(err && err.name === 'NotAllowedError' ? 'Permission to use the camera was denied.' : (err && err.message) || String(err)); });
     }
     // One capture at a time: each call would otherwise open another overlay
@@ -2543,12 +2623,11 @@
     if (captureBusy) return Promise.reject(new Error('A capture is already open.'));
     const kind = d.media === 'video' ? 'video' : d.media === 'photo' ? 'photo' : 'audio';
     const cap = CAP_FOR[kind];
-    if (!hasCap(manifest, cap)) return Promise.reject(new Error('This app did not declare the "' + cap + '" capability.'));
-    if (capDisabled(manifest, cap)) return Promise.reject(new Error(CAP_OFF_MSG(cap === 'microphone' ? 'microphone' : 'camera')));
+    const no = abilityNo(manifest, cap); if (no) return Promise.reject(no);
     const nav = root.navigator;
     if (!(nav && nav.mediaDevices && nav.mediaDevices.getUserMedia)) return Promise.reject(new Error('No ' + cap + ' available here.'));
     const wantVideo = kind !== 'audio';
-    const wantAudio = kind === 'audio' || (kind === 'video' && d.audio !== false);
+    const wantAudio = kind === 'audio' || (kind === 'video' && d.audio !== false);   // a video carries its sound (the camera's row says so)
     const maxMs = Math.min(Math.max(1, d.maxSeconds || 15), 120) * 1000;
     const label = manifest.name || manifest.appId || 'an app';
     // Which way the camera faces. `facingMode` is a soft constraint, so on a
@@ -2558,7 +2637,7 @@
     // Busy from the ask on: a second call while the device prompt is still up
     // must not open a second stream and a second overlay.
     captureBusy = true;
-    return acquire(facing)
+    return freshTap(manifest, kind).then(() => acquire(facing))
       .then((stream0) => new Promise((resolve, reject) => {
         let done = false, ov = null, autoT = null, rec = null, stream = stream0, chunks = [], startMs = 0, flipping = false;
         const stopTracks = (s) => { try { (s || stream).getTracks().forEach((t) => t.stop()); } catch (e) {} };
@@ -2648,8 +2727,8 @@
     video: false, mimeVideo: '', mimeAudio: '', highFps: false,
   });
   function brokerCameraInfo(manifest) {
-    if (!hasCap(manifest, 'camera')) return Promise.reject(new Error('This app did not declare the "camera" capability.'));
-    if (capDisabled(manifest, 'camera')) return Promise.resolve(CAMERA_INFO_NO(CAP_OFF_MSG('camera')));
+    const no = abilityNo(manifest, 'camera');
+    if (no) return GifOS.grants && GifOS.grants.declared(manifest, 'camera') ? Promise.resolve(CAMERA_INFO_NO(no.message)) : Promise.reject(no);
     return afterLib('cameraStudio', 'camera').then((CS) => {
       if (!CS || !CS.probe) return CAMERA_INFO_NO('Camera studio is not available.');
       return CS.probe().then((info) => info || CAMERA_INFO_NO());
@@ -2722,8 +2801,11 @@
     }
     return null;
   }
-  const libPutLog = new Map(); // mountFileId -> timestamps of recent library saves
+  const libPutLog = new Map(); // app key -> timestamps of recent library saves
   async function brokerLibraryPut(manifest, mountFileId, d, emit) {
+    const no = abilityNo(manifest, 'library'); if (no) throw no;
+    if (!gestured()) throw new Error('Saving needs a tap or click first.');
+    const who = appKeys.get(manifest);
     const bytes = asU8(d && d.bytes);
     if (!bytes || !bytes.length) throw new Error('Nothing to save.');
     if (bytes.length > LIB_MAX) throw new Error('That file is too big (max 25 MB).');
@@ -2744,11 +2826,11 @@
     // A loop that files entries by the thousand fills the origin's quota with
     // things the user then deletes one by one: sixty a minute per app is
     // beyond any camera and under any flood.
-    const lp = libPutLog.get(mountFileId || '?') || [];
+    const lp = libPutLog.get(who) || [];
     const nowMs = Date.now();
     while (lp.length && nowMs - lp[0] > 60000) lp.shift();
     if (lp.length >= 60) throw new Error('Too many library saves — try again in a minute.');
-    lp.push(nowMs); libPutLog.set(mountFileId || '?', lp);
+    lp.push(nowMs); libPutLog.set(who, lp);
     const mediaRec = { id: id, name: name, type: type, mime: mime, category: category, size: bytes.length, at: Date.now(), thumb: thumb };
     const blobRec = { id: id, bytes: bytes };
     let myMedia = false;
@@ -2891,8 +2973,7 @@
     return { bytes: buf, mime: 'audio/wav' };
   }
   function brokerAI(manifest, d, emit) {
-    if (!hasCap(manifest, 'ai')) return Promise.reject(new Error('This app did not declare the "ai" capability.'));
-    if (capDisabled(manifest, 'ai')) return Promise.reject(new Error(CAP_OFF_MSG('ai')));
+    const no = abilityNo(manifest, 'ai'); if (no) return Promise.reject(no);
     const cfg = aiConfig();
     // A role counts as available whether an endpoint or a provider app serves it.
     if (d.op === 'models') return Promise.resolve({ available: Object.keys(cfg).filter((k) => cfg[k] && (cfg[k].url || cfg[k].app)) });
@@ -2900,7 +2981,7 @@
     if (!aiAllowed(manifest, role)) return Promise.reject(new Error('This app did not declare the "' + role + '" AI type in its manifest (capabilities.ai).'));
     const c = cfg[role];
     if (!c || (!c.url && !c.app)) {
-      if (manifest && manifest.appId === 'meeting-bot' && (role === 'smartest' || role === 'tts')) {
+      if (abilityOn(manifest, 'meet') && (role === 'smartest' || role === 'tts')) {
         if (role === 'tts') return Promise.resolve(localMeetingWav());
         return Promise.resolve({ text: localMeetingReply(d.messages) });
       }
@@ -3034,15 +3115,16 @@
       provArchives.set(fileId, store.getFile(fileId).then((rec) => {
         if (!rec || !rec.bytes) return null;
         const bytes = rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes);
-        return gif.decode(bytes).then((arc) => arc ? { files: arc.files, manifest: gif.readManifest(arc) || {} } : null);
+        return gif.decode(bytes).then((arc) => arc ? { files: arc.files, manifest: gif.readManifest(arc) || {}, bytes } : null);
       }).catch(() => null));
     }
     return provArchives.get(fileId);
   }
-  function providerService(fileId, files, manifest) {
+  function providerService(fileId, files, manifest, bytes) {
     if (providerServices.has(fileId)) return providerServices.get(fileId);
     const label = manifest.name || manifest.appId || 'The provider app';
-    const p = new Promise((resolve, reject) => {
+    // an app this person put in the Providers folder is their own
+    const p = readyMount(manifest, files, bytes, { own: true, fileId }).then(() => new Promise((resolve, reject) => {
       const doc = root.document;
       if (!doc || !doc.body) { reject(new Error('No page to run the provider in.')); return; }
       const iframe = makeIframe();
@@ -3061,7 +3143,7 @@
       // and motion would feed device sensors to a frame the user never sees
       // — a permission surface that grants nothing is the one lie it must
       // never tell.
-      if (hasCap(manifest, 'gpu') && !capDisabled(manifest, 'gpu')) { try { iframe.setAttribute('allow', 'webgpu'); } catch (e) {} }
+      if (abilityOn(manifest, 'gpu')) { try { iframe.setAttribute('allow', 'webgpu'); } catch (e) {} }
       const pending = new Map();
       let ready = false, idSeq = 0;
       const ownDb = providesData(manifest).length ? makeLocalDb(fileId, () => {}) : null;
@@ -3157,7 +3239,7 @@
       root.addEventListener('message', handler);
       doc.body.appendChild(iframe);
       iframe.srcdoc = buildAppHtml(files, manifest, 1, nonce, providerEntry(manifest, files));
-    });
+    }));
     providerServices.set(fileId, p);
     p.catch(() => providerServices.delete(fileId)); // a failed boot may be retried
     return p;
@@ -3230,7 +3312,7 @@
             : Promise.resolve();
           return prep
             .then(live)
-            .then(() => { if (cold && !opts.quiet) busyNote(T('runtime.busy.starting', { name }), null); return providerService(c.app, arc.files, m); })
+            .then(() => { if (cold && !opts.quiet) busyNote(T('runtime.busy.starting', { name }), null); return providerService(c.app, arc.files, m, arc.bytes); })
             .then(live)
             .then((svc) => svc.call(role, req, (note, frac) => { if (!opts.quiet) busyNote(note, frac); }, emit || null))
             .then(
@@ -3565,7 +3647,7 @@
     if (!G2 || !kind) return Promise.reject(dataRefusal(role, op, 'unknown'));
     return keyReady(manifest).then((consumer) => resolveDataProvider(role).then((prov) => {
       if (!consumer) throw dataRefusal(role, op, 'unknown');
-      const dec = G2.decide({ role, kind, declared: dataDeclared(manifest, role, kind), optedOut: capDisabled(manifest, role),
+      const dec = G2.decide({ role, kind, declared: dataDeclared(manifest, role, kind), optedOut: !abilityOn(manifest, role),
         provider: prov ? { recognised: prov.recognised, networky: prov.networky } : null,
         level: prov ? G2.level(prov.key, kind, consumer) : '', inMeeting: !!meetingSelf() });
       if (dec.go === 'refuse') throw dataRefusal(role, op, dec.why);
@@ -3721,7 +3803,7 @@
     // the page that carries the My Room channel hands in its sender: { send(contactId, { to, msg }) -> { state } }
     transport: (t) => { contactsTransport = t && typeof t.send === 'function' ? t : null; },
     // A widget asking for its app (js/home-widgets.js): the same key, list and sheets as the app's own window.
-    ask: (manifest, files, bytes, d) => { noteAppKey(manifest, files, bytes); return brokerData(manifest, d || {}); },
+    ask: (manifest, files, bytes, d) => readyMount(manifest, files, bytes, { own: true }).then(() => brokerData(manifest, d || {})),
     assigned: (role) => { const c = aiConfig()[role]; return (c && c.app) ? c : null; },
     call: (role, req) => {
       const c = aiConfig()[role];
@@ -3805,8 +3887,8 @@
       : store.getAsset(fileId, p).then((blob) => (blob ? { blob: blob, bytes: blob.size } : null));
     rowP.then((row) => {
       if (row && row.blob && (!A || !A.rowMatches || A.rowMatches(row, pin))) return sendBlob(row.blob);
-      if (pin && pin.optional && capDisabled(manifest, 'assets')) {
-        return miss(CAP_OFF_MSG('assets'));
+      if (pin && pin.optional && !abilityOn(manifest, 'assets')) {
+        return miss(abilityNo(manifest, 'assets').message);
       }
       return fetchOnce().then(after);
     }).catch(() => fetchOnce().then(after));
@@ -3926,7 +4008,7 @@
 
   function poolable(manifest, d) {
     if (!d || (d.method && String(d.method).toUpperCase() !== 'GET')) return false;
-    if (capDisabled(manifest, 'pool')) return false;
+    if (!abilityOn(manifest, 'pool')) return false;
     const hosts = poolHosts(manifest).map(normHost);
     if (!hosts.length) return false;
     let host;
@@ -4467,12 +4549,22 @@
       } catch (e) { resolve(false); }
     });
   }
+  // The host-bot record of THIS app, or null: by its unfakeable key. A record from before the key was kept belongs to the
+  // app file it opens (its own address names it), and takes that file's key the first time the file asks.
+  function hostBotRec(manifest) {
+    const HB = root.GifOS && root.GifOS.hostBot, key = appKeys.get(manifest), rec = HB && HB.get();
+    if (!rec || !key) return null;
+    if (rec.key) return rec.key === key ? rec : null;
+    const w = appMounts.get(manifest) || {};
+    let id = ''; try { id = new URLSearchParams(String(rec.hash || '').replace(/^#/, '')).get('id') || ''; } catch (e) {}
+    if (!w.own || !w.fileId || id !== w.fileId || rec.appId !== String((manifest && manifest.appId) || '')) return null;
+    return HB.set(Object.assign({}, rec, { key }));
+  }
   function hostBotOp(manifest, d) {
     const HB = root.GifOS && root.GifOS.hostBot;
     if (!HB) return Promise.reject(new Error('Meetings are not available on this page.'));
-    const appId = String((manifest && manifest.appId) || '');
-    const cur = HB.get();
-    const mine = cur && cur.appId === appId ? cur : null;
+    const appId = String((manifest && manifest.appId) || ''), key = appKeys.get(manifest) || '';
+    const mine = hostBotRec(manifest);
     // hosted: this device holds the permission agentHost (on any credential), so the app may offer Hosted. The app learns
     // only that (GifOS.rights.can), never what was bought; a page without the Rights layer reads false.
     const R = root.GifOS && root.GifOS.rights;
@@ -4482,7 +4574,7 @@
     if (!d.on) return view(mine ? HB.set(Object.assign({}, mine, { on: false })) : null);
     const name = String(d.name || '').slice(0, 40);
     const where = d.where === 'hosted' || d.where === 'local' ? d.where : (mine && mine.where) || 'local';
-    const save = () => view(HB.set({ appId: appId, name: name, hash: String(root.location.hash || ''), on: true, where: where }));
+    const save = () => view(HB.set({ key: key, appId: appId, name: name, hash: String(root.location.hash || ''), on: true, where: where }));
     // Already allowed for this app: a new name, a moved tab or where it runs needs no second question.
     if (mine && mine.on) return save();
     return confirmHostBot(manifest, name).then((yes) => (yes ? save() : view(mine)));
@@ -4490,9 +4582,9 @@
   // Hosted results go only to the app this device's host bot is set up with (the app that summoned it).
   function hostedOp(manifest, op, d) {
     const HB = root.GifOS && root.GifOS.hostBot;
-    const rec = HB && HB.get();
+    const rec = hostBotRec(manifest);
     if (!HB || !HB.results) return Promise.reject(new Error('Meetings are not available on this page.'));
-    if (!rec || rec.appId !== String((manifest && manifest.appId) || '')) return Promise.reject(new Error('This app is not the host bot on this device.'));
+    if (!rec) return Promise.reject(new Error('This app is not the host bot on this device.'));
     if (op === 'hostedDone') return HB.done({ box: String(d.box || ''), job: String(d.job || '') });
     return HB.results({ all: !!d.all, keep: true }).then((items) => items.map((x) => ({ box: x.box, job: x.job, at: x.at, name: x.name, type: x.type, kind: x.kind, bytes: x.bytes })));
   }
@@ -4500,13 +4592,14 @@
   function hostWakeArm(manifest, iframe) {
     const HB = root.GifOS && root.GifOS.hostBot;
     if (!HB || !iframe || iframe._hbArmed) return;
+    // only the app this person set as the host's bot is told of a meeting (its link and password)
+    if (!hostBotRec(manifest)) return;
     iframe._hbArmed = true;
-    const appId = String((manifest && manifest.appId) || '');
     const send = (info) => { try { iframe.contentWindow.postMessage({ ns: 'gifos', type: 'meet-event', event: Object.assign({}, info, { type: 'hostWake' }) }, '*'); } catch (e) {} };
     let note = null;
     try { note = HB.takeNote(new URLSearchParams(String(root.location.hash || '').replace(/^#/, '')).get('hb')); } catch (e) { note = null; }
     if (note) send(note);
-    HB.listen(appId, send);
+    HB.listen(appKeys.get(manifest), send);
   }
   // The picture sheet: same consent as a rename. The preview is a real <img>
   // of the data URL, so a GIF keeps animating while the person decides.
@@ -4736,6 +4829,7 @@
     if (!handoffDeclares(manifest, dir, kind)) {
       throw new Error('This app\'s manifest does not declare handoff.' + dir + ' ["' + kind + '"].');
     }
+    const no = abilityNo(manifest, 'handoff'); if (no) throw no;
     return spec;
   }
   function brokerHandoffOffer(manifest, db, d) {
@@ -4853,7 +4947,7 @@
   function brokerApi(manifest, d) {
     const name = d.name;
     if (!name || !apiAllowed(manifest, name)) return Promise.reject(new Error('This app did not declare the "' + name + '" third-party API in its manifest.'));
-    if (capDisabled(manifest, 'api')) return Promise.reject(new Error(CAP_OFF_MSG('api')));
+    const no = abilityNo(manifest, 'api'); if (no) return Promise.reject(no);
     const c = apiEntry(name);
     if (!c || !c.url) { showSystemSetup({ kind: 'api', name: name, hint: d.hint }); return Promise.reject(new Error('NOT_CONFIGURED:' + name)); }
     let baseOrigin;
@@ -4967,8 +5061,7 @@
   // this one app. Its "brain" is the user's Smartest model, brokered here so the
   // KEY never enters the sandbox. Gated by the `agent` capability.
   function brokerAgentChat(manifest, d) {
-    if (!hasCap(manifest, 'agent')) return Promise.reject(new Error('This app did not declare the "agent" capability.'));
-    if (capDisabled(manifest, 'agent')) return Promise.reject(new Error(CAP_OFF_MSG('agent')));
+    const no = abilityNo(manifest, 'agent'); if (no) return Promise.reject(no);
     const c = aiConfig().smartest;
     if (!c || (!c.url && !c.app)) { showSystemSetup({ kind: 'ai', role: 'smartest' }); return Promise.reject(new Error('NOT_CONFIGURED:ai:smartest')); }
     if (c.app) {
@@ -5168,13 +5261,19 @@
       if (!release()) return;
       try { iframe.srcdoc = LEFT_FRAME_HTML; } catch (e) {}
     };
-    const remount = () => {
+    // The abilities that are fixed when a frame loads (its permissions, sandbox and content policy), as they stand now.
+    const frameSig = () => { const A = (GifOS.grants && GifOS.grants.ABILITIES) || {}; return Object.keys(A).filter((c) => A[c].frame && abilityOn(manifest, c)).join(','); };
+    let framed = '';   // ...and as this frame was loaded with
+    // granted: this person just said yes to such an ability. The old document is no longer served, and it is not the app that left.
+    const remount = (granted) => {
       if (torn) return;
-      if (++remounts > 6) { teardown(); return; }
+      if (granted === true) { live = 0; retry = true; } else if (++remounts > 6) { teardown(); return; }
       const g = ++gen;
+      grantFrame();
       try { iframe.srcdoc = buildAppHtml(files, manifest, g, nonce, undefined, calendarOn); } catch (e) { teardown(); return; }
       if (retry) setTimeout(() => { if (retry && !torn && gen === g && live !== g) { retry = false; remount(); } }, 5000);
     };
+    const payAsk = () => { const no = abilityNo(manifest, 'pay'); return no ? Promise.reject(no) : Promise.resolve(); };
     const handler = (e) => {
       const d = e.data; if (!d || d.ns !== 'gifos') return;
       // The beacon is posted during pagehide, and by the time it is
@@ -5207,7 +5306,9 @@
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'fetch') {
-        if (!guestYes(manifest)) reply({ ok: false, error: GUEST_ASK_MSG() });
+        // an app that names no web site is refused by its policy, in the policy's words
+        const no = policy.hasNetwork() ? abilityNo(manifest, 'network') : null;
+        if (no) reply({ ok: false, error: no.message });
         else (poolable(manifest, d) ? pooledFetch(policy, d) : bridgeFetch(policy, d))
           .then((r) => reply({ ok: true, result: r }))
           .catch((err) => reply({ ok: false, error: String(err.message || err) }));
@@ -5219,14 +5320,12 @@
       // person actually asked for is never refused for arriving a few seconds
       // after their click. Where the API is absent the gate is open.
       else if (d.type === 'save') {
-        if (!gestured()) reply({ ok: false, error: 'Saving needs a tap or click first.' });
-        else downloadSnapshot(originalBytes, files, manifest, db, mountFileId).then((name) => reply({ ok: true, result: name })).catch((err) => reply({ ok: false, error: String(err.message || err) }));
+        saveTap(manifest, appLabel(manifest)).then(() => downloadSnapshot(originalBytes, files, manifest, db, mountFileId)).then((name) => reply({ ok: true, result: name })).catch((err) => reply({ ok: false, error: String(err.message || err) }));
       }
       // gifos.file.save and the app's a[download] links: same sticky-gesture
       // gate as 'save'; saveFileOut picks the platform's way.
       else if (d.type === 'fileSave') {
-        if (!gestured()) reply({ ok: false, error: 'Saving needs a tap or click first.' });
-        else Promise.resolve().then(() => saveFileOut(d.name, d.mime, d.bytes, { share: !!d.share }))
+        saveTap(manifest, d.name).then(() => saveFileOut(d.name, d.mime, d.bytes, { share: !!d.share }))
           .then((r) => reply({ ok: true, result: r })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'capture') {
@@ -5236,8 +5335,6 @@
         brokerCapture(manifest, d, emitShot).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'cameraInfo') brokerCameraInfo(manifest).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
-      // An app someone else shared writes into this person's My Media only as a capture app they said yes to.
-      else if (d.type === 'libraryPut' && roomMounts.has(manifest) && (!(hasCap(manifest, 'camera') || hasCap(manifest, 'microphone')) || !guestYes(manifest))) reply({ ok: false, error: GUEST_ASK_MSG() });
       else if (d.type === 'libraryPut') brokerLibraryPut(manifest, mountFileId, d, (collection) => {
         const w = iframe && iframe.contentWindow;
         if (w) w.postMessage({ ns: 'gifos', type: 'db-change', collection: collection }, '*');
@@ -5263,13 +5360,15 @@
         brokerAI(manifest, d, emit).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'api') brokerApi(manifest, d).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
-      else if (d.type === 'apiReady') { const c = apiEntry(d.name); reply({ ok: true, result: apiAllowed(manifest, d.name) && !!(c && c.url) }); }
+      else if (d.type === 'apiReady') { const c = apiEntry(d.name); reply({ ok: true, result: abilityOn(manifest, 'api') && apiAllowed(manifest, d.name) && !!(c && c.url) }); }
       // A setup modal is OS chrome with the app's words in it: only for an
       // API or role the manifest declares (the same gate as the call itself),
       // with a short hint, and not more than once every few seconds.
       else if (d.type === 'apiSetup' || d.type === 'aiSetup') {
+        const no = abilityNo(manifest, d.type === 'apiSetup' ? 'api' : 'ai');
         const okName = d.type === 'apiSetup' ? apiAllowed(manifest, d.name) : aiAllowed(manifest, d.role);
-        if (!okName) reply({ ok: false, error: d.type === 'apiSetup' ? 'This app did not declare that API.' : 'This app did not declare that AI role.' });
+        if (okName && no) reply({ ok: false, error: no.message });
+        else if (!okName) reply({ ok: false, error: d.type === 'apiSetup' ? 'This app did not declare that API.' : 'This app did not declare that AI role.' });
         else if (!showSystemSetup(d.type === 'apiSetup' ? { kind: 'api', name: d.name, hint: d.hint } : { kind: 'ai', role: d.role, hint: d.hint })) reply({ ok: false, error: 'A setup panel was just shown.' });
         else reply({ ok: true, result: true });
       }
@@ -5285,16 +5384,17 @@
       }
       else if (d.type === 'remote-state') keyReady(manifest).then(() => {
         const RC = GifOS.remoteCtl, k = appKeys.get(manifest);
-        reply({ ok: true, result: RC && k ? RC.appState(k, hasCap(manifest, 'remoteAware')) : { remote: false, reconnecting: false } });
+        reply({ ok: true, result: RC && k ? RC.appState(k, abilityOn(manifest, 'remoteAware')) : { remote: false, reconnecting: false } });
       }, () => reply({ ok: true, result: { remote: false, reconnecting: false } }));
       else if (d.type === 'me') askedIdentity(manifest).then((r) => reply({ ok: true, result: r }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
       else if (d.type === 'room') {
         roomRequest(db, d, manifest).then((result) => reply({ ok: true, result }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'stage') {
-        const verdict = stageGate(manifest, capDisabled(manifest, 'stage'), typeof root.__gifosStage === 'function');
-        if (verdict !== 'ok' && verdict !== 'none') reply({ ok: false, error: verdict });
-        else if (verdict === 'none') reply({ ok: true, result: { on: false } });
+        // capabilities.stage: may the app ask the meeting page to move people on or off the stage; nothing outside a meeting
+        const no = abilityNo(manifest, 'stage');
+        if (no) reply({ ok: false, error: no.message });
+        else if (typeof root.__gifosStage !== 'function') reply({ ok: true, result: { on: false } });
         else Promise.resolve().then(() => root.__gifosStage(d.op === 'want' ? 'want' : 'state', { ids: Array.isArray(d.ids) ? d.ids.slice(0, 2).map(String) : [] }))
           .then((result) => reply({ ok: true, result }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
@@ -5353,23 +5453,23 @@
       // declared this exact kind, and an offer always raises the sheet.
       else if (d.type === 'handoffOffer') brokerHandoffOffer(manifest, db, d).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       else if (d.type === 'handoffTake') brokerHandoffTake(manifest, db, d).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
-      // Payments. Only in a NORMAL app mount — the provider service-mount
+      // Payments, by the ability `pay` (payAsk). Only in a NORMAL app mount — the provider service-mount
       // handler refuses every unknown type, which is exactly the doctrine:
       // a hidden mount has no surface to show a human what they are approving.
       else if (d.type === 'charge') {
-        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.charge(manifest, originalBytes, d, manifest.name); })
+        payAsk().then(() => afterLib('payBroker', 'pay')).then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.charge(manifest, originalBytes, d, manifest.name); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'entitled') {
-        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.entitled(manifest, d.sku, originalBytes); })
+        payAsk().then(() => afterLib('payBroker', 'pay')).then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.entitled(manifest, d.sku, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'license') {
-        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.license(manifest, d.sku, originalBytes); })
+        payAsk().then(() => afterLib('payBroker', 'pay')).then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.license(manifest, d.sku, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'purchases') {
-        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.purchases(manifest, originalBytes); })
+        payAsk().then(() => afterLib('payBroker', 'pay')).then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.purchases(manifest, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'rights') {
@@ -5384,10 +5484,10 @@
         const op = String(d.op || '');
         const done = (p) => Promise.resolve(p).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
         if (!calendarOn || !bridge || !bridge.seededCalendar(calendarFile, manifest)) reply({ ok: false, error: 'This is not available to this app.' });
-        else if (op === 'rooms.create' && hasCap(manifest, 'rooms') && !capDisabled(manifest, 'rooms')) done(bridge.newRoom({ mode: d.mode }));
-        else if (op === 'rooms.draft' && hasCap(manifest, 'rooms') && !capDisabled(manifest, 'rooms')) done(bridge.draft());
-        else if (op === 'alarms.set' && hasCap(manifest, 'alarms') && !capDisabled(manifest, 'alarms')) done(bridge.setAlarms(d.list));
-        else if (op === 'open' && hasCap(manifest, 'rooms') && !capDisabled(manifest, 'rooms')) {
+        else if (op === 'rooms.create' && abilityOn(manifest, 'rooms')) done(bridge.newRoom({ mode: d.mode }));
+        else if (op === 'rooms.draft' && abilityOn(manifest, 'rooms')) done(bridge.draft());
+        else if (op === 'alarms.set' && abilityOn(manifest, 'alarms')) done(bridge.setAlarms(d.list));
+        else if (op === 'open' && abilityOn(manifest, 'rooms')) {
           if (!gestured()) reply({ ok: false, error: 'Opening a meeting needs a tap or click first.' });
           else done(bridge.join(d.link));
         }
@@ -5395,12 +5495,12 @@
       }
       else if (d.type === 'meet') {
         const host = root.GifOS && root.GifOS.meetHost;
-        const meetNo = !hasCap(manifest, 'meet') || capDisabled(manifest, 'meet');
+        const meetNo = abilityNo(manifest, 'meet');
         if (!host) reply({ ok: false, error: 'Meetings are not available on this page.' });
-        else if (meetNo) reply({ ok: false, error: capDisabled(manifest, 'meet') ? CAP_OFF_MSG('meet') : 'This app did not declare the Meet ability.' });
+        else if (meetNo) reply({ ok: false, error: meetNo.message });
         else {
           const op = String(d.op || '');
-          const remoteNo = !hasCap(manifest, 'remote') || capDisabled(manifest, 'remote');
+          const remoteNo = abilityNo(manifest, 'remote');
           host.setRemoteAllowed(!remoteNo);
           host.onApp(iframe.contentWindow);
           // The person can switch Meet or Remote off for THIS app while it runs: its own watcher, gone with the mount,
@@ -5409,13 +5509,13 @@
             capWatch = setInterval(() => {
               try {
                 if (host.isApp && !host.isApp(iframe.contentWindow)) return;
-                host.setRemoteAllowed(hasCap(manifest, 'remote') && !capDisabled(manifest, 'remote'));
-                if (!hasCap(manifest, 'meet') || capDisabled(manifest, 'meet')) host.leaveAll();
+                host.setRemoteAllowed(abilityOn(manifest, 'remote'));
+                if (!abilityOn(manifest, 'meet')) host.leaveAll();
               } catch (e) {}
             }, 1000);
           }
           if (op === 'setControl' && remoteNo) {
-            reply({ ok: false, error: capDisabled(manifest, 'remote') ? CAP_OFF_MSG('remote') : 'This app did not declare the Remote ability.' });
+            reply({ ok: false, error: remoteNo.message });
           } else {
             const done = (p) => Promise.resolve(p).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
             if (op === 'join') done(host.join({ room: d.room, link: d.link, password: d.password, name: d.name, bot: d.bot !== false, control: !!d.control && !remoteNo, guest: !!d.guest, hb: (d.hb && typeof d.hb.claim === 'string') ? { claim: d.hb.claim } : undefined }));
@@ -5429,8 +5529,8 @@
             else if (op === 'list') reply({ ok: true, result: host.list() });
             else if (op === 'setControl') { host.setControl(d.meetingId); reply({ ok: true, result: true }); }
             else if (op === 'raiseHand') done(host.raiseHand(d.meetingId, !!d.on));
-            else if (op === 'setMic') done(host.setMic(d.meetingId, !!d.on));
-            else if (op === 'setCamera') done(host.setCamera(d.meetingId, !!d.on, d.blur));
+            else if (op === 'setMic') done((d.on && arrivedApp(manifest) ? askTap(manifest, 'mic') : Promise.resolve()).then(() => host.setMic(d.meetingId, !!d.on)));
+            else if (op === 'setCamera') done((d.on && arrivedApp(manifest) ? askTap(manifest, 'camera') : Promise.resolve()).then(() => host.setCamera(d.meetingId, !!d.on, d.blur)));
             else if (op === 'speak') done(host.speak(d.meetingId, { bytes: d.bytes, mime: d.mime, text: d.text, filler: !!d.filler }));
             else if (op === 'stopSpeaking') done(host.stopSpeaking(d.meetingId));
             else if (op === 'thinking') done(host.thinking(d.meetingId, !!d.on));
@@ -5443,8 +5543,8 @@
             else if (op === 'speakers') done(host.speakers(d.meetingId, !!d.on));
             else if (op === 'speakerClips') done(host.speakerClips(d.meetingId));
             else if (op === 'shots') done(host.shots(d.meetingId));
-            else if (op === 'hostBot') done(hostBotOp(manifest, d));
-            else if (op === 'hostWakeReady') { hostWakeArm(manifest, iframe); reply({ ok: true, result: true }); }
+            else if (op === 'hostBot') done(hostBotOp(manifest, d).then((v) => { if (iframe._hbWant) hostWakeArm(manifest, iframe); return v; }));
+            else if (op === 'hostWakeReady') { iframe._hbWant = true; hostWakeArm(manifest, iframe); reply({ ok: true, result: true }); }
             else if (op === 'hostedResults' || op === 'hostedDone') done(hostedOp(manifest, op, d));
             else reply({ ok: false, error: 'Unknown meet op.' });
           }
@@ -5474,13 +5574,8 @@
         try { sig = originalBytes && GifOS.sign && GifOS.sign.readSig ? GifOS.sign.readSig(originalBytes) : null; } catch (e) { sig = null; }
         root.__gifosPermissions(policy, manifest, launchReq, {
           signer: sig && sig.type && sig.id ? { type: String(sig.type), id: String(sig.id) } : null,
-          // an app someone else shared: the sheet must be answered with a button before it reaches anything here
-          guest: guestAsks(manifest) ? { given: () => (appKeyPs.get(manifest) || Promise.resolve()).then(() => guestYes(manifest), () => false), give: () => giveGuestYes(manifest) } : null,
-          // remote control awareness: switched per app by its unfakeable key (a copy claiming this appId never shares it)
-          remoteAware: {
-            get: () => { const k = appKeys.get(manifest); return !!(k && GifOS.remoteCtl && GifOS.remoteCtl.allowed('app:' + k)); },
-            set: (on) => { const k = appKeys.get(manifest); if (k && GifOS.remoteCtl) GifOS.remoteCtl.setAllowed('app:' + k, !!on); },
-          },
+          // the one gate's answers (abilitySheet). After a yes, an ability a frame is given when it loads loads the app once more.
+          abilities: abilitySheet(manifest, policy, () => { if (frameSig() !== framed) remount(true); }),
           pullOptional: function (onStatus) {
             const A = GifOS.assets;
             if (!A) return Promise.reject(new Error('Downloads are not available on this computer.'));
@@ -5503,15 +5598,17 @@
     // camera, the microphone, or the network any differently for having it.
     // Set here because a permissions policy is fixed at navigation — after
     // srcdoc lands it is too late, which is why this cannot wait for the yes.
+    const grantFrame = () => {
+    framed = frameSig();
     const allow = [];
-    if (hasCap(manifest, 'motion') && !capDisabled(manifest, 'motion')) allow.push('gyroscope', 'accelerometer', 'magnetometer');
+    if (abilityOn(manifest, 'motion')) allow.push('gyroscope', 'accelerometer', 'magnetometer');
     // WebGPU is a Permissions-Policy feature, so a sandboxed (opaque-origin)
     // frame gets navigator.gpu only if the parent delegates it here — same hatch
     // as motion, and fixed at navigation for the same reason. It needs NO CSP
     // relaxation: WebGPU opens no network path (connect-src 'none' still holds),
     // it runs a compute/render pipeline on the device's GPU. The engine still
     // has to reach the sandbox as bytes; capabilities.wasm remains the way in.
-    if (hasCap(manifest, 'gpu') && !capDisabled(manifest, 'gpu')) allow.push('webgpu');
+    if (abilityOn(manifest, 'gpu')) allow.push('webgpu');
     // FULLSCREEN is half a permissions-policy feature and half a sandbox flag,
     // and a phone game needs BOTH halves (the sandbox half is set below).
     //
@@ -5536,7 +5633,7 @@
     // while document.fullscreenEnabled still read true. `*` removes the origin
     // match from the question. It is not a wider grant in any way that matters:
     // the only document this policy can ever reach is the one app in this frame.
-    if (hasCap(manifest, 'fullscreen') && !capDisabled(manifest, 'fullscreen')) allow.push('fullscreen *');
+    if (abilityOn(manifest, 'fullscreen')) allow.push('fullscreen *');
     //
     // NO SCREEN-CAPTURE CAPABILITY, AND IT IS NOT AN OVERSIGHT — IT CANNOT BE
     // BUILT THIS WAY. `display-capture` IS a permissions-policy feature, so
@@ -5566,7 +5663,7 @@
     // meeting share works, and no app can reach the screen however it is
     // declared.
     if (asked.length) allow.push('autoplay');
-    if (allow.length) { try { iframe.setAttribute('allow', allow.join('; ')); } catch (e) {} }
+    try { if (allow.length) iframe.setAttribute('allow', allow.join('; ')); else iframe.removeAttribute('allow'); iframe.setAttribute('sandbox', FRAME_SANDBOX); } catch (e) {}
     // Pointer lock is a SANDBOX flag, not a permissions-policy feature, so it
     // cannot ride in `allow` above: a sandboxed frame is refused outright —
     // "Blocked pointer lock on an element because the element's frame is
@@ -5581,7 +5678,7 @@
     // no storage — connect-src 'none' is untouched. The browser keeps both
     // guards it always had: entering needs a user gesture, and Esc always
     // leaves. A first-person game cannot aim without it; nothing else needs it.
-    if (hasCap(manifest, 'pointer') && !capDisabled(manifest, 'pointer')) sandboxToken(iframe, 'allow-pointer-lock');
+    if (abilityOn(manifest, 'pointer')) sandboxToken(iframe, 'allow-pointer-lock');
     // ORIENTATION LOCK is the second half of capabilities.fullscreen, and it is
     // the half nobody expects, because it is a SANDBOX flag while fullscreen
     // itself is a policy feature. The HTML sandbox sets a "sandboxed
@@ -5595,7 +5692,7 @@
     // one ability — "take the whole screen, the way round the game is drawn" —
     // and one checkbox turns off both halves. A phone that cannot do either is
     // a first-person game played through a letterbox.
-    if (hasCap(manifest, 'fullscreen') && !capDisabled(manifest, 'fullscreen')) sandboxToken(iframe, 'allow-orientation-lock');
+    if (abilityOn(manifest, 'fullscreen')) sandboxToken(iframe, 'allow-orientation-lock');
     // LINKS is two sandbox flags and nothing else. A sandboxed frame cannot
     // open a tab: without allow-popups, target=_blank and window.open are
     // swallowed, and the tap looks like a dead control. With allow-popups
@@ -5608,10 +5705,12 @@
     // allow-top-navigation / allow-top-navigation-by-user-activation. The
     // app still cannot reach the internet itself. A tap on an <a> is a
     // user gesture, and the browser's popup blocker still applies.
-    if (hasCap(manifest, 'links') && !capDisabled(manifest, 'links')) {
+    if (abilityOn(manifest, 'links')) {
       sandboxToken(iframe, 'allow-popups');
       sandboxToken(iframe, 'allow-popups-to-escape-sandbox');
     }
+    };
+    grantFrame();
     // While the seeded Calendar is open its page keeps listening doors, so messages from contacts arrive.
     if (calendarOn) { try { root.GifOS.calendarBridge.setActive(true); } catch (e) {} }
     iframe.srcdoc = buildAppHtml(files, manifest, gen, nonce, undefined, calendarOn);
@@ -5639,13 +5738,14 @@
     } catch (e) {}
   }
 
+  const FRAME_SANDBOX = 'allow-scripts allow-forms allow-downloads';
   function makeIframe() {
     const iframe = document.createElement('iframe');
     // allow-downloads lets an app hand the user a file they clicked for (chat
     // attachments, exports). The browser still requires a user gesture, and a
     // download opens no network or data path — bytes can only come from
     // inside the GIF, and saving is the user's own click.
-    iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads'); // isolated: null origin
+    iframe.setAttribute('sandbox', FRAME_SANDBOX); // isolated: null origin
     iframe.style.cssText = 'width:100%;height:100%;border:0;background:#fff';
     return iframe;
   }
@@ -5840,7 +5940,7 @@
           return opened.then((initial) => bootDecoded(arch, appBytes, rec, lockKey, initial || { collections: {} }));
         };
         if (lockKey && archive && lock.isWrappedFiles(archive.files)) {
-          return lock.unwrapGif(appBytes, lockKey).then((o) => go({ files: o.files }));
+          return lock.unwrapGif(appBytes, lockKey).then((o) => go({ files: o.files, open: o.bytes }));   // open: the bytes the signer signed
         }
         return go(archive);
       });
@@ -5878,6 +5978,7 @@
       document.title = (manifest.name || 'App') + ' — GifOS';
 
       const hasEntry = !!files[norm(manifest.entry || 'index.html')] || !!files['index.html'];
+      const ready = readyMount(manifest, files, archive.open || appBytes, { own: !rec.arrived, fileId, vouched: !!(rec.storeSha || rec.isDefault) });
       const iframe = makeIframe();
       // The splash stays up while the sandbox document parses; the frame fades
       // in on its load event — capped, so a document that never finishes
@@ -6195,7 +6296,7 @@
                 // which is not a fact worth the owner's main thread. What that
                 // costs is stated plainly in the permission sheet: a pooled
                 // answer comes from a peer, not from the site.
-                if (poolHosts(manifest).length && !capDisabled(manifest, 'pool')) poolAttach(bus, bus.self);
+                if (poolHosts(manifest).length && abilityOn(manifest, 'pool')) poolAttach(bus, bus.self);
                 stageUnsub = bus.subscribe((m) => {
                   if (!m) return;
                   if (m.kind === 'act') onAct(m.d);
@@ -6282,7 +6383,7 @@
               setTimeout(busyEnd, 8000);
             });
         });
-      }).then(() => Promise.resolve(db.getFullState())).then((connectState) => {
+      }).then(() => ready).then(() => Promise.resolve(db.getFullState())).then((connectState) => {
         // Snapshot the state AT LOAD once, so the corner app-GIF and a
         // "data at connect time" steal share the same (memoized) bytes.
         const stealCtx = { connectState: connectState, cache: { bytes: null } };
@@ -6292,7 +6393,7 @@
         setStatus(T('runtime.status.running'));
         return {
           save: () => downloadSnapshot(appBytes, files, manifest, db, fileId),
-          steal: (opts) => stealApp(appBytes, files, manifest, db, stealCtx, opts),
+          steal: (opts) => stealApp(appBytes, files, manifest, db, stealCtx, Object.assign({}, opts, { arrived: rec.arrived })),
           becomeHost, sessionInfo, endSession,
           stop: () => { try { unmount(); } catch (e) {} },
           // OS Help: markdown from help.md (or manifest.help) inside the GIF.
@@ -6500,14 +6601,14 @@
         },
       };
 
+      let stopped = false;
       const mount = () => {
         if (mounted) return; mounted = true;
         trace('mounted');
-        if (mountEl && manifestRef) roomMounts.add(manifestRef);   // a guest: abilities wait for this person's yes
         // Pool AFTER the manifest lands — capabilities.pool is the app's own
         // declaration, and until the bytes arrive this client does not know
         // what app it is running, let alone what it is allowed to share.
-        if (mountEl && poolHosts(manifestRef).length) poolAttach({ send: send }, params.self, () => !capDisabled(manifestRef, 'pool'));
+        if (mountEl && poolHosts(manifestRef).length) poolAttach({ send: send }, params.self, () => abilityOn(manifestRef, 'pool'));
         if (mountEl) { iframe = makeIframe(); mountEl.innerHTML = ''; mountEl.appendChild(iframe); }
         if (manifestRef && manifestRef.room) db.roomP = Promise.all([roomLib(), personKey(manifestRef)]).then(([AR, me]) => {
           if (!AR.spec(manifestRef.room)) return null;
@@ -6560,7 +6661,8 @@
           filesRef = archive.files; manifestRef = gif.readManifest(archive) || { name: name || 'App' };
           dataVis = manifestRef.data || {};
           if (mountEl && typeof document !== 'undefined') document.title = (manifestRef.name || 'App') + ' — GifOS (mesh)';
-          mount();
+          // a guest: the abilities wait for this person's yes (a participant with no screen runs no app frame)
+          return (mountEl ? readyMount(manifestRef, filesRef, appBytes, { own: false, guest: true }) : Promise.resolve()).then(() => { if (!stopped) mount(); });
         });
       };
       // "As I joined": the first FULL state this client ever adopted, kept
@@ -6607,7 +6709,7 @@
 
       setStatus(T('runtime.status.connected'));
       return {
-        stop: () => { try { unsub && unsub(); } catch (e) {} clearInterval(actSweep); if (unmountApp) { try { unmountApp(); } catch (e) {} unmountApp = null; } if (roomC) { roomC.stop(); roomC = null; } for (const k of [...pendingActs.keys()]) settle(k, false); pendingActs.clear(); poolDetach(); },
+        stop: () => { stopped = true; try { unsub && unsub(); } catch (e) {} clearInterval(actSweep); if (unmountApp) { try { unmountApp(); } catch (e) {} unmountApp = null; } if (roomC) { roomC.stop(); roomC = null; } for (const k of [...pendingActs.keys()]) settle(k, false); pendingActs.clear(); poolDetach(); },
         // ONE RUNTIME (docs/one-runtime.md): the client's mirror is the room's
         // survival story. snapshot() packs app bytes + the owner-verified
         // mirror into a snapshot GIF — the successor adopts it (resilient
@@ -6633,7 +6735,7 @@
           return Promise.all([
             clean && filesRef ? stripState(appBytes, filesRef) : Promise.resolve(appBytes),
             ensureStolenFolder(),
-          ]).then(([bytes, folder]) => saveAppToDesktop(bytes, manifestRef, state, folder));
+          ]).then(([bytes, folder]) => saveAppToDesktop(bytes, manifestRef, state, folder, 'room'));
         },
         // The live mirror, for suites to watch convergence without stealing.
         mirrorState: () => mirror,

@@ -349,6 +349,8 @@
       });
     }
 
+    const filing = new Set();   // putFile writes of this page still on their way
+    const tracked = (p) => { filing.add(p); const done = () => { filing.delete(p); }; p.then(done, done); return p; };
     const store = {
       uid,
       dbName,
@@ -363,14 +365,14 @@
       // per WRITE, against a repaint that used to pay for the whole file every
       // time. A failure to store the ornament is never a failure to store the
       // FILE — the icon just falls back to reading bytes, as it always did.
-      putFile: (rec) => putSplit(rec)
+      putFile: (rec) => tracked(putSplit(rec)
         .then(() => {
           const orn = ornamentOf(rec);
           if (!orn) return rtx('readwrite', (os) => reqP(os.delete(rec.id))).catch(() => {});
           return rtx('readwrite', (os) => reqP(os.put(orn))).catch(() => {});
         })
         .then(() => mtx('readwrite', (os) => reqP(os.put(metaOf(rec)))).catch(() => {}))
-        .then(() => rec),
+        .then(() => rec)),
       getFile: (id) => tx('files', 'readonly', (os) => reqP(os.get(id))).then(thaw),
       deleteFile: (id) => tx('files', 'readwrite', (os) => reqP(os.delete(id)))
         .then(() => btx('readwrite', (os) => reqP(os.delete(id))).catch(() => {}))
@@ -381,7 +383,8 @@
       // disagrees with 'files' (a database written by a build before the index
       // existed, or a write that lost its second transaction) it is rebuilt
       // from the files once, and that one read is the last expensive one.
-      allFileMeta: () => Promise.all([
+      // A write still on its way (the file is in, its index row not yet) is waited for: it is no lost row.
+      allFileMeta: () => Promise.allSettled(Array.from(filing)).then(() => Promise.all([
         tx('files', 'readonly', (os) => reqP(os.count())),
         mtx('readonly', (os) => reqP(os.getAll())).catch(() => null),
       ]).then(([n, metas]) => {
@@ -391,7 +394,7 @@
           return mtx('readwrite', (os) => { os.clear(); for (const m of out) os.put(m); return true; })
             .catch(() => {}).then(() => out);
         });
-      }),
+      })),
       // ---- the icon's ornament: the animation, and the few fields an icon
       // needs, WITHOUT deserialising the app it was cut from. Display only.
       getArt: (id) => rtx('readonly', (os) => reqP(os.get(id))).catch(() => null),
