@@ -4,7 +4,7 @@
   "appId": "solitaire",
   "name": "Solitaire",
   "shortName": "Solitaire",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 947,
   "tagline": "Klondike with undo, sized for a phone. Close it mid-deal — it keeps.",
   "description": "Close it and the tableau is where you left it when you come back.\n\nSeven columns, four foundations, draw one or three. Red on black, kings in empty spaces, aces up the foundations. Tap a card and it jumps to the first legal home; tap the home yourself when several fit. Undo, hint, and auto-complete when every card is face-up. Drag a run with a mouse or a thumb.\n\nAn unofficial port of js-solitaire by rjanjic. Same Klondike rules; cards drawn in CSS so it fits a phone.",
@@ -38,14 +38,14 @@
   "cover": "/apps/solitaire/cover.jpg",
   "screenshots": [],
   "gif": "/apps/solitaire/solitaire.gif",
-  "bytes": 193533,
+  "bytes": 236813,
   "download": 0,
   "provides": null,
-  "sha256": "d6b1daaafff893da520d4db267d839922baad62fec2aca22d7c2e7f6ec3a3bba",
+  "sha256": "92d7aa7197cd1690ef069c3469821e4eb3ade1ca7c62b75e4a0b15356997e110",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

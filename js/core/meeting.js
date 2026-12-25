@@ -262,7 +262,7 @@
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
       members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st), roomHeadCount: () => roomHeadCount() })),
       roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key), cardFor: (pid) => cardFor(pid) })),
-      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp(), hostPwState: () => hostPwState(), hostPwNextLink: () => hostPwNextLink() })),
+      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp(), hostPwState: () => hostPwState(), hostPwNextLink: () => hostPwNextLink(), hostPwNextBy: () => hostPwNextBy(), movedLink: () => movedLink() })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
@@ -440,6 +440,7 @@
       renewHostPassword: () => renewHostPassword(),
       hostPwLater: () => hostPwLater(),
       hostPwOpenNext: () => hostPwOpenNext(),
+      followMeetLink: (link) => followMeetLink(link),   // a Join link in the chat, the moved room's Join
       lobbyPw: (kind, r, a, pw) => lobbyPwHandOver(kind, r, a, pw),
       lobbyPwJoin: () => lobbyPwJoin(),
       // REMOTE CONTROL: a frame to the other seat of the session; a voice, a camera or a screen this surface made itself
@@ -3748,6 +3749,7 @@
           if (!mine[field] || inc.at > mine[field].at) { mine[field] = inc; took = true; if (field === 'dadm' && inc.on) { try { meshNode.doorForgive(target); } catch (e) {} try { const s5 = meshSeat(); if (s5 && s5.recheckEntry) s5.recheckEntry([target]); } catch (e) {} try { linkAskAgain(target); } catch (e) {} if (Array.from(heldSaidAt.keys()).some((k) => k === target || k.indexOf(target + ' ') === 0)) sayLetIn(target);   /* my door told that page to wait: it tells it the wait is over */ } }
         }
       }
+      const next = incoming && incoming['*'] && incoming['*'].next; if (next && mergeNext(next)) took = true;   // the room's next room: the first one made stands (hostPwNext), not the latest word
       if (took) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
     }
     // A DEPARTURE VERDICT CAN BE WRONG, AND THE ORDERS MUST OUTLIVE IT.
@@ -4449,7 +4451,7 @@
       try { stopRoomClocks(); } catch (e) {}
       for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} } if (typeof clearRosterTiles === 'function') clearRosterTiles();
       try { releaseAudioContext(); } catch (e) {}
-      changed('showClosedDialog');
+      changed('showClosedDialog');   // it names the next room when a host made one (movedLink)
     }
     // One path whether the admin never came or has left: `admins` is adminsNow(),
     // the proven hosts the mesh holds live or late, not from the
@@ -6477,6 +6479,7 @@
       if (signed && signed.then) signed.then(modFlood, modFlood); else modFlood();
     }
     function applyHostOrders() {
+      try { nextApply(); } catch (e) {}
       // An admin back from a reload picks its own switch up again from the table the guests carried.
       try { const dh = (modTable['*'] || {}).dhold; if (dh && dh.on && !holdDoor && amAdmin && hasAdminRoom()) { holdDoor = true; changed('waitPaint'); } } catch (e) {}
       // A rename order is this room's: the name shows here (myName reads the meeting's name first) and never becomes
@@ -13897,6 +13900,7 @@
     const MEET_STATE_PREFIX = 'meet::';
     const MIRROR_AT_PFX = 'gifos_vmirror_';
     let mirrorQ = Promise.resolve(), // one writer at a time — bans and epochs land together
+      NEXT_LINE = 'next-', MOVE_WORDS = 'I moved this meeting to a room I run — follow me:',   // the follow-me line: its id for a next room (nextLine), its words
       hostPwNote = null;             // this room's record as last read or written here: only its host-password words (OLD HOST PASSWORDS, below)
     function mirrorRoomState(patch, base) {
       const st = __G.store;
@@ -15441,7 +15445,7 @@
       // adminWatch rides the SAME beat: a host the mesh reads gone leaves `admins` here,
       // so the absence grace/countdown must be armed here too — a roster
       // frame alone never reaches a quiet or socketless member.
-      if (hasAdminRoom()) { refreshRoleSig(); const hadAdm = admins.join(); admins = adminsNow(); if (admins.join() !== hadAdm) scheduleRoomReact(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
+      if (hasAdminRoom()) { refreshRoleSig(); const hadAdm = admins.join(); admins = adminsNow(); if (admins.join() !== hadAdm) scheduleRoomReact(); nextSay(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
       reactStageSelf(); // staged (gossiped stageIds) ⇒ my MAIN senders park; step-down restores them
       reactStageVotes(); // room majorities move ME (self-owned): voted up ⇒ step up, voted down ⇒ step down
       reactStageLost();  // a step-up the room's arithmetic excludes (cap, grant) disarms instead of lurking
@@ -15735,37 +15739,114 @@
       //   hpwNext   the V of the room that replaced this one
       hostPwSay = (patch) => { hostPwNote = Object.assign({}, hostPwNote, patch); mirrorRoomState(patch); },
       hostPwSaid = (pass) => hostPwSay(net.hostPasswordOk(pass) ? { admin: true, hpw: 1 } : { admin: true }),
+      // ONE NEXT ROOM, SAID BY A HOST. The new room is one more room-wide order in the hosts' signed table: modTable['*'].next =
+      // { v: its V, on, at: when it was made, by, byId }. Every page checks the table's signature under this room's host key
+      // (takeMod), so nobody but a host can say it, and each page builds the link itself from its own address and that V.
+      // Made: the order goes out with on:false. The other hosts here stop being offered a room of their own; guests see nothing.
+      // Opened: on:true, and everyone here gets the follow-me line. The password is never in it.
+      // TWO HOSTS AT ONCE: the room made first stands (`at`, then the lower V), on every page alike, whichever word came first.
+      // Another host's word changes nothing kept on this device: whoever worked an old password out is a host here too, and must
+      // not undo the new room its real host just made. This device takes another host's room when its person opens it, not before.
+      //   hpwAt, hpwOn   when the next room was made; it was opened    hpwBy   the host who made it, when it was not this device
+      nextOk = (n) => !!(av && n && typeof n === 'object' && typeof n.v === 'string' && /^[a-f0-9]{24}$/.test(n.v) && n.v !== String(av).toLowerCase() && +n.at > 0 && Number.isFinite(+n.at)),
+      nextNow = () => { const n = modTable['*'] && modTable['*'].next; return nextOk(n) ? n : null; },
+      mergeNext = (inc) => {
+        if (!nextOk(inc)) return false;
+        const cur = nextNow();
+        if (cur && (cur.v === inc.v ? (cur.on || !inc.on) : (cur.at < +inc.at || (cur.at === +inc.at && cur.v < inc.v)))) return false;
+        (modTable['*'] = modTable['*'] || {}).next = { v: inc.v, on: !!inc.on, at: +inc.at, by: String(inc.by || '').slice(0, NAME_MAX), byId: String(inc.byId || '') };
+        return true;
+      },
+      nextV = () => { const n = nextNow(); return n ? n.v : (hostPwNote && hostPwNote.hpwNext) || ''; },
+      // A host back in the old room says it again, as it was made: the table lives only in the pages that are here.
+      nextSay = () => { const h = hostPwNote; if (amAdmin && myId && h && h.hpwNext && h.hpwAt && mergeNext({ v: h.hpwNext, on: !!h.hpwOn, at: h.hpwAt, by: h.hpwBy || myName(), byId: myId })) nextApply(); },
+      nextApply = () => {
+        const n = nextNow(); if (!n) return;
+        if (n.on) nextLine(n);
+        changed('applyAdminUi'); changed('tickAdminClose');
+      },
+      // The follow-me line, made by each page from the order it proved, never taken from a chat frame (takeChat refuses the id).
+      nextLine = (n) => {
+        const id = NEXT_LINE + n.v; if (chat.has(id)) return;
+        for (const k of Array.from(chat.keys())) if (String(k).startsWith(NEXT_LINE)) chat.delete(k);
+        const m = { id, by: n.by || 'Someone', byId: n.byId, at: Date.now(), hs: Date.now(), text: MOVE_WORDS, link: hostPwNextLink(), host: 1 };
+        chat.set(id, m); changed('renderChat');
+        if (n.byId === myId) return;
+        chatUnseen(m); changed('countClosedChat', m);
+        sendChatAck(id, n.byId);
+      },
+      // Where the people still here go: the room's next room, once it is open or once no host is left here to open it.
+      movedLink = () => { const n = nextNow(); return n && (n.on || !admins.length) ? hostPwNextLink() : ''; },
       hostPwOld = () => !!(av && amAdmin && hostPwNote && hostPwNote.admin === true && !hostPwNote.hpw),
       // 'ask' offer it now | 'old' the Host popup has it | 'moved' it was replaced | '' nothing to say
-      hostPwState = () => (!hostPwOld() ? '' : hostPwNote.hpwNext ? 'moved' : hostPwNote.hpwAsked ? 'old' : 'ask'),
+      hostPwState = () => (!(av && amAdmin) ? '' : nextV() ? 'moved' : !hostPwOld() ? '' : hostPwNote.hpwAsked ? 'old' : 'ask'),
+      // The other host who made the next room, by name; '' when it was made on this device.
+      hostPwNextBy = () => { const n = nextNow(), h = hostPwNote || {}; return h.hpwNext && (!n || h.hpwNext === n.v) ? h.hpwBy || '' : n ? n.by || 'Someone' : ''; },
       hostPwLater = () => { if (hostPwOld()) hostPwSay({ hpwAsked: Date.now() }); },
       // The link people get for this room, with the new V in it (the form, the page and a broadcast's start time stay).
-      hostPwNextLink = () => (hostPwNote && hostPwNote.hpwNext ? viewerShareUrl().split(String(av)).join(hostPwNote.hpwNext) : ''),
-      hostPwOpenNext = () => { if (hostPwNote && hostPwNote.hpwNext) enterHostedRoom(room, hostPwNote.hpwNext); },
+      hostPwNextLink = () => (nextV() ? viewerShareUrl().split(String(av)).join(nextV()) : ''),
+      // Open it. The host who made it tells the room first and waits until the people here have it (the follow-me wait). Another
+      // host goes there as a guest (its password is theirs to give), and only then does this device keep it as the next room.
+      hostPwOpenNext = async () => {
+        const V = nextV(), n = nextNow(), by = hostPwNextBy(); if (!V || hostPwOpenNext.busy) return;
+        hostPwOpenNext.busy = true;
+        if (by) {
+          const h = hostPwNote || {}, mine = h.hpwBy ? '' : h.hpwNext, M = __G.meetMyRoom;
+          if (!(mine && h.hpwOn)) {   // a room of my own that I opened already stays mine
+            moveLinks(String(av), V);
+            if (mine && mine !== V) { moveLinks(mine, V); if (!(M && M.isMine && M.isMine(room, mine))) dropHostedRoom(room, mine); }
+            hostPwSay({ hpwNext: V, hpwAt: n ? n.at : h.hpwAt, hpwBy: by, hpwOn: 1, hpwAsked: Date.now() });
+          }
+        } else {
+          hostPwSay({ hpwOn: 1 });
+          if (n && mergeNext(Object.assign({}, n, { on: true, by: myName(), byId: myId }))) {
+            const here = Array.from(peers.keys()).filter((pid) => !isHeld(pid)), told = waitForFollowAcks(NEXT_LINE + V, here);
+            nextApply(); hostFlood();
+            await told;
+          }
+        }
+        await mirrorQ;
+        enterHostedRoom(room, V);
+      },
+      // A link to a hosted room on this site, pressed here: this page goes there. Only the fragment differs from this page's own
+      // address, so the page has to be loaded again or nothing happens.
+      followMeetLink = (link) => {
+        if (!followMoveLink(link)) return;
+        const u = new URL(String(link), location.origin), r = LINKS.read(u.pathname, '', u.hash);
+        enterHostedRoom(r.room, r.v, u.hash.slice(1));
+      },
+      moveLinks = (from, to) => {
+        for (const k of ['gifos_meet_history', 'gifos_cast_history', 'gifos_meet_bookmarks', 'gifos_cast_bookmarks']) {
+          const l = loadList(k), n = l.map((e) => { const p = e && e.url ? parseMeetInput(e.url) : null; return p && p.room === room && String(p.av || '').toLowerCase() === from ? Object.assign({}, e, { url: e.url.split(p.av).join(to) }, e.av ? { av: to } : {}) : e; });
+          if (JSON.stringify(n) !== JSON.stringify(l)) saveList(k, n);
+        }
+      },
       // Makes it. This meeting goes on as it is. What is the host's moves to the new room: the room password, the saved and
       // recent links, a broadcast's start time, the personal room. Nothing is deleted: this room's key stays, so the host can still
       // open the old link and tell people there. Resolves { pass, link, cards } (pass: shown once, kept nowhere).
       renewHostPassword = async () => {
-        if (!hostPwOld() || hostPwNote.hpwNext || hostPwNote.busy) return null;
+        if (!hostPwOld() || nextV() || hostPwNote.busy) return null;
         hostPwNote.busy = true;
         try {
           const was = String(av), rec = await readRoomRecord(room + '.' + was);
-          if (rec && rec.hpwNext) { hostPwNote = Object.assign({}, hostPwNote, { hpwNext: rec.hpwNext }); return null; }   // another tab made it: one new room, not two
+          if (rec && rec.hpwNext) { hostPwNote = Object.assign({}, hostPwNote, { hpwNext: rec.hpwNext, hpwAt: rec.hpwAt, hpwBy: rec.hpwBy, hpwOn: rec.hpwOn }); return null; }   // another tab made it: one new room, not two
           const pass = mintHostPassword(), V = await mintHostedRoom(room, pass, roomPw || '');   // not kept: it throws, the old room stands, nothing moved
+          if (nextNow()) { dropHostedRoom(room, V); return null; }   // another host's came while this one was being made
           const M = __G.meetMyRoom; let cards = 0;
           try { cards = M && M.moveMine ? (await M.moveMine(room, was, V)) || 0 : 0; } catch (e) { dropHostedRoom(room, V); throw e; }
           for (const k of ['gifos_bcat_', 'gifos_ag_hide:']) { const x = localStorage.getItem(k + room + '.' + was); if (x) localStorage.setItem(k + room + '.' + V, x); }
-          for (const k of ['gifos_meet_history', 'gifos_cast_history', 'gifos_meet_bookmarks', 'gifos_cast_bookmarks']) {
-            const l = loadList(k), n = l.map((e) => { const p = e && e.url ? parseMeetInput(e.url) : null; return p && p.room === room && String(p.av || '').toLowerCase() === was ? Object.assign({}, e, { url: e.url.split(p.av).join(V) }, e.av ? { av: V } : {}) : e; });
-            if (JSON.stringify(n) !== JSON.stringify(l)) saveList(k, n);
-          }
-          hostPwSay({ hpwNext: V, hpwAsked: Date.now() });
-          return { pass, link: hostPwNextLink(), cards };
+          moveLinks(was, V);
+          const at = Date.now();
+          hostPwSay({ hpwNext: V, hpwAt: at, hpwAsked: at });
+          hostPwNote.busy = false;
+          mergeNext({ v: V, on: false, at, by: myName(), byId: myId }); nextApply();   // an earlier one heard meanwhile stands: this device takes it
+          hostFlood();
+          return nextV() === V ? { pass, link: hostPwNextLink(), cards } : null;
         } finally { hostPwNote.busy = false; }
       },
-      // Leave this room for a hosted room this device holds the key of: loaded fresh, I arrive as its host.
-      enterHostedRoom = (r, V) => {
-        location.replace(MEET_PATH + '#' + LINKS.hash({ room: r, v: V }));
+      // Leave this room for a hosted room: loaded fresh. With its key on this device I arrive as its host.
+      enterHostedRoom = (r, V, hash) => {   // hash: the link's own, with what rides beside the room (a broadcast's start time)
+        location.replace(MEET_PATH + '#' + (hash || LINKS.hash({ room: r, v: V })));
         doorLeft = 'admin-room';   // this seat leaves the room it was in
         __G.host.reload('admin-room');
       },
@@ -18254,7 +18335,7 @@
       });
     }
     function takeChat(m, backfill, opts) { // backfill: a 'hi' replay — bounded by its frame, not by the live limiter
-      if (!m || !m.id || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
+      if (!m || !m.id || String(m.id).startsWith('next-') /* NEXT_LINE: made here, never taken */ || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
       const kept = chatTombs.get(m.id);
       if (kept && (!kept.ownBy || m.byId === kept.ownBy)) return false;
       // History off drops the replay. A question still lands: it is the Questions sheet, not the log.
@@ -24570,7 +24651,7 @@
     // at this instant hears the line from the room's gossip replay, not from
     // the door, and its ack is what this wait is listening for.
     async function postMoveNotice(newLink) {
-      const m = { id: __G.pure.uid('m'), by: myName(), byId: myId, at: Date.now(), text: 'I moved this meeting to a room I run — follow me:', link: newLink, ackReq: true };
+      const m = { id: __G.pure.uid('m'), by: myName(), byId: myId, at: Date.now(), text: MOVE_WORDS, link: newLink, ackReq: true };
       const needAck = Array.from(peers.keys());
       chat.set(m.id, m); sendAll({ k: 'chat', m }); changed('renderChat');
       await flushOutbound(600); // seals queued, channels drained, never longer than 600 ms
@@ -26029,13 +26110,12 @@
       return { slug: null, url: gh ? 'https://raw.githubusercontent.com/' + gh[1] + '/' + gh[2] + '/' + gh[3] : v };
     }
     // S5 (Nathan 2026-11-17): the Run picker always offers these, first, even on a device that never opened GifOS Home.
-    // Picking one that is not on the device puts it here, then runs it. Take Turns is built from this site's starter
-    // code (sample-apps.js, loaded only then). Survey and Whiteboard are App Store GIFs on this site.
-    const RUN_DEFAULTS = [{ appId: 'taketurns', name: 'Take Turns', from: 'sample' }, { appId: 'survey', name: 'Survey', from: 'store' }, { appId: 'whiteboard', name: 'Whiteboard', from: 'store' }];
+    // Picking one that is not on the device puts it here, then runs it: each is an App Store GIF on this site.
+    const RUN_DEFAULTS = [{ appId: 'taketurns', name: 'Take Turns' }, { appId: 'survey', name: 'Survey' }, { appId: 'whiteboard', name: 'Whiteboard' }];
     yield 3334;
     const scriptOnce = {};
     function loadScriptOnce(src) {
-      // a script file the meeting needs late (icons, the sample apps), once per address, through the host's own loader
+      // a script file the meeting needs late, once per address, through the host's own loader
       // (a page adds a script tag; a host with no page answers false): a failure is forgotten, so the next ask tries again
       if (!scriptOnce[src]) scriptOnce[src] = Promise.resolve(__G.host.loadScript(src)).then((ok) => { if (!ok) { delete scriptOnce[src]; throw new Error('load ' + src); } });
       return scriptOnce[src];
@@ -26065,17 +26145,6 @@
     async function installRunApp(d) {
       // A host with no App Store (the GifOS Meet phone apps set GifOS.noAppStore) runs only the apps it carries.
       if (__G.noAppStore === true) return { error: 'no-store' };
-      if (d.from === 'sample') {
-        try { await loadScriptOnce('js/gifos-icons.js'); } catch (e) {}   // its tile art; a plain tile without it
-        await loadScriptOnce('js/sample-apps.js');
-        const seed = await __G.samples.build({ only: [d.appId] });
-        const all = [].concat(seed.loose || []);
-        const walk = (g) => { for (const a of g.apps || []) all.push(a); for (const s2 of g.sub || []) walk(s2); };
-        for (const g of seed.folders || []) walk(g);
-        const a = all.find((x) => x.appId === d.appId);
-        if (!a) return { error: 'missing' };
-        return importGif(a.bytes, d.name);
-      }
       let r = await fetchGifFromUrl(location.origin + '/apps/' + d.appId + '/' + d.appId + '.gif');
       if (r.error && location.hostname !== __G.env.host) r = await fetchGifFromUrl(__G.env.origin + '/apps/' + d.appId + '/' + d.appId + '.gif');
       if (r.error) return r;
@@ -26928,7 +26997,7 @@
       let fileId = f ? f.id : null, name = f ? String(f.name || f.appId || id).replace(/\.gif$/i, '') : '';
       if (!fileId) {
         if (SYSTEM_APPS[id] || !/^[a-z0-9][a-z0-9-]{0,63}$/i.test(id)) return agentFail('There is no app "' + id + '" on this device or in the App Store.');
-        const d = RUN_DEFAULTS.find((x) => x.appId === id.toLowerCase()) || { appId: id.toLowerCase(), name: id, from: 'store' };
+        const d = RUN_DEFAULTS.find((x) => x.appId === id.toLowerCase()) || { appId: id.toLowerCase(), name: id };
         let r = null;
         try { r = await installRunApp(d); } catch (e) { r = { error: String(e && e.message || e) }; }
         if (!r || r.error || !r.fileId) return agentFail('The app "' + id + '" could not be fetched from the App Store.');
@@ -29658,7 +29727,10 @@
       if (cat === 'copyright' && notice && typeof notice === 'object') body.notice = { work: String(notice.work || '').slice(0, 1000), where: String(notice.where || '').slice(0, 500), email: String(notice.email || '').slice(0, 254), name: String(notice.name || '').slice(0, 120), good: notice.good === true, accurate: notice.accurate === true };
       if (typeof ref === 'string' && /^https?:\/\/[^\s#?]{1,290}$/.test(ref)) body.ref = ref;
       try {
-        const r = await fetch(base + '/gifos/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), referrerPolicy: 'no-referrer', credentials: 'omit' });
+        const seen = 'gifos_reported:' + c + ':' + (body.cat || 'illegal');   // on this device only: a second report of the same host is not a second reporter
+        try { if (localStorage.getItem(seen)) body.again = true; } catch (e) {}
+        const r = await __G.net.payFetch(base, '/gifos/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), referrerPolicy: 'no-referrer', credentials: 'omit' });
+        if (r.ok) { try { localStorage.setItem(seen, '1'); } catch (e) {} }
         return r.ok ? 'sent' : 'failed';
       } catch (e) { return 'failed'; }
     }
@@ -30240,7 +30312,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2035, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2035, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

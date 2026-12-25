@@ -841,8 +841,9 @@
   // not answer within FETCH_MS). A checkout (a /create) waits on PayPal and is the person's own tap: it is not bounded.
   async function post(path, body) {
     const o = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-    if (!/\/create$/.test(path) && FETCH_MS > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) o.signal = AbortSignal.timeout(FETCH_MS);
-    const r = await fetch(payBase() + path, o);
+    const line = /\/(create|cancel)$/.test(path);   // the calls that reach PayPal carry a payment ticket and may wait in its line; a plan's own asks are signed
+    if (!line && FETCH_MS > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) o.signal = AbortSignal.timeout(FETCH_MS);
+    const r = await (line ? GifOS.net.payFetch(payBase(), path, o, /cancel$/.test(path) ? TM.PAY_CANCEL_TIMEOUT_MS : 0) : fetch(payBase() + path, o));
     let j = null; try { j = await r.json(); } catch (e) {}
     if (!r.ok && !(j && (j.moved || j.ended))) { const e = new Error((j && j.error) || ('The payment service answered ' + r.status + '.')); e.status = r.status; throw e; }
     return j || {};
@@ -1308,12 +1309,13 @@
     const w = await wallet();
     if (!w) return null;
     const k = await walletKey(w);
+    await GifOS.net.payReady(payBase());   // before the claim is signed: its time runs from then
     const at = nowS();
-    const r = await fetch(payBase() + '/gifos/pass/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    const r = await GifOS.net.payFetch(payBase(), '/gifos/pass/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       order, buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.askMessage('pass', order, at)))), held: w.passes,
     }) });
     let j = null; try { j = await r.json(); } catch (e) {}
-    if (r.status === 202 || (j && j.pending)) return { pending: true, status: j && j.status };
+    if (r.status === 202 || r.status === 425 || (j && j.pending)) return { pending: true, status: j && j.status };
     if (!r.ok || !j || !j.passJson) return { refused: true, status: r.status, error: j && j.error };
     const o = await SUB.verifyPass({ passJson: j.passJson, sig: j.sig }, verifyPay).catch(() => null);
     if (!o || o.buyerKey !== k.pub) return { refused: true };

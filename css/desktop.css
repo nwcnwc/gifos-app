@@ -215,6 +215,18 @@ details.adv.danger-zone[open] summary { color: #ff5c5c; color: color-mix(in srgb
 }
 .icon.drop-target .thumb { outline: 2px solid var(--accent2); }
 
+/* An icon whose app is still on its way (a new Home): an empty tile, breathing, with one word on it. */
+.icon.arriving .thumb {
+  border: 2px dashed var(--muted); border-radius: 22%;
+  background: rgba(127, 127, 160, .14); animation: arriving 1.8s ease-in-out infinite;
+}
+.arriving-tag {
+  font-size: .5rem; font-weight: 800; letter-spacing: .06em; line-height: 1.1; text-align: center;
+  color: var(--label); text-shadow: 0 1px 2px var(--labelshadow); overflow-wrap: anywhere;
+}
+@keyframes arriving { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .icon.arriving .thumb { animation: none; } }
+
 /* provenance shield on signed GIFs (bottom-right of the thumbnail) */
 .icon .thumb { position: relative; }
 /* A RECEIPT (Purchases): its own icon, a paper slip, never an app tile. */
