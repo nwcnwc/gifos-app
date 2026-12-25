@@ -95,9 +95,14 @@
   // ---- keys ------------------------------------------------------------------------------------------------------
   // deviceKey(seed, ctx) -> {kid, key}: the AES-256 key a device credential gives this format. ctx names the credential
   // (a subscription id, an identity id) so two credentials never share a key. kid is a short public name for the key.
-  async function deviceKey(seed, ctx) {
+  const deviceKey = async (seed, ctx) => keyOfBits(await deviceBits(seed, ctx));
+  // The same key as 48 bytes, for a credential that keeps the key of a secret it no longer has (an identity this device
+  // was before, js/gifos-identity.js): it opens the files, and nothing else can be made from it.
+  async function deviceBits(seed, ctx) {
     const ikm = await subtle().importKey('raw', seed, 'HKDF', false, ['deriveBits']);
-    const bits = new Uint8Array(await subtle().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('gifos-atrest'), info: te.encode('gifos-atrest-v1\x00' + String(ctx || '')) }, ikm, 384));
+    return new Uint8Array(await subtle().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('gifos-atrest'), info: te.encode('gifos-atrest-v1\x00' + String(ctx || '')) }, ikm, 384));
+  }
+  async function keyOfBits(bits) {
     const key = await subtle().importKey('raw', bits.slice(0, 32), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
     return { kid: b64u(bits.slice(32, 44)), key };
   }
@@ -425,7 +430,7 @@
     return { blob: await p.blob(blob), name: p.name, sealed: true };
   }
 
-  GifOS.atRest = { version: 1, EXT, TYPE, CHUNK, wanted, choose, prepare, forDownload, open, openBytes, verify, isSealed, makeRecoveryKey, recoveryKeyOk, sealedName, plainName, deviceKey, signSeed, keyring, sealer, sealBytes };
+  GifOS.atRest = { version: 1, EXT, TYPE, CHUNK, wanted, choose, prepare, forDownload, open, openBytes, verify, isSealed, makeRecoveryKey, recoveryKeyOk, sealedName, plainName, deviceKey, deviceBits, keyOfBits, signSeed, keyring, sealer, sealBytes };
 
   // ---- the organization's command line (Node) ---------------------------------------------------------------------
   if (typeof module === 'object' && module.exports) module.exports = GifOS.atRest;
