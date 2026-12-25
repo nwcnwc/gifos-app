@@ -1052,6 +1052,7 @@
   "meet.pgHintDropped": "Tu conexión se cortó. Sigues en la reunión mientras la recuperamos.",
   "meet.pgHintUnreach": "Tu dispositivo no pudo conectarse con las personas de la reunión. Un firewall, una VPN o una red estricta puede estar bloqueando las llamadas. Seguimos intentándolo.",
   "meet.pgHintLong": "Esto está tardando más de lo normal. Revisa tu conexión o vuelve a abrir el enlace.",
+  "meet.pgHintLongUp": "Esto está tardando más de lo normal. Estás conectado a GifOS, pero todavía no hemos podido contactar con nadie de la reunión. Seguimos intentándolo.",
   "meet.payBusy": "Ahora mismo hay mucha gente pagando. Seguimos intentándolo; puede tardar unos minutos. No se ha cobrado nada.",
   "meet.passPending": "Termina el pago en la ventana de PayPal. Esto se actualiza en cuanto PayPal lo confirme.",
   "meet.passBuy": "1 $: Ilimitado durante las próximas 4 horas",

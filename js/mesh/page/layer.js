@@ -433,7 +433,18 @@
       feed(raw());
     }
     function setRefuses(b) { refuses = !!b; leafGen++; feed(raw()); }
-    function want(peer, what) { let q = wants.get(peer); if (!q) { if (wants.size > 64) wants.clear(); wants.set(peer, q = new Set()); } if (q.size < 32) q.add(what); }
+    // One lack is one ask: a neighbour is asked again only when its answer is overdue (stAckT after the ask left), and each time it stays silent the wait
+    // doubles, up to FACT_FULL. (It owes me the fact from the first ask on: it sends it as soon as it has it.)
+    const asked = new Map();   // peer -> Map(what -> { at, gap })
+    function want(peer, what) {
+      const a = asked.get(peer), w = a && a.get(what); if (w && raw().TICK - w.at < w.gap) return;
+      let q = wants.get(peer); if (!q) { if (wants.size > 64) wants.clear(); wants.set(peer, q = new Set()); } if (q.size < 32) q.add(what);
+    }
+    function askSent(peer, q, t) {
+      let a = asked.get(peer); if (!a || a.size > FACTS_MAX) { if (asked.size > 64) asked.clear(); asked.set(peer, a = new Map()); }
+      for (const what of q) { const w = a.get(what); a.set(what, { at: t, gap: w ? Math.min(FACT_FULL, w.gap * 2) : stAckT() }); }
+    }
+    const answered = (what) => { for (const a of asked.values()) a.delete(what); };
     // sideOut: what rides beside seat frame m to peer `to` (null: nothing): the facts of those its digests name, once per peer and change.
     function sideOut(to, m) {
       const s = raw(); if (!m || !s || (m.t !== 'S1SYNC' && m.id !== s.id)) return null;   // my own frames (S1SYNC names no author: it is my link's)
@@ -450,7 +461,7 @@
         const g = tags.get(x); if (!g) return; g.seen = t;
         if (fresh('t' + x, 1)) { pd = pd || {}; (pd.vt = pd.vt || []).push(g.t); }
       });
-      const q = wants.get(to); if (q && q.size) { pd = pd || {}; pd.dw = Array.from(q); wants.delete(to); }
+      const q = wants.get(to); if (q && q.size) { pd = pd || {}; pd.dw = Array.from(q); wants.delete(to); askSent(to, q, t); }
       return pd;
     }
     // sideIn: what rode beside a verified frame over the dc from peer `from` (the wire calls it for direct frames only).
@@ -463,12 +474,18 @@
           if (!Array.isArray(e) || !STR(e[0], 64) || !Number.isFinite(e[1]) || typeof e[2] !== 'string' || !STR(e[3], 16) || (e[4] != null && !saneAd(e[4])) || (e[5] != null && !saneRole(e[5]))) continue;
           const x = ids.nid(e[0]), c = facts.get(x); if (x < 0 || x === ids.nid(me) || (c && e[1] <= c.v && e[0] !== from)) continue;   // the newest of an author's changes; its own word always
           if (!c && facts.size >= FACTS_MAX) continue;
-          facts.set(x, { p: e[0], v: e[1], nm: e[2].slice(0, nameMax()), dv: e[3], a: e[4] ? copyAd(e[4]) : null, r: e[5] ? copyRole(e[5]) : null, seen: t });
+          facts.set(x, { p: e[0], v: e[1], nm: e[2].slice(0, nameMax()), dv: e[3], a: e[4] ? copyAd(e[4]) : null, r: e[5] ? copyRole(e[5]) : null, seen: t }); if (!c || e[1] > c.v) answered(x);
         }
         for (const v of arr(pd.vt).slice(0, 64)) if (STR(v, 16 + AB.length) && (tags.size < FACTS_MAX || tags.has(tagInt(v)))) learnTag(v, t);
       }
       for (const d of framesDigs(m)) eachName(d, (x) => { const f = facts.get(x); if (f) { if (f.seen !== Infinity) f.seen = t; } else if (Number.isFinite(x)) want(from, x); },
         (x) => { const g = tags.get(x); if (g) g.seen = t; else if (Number.isFinite(x)) want(from, 't' + x); });
+      // AN OLD FACT IS A LACK TOO. The digest names an app with its ad's time (k): a fact without that ad, or with an older one, is out of date, and the
+      // sender may believe I have the new one (a page that reloads keeps its id).
+      for (const d of framesDigs(m)) for (const l of [d].concat(arr(d.rows))) for (const e of arr(l && l.apps)) {
+        const f = e && facts.get(e.id); if (!f || f.seen === Infinity || (f.a && f.a.ts >= e.k)) continue;
+        want(from, e.id);
+      }
     }
     function factsSweep(t) {   // nobody's digest has named them for two leases
       const old = 2 * KC().LEASE_T;
@@ -697,7 +714,9 @@
     // was refused for that channel (the wire skips the signature check for all three)
     // A state frame (st) is seen when it is at or below its author's kept number (LAW ST), never by gid.
     const seen = (gid, lk, st) => { if (typeof gid !== 'string') return false; const a = gid.slice(0, gid.lastIndexOf(':')); if (st) { const k = kept.get(a), n = gseqOf(gid, a); return !!k && Number.isFinite(n) && n <= k.n; } return gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, a); };
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, stAckOut, stAck, stHash, stPairs, stPush, stKeeps, stForget, stIsSection, stStats, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
+    // DEBUG: the raw app list of my fold and the facts I hold of the ones it names
+    const adFacts = () => { const s = raw(), d = s && s.rootDig; return !d ? null : { t: s.TICK, at: d.at, raw: (d.apps || []).map((e) => [String(P(e.id)).slice(0, 8), e.k, (() => { const f = facts.get(e.id); return !f ? 'no-fact' : [f.v, f.a ? f.a.ts : 'no-ad']; })()]), all: Array.from(facts.values(), (f) => [String(f.p).slice(0, 8), f.v, f.a ? f.a.ts : 0]) }; };
+    return { adFacts, ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, stAckOut, stAck, stHash, stPairs, stPush, stKeeps, stForget, stIsSection, stStats, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });

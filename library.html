@@ -63,7 +63,7 @@
   .file .track { margin-top: var(--s-2); }
   label.check { display: flex; gap: var(--s-2); align-items: center; margin-top: var(--s-3); }
   .row { display: flex; gap: var(--s-2); }
-  dialog.modal { margin: auto; max-width: min(560px, calc(100vw - 2 * var(--s-3))); width: 100%; max-height: calc(100vh - 2 * var(--s-3)); padding: 0; border: 0; border-radius: var(--r-lg); background: var(--c-night); color: var(--c-white); overflow: hidden; }
+  dialog.modal { margin: auto; max-width: min(560px, calc(100vw - 2 * var(--s-3))); width: 100%; max-height: calc(100vh - 2 * var(--s-3)); max-height: calc(100dvh - 2 * var(--s-3)); padding: 0; border: 0; border-radius: var(--r-lg); background: var(--c-night); color: var(--c-white); overflow: hidden; }
   dialog.modal[open] { display: flex; flex-direction: column; }
   dialog.modal::backdrop { background: var(--c-scrim); }
   .modal-head, .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-3); flex: none; background: var(--c-night); }

@@ -92,7 +92,7 @@
 
   // Prove one finished purchase to the payment service.
   async function claim(req, bought) {
-    await GifOS.net.payReady(payBase());   // before the ask is signed: its time runs from then
+    await GifOS.net.payReady(payBase(), req.what === 'sub' ? '/gifos/store/sub/claim' : '/gifos/store/pass/claim');   // before the ask is signed: its time runs from then
     const st = store(); const at = nowS(); const S = SUB();
     const ref = st === 'play' ? { token: bought.token } : { jws: bought.jws };
     if (req.what === 'sub') {

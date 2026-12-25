@@ -289,6 +289,14 @@
     })().catch(() => ({ cred: null, wallet: null, creds: [] }));
     return provP;
   }
+  // What a start shows for the puzzle while payments are very busy (gifos-net.js heldNow): a plan's license, else a pass,
+  // both signed by the payment service, run out or not.
+  (GifOS.payHeld = GifOS.payHeld || []).push(async () => {
+    const recs = Object.values(readLedger().subs).filter((r) => r && (r.licenseJson || r.lastLicenseJson));
+    const r = recs[recs.length - 1], w = SUB.walletOk(readJson(WALLET_KEY)), p = w && w.passes[w.passes.length - 1];
+    if (r) return r.licenseJson ? { licenseJson: r.licenseJson, sig: r.sig } : { licenseJson: r.lastLicenseJson, sig: r.lastSig };
+    return p ? { passJson: p.passJson, sig: p.sig } : null;
+  });
   function activeCred() { ingestLegacy(); const r = activeRec(); return r ? recCred(r) : null; }
   async function credential() {
     const c = activeCred();

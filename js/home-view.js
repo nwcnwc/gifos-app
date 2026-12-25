@@ -142,12 +142,15 @@
     return H.items().filter((it) => (it.parent || null) === (parent || null) && it.id !== H.trashId)
       .sort((a, b) => ((a.y || 0) - (b.y || 0)) || ((a.x || 0) - (b.x || 0)));
   }
+  function tilePic(b, it) {
+    const pic = b.firstChild, H = hook();
+    if (H) H.picture(it).then((r) => { b.classList.toggle('arriving', !!(r && r.arriving && !r.img)); if (r && r.img) { pic.textContent = ''; pic.appendChild(r.img); } else if (it.kind !== 'folder') pic.textContent = r && r.arriving ? '⏳' : '📄'; }).catch(() => {});
+  }
   function appTile(it, cls) {
     const b = doc.createElement('button');
     b.type = 'button'; b.className = 'hv-app ' + (cls || ''); b.dataset.act = (it.kind === 'folder' ? 'folder:' : 'app:') + it.id;
     b.innerHTML = '<span class="hv-app-pic">' + (it.kind === 'folder' ? '📁' : '') + '</span><span class="hv-app-n">' + esc(plain(it.name)) + '</span>';
-    const pic = b.firstChild, H = hook();
-    if (H) H.picture(it).then((r) => { if (r && r.img) { pic.textContent = ''; pic.appendChild(r.img); } else if (it.kind !== 'folder') { pic.textContent = r && r.arriving ? '⏳' : '📄'; if (r && r.arriving) b.classList.add('arriving'); } }).catch(() => {});
+    tilePic(b, it);
     return b;
   }
   function allApps(cls) {
@@ -303,22 +306,38 @@
     fill(bg.querySelector('.hv-pop-body'), bg);
     return bg;
   }
+  // THE OPEN SHEET FILLS LIKE HOME ITSELF. Opened in a new Home's first second it holds only the icons laid by then; the
+  // rest join it, and an app that arrives gets its picture. Nothing a person may be about to tap moves: a tile keeps its
+  // place, a new one goes behind the last, one that is gone leaves its place empty, and a sheet opened before every icon
+  // is laid stands at its full height with its foot added last.
   function appsPopup(folderId) {
     const H = hook(), folder = folderId && H ? H.items().find((x) => x.id === folderId) : null;
     popup(folder ? plain(folder.name) : W.apps, (body, bg) => {
       if (folder) { const bk = bg.querySelector('.hv-pop-back'); bk.hidden = false; bk.dataset.act = folder.parent ? 'folder:' + folder.parent : 'apps'; }
-      const list = apps(folderId || null);
-      const g = doc.createElement('div'); g.className = 'hv-appgrid';
-      list.forEach((it) => g.appendChild(appTile(it)));
-      body.appendChild(g);
-      if (!list.length) g.innerHTML = '<p class="hv-quiet">' + esc(W.emptyFolder) + '</p>';
-      if (!folder) {
+      const g = doc.createElement('div'); g.className = 'hv-appgrid'; body.appendChild(g);
+      const shown = new Map(), says = (it) => it.name + (it.arriving ? '|' : '');
+      let empty = null, ended = false;
+      const fill = () => {
+        const list = apps(folderId || null), laid = !H || !!H.laid;
+        for (const it of list) {
+          const t = shown.get(it.id);
+          if (!t) { const el = appTile(it); shown.set(it.id, { el, says: says(it) }); g.appendChild(el); continue; }
+          t.el.style.visibility = '';
+          if (t.says !== says(it)) { t.says = says(it); t.el.lastChild.textContent = plain(it.name); tilePic(t.el, it); }
+        }
+        for (const [id, t] of shown) if (!list.some((it) => it.id === id)) t.el.style.visibility = 'hidden';
+        if (empty && list.length) { empty.remove(); empty = null; }
+        if (!laid) { bg.querySelector('.hv-pop').classList.add('filling'); return; }
+        if (!ended) { ended = true; if (!list.length) { empty = doc.createElement('p'); empty.className = 'hv-quiet'; empty.textContent = W.emptyFolder; g.appendChild(empty); } if (!folder) foot(); }
+      };
+      const foot = () => {
         const f = doc.createElement('div'); f.className = 'hv-sheet-foot';
         f.innerHTML = (offers('store') ? '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button>' : '') + '<button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button>' +
           '<button type="button" class="hv-pill" data-act="trash">' + esc(trashLabel()) + '</button>' +
           '<button type="button" class="hv-pill" data-act="view:classic">' + esc(W.arrange) + '</button>';
         body.appendChild(f);
-      }
+      };
+      fill(); bg._fill = fill;
     }, 'apps');
   }
   // The Trash: the classic Desktop's own bin (one Trash). A tap puts an app back; Empty Trash is the classic confirm.
@@ -460,7 +479,8 @@
     const sc2 = host.querySelector('.hv-scroll'); if (sc2) sc2.scrollTop = top;
     if (typed !== null) { const inp = host.querySelector('.hv-join input'); if (inp) { inp.value = typed; inp.focus(); } }
   }
-  function queuePaint() { if (paintQueued) return; paintQueued = true; root.requestAnimationFrame(() => { paintQueued = false; paint(); paintBar(); }); }
+  const fillSheet = () => { if (popEl && popEl._fill) popEl._fill(); };
+  function queuePaint() { if (paintQueued) return; paintQueued = true; root.requestAnimationFrame(() => { paintQueued = false; paint(); paintBar(); fillSheet(); }); }
   function onSubmit(e) {
     const f = e.target.closest ? e.target.closest('[data-form="join"]') : null; if (!f) return;
     e.preventDefault(); const inp = f.querySelector('input'); A.join(inp.value); inp.value = ''; if (popEl && popEl.contains(f)) closePopup();
@@ -608,7 +628,8 @@
     if (m && valid(m[1])) lsSet(KEY, m[1]); else if (m && m[1] === 'pick') openPick = true;
   } catch (e) {}
   needWords();
-  const H0 = hook(); if (H0) H0.onRender = () => { if (HW()) HW().deskReady(); queuePaint(); };
+  const H0 = hook(); if (H0) H0.onLaid = fillSheet;
+  if (H0) H0.onRender = () => { if (HW()) HW().deskReady(); queuePaint(); };
   const start = () => {
     const btn = doc.getElementById('view-btn');
     if (btn) btn.addEventListener('click', pick);
