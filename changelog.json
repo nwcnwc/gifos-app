@@ -17,6 +17,7 @@
         "A purchase that was paid but never arrived is found and added by itself.",
         "A tip whose answer got lost is not charged again when you press the button again.",
         "In meetings that join several offices, sound stays when one office leaves.",
+        "A whole office that joins from behind a firewall hears the people outside, and sooner.",
         "Sound no longer drops out for a few seconds when places change in a large meeting.",
         "When the person who shares an app leaves a large meeting, the next one takes over sooner.",
         "The meeting's buttons also answer to screen readers and switches after the bar was away.",
