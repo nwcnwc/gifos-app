@@ -1317,7 +1317,7 @@
       "appId": "breaklock",
       "name": "BreakLock",
       "shortName": "BreakLock",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "tagline": "You draw the secret. They have to crack it. Your streak lives in the file.",
       "author": {
         "name": "maxwellito",
@@ -1352,7 +1352,7 @@
         153
       ],
       "cover": "/apps/breaklock/cover.jpg",
-      "bytes": 91661,
+      "bytes": 91944,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1360,7 +1360,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "279a6eb2704b70cc48011a455da6ba3b29149b4ecce5b50430942d576e7027d4"
+      "sha256": "31d7b451c1e26932a0af87ef01a09bcad47ebd7a9837542321079c9fa78b35ac"
     },
     {
       "slug": "breakout",
