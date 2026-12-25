@@ -26021,7 +26021,6 @@
         return;
       }
       if (appStageFor !== appKey) { appStageFor = appKey; appStageConsent = appMode === 'host' ? 'ok' : null; changed('appStageAskClose'); }
-      if (appStageConsent === null) changed('appStageAsk');
       // Stepped down by hand (or pulled off) while still listed: stay down until the list changes.
       if (appStaged && !myStatus.stg) { appStaged = false; if (appStageWant.includes(myId)) appStageDeclined = appStageAt; }
       const p = __G.pure.appStagePlan({ want: appStageWant, me: myId, inRoom: (id) => id === myId || statusOf.has(id), onStage: stageIds(),
@@ -26038,6 +26037,9 @@
       if (p.rank === 0 && myStatus.muted && appStageAsked !== appStageAt && (p.self === 'up' || stageIds().includes(myId))) {
         appStageAsked = appStageAt; sayState('turnUnmute', null, __G.timings.APP_STAGE_ASK_HOLD_MS);
       }
+      // The question is put only to a person the app lists, as now or next, and goes with the list: it never stands over an app
+      // that is not about them. Unanswered, they are not staged (optOut above).
+      if (appStageConsent === null) changed(p.rank >= 0 ? 'appStageAsk' : 'appStageAskClose');
       appStageLast = p;
     }
     // Called by the runtime (js/runtime.js, d.type 'stage') only for an app

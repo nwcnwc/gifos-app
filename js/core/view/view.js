@@ -10782,25 +10782,22 @@
         const lob = document.getElementById('lobby');
         return !(lob && lob.classList.contains('show'));
       }
+      // Something the bar itself opened: More, the reactions, a chooser, the view picker (until one is picked or it is closed).
+      function barSheetOpen() {
+        if (bar && !bar.classList.contains('collapsed')) return true;
+        for (const id of ['reacttray', 'camchooser', 'micchooser', 'viewpick']) { const el = document.getElementById(id); if (el && !el.hidden && !(id === 'viewpick' && el.dataset.picked)) return true; }
+        return false;
+      }
       function chromeHeld() {
         if (!callOpen() || !phoneCall()) return true;
         // A service host alone keeps the link and the dock up to invite
         // people, as the desktop dock does (busy(): alone needs Invite).
         if (__C.model.room.BROADCAST() && document.body.classList.contains('bc-host') && __C.model.members.count() < 2) return true;
-        if (bar && !bar.classList.contains('collapsed')) return true;
+        if (barSheetOpen()) return true;
         const chat = document.getElementById('chatpanel');
         if (chat && chat.classList.contains('open')) return true;
-        const tray = document.getElementById('reacttray');
-        if (tray && !tray.hasAttribute('hidden')) return true;
-        const chooser = document.getElementById('camchooser');
-        if (chooser && !chooser.hidden) return true;
-        const micCh = document.getElementById('micchooser');
-        if (micCh && !micCh.hidden) return true;
         const wait = document.getElementById('waitlist');
         if (wait && !wait.hasAttribute('hidden') && wait.getClientRects().length) return true;
-        // The view picker is open: its choices stay until one is picked or it is closed.
-        const vpk = document.getElementById('viewpick');
-        if (vpk && !vpk.hidden && !vpk.dataset.picked) return true;
         // A tile's window is open: its controls are the screen, not chrome.
         if (window.__tileWin && window.__tileWin.isOpen()) return true;
         // Any dialog or sheet is open: nothing moves under a person who is reading it.
@@ -10920,6 +10917,73 @@
       watchChrome(document.getElementById('camchooser'), ['hidden']);
       watchChrome(document.getElementById('micchooser'), ['hidden']);
       watchChrome(document.getElementById('waitlist'), ['hidden']);
+      // ---- THE BAR IS THE MEETING'S; IN A SHARED APP IT IS AWAY ----
+      // What a person does inside the app's frame never reaches this page, so the bar stood over the app through its whole quiet
+      // spell and took a press meant for the app (Camera, over a guess box). Going into the app (the mouse over its frame, a
+      // press in it) puts the bar away at once, whatever holds its own clocks. The mouse, a press or a key on the meeting
+      // brings it back. It keeps its place, and nothing makes room for it.
+      const appFrame = () => { const b = document.body.classList, f = b.contains('has-app') && !b.contains('app-room') && !b.contains('solo-app') && document.querySelector('#appmount iframe'); return f && f.getClientRects().length ? f : null; };
+      let called = 0, overApp = false, giving = false;
+      const closeBarSheets = () => {
+        const tray = document.getElementById('reacttray');
+        if (tray && !tray.hidden) document.getElementById('reactbtn').click();
+        foldSheet(); camCtl.close(); micCtl.close(false); closePick(false);
+      };
+      // A press on bare meeting asks for the bar: for one quiet spell the mouse may cross an app that fills the screen to reach it.
+      const call = (on) => { clearTimeout(called); called = on ? setTimeout(() => { called = 0; if (overApp) toApp(false); }, CHROME_IDLE_MS) : 0; };
+      const toApp = (press) => {
+        if (!appFrame() || !callOpen()) return;
+        if (press) closeBarSheets();
+        else if (called || barSheetOpen()) return;
+        call(false);
+        document.body.classList.add('in-app');
+        hideChrome();
+      };
+      const toMeeting = (e) => { if (e.target !== appFrame()) document.body.classList.remove('in-app'); };
+      document.addEventListener('pointerover', (e) => {
+        overApp = !!e.target && e.target === appFrame();
+        if (overApp) toApp(e.pointerType !== 'mouse');
+        else if (bar.contains(e.target)) call(false);
+      }, true);
+      // The frame took the focus: a press in it (its activation reaches this page), or Tab. An app that takes it by itself is no press.
+      window.addEventListener('blur', () => {
+        const f = appFrame(), ua = navigator.userActivation;
+        if (f && !giving && document.activeElement === f && (!ua || ua.isActive)) toApp(true);
+      });
+      for (const ev of ['pointermove', 'pointerdown', 'keydown', 'focusin']) document.addEventListener(ev, toMeeting, { capture: true, passive: true });
+      // THE KEYBOARD STAYS WITH THE APP when the mouse presses a meeting button: the button acts, and the next letter is still
+      // the app's, not a shortcut (S shares the screen, V is the camera). What the button opened has the keys while it is open.
+      // A press on anything else of the meeting, a text field, or Tab takes the keys to the meeting, shortcuts and all.
+      const BTN = 'button, [role="button"], [role^="menuitem"]';
+      let mouse = false, held = null, owed = false;
+      document.addEventListener('pointerdown', (e) => {
+        mouse = e.pointerType === 'mouse';
+        const b = e.target && e.target.closest && e.target.closest(BTN);
+        if (!b) owed = false;
+        call(!b && !!(e.target && e.target.closest) && !e.target.closest('.bar, input, textarea, select, a'));
+      }, true);
+      document.addEventListener('mousedown', (e) => {
+        held = null;
+        const f = appFrame(), b = mouse && f && document.activeElement === f && e.target.closest && e.target.closest(BTN);
+        if (b) { held = b; e.preventDefault(); }
+      }, true);
+      const settleKeys = () => {
+        const f = appFrame(), a = document.activeElement;
+        if (!f) { held = null; owed = false; return; }
+        if (barSheetOpen() || GifOS.dialog.open()) {
+          if (held) owed = true;
+          if (held && a === f) held.focus();   // Escape and the arrows work what was opened
+          held = null;
+          return;
+        }
+        held = null;
+        if (!owed) return;
+        owed = false;
+        if (a && a !== document.body && !a.closest(BTN)) return;
+        giving = true; try { f.focus(); } finally { giving = false; }
+      };
+      document.addEventListener('click', () => setTimeout(settleKeys, 0));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Tab') owed = false; else if (e.key === 'Escape') setTimeout(settleKeys, 0); }, true);
       window.__gifosChrome = { ms: CHROME_IDLE_MS, idle: hideChrome, show: showChrome, safeBottom: safeBottomPx, call: CALL };
       syncChrome();
       // A hold no watched element reports (a host's first viewer comes in, a
