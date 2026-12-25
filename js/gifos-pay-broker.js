@@ -359,11 +359,25 @@
     keyPromise.catch(() => { keyPromise = null; });   // a failed fetch is tried again at the next receipt
     return keyPromise;
   }
+  // Two different failures: the key (or the signature code) could not be read, so nothing was checked and nothing is known
+  // about the receipt (e.unchecked), and the receipt was checked and is wrong.
   async function verifyReceipt(receiptJson, sigB64) {
-    const pub = await receiptKey();
+    let pub;
+    try { [pub] = await Promise.all([receiptKey(), GifOS.ed.engine()]); }
+    catch (e) { throw Object.assign(new Error('the payment receipt could not be checked yet: ' + String((e && e.message) || e)), { unchecked: true }); }
     const ok = await GifOS.ed.verify(pub, GifOS.sign._b64ToBytes(sigB64), new TextEncoder().encode(receiptJson));
     if (!ok) throw new Error('the payment receipt does not verify against this site’s key — refusing to record it');
     return JSON.parse(receiptJson);
+  }
+
+  // The signed answer of the payment service, checked and bound to what was asked for. Null: it could not be checked right
+  // now, so the caller keeps waiting. Throws: it was checked and is refused.
+  async function readPaper(a, manifest, sheetData, amount, rail) {
+    let receipt;
+    try { receipt = await verifyReceipt(a.receiptJson, a.sig); }
+    catch (e) { if (e && e.unchecked) return null; throw e; }
+    bindReceipt(receipt, manifest, sheetData, amount, rail);
+    return { receipt, receiptJson: a.receiptJson, sig: a.sig };
   }
 
   // ---- the approval sheet ----------------------------------------------------
@@ -693,8 +707,11 @@
   }
   async function paypalStatus(rec) {
     const k = PAYPAL_KEY + rec.id, mark = (x) => { const w = store.get(k); if (w) { try { store.set(k, Object.assign({}, w, x)); } catch (e) {} } };
+    const held = store.get(k);
+    if (held && held.receiptJson && held.sig) return paypalPaper(rec, held);   // the receipt is here already: only its check is open
     mark({ asked: true, untouched: undefined });
     const st = await paypalAsk(rec);
+    if (st.receiptJson) mark({ receiptJson: st.receiptJson, sig: st.sig });
     if (st.status !== 'UNKNOWN') mark({ asked: undefined, untouched: st.untouched });
     return st;
   }
@@ -707,16 +724,18 @@
     let body = null;
     try { body = await rr.json(); } catch (e) { return { status: 'UNKNOWN' }; }
     const st = body && body.status;
-    if (st === 'COMPLETED' && body.receiptJson && body.sig) {
-      let receipt;
-      try { receipt = await verifyReceipt(body.receiptJson, body.sig); }
-      catch (e) { return { status: 'UNFILED', why: 'the receipt signature did not verify', receiptJson: body.receiptJson, sig: body.sig }; }
-      try { bindReceipt(receipt, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType }, rec.amount, 'paypal'); }
-      catch (e) { return { status: 'UNFILED', why: e.message, receipt, receiptJson: body.receiptJson, sig: body.sig }; }
-      return { status: 'COMPLETED', paid: { receipt, receiptJson: body.receiptJson, sig: body.sig } };
-    }
+    if (st === 'COMPLETED' && body.receiptJson && body.sig) return paypalPaper(rec, body);
     if (st === 'VOIDED' || st === 'CANCELLED') return { status: 'VOID' };
     return { status: 'PENDING', untouched: st === 'CREATED' || st === 'PAYER_ACTION_REQUIRED' || undefined };   // untouched: the person has not said yes at PayPal, so asking took nothing
+  }
+
+  // What a PayPal receipt says about its checkout. UNKNOWN when it could not be checked: it is kept and looked at again.
+  async function paypalPaper(rec, a) {
+    const p = { receiptJson: a.receiptJson, sig: a.sig };
+    try {
+      const paid = await readPaper(p, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType }, rec.amount, 'paypal');
+      return paid ? { status: 'COMPLETED', paid } : Object.assign({ status: 'UNKNOWN' }, p);
+    } catch (e) { return Object.assign({ status: 'UNFILED', why: e.message }, p); }
   }
 
   async function filePaid(rec, paid, rail) {
@@ -749,9 +768,9 @@
       if (!rec || !rec.id || !rec.claim) { store.del(k); continue; }
       newest = Math.max(newest, Number(rec.at) || 0);
       if (paypalLive.has(rec.id)) { waiting++; note(3, PAYPAL_UNCONFIRMED, rec.id); continue; }
-      if (rec.unfiled) { note(5, PAYPAL_UNFILED, rec.id); continue; }
-      if (Date.now() - Number(rec.at || 0) > PAYPAL_KEEP_MS) { note(4, PAYPAL_STOPPED, rec.id); continue; }
-      if (boughtElsewhere(rec)) continue;
+      // A receipt in hand is looked at whatever its age, also one that was refused before.
+      if (!rec.receiptJson && Date.now() - Number(rec.at || 0) > PAYPAL_KEEP_MS) { note(4, PAYPAL_STOPPED, rec.id); continue; }
+      if (!rec.receiptJson && boughtElsewhere(rec)) continue;
       let st;
       try { st = await paypalStatus(rec); } catch (e) { st = { status: 'UNKNOWN' }; }
       if (store.get(k) === undefined) continue;
@@ -767,7 +786,7 @@
         note(1, PAYPAL_NOT_CHARGED, rec.id);
       } else {
         waiting++;
-        note(3, PAYPAL_UNCONFIRMED, rec.id);
+        if (rec.unfiled) note(5, PAYPAL_UNFILED, rec.id); else note(3, PAYPAL_UNCONFIRMED, rec.id);
       }
     }
     paypalBanner(banner, about);
@@ -904,10 +923,8 @@
       if (r && r.ok && a && a.receiptJson && a.sig) {
         // Filed first, forgotten last: whatever fails in between, the next look asks again and gets the same receipt.
         try {
-          const receipt = await verifyReceipt(a.receiptJson, a.sig);
-          bindReceipt(receipt, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType, address: rec.address }, rec.amount, 'x402');
-          await filePaid(rec, { receipt, receiptJson: a.receiptJson, sig: a.sig }, 'x402');
-          store.del(k);
+          const paid = await readPaper(a, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType, address: rec.address }, rec.amount, 'x402');
+          if (paid) { await filePaid(rec, paid, 'x402'); store.del(k); } else waiting++;
         } catch (e) { waiting++; }
       } else if (a && a.final === true) {   // the payment service read the chain: it was not made and cannot be any more
         if (a.feeTx) { store.set(k, Object.assign({}, rec, { body: undefined, stopped: X402_HALF })); say(X402_HALF, k); } else store.del(k);
@@ -1011,10 +1028,10 @@
         await settlePending(manifest, perm.who, perm.scope, perm.word);
       }
       if (body.status !== 'COMPLETED' || !body.receiptJson || !body.sig) throw new Error('settlement did not complete');
-      const receipt = await verifyReceipt(body.receiptJson, body.sig);
-      bindReceipt(receipt, manifest, sheetData, amount, 'x402');
+      const paid = await readPaper(body, manifest, sheetData, amount, 'x402');
+      if (!paid) throw new Error(X402_UNCONFIRMED);
       done = keepKey;   // forgotten by the caller, once the purchase is written down
-      return { receipt, receiptJson: body.receiptJson, sig: body.sig, filed: () => { if (done) { store.del(done); x402Live.delete(done); } } };
+      return { receipt: paid.receipt, receiptJson: paid.receiptJson, sig: paid.sig, filed: () => { if (done) { store.del(done); x402Live.delete(done); } } };
     } finally { busyUi.close(); if (keepKey && !done) { x402Live.delete(keepKey); if (store.get(keepKey) !== undefined) resumeX402().catch(() => {}); } }
   }
 
@@ -1102,9 +1119,8 @@
         if (rr && rr.ok) {
           const body = await rr.json();
           if (body.status === 'COMPLETED' && body.receiptJson && body.sig) {
-            const receipt = await verifyReceipt(body.receiptJson, body.sig);
-            bindReceipt(receipt, manifest, sheetData, amount, 'transfer');
-            return { receipt, receiptJson: body.receiptJson, sig: body.sig };
+            const paid = await readPaper(body, manifest, sheetData, amount, 'transfer');
+            if (paid) return paid;
           }
         } else if (rr && rr.status === 410) {
           throw new Error('the transfer window expired — start the payment again');
@@ -1168,11 +1184,11 @@
     if (!rr) return { status: 'PENDING' };
     if (rr.status === 410) return { status: 'EXPIRED' };
     if (!rr.ok) return { status: 'PENDING' };
-    const body = await rr.json();
+    const body = await rr.json().catch(() => null);
+    if (!body) return { status: 'PENDING' };   // cut off on the way: no answer
     if (body.status === 'COMPLETED' && body.receiptJson && body.sig) {
-      const receipt = await verifyReceipt(body.receiptJson, body.sig);
-      bindReceipt(receipt, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType }, rec.amount, 'mpp');
-      return { status: 'COMPLETED', paid: { receipt, receiptJson: body.receiptJson, sig: body.sig } };
+      const paid = await readPaper(body, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType }, rec.amount, 'mpp');
+      return paid ? { status: 'COMPLETED', paid } : { status: 'PENDING' };
     }
     return { status: body.status === 'FAILED' ? 'FAILED' : 'PENDING' };
   }
@@ -1194,7 +1210,7 @@
       if (agentLive.has(k)) { waiting++; continue; }
       if (Date.now() > agentKeepUntil(rec)) { store.del(k); continue; }
       let st;
-      try { st = await agentStatus(rec); } catch (e) { store.del(k); continue; }   // a receipt that does not verify or bind is dropped, never recorded
+      try { st = await agentStatus(rec); } catch (e) { store.del(k); continue; }   // a receipt that was checked and does not verify or bind is dropped, never recorded
       // Re-read: a sheet on another tab may have settled it while we asked.
       if (store.get(k) === undefined) continue;
       if (st.status === 'COMPLETED') { store.del(k); await settleAgentOffer(rec, st.paid); }
@@ -1277,9 +1293,8 @@
         if (rr && rr.ok) {
           const body = await rr.json();
           if (body.status === 'COMPLETED' && body.receiptJson && body.sig) {
-            const receipt = await verifyReceipt(body.receiptJson, body.sig);
-            bindReceipt(receipt, manifest, sheetData, amount, 'fednow');
-            return { receipt, receiptJson: body.receiptJson, sig: body.sig };
+            const paid = await readPaper(body, manifest, sheetData, amount, 'fednow');
+            if (paid) return paid;
           }
         }
         await sleep(2000);
