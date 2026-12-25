@@ -4,7 +4,7 @@
   "appId": "openjscad",
   "name": "OpenJSCAD",
   "shortName": "JSCAD",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 947,
   "tagline": "Write JavaScript, get a 3D solid — the script lives in the file.",
   "description": "The script and the model live in this file, so it works on a plane, and a friend who opens your invite gets the same design.\n\nType a JSCAD script (or tap Cube / Gear), press Run, orbit the solid. Parameters in the script become sliders. STL downloads the mesh. Close it and come back — the last script is still here.\n\nOn a phone, Model and Script are two taps. One finger orbits, a pinch zooms, Run sits on both screens.\n\nAn unofficial port of OpenJSCAD by the JSCAD Organization. Same language: require('@jscad/modeling'), main() returns a shape.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/jscad/OpenJSCAD.org"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities",
     "Developer"
@@ -41,14 +41,14 @@
   "cover": "/apps/openjscad/cover.jpg",
   "screenshots": [],
   "gif": "/apps/openjscad/openjscad.gif",
-  "bytes": 292891,
+  "bytes": 335870,
   "download": 0,
   "provides": null,
-  "sha256": "681cba84a214bace615de56243c36eefcd447451983e66ba376b7279c24c092f",
+  "sha256": "33de600deff89148a619d0d505a450df43dd3c5248672f7f5222b8f0ce2916a0",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

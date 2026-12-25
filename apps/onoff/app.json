@@ -4,7 +4,7 @@
   "appId": "onoff",
   "name": "OnOff",
   "shortName": "OnOff",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 947,
   "tagline": "Twenty-five puzzle rooms where flipping a switch flips the world.",
   "description": "Close it on room 18, open it on room 18 — the furthest room you reached is saved.\n\nA little robot, two layers of platforms, and a button that swaps which one is solid. Walk, jump, toggle. Spikes kill you. Reach the pulsing goal. Twenty-five hand-made rooms from the 2018 js13kGames jam.\n\nOn a phone: left, right, JUMP, and ON/OFF under your thumbs. On a computer it is WASD or the arrows, space to flip.\n\nAn unofficial port of OnOff by Daniel Marino and Brad Dunbar, MIT-licensed.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/starzonmyarmz/js13k-2018"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -37,14 +37,14 @@
   "cover": "/apps/onoff/cover.jpg",
   "screenshots": [],
   "gif": "/apps/onoff/onoff.gif",
-  "bytes": 208841,
+  "bytes": 252026,
   "download": 0,
   "provides": null,
-  "sha256": "50e53d7cf0823b622514f3a233b6d64ecbac8bcec66c3fa5e38afa4ec3ea7532",
+  "sha256": "a723b0cab089f0a42ed7fbd72b308bdad56ad71e8bd9ea74d954c23a13bbe11e",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

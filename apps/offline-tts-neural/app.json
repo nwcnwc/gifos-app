@@ -4,7 +4,7 @@
   "appId": "offline-tts-neural",
   "name": "Offline Neural Text to Speech",
   "shortName": "Neural TTS",
-  "version": "1.0",
+  "version": "1.1",
   "minBuild": 1205,
   "tagline": "A natural-sounding voice for every app on your computer — offline, no key, no cloud.",
   "description": "This is a voice other apps can use. Install it, keep it in your Providers folder, and assign it to Text → speech in Settings → AI models. From then on, every app that asks GifOS to speak — Reader, games, anything that talks — is answered by this app, entirely on your device.\n\nThe voice is KittenTTS Nano (Apache-2.0), a small natural-sounding model with eight voices: Bella, Jasper, Luna, Bruno, Rosie, Hugo, Kiki and Leo. It also answers to the familiar names apps already use (nova, shimmer, fable, echo, onyx, alloy), so anything written for a cloud voice works unchanged.\n\nWHAT IT COSTS, PLAINLY. The engine rides inside the app, but the 24 MB voice is downloaded once, checked against a fingerprint baked into the app, and kept on your device. Because it is a natural-sounding model rather than a robotic one, it also has to think before it speaks: it generates a passage of audio before that passage can start playing, so there is a pause at the beginning of each one. How long depends on your device — a laptop and an old phone are not the same machine — and on how much text is asked for at a time.\n\nOnce the voice is on your device it does not ask the network again. The app itself cannot reach the network, so nothing you ask it to say can leave this device.",
@@ -13,7 +13,7 @@
     "url": "https://gifos.app"
   },
   "releaseDate": "2026-08-11",
-  "updated": "2026-08-11",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities"
   ],
@@ -40,7 +40,7 @@
   "cover": "/apps/offline-tts-neural/cover.jpg",
   "screenshots": [],
   "gif": "/apps/offline-tts-neural/offline-tts-neural.gif",
-  "bytes": 12423427,
+  "bytes": 12465584,
   "download": 24369971,
   "requiredCount": 1,
   "provides": {
@@ -48,10 +48,10 @@
       "tts"
     ]
   },
-  "sha256": "f832f577153403d8decd2b0162d98725bf8ed84bfbdfe0722766b12044591b5f",
+  "sha256": "ad7d67487548a7b82cec8984bb886c84ec08dea4787900b7cae4a85741218fe6",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   }
 }
