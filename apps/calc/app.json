@@ -5,7 +5,7 @@
   "name": "Calculator",
   "shortName": "Calculator",
   "version": "1.0",
-  "minBuild": 9072,
+  "minBuild": 9131,
   "tagline": "A graphing calculator: type an expression and see the curve, with plain arithmetic answered too.",
   "description": "Type an expression on the left and the graph appears on the right. Plain sums answer under the row. You can plot curves such as y = x^2, polar curves, implicit curves, shaded regions and points, and make a slider by writing a = 1 and dragging or animating it.\n\nDrag to pan, pinch or scroll to zoom, and tap or hover to read values off a curve. A keypad inserts pi, powers, roots and functions.\n\nTap Invite in the bar above the app to share the expression list, so a class can graph together. Your own pan and zoom stay on your device.\n\nEvery Home Screen has Calculator in its Tools folder. If you removed it, install it again here.",
   "author": {
@@ -44,7 +44,7 @@
   "bytes": 101782,
   "download": 0,
   "provides": null,
-  "sha256": "cd00e9ecbb7550c53ef04f4c6ae7013725128f80d9bc9e65a3af742bf5ada0c4",
+  "sha256": "800ccca472b78b5432fcf7ef724d226d0558ca6025758c97f5e5fb77e64c4dc2",
   "signature": {
     "type": "domain",
     "id": "gifos.app",

@@ -387,7 +387,7 @@
       inviteFromSolo: () => inviteFromSolo(),
       fetchGif: (raw) => fetchGifFromUrl(raw),
       installRunApp: (d) => installRunApp(d),
-      runApp: (fileId, name) => runApp(fileId, name),
+      runApp: (fileId, name, keep) => runApp(fileId, name, { keep: keep === true }),
       importGif: (bytes, rawName, arrived) => importGif(bytes, rawName, arrived),
       stopRoomApp: (ad) => stopRoomApp(ad),
       stopApp: () => stopApp(),
@@ -2958,7 +2958,7 @@
         hand: myStatus.hand || 0, stage: myStatus.stg || 0,
         sf: (myStatus.sing ? 1 : 0) | (myStatus.scr ? 2 : 0) | (a ? 4 : 0),
         app: a ? (a.ts || 0) : 0,
-        ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio } : null,
+        ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio, keep: a.keep ? 1 : 0, from: a.from || '' } : null,
         muted: !!leafSt.muted, camOff: !!leafSt.camOff, bot: !!myStatus.bot,   // SUB.11.1: what my status beat says, for the people my beat does not reach
         host: !!(amAdmin && roleSigW && hasAdminRoom()), r: amAdmin && hasAdminRoom() ? roleSigW : null,   // my host role: the claim on my own name in the room's fold, and the signed statement that proves it
         away: !!myStatus.away, talk: !!leafTalk, vup: myStatus.vup || [], vdn: myStatus.vdn || [], vab: myStatus.vab || [] });
@@ -11093,7 +11093,7 @@
           const at = Math.min(+atIn || Date.now(), Date.now() + MOD_AHEAD_MS);
           const by = String(byIn || '').slice(0, NAME_MAX);
           const cur = appStops.get(sid);
-          if (!cur || at > cur.at) appStops.set(sid, { at, by });
+          if (!cur || at > cur.at) appStops.set(sid, { at, by, w: msg.w });
           if (appKey === sid && !(myStatus.app && myStatus.app.s === sid)) setStatus('🧩 ' + (by || 'Someone') + ' stopped the shared app.');
           reconcileApp();
         };
@@ -14115,7 +14115,9 @@
     function seatMemSave() {
       const ck = meshNode && meshNode.myCell ? meshNode.myCell() : -1;
       if (!myIdentitySeed || ck < 0 || EMBED) return;   // an embed keeps no seat memory: two players of one room in a tab share sessionStorage
-      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, at: Date.now() })); } catch (e) {}
+      // my share is held as long as my seat is: the same record, erased by the same Leave (appShareBack)
+      const app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined;
+      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, at: Date.now(), app })); } catch (e) {}
     }
     function seatMemErase() { try { sessionStorage.removeItem(seatMemKey()); } catch (e) {} }
     function seatMemRead() {
@@ -14331,6 +14333,7 @@
       if (bootGen !== meshBootGen) return;   // superseded while the identity was minting
       booted = true; meshBootRetry = 0; clearTimeout(bootWatch);
       myId = identity.peerId; // S4: peer id = H(pubkey), unforgeable
+      appShareBack();   // before the first status goes out: the room hears its app with me
       if (myIdReadyResolve) { const resolveId = myIdReadyResolve; myIdReadyResolve = null; resolveId(); }
       try { tryBroadcastStage(); } catch (e) {}
       pwReasserted = false;  // a fresh socket re-asserts the admin's door lock once
@@ -16669,7 +16672,7 @@
         return null;
       }).then((row) => {
         try { changed('paintInviteSlot'); } catch (e) {}
-        if (!row || appPaneOn) return !!row;
+        if (!row || appPaneOn || myStatus.app) return !!row;   // on screen, or coming back with my seat (appShareBack)
         const waitMyId = () => {
           if (myId) return Promise.resolve();
           const timeout = __G.std.sleep(10000);
@@ -25477,7 +25480,7 @@
     myStatus.app = null;     // { s, k, relay, name, ts, byName } while THIS phone shares
     // Room-wide stop tombstones: sid -> { at, by }. An ad older than its stop
     // is dead everywhere; a deliberate re-share (fresh ts) walks right back in.
-    const appStops = new Map();
+    const appStops = new Map();   // w: the signed statement, said again to a sharer who comes back still showing the app (appStopTell)
 
     // Who may put an app on this room's stage?
     function appAllowed(pid) {
@@ -25533,8 +25536,44 @@
     // torn-down iframe's in-flight bridge replies crash on a null
     // contentWindow. Freeze reconciliation while a host boot is in flight;
     // reconcile once, with MY fresh ad in play, the moment it settles.
-    let appBooting = false;
-    async function runApp(fileId, name) {
+    let appBooting = false, appShareFid = '', appBackOnce = false, appStopToldAt = 0,
+      // The S4 id lands a beat after the page, and a hosted room's host is proved a moment after that: ask until I may run an app.
+      whenICanRun = (go, giveUp) => {
+        let tries = 0;
+        const t = setInterval(() => {
+          if (canIRunApp()) { clearInterval(t); go(); }
+          else if (++tries > 120) { clearInterval(t); if (giveUp) giveUp(); } // ~24s ceiling
+        }, 200);
+      },
+      // MY SHARE COMES BACK WITH MY SEAT. A page that returns to its held seat (seat memory: the same key, the same id) puts
+      // its own ad back before its first status, dated as it was, and boots the app under it: the same session, the same
+      // owner key, so every copy in the room simply goes on. The old date is what keeps a stop: a stop said meanwhile still
+      // outranks it, and so does an app somebody shared since.
+      appShareBack = () => {
+        if (appBackOnce) return; appBackOnce = true;
+        const b = seatMemNow && seatMemNow.seed === myIdentitySeed && seatMemNow.app;
+        if (!b || !b.fid || !b.ad || !b.ad.s || myStatus.app || BROADCAST) return;
+        appShareFid = String(b.fid); myStatus.app = b.ad; appBooting = true;
+        appEv('share-back', { s: String(b.ad.s).slice(0, 8) });
+        const drop = () => { appBooting = false; if (myStatus.app === b.ad) { myStatus.app = null; appShareFid = ''; broadcastStatus(); } reconcileApp(); };
+        whenICanRun(() => { if (myStatus.app === b.ad) runApp(appShareFid, b.ad.name, { back: b.ad }).then(() => { if (appMode !== 'host') drop(); }, drop); else drop(); }, drop);   // refused (locked, blocked here): the ad goes too
+      },
+      // A stop names a share. It ends that share and one that took over from it (from): the taker had not heard the stop.
+      appStopped = (ad) => { const stop = appStops.get(ad.s); return !!(stop && (ad.ts || 0) <= stop.at) || !!(ad.from && appStops.has(ad.from)); },
+      // A sharer who was away when the app was stopped comes back still showing it: whoever is linked to them says the signed
+      // stop again, so the app does not run on alone at their end.
+      appStopTell = () => {
+        const now = Date.now(); if (!appStops.size || now - appStopToldAt < 6 * seatTickMs()) return;
+        for (const [pid, st] of statusOf) {
+          const ad = st && st.app, sid = ad && appStopped(ad) ? (appStops.has(ad.s) ? ad.s : ad.from) : '', stop = sid ? appStops.get(sid) : null;
+          if (!stop || !stop.w || !peers.has(pid) || !held(pid)) continue;
+          appStopToldAt = now; sendSig(pid, { kind: 'appstop', s: sid, at: stop.at, by: stop.by, w: stop.w });
+        }
+      };
+    // how: { keep } the sharer's choice (a friend may keep it going), { from } the share this one takes over (succession),
+    // { back } my own ad from before a reload.
+    async function runApp(fileId, name, how) {
+      const back = how && how.back, keep = !!(back ? back.keep : how && how.keep);
       await afterApp(() => null);   // the app runtime is among the meeting page's last scripts: a tap before they arrive waits for them
       if (!__G.runtime || !__G.store) return;
       if (!canIRunApp()) { setStatus(__G.pure.uiText('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
@@ -25571,7 +25610,7 @@
         // noRelay: a meeting-hosted app rides the mesh Stage DATA lane
         // (attachStageBus below) — never open even a transient relay
         // app-session for it (docs/app-mesh-unification.md "Changes OUTSIDE").
-        const r = (ctl && ctl.becomeHost) ? await ctl.becomeHost({ lifetime: 'forever', resilient: true, lead, noRelay: true }) : null;
+        const r = (ctl && ctl.becomeHost) ? await ctl.becomeHost({ lifetime: back ? undefined : 'forever', session: back ? back.s : undefined, resilient: true, lead, noRelay: true }) : null;
         const sess = await __G.store.getState(fileId + '::session');
         if (!sess || !sess.sid) throw new Error('app session did not start');
         appKey = sess.sid;
@@ -25608,8 +25647,10 @@
         const keepAudio = !!(myStatus.app && myStatus.app.audio);
         // h / id: the app GIF's SHA-256 and appId, so anyone here can report or block exactly this app (never the room).
         myStatus.app = { s: sess.sid, k: sess.lsec, relay: sess.relay, name: name, mesh: meshBus, pk: meshPk,
-          ts: Math.max(Date.now(), ((appStops.get(sess.sid) || {}).at || 0) + 1), byName: myName(), audio: keepAudio,
+          ts: back ? back.ts : Math.max(Date.now(), ((appStops.get(sess.sid) || {}).at || 0) + 1), byName: myName(), audio: keepAudio,
+          keep: keep ? 1 : 0, from: back ? (back.s === sess.sid ? back.from || '' : back.s) : (how && how.from) || '',
           h: appH || '', id: (appInstall && appInstall.appId) || '' };
+        appShareFid = String(fileId); seatMemSave();
         broadcastStatus();
         try { changed('refreshAudioBtn'); } catch (e) {}
         recWarnApp(); // a tiles recording won't capture the app I just shared
@@ -25649,7 +25690,7 @@
             // keep the teardown so a later clear/takeover unsubscribes the lane;
             // if this mount was already superseded while booting, stop it now.
             if (!c || typeof c.stop !== 'function') return;
-            if (appMode === 'client' && appKey === sidNow) { appClientStop = c.stop; appClientCtl = c; window.__appClientCtl = c; /* suite probe */ }
+            if (appMode === 'client' && appKey === sidNow) { appClientStop = c.stop; appClientCtl = c; window.__appClientCtl = c; /* suite probe */ if (appFrozen && c.setFrozen) c.setFrozen(true); }
             else { try { c.stop(); } catch (e) {} }
           }).catch(() => {});
         }
@@ -25661,7 +25702,7 @@
     function stopApp() { // withdraw MY OWN share
       const wasHost = appMode === 'host' || !!myStatus.app;
       if (myStatus.app && myStatus.app.s) stageData.drop(myStatus.app.s);
-      myStatus.app = null;
+      myStatus.app = null; seatMemSave();
       appLeadSet = null; appLeadable = false; appLeadOn = false;
       appClear('stop-app');
       if (wasHost) broadcastStatus(); // tell the room the shared app is gone
@@ -25671,6 +25712,7 @@
     // reversible (the sharer can just re-share); admin rooms — admins only,
     // verified receiver-side by the admin's SIGNATURE (§9).
     function stopRoomApp(ad) {
+      ad = ad || appNow(); if (!ad) return;   // none advertised: the one on screen, paused while its sharer is away
       const at = Math.max(Date.now(), (ad && ad.ts) || 0);   // the stop names the ad it saw: a sharer's clock a little ahead of mine still stops
       appStops.set(ad.s, { at, by: myName() });
       // My own ad can still be advertised when this runs. The outbid host
@@ -25708,6 +25750,7 @@
         if (dg) for (const e of dg.apps) if (e.id && e.id !== myId && e.a && e.a.s === ad.s && (e.a.ts || e.k) <= at && !memberGone(e.id) && out.indexOf(e.id) < 0) out.push(e.id);
         return out;
       };
+      const keepW = (w) => { const s = appStops.get(ad.s); if (s) s.w = w; };
       let flooded = false;
       const fan = (w) => {
         const tgts = new Set(gossipIds());
@@ -25722,8 +25765,8 @@
         if (tries <= 0 || !adCarriers().length) return;
         fan(w); refan(w, tries - 1);
       }, 3000);
-      if (hasAdminRoom()) admSigned('appstop', { s: ad.s, at }).then((w) => { fan(w); refan(w, 10); });   // the stop's time is signed: receivers take it from the order
-      else appStopSign(ad.s, at).then((w) => { fan(w); refan(w, 10); });   // an open room: signed by me, so the name on it is mine
+      if (hasAdminRoom()) admSigned('appstop', { s: ad.s, at }).then((w) => { keepW(w); fan(w); refan(w, 10); });   // the stop's time is signed: receivers take it from the order
+      else appStopSign(ad.s, at).then((w) => { keepW(w); fan(w); refan(w, 10); });   // an open room: signed by me, so the name on it is mine
       setStatus(__G.pure.uiText('stYouStoppedTheSharedApp', '🧩 You stopped the shared app for everyone here.'));
       reconcileApp();
     }
@@ -25753,8 +25796,7 @@
       const consider = (pid, ad) => {
         if (!ad || !ad.s || !appAllowed(pid)) return;
         if ((ad.ts || 0) > Date.now() + __G.timings.MOD_AHEAD_MS) return;   // dated past the room's skew bound: no stop could ever reach it
-        const stop = appStops.get(ad.s);
-        if (stop && (ad.ts || 0) <= stop.at) return;
+        if (appStopped(ad)) return;
         if (!best || (ad.ts || 0) > (best.ts || 0) || ((ad.ts || 0) === (best.ts || 0) && String(pid) < bestPid)) { best = ad; bestPid = String(pid); }
       };
       if (myStatus.app && myId) consider(myId, myStatus.app);
@@ -25769,11 +25811,12 @@
       // the ad later vanishes, ownerAway() must ask whether that owner's SEAT
       // is gone or only their STATUS PATH, and by then the ad that named them
       // is gone.
-      if (best) { appOwnerPid = bestPid; appOwnerSeenAt = Date.now(); }
+      if (best) { appOwnerPid = bestPid; appOwnerAd = best; appOwnerSeenAt = Date.now(); }
       return best;
     }
     yield 3300;
     function reconcileApp() {
+      appStopTell();
       sgaPromoteSnaps(); // a snap that raced the successor's ad
       sgaEdgeSync();     // a neighbour I did not have: the frames I may have missed while my edges moved
       if (appBooting) return; // a host boot is settling — runApp reconciles when it lands
@@ -25782,7 +25825,7 @@
       // my authority was revoked — withdraw the ad instead of fighting.
       if (myStatus.app && (!want || want.s !== myStatus.app.s)) {
         const mine = myStatus.app;
-        myStatus.app = null;
+        myStatus.app = null; seatMemSave();
         appLeadSet = null; appLeadable = false; appLeadOn = false;
         if (appKey === mine.s) appClear(want ? 'my-ad-lost-race' : 'my-ad-stopped');
         broadcastStatus();
@@ -25806,120 +25849,104 @@
         appMode = null;
         appKey = null;
       } else if (!want && appKey && appMode === 'client') {
-        // ONE RUNTIME (docs/one-runtime.md): in an app-PINNED room the app
-        // never unmounts — the room IS the app. The ad vanishing means the
-        // OWNER is away: freeze writes honestly, and in a resilient room run
-        // deterministic SUCCESSION. Meetings keep today's behavior (the app
-        // was furniture; it clears).
-        if (ROOM.appPinned) ownerAway();
-        else appClear('ad-gone'); // the sharer stopped or left, or their authority went
-      } else if (want && ROOM.appPinned && appFrozen) {
+        // The ad is gone and nobody shares another: the owner stopped it, or is away (ownerAway tells which).
+        if (appKey === appHiddenSid) appClear('hidden'); else ownerAway();
+      } else if (want && appFrozen) {
         // the owner (or a successor) is back — thaw
-        appFrozen = false;
-        succSince = 0;
-        if (succT) { clearTimeout(succT); succT = null; }
-        if (appClientCtl && appClientCtl.setFrozen) appClientCtl.setFrozen(false);
-        changed('paintAppWho', '· shared with the room' + (want.byName ? ' by ' + want.byName : ''));
+        appThaw();
+        changed('paintAppWho', ROOM.appPinned ? '· shared with the room' + (want.byName ? ' by ' + want.byName : '')
+          : want.byName ? __G.pure.uiText('appWhoSharedBy', '· shared with the meeting by ') + want.byName : __G.pure.uiText('appWhoShared', '· shared with the meeting'));
       }
       changed('updateAppButtons', want);
     }
-    // Owner-away in an app-pinned room. OWNED rooms: freeze until the owner
-    // returns — the brand's trust anchor never silently transfers. RESILIENT
-    // rooms: every member computes the SAME successor (lowest present S4 peer
-    // id — unforgeable, docs/one-runtime.md); the successor adopts the app
-    // from its owner-verified mirror (a snapshot GIF saved to its own
-    // desktop — the copy is genuinely theirs now) and re-hosts. The fresh ad
-    // (newer ts) wins findSharedApp everywhere and the room thaws.
-    let appFrozen = false, succT = null;
-    let appOwnerPid = '';    // whose ad we are mounted on (findSharedApp keeps it)
-    let appOwnerSeenAt = 0;  // when that ad was last actually seen
-    let succSince = 0;       // when the ad vanished INTO A CONTRADICTION (owner still seated)
-    // THE SEAT, NOT THE STATUS PATH. one-runtime.md (Ownership and succession):
-    // succession fires "when the owner's seat is CONFIRMED GONE (the mesh's own
-    // departure detection + a grace period)" — and healing-laws D: only a peer
-    // unreachable on EVERY path for the settled window is confirmed dead. The
-    // ad vanishing proves none of that: the status path went quiet while the
-    // room can still be saying "2 in the meeting". Confirmed gone is what confirmGone() leaves behind.
-    // How long an ABSENT statusOf entry must stay absent, on an AWAKE clock,
-    // before absence alone counts as departure. This is only the fallback for
-    // deaths that never earned a verdict: a REAL departure gets a gone member
-    // row within seconds and seizes promptly through the row's door
-    // above. The fallback must outlast the worst HONEST
-    // transport blip (sweeper detect 12s + 30s kick throttle + renegotiation
-    // + a status beat), so a blip is re-proven before this fires.
-    const SEAT_GONE_MS = __G.timings.SEAT_GONE_MS;
-    const ownerSeatGone = () => {
-      const pid = appOwnerPid;
-      if (!pid || pid === String(myId)) return true;  // no known owner to defer to
-      if (memberGone(pid)) return true;                  // the member row says gone
-      if (statusOf.has(pid)) return false;            // seated: presence still vouches
-      // ABSENCE OF THE ENTRY IS NOT CONFIRMATION. confirmGone() deletes it —
-      // but so does dropPeer() on ANY transport teardown, rebuilds included
-      // (caught by e2e-starved-judge's first run: the host honestly kicked a
-      // silent guest, the guest's dropPeer erased the host's entry, and this
-      // gate read a link blip as a death). A real departure STAYS absent; a
-      // blip is re-proven by the next status within seconds. So the absence
-      // must last SEAT_GONE_MS on an AWAKE clock before it counts.
-      return Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > SEAT_GONE_MS;
-    };
+    // THE OWNER IS AWAY: one rule for an app room and for an app shared in a meeting. The app stays on screen and pauses
+    // while the owner's SEAT IS HELD, so a reload or a phone that slept gets its own app back and nobody sees it close.
+    // When the seat is let go, the owner's choice decides. "Only I can host it": an app room stays paused until they
+    // return (the room is the app), a meeting lets the app go. "Let a friend keep it going": every member computes the
+    // SAME successor (lowest present S4 peer id — unforgeable, docs/one-runtime.md) among those who may run apps here; it
+    // adopts the app from its owner-verified mirror, which holds only what the owner's copy showed the room, and
+    // re-hosts. The next in line waits a step longer, so one that cannot (it hid the app, its copy never loaded) is passed.
+    let appFrozen = false, succT = null, succBusy = false;
+    let appOwnerPid = '', appOwnerAd = null, appOwnerSeenAt = 0;   // whose ad we are mounted on, the ad itself (the choice it carries, the share a stop names), when it was last seen
+    let appAwayAt = 0, appGoneAt = 0, succSince = 0,   // when this pause began, when their seat was seen let go (kept: a goodbye's row does not stay), when the ad vanished INTO A CONTRADICTION (owner still seated)
+      appWasGone = '';   // the word their row was gone by in this pause (a returner's rights are proved a moment after its status)
+    // THE SEAT, NOT THE FIRST DEATH WORD: GifOS.pure.placeHeld, the one rule for a place whose member is not here. One wait is shorter:
+    // where a friend may keep the app going, a silence the mesh has called gone is held as long as a closed tab is
+    // (RELOAD_HOLD_MS): a lost phone must not stop the game for two minutes.
+    const appKept = () => (ROOM.appPinned ? !(ROOM.join && ROOM.join.owned) : !!(appOwnerAd && appOwnerAd.keep));   // the owner's choice: a friend may keep it going
+    function ownerWhere() {   // 'here' (seated, the ad is not) | 'held' | 'gone' | 'ended' (stopped, removed, not allowed)
+      const pid = appOwnerPid, ad = appOwnerAd;
+      if (ad && appStopped(ad)) return 'ended';
+      if (!pid || pid === String(myId)) return 'gone';
+      const r = memberRows.get(pid);
+      if (r && r.state === 'gone') {
+        appWasGone = r.why;
+        if (r.why === 'kick' || r.why === 'refused') return 'ended';
+      } else {
+        const st = statusOf.get(pid);
+        if (st) return (!st.app || (!appWasGone && !appAllowed(pid))) ? 'ended' : 'here';
+        // past my section the fold names its people and their apps: the owner is there and the app is not
+        if (r && r.state === 'live' && digLists() && appAwayAt && Date.now() - appAwayAt > SUCC_STEP_MS) return 'ended';
+      }
+      const seat = meshSeat(), away = Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt);
+      // a silence, and a friend may keep it going: waited for as long as a closed tab (the word is kept: its row does not stay)
+      if (appWasGone && appWasGone !== 'reload' && appWasGone !== 'bye' && appKept() && away > __G.timings.RELOAD_HOLD_MS) return 'gone';
+      return __G.pure.placeHeld(r, !!(seat && seat.hasCoord && seat.state === 3), away, __G.timings.SEAT_MEM_MS) ? 'held' : 'gone';
+    }
     // How long a live contradiction (stale status path, seated owner) may hold
     // the room frozen before we seize anyway. Past the Seat's own death and the transport blip this file already waits out.
     const SUCC_CONTRADICTION_MS = __G.timings.SUCC_CONTRADICTION_MS;
-    let succBusy = false;
+    const SUCC_STEP_MS = 6000; // grace: a blip must not trigger a takeover; and the step to the next in line
+    function appThaw() {
+      appFrozen = false; appWasGone = ''; appAwayAt = appGoneAt = succSince = 0;
+      if (succT) { clearTimeout(succT); succT = null; }
+      if (appClientCtl && appClientCtl.setFrozen) appClientCtl.setFrozen(false);
+    }
     function ownerAway() {
+      const pinned = !!ROOM.appPinned, now = Date.now();
+      let at = ownerWhere();
+      if (at === 'ended') { if (!pinned) { appThaw(); appClear('ad-gone'); return; } at = memberGone(appOwnerPid) ? 'gone' : 'here'; }
       if (!appFrozen) {
-        appEv('owner-away-freeze');
-        appFrozen = true;
+        appEv('owner-away-freeze', { at });
+        appFrozen = true; appAwayAt = now;
         if (appClientCtl && appClientCtl.setFrozen) appClientCtl.setFrozen(true);
-        changed('paintAppWho', '⏸ paused — the host is away');
+        changed('paintAppWho', pinned ? '⏸ paused — the host is away' : __G.pure.uiText('appWhoAway', '⏸ paused — {name} is away').split('{name}').join((appOwnerAd && appOwnerAd.byName) || __G.pure.uiText('appWhoAwaySharer', 'the person sharing it')));
       }
-      if (ROOM.join && ROOM.join.owned) return; // owned room: freeze is the whole story
-      if (succT || succBusy || myStatus.app) return;
-      const cands = [String(myId)];
-      for (const pid of roomConsentIds()) if (pid !== myId && held(pid)) cands.push(String(pid));
+      const keep = appKept();
+      if (pinned && !keep) return; // owned room: freeze is the whole story
+      if (succBusy || myStatus.app) return;
+      if (!succT) succT = setTimeout(() => { succT = null; reconcileApp(); }, 2 * seatTickMs());   // a quiet room has no beat to look again on
+      if (at !== 'here') succSince = 0;
+      else if (!succSince) { succSince = now; appEv('owner-away-contradiction'); }
+      if (!appGoneAt && (at === 'gone' || (succSince && now - succSince > SUCC_CONTRADICTION_MS))) {
+        appGoneAt = now;
+        appEv(at === 'gone' ? 'seat-gone' : 'succession-after-contradiction', { why: (memberRows.get(appOwnerPid) || {}).why || 'absence' });
+      }
+      if (!appGoneAt) return;
+      if (!keep) { appThaw(); appClear('ad-gone'); return; }
+      const cands = canIRunApp() ? [String(myId)] : [];
+      for (const pid of roomConsentIds()) if (pid !== myId && held(pid) && appAllowed(pid)) cands.push(String(pid));
       cands.sort();
-      if (cands[0] !== String(myId)) return; // someone else is the deterministic successor
-      succT = setTimeout(function reprobe() {
-        succT = null;
-        if (findSharedApp() || !appFrozen) { succSince = 0; return; } // the owner made it back — stand down
-        // THE SEIZE DECIDES ON THE STATE AT FIRE TIME, never on what was true
-        // when the timer was armed — a seat that flapped between arm and fire
-        // fell through an arm-time-stamped hold branch straight into the
-        // seize (caught by e2e-starved-judge run 3). Presence vouching NOW
-        // holds the freeze, stamps the contradiction if new, and re-probes;
-        // the moment the seat is confirmed gone (30s of awake absence, or a
-        // tombstone) the very next probe seizes — the 6s grace has already
-        // been served. A contradiction outliving SUCC_CONTRADICTION_MS
-        // seizes anyway and says so in the event log.
-        if (!ownerSeatGone()) {
-          if (!succSince) { succSince = Date.now(); appEv('owner-away-contradiction'); }
-          if (Date.now() - succSince < SUCC_CONTRADICTION_MS) {
-            succT = setTimeout(reprobe, 3000);
-            return;
-          }
-          appEv('succession-after-contradiction');
-        } else {
-          // Say WHICH door confirmed the seat gone — a wrong verdict here is
-          // a different bug depending on the door, and the guard reads this.
-          appEv('seat-gone', { door: memberGone(appOwnerPid) ? 'tombstone' : (!appOwnerPid || appOwnerPid === String(myId)) ? 'no-owner' : 'absence' });
-        }
-        succSince = 0;
-        const ctl = appClientCtl;
-        if (!ctl || !ctl.snapshot) return;
-        const nm = appPaneName || 'App';
-        succBusy = true; // succT is spent and the app not yet mine: without this the next beat arms a second seize, two files and two runApp on one mount
-        ctl.snapshot().then((bytes) => {
-          const fid = __G.store.uid('file');
-          return __G.store.putFile({ id: fid, name: nm + '.gif', bytes: bytes, kind: 'gif', isApp: true, mime: 'image/gif', arrived: 'room' })
-            .then(() => {
-              appEv('succession');
-              setStatus('🧩 The host left — you are keeping ' + nm + ' going from your copy.');
-              ROOM.fileId = fid;
-              appFrozen = false;
-              return runApp(fid, nm);
-            });
-        }).catch(() => {}).then(() => { succBusy = false; });
-      }, 6000); // grace: a blip must not trigger a takeover
+      if (!pinned && now - appGoneAt > (cands.length + 5) * SUCC_STEP_MS) { appThaw(); appClear('no-successor'); return; }
+      const rank = cands.indexOf(String(myId));
+      if (rank < 0 || now - Math.max(appGoneAt, appAwayAt + SUCC_STEP_MS) < rank * SUCC_STEP_MS) return;
+      const ctl = appClientCtl, was = appOwnerAd;
+      if (!ctl || !ctl.snapshot) return;
+      const nm = appPaneName || 'App';
+      succBusy = true; // the app is not yet mine: without this the next beat arms a second seize, two files and two runApp on one mount
+      ctl.snapshot().then((bytes) => {
+        if (findSharedApp() || !appFrozen || (was && appStopped(was))) return; // the owner made it back, another took it, or a host stopped it meanwhile
+        const fid = __G.store.uid('file');
+        return __G.store.putFile({ id: fid, name: nm + '.gif', bytes: bytes, kind: 'gif', isApp: true, mime: 'image/gif', arrived: 'room' })
+          .then(() => {
+            appEv('succession', { rank });
+            setStatus(pinned ? '🧩 The host left — you are keeping ' + nm + ' going from your copy.'
+              : __G.pure.uiText('appKeepGoing', '🧩 {name} left — you are keeping {app} going from your copy.').split('{name}').join((was && was.byName) || __G.pure.uiText('appKeepSharer', 'The person sharing it')).split('{app}').join(nm));
+            if (pinned) ROOM.fileId = fid;
+            appThaw();
+            return runApp(fid, nm, { keep: true, from: was ? was.s : '' });
+          });
+      }).catch(() => {}).then(() => { succBusy = false; });
     }
     yield 3317;
     let appStageWant = [], appStageAt = 0, appStaged = false, appStageGranted = [], appStageTimer = 0;
@@ -25945,7 +25972,7 @@
         const d = new Uint8Array(await crypto.subtle.digest('SHA-256', b instanceof Uint8Array ? b : new Uint8Array(b)));
         return __G.std.hex(d);
       },
-      appNow = () => { const w = findSharedApp(); return w && appKey && w.s === appKey ? w : (myStatus.app && appKey === myStatus.app.s ? myStatus.app : null); },
+      appNow = () => { const w = findSharedApp(); return w && appKey && w.s === appKey ? w : (myStatus.app && appKey === myStatus.app.s ? myStatus.app : appFrozen && appOwnerAd && appOwnerAd.s === appKey ? appOwnerAd : null); },   // paused: the ad it was mounted from
       appReportMail = () => {
         const a = appNow(); if (!a) return '';
         const name = String(a.name || 'App').slice(0, 80), id = String(a.id || '').slice(0, 80), h = /^[0-9a-f]{64}$/.test(a.h || '') ? a.h : '';
@@ -25966,6 +25993,7 @@
         // the owner's own mount ends with the share as a guest's does (its listener, meetings and calendar doors)
         if (appHostCtl && typeof appHostCtl.stop === 'function') { try { appHostCtl.stop(); } catch (e) {} }
         appClientStop = null; appClientCtl = null; appHostCtl = null; appMode = null; appKey = null;
+        if (appFrozen) appThaw();
       },
       // THE CORE CLEARS ITS OWN APP STATE, then says so: a host with no view (core mode, cast, embed) has no painter to echo
       // clearAppView back, and its old lane stayed mounted under the next one. The view only paints the clear.
@@ -26198,11 +26226,7 @@
     (function () {
       const wantApp = params.get('app');
       if (!wantApp) return;
-      let tries = 0;
-      const t = setInterval(() => {
-        if (canIRunApp()) { clearInterval(t); runApp(wantApp); }
-        else if (++tries > 120) clearInterval(t); // ~24s ceiling, then give up quietly
-      }, 200);
+      whenICanRun(() => { if (!myStatus.app) runApp(wantApp); });   // else my share came back with my seat
     })();
 
     // The bot's people list is the People list (rosterRows, the one count's people): one list, never a second roster walk.

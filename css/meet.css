@@ -2294,6 +2294,11 @@ body.names-off #stagefeed .stgnames { display: none; }
     border: 1px solid var(--accent, #7b5cff); background: var(--surface, #1c1c2b); color: var(--text, #e0e0f0); cursor: pointer; }
   /* The list never scrolls inside the sheet (a link cut in half at its edge): the sheet's body is the one scroller. */
   #app-modal #app-list { max-height: none !important; overflow: visible !important; }
+  /* who may host the app while its sharer is away: the rows of the app room's Invite dialog (gifos-perms.js styles those only once its own sheet has opened) */
+  #app-keep { margin: 0 0 .8rem; }
+  #app-keep > p { margin: 0 0 .2rem; }
+  #app-keep .perm-row { display: flex; align-items: flex-start; gap: .6rem; padding: .55rem .2rem; border-top: 1px solid var(--border, #2a2a3f); cursor: pointer; }
+  #app-keep .perm-row input { margin-top: .2rem; width: 1.1rem; height: 1.1rem; flex: 0 0 auto; }
   #app-list .app-pick-all { display: block; margin: 0 0 .35rem; color: var(--muted, #8888aa); font-size: 15px; }
   #app-make-own { display: inline-flex !important; align-items: center; min-height: 44px; }
   #app-list .app-empty { margin: 8px 0; }

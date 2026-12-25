@@ -356,6 +356,21 @@
   // the full bytes and points the <img> at it, so the browser's own save gets a real app GIF with no data.
   // Built lazily and once per set of bytes: starting the app never pays for it. A tap on the GIF asks the same
   // two-choice question as Save (onTap). `full` is null to disarm.
+  // WHO MAY HOST AN APP WHILE ITS SHARER IS AWAY: the one choice, asked where an app is shared: a room made for the app
+  // (openShareLiveModal) or a meeting (the Run app sheet). Only the first line's end differs: an app room waits for its
+  // owner, a meeting closes the app if they do not come back.
+  function keepText(key, en) { return GifOS.pure.uiText(key, en); }
+  function keepLead() { return keepText('appKeepLead', 'If you drop off (close the tab, lose battery)…'); }
+  function keepChoiceHtml(owned, meeting) {
+    var line = function (val, on, b, rest) {
+      return '<label class="perm-row"><input type="radio" name="rmcls" value="' + val + '"' + (on ? ' checked' : '') + '><span><b>' + GifOS.std.escapeHtml(b) + '</b> — ' + GifOS.std.escapeHtml(rest) + '</span></label>';
+    };
+    return line('owned', owned, keepText('appKeepOwned', 'Only I can host it'), meeting
+      ? keepText('appKeepOwnedMeet', 'the app pauses for everyone, and closes if I’m not back soon. Safest for private data.')
+      : keepText('appKeepOwnedRoom', 'the app pauses for everyone until I return. Safest for private data.'))
+      + line('heal', !owned, keepText('appKeepHeal', 'Let a friend keep it going'), keepText('appKeepHealRest', 'someone still connected takes over hosting. Best for casual shared apps and games.'));
+  }
+  function keepPicked(boxId) { var r = document.querySelector('#' + boxId + ' input[name="rmcls"][value="heal"]'); return !!(r && r.checked); }
   function armAppGif(img, full, onTap) {
     if (!img) return;
     img.__agFull = full || null; img.__agClean = null;
@@ -1251,5 +1266,5 @@
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, keepLead: keepLead, keepChoiceHtml: keepChoiceHtml, keepPicked: keepPicked, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);
