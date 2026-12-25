@@ -2958,7 +2958,7 @@
         hand: myStatus.hand || 0, stage: myStatus.stg || 0,
         sf: (myStatus.sing ? 1 : 0) | (myStatus.scr ? 2 : 0) | (a ? 4 : 0),
         app: a ? (a.ts || 0) : 0,
-        ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio, keep: a.keep ? 1 : 0, from: a.from || '' } : null,
+        ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio, keep: !!a.keep, from: a.from || '' } : null,
         muted: !!leafSt.muted, camOff: !!leafSt.camOff, bot: !!myStatus.bot,   // SUB.11.1: what my status beat says, for the people my beat does not reach
         host: !!(amAdmin && roleSigW && hasAdminRoom()), r: amAdmin && hasAdminRoom() ? roleSigW : null,   // my host role: the claim on my own name in the room's fold, and the signed statement that proves it
         away: !!myStatus.away, talk: !!leafTalk, vup: myStatus.vup || [], vdn: myStatus.vdn || [], vab: myStatus.vab || [] });
@@ -22322,10 +22322,10 @@
         if (!bestPid || t > bestTs || (t === bestTs && String(pid) < bestPid)) { bestPid = String(pid); bestTs = t; }
       };
       if (myId) take(myId, myStatus.app, myStatus.app && myStatus.app.ts);
-      for (const [pid, st] of statusOf) if (st && held(pid) && !memberGone(pid)) take(pid, st.app, st.app && st.app.ts);
       const dg = typeof digLists === 'function' ? digLists() : null;
+      for (const [pid, st] of statusOf) if (st && appStSpeaks(pid, dg)) take(pid, st.app, st.app && st.app.ts);
       if (dg) for (const e of dg.apps) {
-        if (!e.id || e.id === myId || memberGone(e.id) || held(e.id)) continue;
+        if (!e.id || e.id === myId || memberGone(e.id) || appStSpeaks(e.id, dg)) continue;
         take(e.id, e.a, e.a && (e.a.ts || e.k));
       }
       return bestPid;
@@ -25561,6 +25561,9 @@
       },
       // A stop names a share. It ends that share and one that took over from it (from): the taker had not heard the stop.
       appStopped = (ad) => { const stop = appStops.get(ad.s); return !!(stop && (ad.ts || 0) <= stop.at) || !!(ad.from && appStops.has(ad.from)); },
+      // WHOSE WORD NAMES A MEMBER'S APP (LAW ST.6): their status while it reaches me, else the fold. A member of another section
+      // can be held here (a link of the tree, a door) and their status still never come: held alone does not silence the fold.
+      appStSpeaks = (pid, fold = digLists()) => held(pid) && !memberGone(pid) && (!fold || freshSt(pid)),   // a walk of many reads the fold once
       // A sharer who was away when the app was stopped comes back still showing it: whoever is linked to them says the signed
       // stop again, so the app does not run on alone at their end.
       appStopTell = () => {
@@ -25804,10 +25807,10 @@
       // A dead owner's ad must not haunt the room: only a member the Seat still holds
       // carries a live ad. Without this a closed tab's ad sat in statusOf forever and owner-away never fired.
       // A confirmed departure (a gone member row) kills the ad at once.
-      for (const [pid, st] of statusOf) if (st && st.app && held(pid) && !memberGone(pid)) consider(pid, st.app);
-      // Beyond my section the room's app ads arrive folded — the newest K (G9).
       const dgA = digLists();
-      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || held(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
+      for (const [pid, st] of statusOf) if (st && st.app && appStSpeaks(pid, dgA)) consider(pid, st.app);
+      // Beyond my section the room's app ads arrive folded — the newest K (G9).
+      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || appStSpeaks(e.id, dgA)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
       // Remember WHOSE ad won — and WHEN — retained across null returns: when
       // the ad later vanishes, ownerAway() must ask whether that owner's SEAT
       // is gone or only their STATUS PATH, and by then the ad that named them
@@ -25885,7 +25888,7 @@
         if (r.why === 'kick' || r.why === 'refused') return 'ended';
       } else {
         const st = statusOf.get(pid);
-        if (st) return (!st.app || (!appWasGone && !appAllowed(pid))) ? 'ended' : 'here';
+        if (st && (!digLists() || freshSt(pid))) return (!st.app || (!appWasGone && !appAllowed(pid))) ? 'ended' : 'here';
         // past my section the fold names its people and their apps: the owner is there and the app is not
         if (r && r.state === 'live' && digLists() && appAwayAt && Date.now() - appAwayAt > SUCC_STEP_MS) return 'ended';
       }
@@ -25925,9 +25928,11 @@
       }
       if (!appGoneAt) return;
       if (!keep) { appThaw(); appClear('ad-gone'); return; }
-      const cands = canIRunApp() ? [String(myId)] : [];
-      for (const pid of roomConsentIds()) if (pid !== myId && held(pid) && appAllowed(pid)) cands.push(String(pid));
-      cands.sort();
+      // The line is the ROOM's, not my section's: first the people the fold names (the same few on every page), lowest id
+      // first, then the ones only I know first-hand. A room within one section has no fold to read: everyone is first-hand.
+      const may = (pid) => (pid === myId ? canIRunApp() : pid !== appOwnerPid && !memberGone(pid) && appAllowed(pid));
+      const named = digLists() ? [...new Set(farPeople().flatMap((d) => d.people.map((p) => p.id)))].filter((pid) => pid && may(pid)).sort() : [];
+      const cands = named.concat([myId].concat(roomConsentIds().filter((pid) => pid !== myId && held(pid))).filter((pid) => may(pid) && !named.includes(pid)).map(String).sort());
       if (!pinned && now - appGoneAt > (cands.length + 5) * SUCC_STEP_MS) { appThaw(); appClear('no-successor'); return; }
       const rank = cands.indexOf(String(myId));
       if (rank < 0 || now - Math.max(appGoneAt, appAwayAt + SUCC_STEP_MS) < rank * SUCC_STEP_MS) return;
@@ -28686,6 +28691,12 @@
       mix: () => Object.assign({}, mix),
       setMix: (bus, v) => setMix(bus, v),
       appWinner: () => { const w = findSharedApp(); return w ? w.s : null; },
+      // what this page reads of every member's app ad: its member row, its held status, the fold (a DEBUG probe)
+      appWhyForTest: () => {
+        const d = digLists(), f = d ? d.apps : [], cut = (x) => String(x || '').slice(0, 8), ids = new Set([...statusOf.keys(), ...memberRows.keys(), ...f.map((e) => e.id)]), w = findSharedApp(), by = [];
+        for (const id of ids) { const st = statusOf.get(id), r = memberRows.get(id), e = f.find((x) => x.id === id); by.push([cut(id), r ? r.state + '/' + r.why : '-', held(id) ? 'held' : 'not', freshSt(id) ? 'fresh' : 'stale', !st ? 'no-st' : st.app ? 'ad ' + cut(st.app.s) : 'st-no-ad', e ? 'fold ' + cut(e.a && e.a.s) : '-'].join(' ')); }
+        return { me: cut(myId), fold: !!d, n: d ? d.n : null, age: d ? d.age : null, mine: myStatus.app ? cut(myStatus.app.s) : '', win: w ? cut(w.s) : '', key: cut(appKey), section: roomConsentIds().map(cut), by };
+      },
       appHidden: () => appHiddenSid,
       appLeading: () => appLeadOn,
       canRunApp: () => canIRunApp(),
