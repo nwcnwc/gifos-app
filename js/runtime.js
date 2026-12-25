@@ -1167,6 +1167,13 @@
           try { parent.postMessage({ ns:'gifos', type:'uiactive' }, '*'); } catch(e){}
         }, { capture:true, passive:true });
       });
+      // The hand is in the app. A frame in its own process is all the page around it knows: Chromium sends that page no pointer event
+      // and no :hover when the mouse goes in, so a meeting could not put its floating bar away. The mouse moving here (ten times a
+      // second at most) and every press say so, with the time, as a page may hear of it after the hand has left again.
+      var lastHand = -1e9;
+      var hand = function(e, press){ try { parent.postMessage({ ns:'gifos', type:'hand', press:press, at: performance.timeOrigin + e.timeStamp }, '*'); } catch(x){} };
+      window.addEventListener('pointermove', function(e){ if (e.pointerType !== 'mouse' || e.timeStamp - lastHand < 100) return; lastHand = e.timeStamp; hand(e, false); }, { capture:true, passive:true });
+      window.addEventListener('pointerdown', function(e){ hand(e, true); }, { capture:true, passive:true });
       // window.alert DOES NOTHING in an app frame. The sandbox carries no
       // allow-modals, so Chrome logs "Ignored call to 'alert()'" and returns
       // without showing anything. Ported apps lean on it as their only way to
