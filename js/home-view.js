@@ -315,7 +315,7 @@
     popup(folder ? plain(folder.name) : W.apps, (body, bg) => {
       if (folder) { const bk = bg.querySelector('.hv-pop-back'); bk.hidden = false; bk.dataset.act = folder.parent ? 'folder:' + folder.parent : 'apps'; }
       const g = doc.createElement('div'); g.className = 'hv-appgrid'; body.appendChild(g);
-      const shown = new Map(), says = (it) => it.name + (it.arriving ? '|' : '');
+      const shown = new Map(), says = (it) => [it.name, it.arriving ? 1 : 0, it.fileId || ''].join('|');   // what a tile is drawn from: a new Home lays its Providers folder first and draws that folder's picture (its file) a moment later
       let empty = null, ended = false;
       const fill = () => {
         const list = apps(folderId || null), laid = !H || !!H.laid;
