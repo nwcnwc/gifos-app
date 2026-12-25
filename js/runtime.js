@@ -875,6 +875,8 @@
         open: function(link){ return rpc({ type:'sys', op:'open', link: link }); }` : '';
     return `(function(){
       var GEN = ${Number(gen) || 1}, NONCE = ${JSON.stringify(String(nonce || ''))};
+      // The app never reads the secret: this script empties its own text before any app code runs, and nothing hands the value on.
+      try { document.currentScript.textContent = ''; } catch(e){}
       var LOCALE0 = ${JSON.stringify(localeSnap()).replace(/</g, '\\u003c')}, I18N_CORE = (${i18nCoreSrc()});
       // Compact mode (see COMPACT MODE in the runtime): on <html> before any app code runs.
       var DISPLAY = ${JSON.stringify(displaySnap())}, applyDisplay = ${String(applyDisplay)}, dispCbs = [];
@@ -1167,13 +1169,19 @@
           try { parent.postMessage({ ns:'gifos', type:'uiactive' }, '*'); } catch(e){}
         }, { capture:true, passive:true });
       });
-      // The hand is in the app. A frame in its own process is all the page around it knows: Chromium sends that page no pointer event
+      // THE HAND IS IN THE APP. A frame in its own process is all the page around it knows: Chromium sends that page no pointer event
       // and no :hover when the mouse goes in, so a meeting could not put its floating bar away. The mouse moving here (ten times a
-      // second at most) and every press say so, with the time, as a page may hear of it after the hand has left again.
-      var lastHand = -1e9;
-      var hand = function(e, press){ try { parent.postMessage({ ns:'gifos', type:'hand', press:press, at: performance.timeOrigin + e.timeStamp }, '*'); } catch(x){} };
-      window.addEventListener('pointermove', function(e){ if (e.pointerType !== 'mouse' || e.timeStamp - lastHand < 100) return; lastHand = e.timeStamp; hand(e, false); }, { capture:true, passive:true });
-      window.addEventListener('pointerdown', function(e){ hand(e, true); }, { capture:true, passive:true });
+      // second at most) and every press say so, with the browser's own time, as a page may hear of it after the hand has left again.
+      // ONLY THE HAND SAYS IT, NEVER THE APP, or an app could keep the meeting's Mute and Camera away from a person: only events the
+      // browser made count (isTrusted cannot be faked or shadowed), heard here before any listener of the app's, read with the
+      // browser's own functions taken before app code runs, and sent with the mount's secret.
+      try { (function(){
+        var AP = Reflect.apply, get = function(P, k){ return Object.getOwnPropertyDescriptor(P, k).get; }, T0 = performance.timeOrigin;
+        var TIME = get(Event.prototype, 'timeStamp'), KIND = get(PointerEvent.prototype, 'pointerType'), last = -1e9;
+        var hand = function(at, press){ toOS({ ns:'gifos', type:'hand', gen: GEN, nonce: NONCE, press: press, at: T0 + at }, '*'); };
+        window.addEventListener('pointermove', function(e){ if (!e.isTrusted || AP(KIND, e, []) !== 'mouse') return; var at = AP(TIME, e, []); if (at - last < 100) return; last = at; hand(at, false); }, { capture:true, passive:true });
+        window.addEventListener('pointerdown', function(e){ if (e.isTrusted) hand(AP(TIME, e, []), true); }, { capture:true, passive:true });
+      })(); } catch(e){}
       // window.alert DOES NOTHING in an app frame. The sandbox carries no
       // allow-modals, so Chrome logs "Ignored call to 'alert()'" and returns
       // without showing anything. Ported apps lean on it as their only way to
@@ -5286,8 +5294,9 @@
       // The beacon is posted during pagehide, and by the time it is
       // dispatched its document is gone, so e.source is null (per spec) and
       // the source check below cannot authenticate it. The per-mount nonce
-      // baked into the shim does: nothing outside that document ever sees
-      // it (the app's origin is opaque, so no popup can read its scripts).
+      // baked into the shim does: nothing outside the shim ever sees it (the
+      // app's origin is opaque, so no popup can read its scripts, and the
+      // shim empties its own text before the app runs).
       if (d.type === 'unloading') {
         if (d.nonce === nonce && d.gen === live && live) { live = 0; retry = true; remount(); }
         return;
@@ -5295,6 +5304,8 @@
       if (!iframe.contentWindow || e.source !== iframe.contentWindow) return;
       if (d.type === 'hello') { if (d.gen === gen) { live = gen; retry = false; identFrames.add(iframe); identManifests.set(iframe, manifest); publishIdentity(iframe); if (db && db.roomP) db.roomP.then((rh) => { if (rh) rh.frame(iframe); }, () => {}); } return; }
       if (!live) return;
+      // The person's hand in this app's frame (the shim says it, with the secret the app cannot read): passed on to the page around it.
+      if (d.type === 'hand') { if (d.nonce === nonce && d.gen === live) iframe.dispatchEvent(new CustomEvent('gifos:hand', { bubbles: true, detail: { press: d.press === true, at: +d.at } })); return; }
       // Guard at REPLY time, not just receipt: async ops (db/fetch/…) can
       // resolve after the iframe was torn out of the DOM (app takeover /
       // stop), when contentWindow is null — a reply then must be a no-op,

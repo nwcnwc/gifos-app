@@ -10944,10 +10944,24 @@
         document.body.classList.add('in-app');
         hideChrome();
       };
+      // KEYS A PERSON BROUGHT TO THE MEETING STAY THERE for one quiet spell. An app may take the focus by itself, at any time and as often
+      // as it likes; Tab out of it would then lead nowhere. So within the spell a focus that goes to the app with neither a press in it
+      // nor Tab behind it goes back to where the person had it.
+      let keysAt = 0, keysEl = null, tabbed = false, tookBack = false, moving = false;
+      const keysHere = (e) => { if (moving) return; keysAt = performance.now(); tookBack = false; tabbed = e.type === 'keydown' && e.key === 'Tab'; if (e.type === 'focusin') keysEl = e.target; };
+      const giveApp = () => { const f = appFrame(); keysAt = 0; if (f) f.focus(); };
+      window.addEventListener('blur', () => {
+        const f = appFrame();
+        if (!f || document.activeElement !== f || tabbed || performance.now() - keysAt > CHROME_IDLE_MS) return;
+        moving = true; tookBack = true;
+        try { f.blur(); window.focus(); if (keysEl && keysEl.isConnected) keysEl.focus({ preventScroll: true }); } finally { moving = false; }
+      });
       let pageAt = 0;
       const toMeeting = (e) => {
         if (e.target === appFrame()) return;
-        if (e.type === 'pointermove' || e.type === 'pointerdown') { overApp = false; pageAt = performance.timeOrigin + e.timeStamp; }
+        pageAt = performance.timeOrigin + e.timeStamp;
+        if (e.type === 'pointermove' || e.type === 'pointerdown') overApp = false;
+        if (e.type !== 'pointermove') keysHere(e);
         document.body.classList.remove('in-app');
       };
       document.addEventListener('pointerover', (e) => {
@@ -10959,15 +10973,16 @@
         onTop = top;
         if (bar.contains(t)) call(false);
       }, true);
-      // The app's own frame says the hand is in it (runtime.js, `hand`): this page gets no event for that. A word older than what
-      // the hand did here since is dropped, or it would take the bar from under it.
-      window.addEventListener('message', (e) => {
-        const d = e.data, f = appFrame();
-        if (!d || d.ns !== 'gifos' || d.type !== 'hand' || !f || e.source !== f.contentWindow || d.at < pageAt) return;
+      // The hand is in the app's frame (runtime.js, THE HAND IS IN THE APP): this page gets no event of its own for that. It is the
+      // browser's word, never the app's, so no app can call the bar away from under a person. A word older than what the hand did here
+      // since is dropped, or it would take the bar from under it.
+      document.addEventListener('gifos:hand', (e) => {
+        const d = e.detail;
+        if (e.target !== appFrame() || !(d.at >= pageAt)) return;
         overApp = true; onTop = false;
         if (asked) { asked = false; call(true); }
-        const ua = navigator.userActivation;
-        toApp(d.press === true && (!ua || ua.isActive));
+        if (d.press) { keysAt = 0; if (tookBack) { tookBack = false; giveApp(); } }
+        toApp(d.press);
       });
       for (const ev of ['pointermove', 'pointerdown', 'keydown', 'focusin']) document.addEventListener(ev, toMeeting, { capture: true, passive: true });
       // THE KEYBOARD STAYS WITH THE APP when the mouse presses a meeting button: the button acts, and the next letter is still
@@ -10999,7 +11014,7 @@
         if (!owed) return;
         owed = false;
         if (a && a !== document.body && !a.closest(BTN)) return;
-        f.focus();
+        giveApp();
       };
       document.addEventListener('click', () => setTimeout(settleKeys, 0));
       document.addEventListener('keydown', (e) => { if (e.key === 'Tab') owed = false; else if (e.key === 'Escape') setTimeout(settleKeys, 0); }, true);
