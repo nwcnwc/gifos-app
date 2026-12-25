@@ -1899,12 +1899,14 @@
     // line. A word that came any other way (passed on, by the relay, in a flood, on a replaced channel) is not read.
     LINE_WORDS = new Set(['mx', 'mx-end', 'mx-want', 'mx-idle']),
     lineWord = (m) => !!m && m.key === 'ldm' && LINE_WORDS.has(m.k),
-    lineDoor = (pid) => doorFrom(pid) || (mosIn.get('ldm') || {}).via === pid,   // the door I stand at, or stood at while its voice still plays
+    // The door I stand at, or stood at while its voice still plays, or that seated me beside itself while no cell has fed me yet (doorNew).
+    lineKnocked = function (pid) { const s = meshSeat(); return !!s && typeof s.doorGreeters === 'function' && s.doorGreeters().indexOf(pid) >= 0; },
+    lineDoor = (pid) => doorFrom(pid) || (mosIn.get('ldm') || {}).via === pid || (!!(meshSeat() || {}).doorNew && lineKnocked(pid)),
     lineEar = (pid) => doorLines.has(pid) || mosJobs.has('ldm>' + pid),
     // Out: null = not said. door: under the door key. Only what a listener needs goes: the stream and whose sound is in it.
     lineOut = function (p, m) {
       if (m.k === 'mx' || m.k === 'mx-end') { if (!lineMay(p.id, p)) return null; const o = { k: m.k, key: 'ldm', streamId: m.streamId }; if (m.k === 'mx') o.ids = m.ids || []; return { m: o, door: !seatProvedCh(p.id) }; }
-      return lineDoor(p.id) ? { m, door: !seatHas() } : null;
+      return lineDoor(p.id) || (m.k === 'mx-idle' && lineKnocked(p.id)) ? { m, door: !seatHas() } : null;
     },
     // In: door = it came under the door key, which a page that holds a seat key says and takes no more.
     lineIn = function (p, dc, m, door) {
@@ -1912,6 +1914,8 @@
       if (m.k === 'mx' || m.k === 'mx-end') return lineDoor(p.id) && !(door && seatHas());
       return lineEar(p.id) && !(door && seatProvedCh(p.id));
     },
+    // My own cell fed me before the door's word came: I take no voice now, and say so, or the door would hold a place for me.
+    lineLate = function (p, m) { if (m.k === 'mx' && meshCoord() && lineKnocked(p.id) && !lineDoor(p.id)) dcSend(p, { k: 'mx-idle', key: 'ldm', r: 1 }); },
     // Someone was barred, voted out, sent to wait, or the room's key moved: what I play to a page I would not let in stops now, sound and
     // words, not at the next sweep.
     lineShut = function () {
@@ -1943,11 +1947,12 @@
       if (!sv || typeof sv.doorServed !== 'function') return out;
       const now = Date.now(), K = __G.meshConsts.consts, V = __G.meshConsts.levers, cap = Math.min(IS_MOBILE ? V.L53_LINES_MOBILE : V.L53_LINES, turnLinks && typeof turnLinks.seatHolder === 'function' && turnLinks.seatHolder() ? V.L53_LINES_TURN : V.L53_LINES);
       const open = sv.doorServed();   // a knocker is one until it says it SITS: a greeter that already names it for a cell of its own row (seatLinks) speaks to it too, as in the sim
+      for (const [t, l] of Array.from(doorLines)) { const p = peers.get(t); if (l.done && p && l.dc !== p.dc) doorLines.delete(t); }   // it came anew, on another channel
       let n = 0; for (const [t, l] of doorLines) { const j = mosJobs.get('ldm>' + t); if (!l.done && (!j || j.active)) n++; }   // a voice its hearer keeps parked beside another door's takes no place
-      for (const t of open) if (!doorLines.has(t) && n < cap) { doorLines.set(t, { at: now }); n++; }   // L53.4: at most so many listeners a page, by class
+      for (const t of open) if (!doorLines.has(t) && n < cap && !(seatLinks(t) && !(0, /*()*/__M.mixReady)())) { doorLines.set(t, { at: now, dc: (peers.get(t) || {}).dc }); n++; }   // L53.4: at most so many listeners a page, by class
       for (const [t, l] of Array.from(doorLines)) {
         const p = peers.get(t), j = mosJobs.get('ldm>' + t), at = open.indexOf(t) >= 0;
-        if (!p || !p.connected || now - l.at > K.L16_GW_LIFE * meshNode.tickMs()) { lineCut(t); continue; }
+        if (!p || !p.connected || (!l.done && now - l.at > K.L16_GW_LIFE * meshNode.tickMs())) { lineCut(t); if (at && p) doorLines.set(t, { at: l.at, dc: p.dc, done: true }); continue; }   // one voice a channel: the link may outlive it by hours
         if (p.lineHeld === 'out' && !lineMay(t, p)) { lineCut(t); continue; }   // barred since: a line held for sound alone has no other reason to stand
         if (l.done || (!at && !j && seatLinks(t))) { if (!at) doorLines.delete(t); continue; }
         if (lineMay(t, p)) out.push(t);
@@ -17474,7 +17479,7 @@
     }
     function onDc(p, dc, m, admOk) {
       if (p && p.id && isSevered(p.id)) return; // DEBUG sever — see severPair; and an ejected forger
-      if (lineWord(m) && !lineIn(p, dc, m, false)) return;   // L53.4: heard from its own door or listener, on their own channel, or not at all
+      if (lineWord(m) && !lineIn(p, dc, m, false)) { lineLate(p, m); return; }   // L53.4: heard from its own door or listener, on their own channel, or not at all
       // TURN.23.2: a packed renegotiation frame is the roffer/ranswer it was made from; either form says the far end reads it
       // (and against what this channel holds: a difference from a description it no longer has is asked for whole)
       if (m && (m.k === 'rz' || m.k === 'roffer' || m.k === 'ranswer' || m.k === 'sig')) {
@@ -20130,7 +20135,7 @@
     yield 2274;
     function mosResolve(key, meta, from) {
       const c = meshCoord();
-      if (key === 'ldm') return doorFrom(from) || (mosIn.get('ldm') || {}).via === from ? 'ldm' : null;   // L53.4: a door's one voice, before I sit and until my own cell speaks
+      if (key === 'ldm') return lineDoor(from) ? 'ldm' : null;   // L53.4: a door's one voice, before I sit and until my own cell speaks
       // L53: with no cell I claim what a door ships me, the stagers' feeds and the strip, and nothing else.
       if (!c && from && from === rideHolder()) { if (key === 'sdn') return 'subu:' + from; return key.indexOf('stg:') === 0 ? key : null; }   // SUB.13.2: riding, my holder's mix is what its pipe carried
       if (!c) { if (!doorFrom(from)) return null; if (key === 'sgs') return 'sgs'; if (key.indexOf('stg:') !== 0 || key.indexOf('^') >= 0) return null; return key === 'stg:' + myId ? null : key; }
