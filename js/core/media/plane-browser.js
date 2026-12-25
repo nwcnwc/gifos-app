@@ -916,11 +916,14 @@
       // Promoted to the Stage: open my window on the Stage frame, once per step-up.
       // The frame is the camera's. A screen share also puts its sharer on the
       // Stage, and that step-up opens nothing: the slide already carries Stop
-      // sharing, and a window over it hid what was being shared.
+      // sharing, and a window over it hid what was being shared. The same over a
+      // shared app: its turns put people on the Stage in the middle of a game.
+      const overApp = () => document.body.classList.contains('has-app');
       const stagedNow = (0, /*()*/__C.meOnStage)();
-      if (stagedNow && !refreshOutbound.wasStaged && refreshOutbound.seatedAt && Date.now() - refreshOutbound.seatedAt > 3000 && __C.meTile && __C.meTile.tile && !__C.myStatus.camOff && !__C.myStatus.scr) {
+      if (stagedNow && !refreshOutbound.wasStaged && refreshOutbound.seatedAt && Date.now() - refreshOutbound.seatedAt > 3000 && __C.meTile && __C.meTile.tile && !__C.myStatus.camOff && !__C.myStatus.scr && !overApp()) {
         setTimeout(() => {
           try {
+            if (!(0, /*()*/__C.meOnStage)() || overApp()) return;   // off the Stage again, or an app came up, meanwhile
             if (!window.__tileWin || window.__tileWin.isOpen() || __C.myStatus.scr || __C.screenStream) return;
             const st = document.querySelector('#stagefeed [data-row="sgs"]');
             window.__tileWin.open(st && st.getClientRects().length ? st : __C.meTile.tile);
