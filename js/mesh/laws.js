@@ -151,6 +151,7 @@
     STRAND_TTL: 500,             // R6: a newcomer that reaches no greeter this long re-checks (take over an empty room, else stranded)
     ST_ACK_T: 2,                 // ST.5: a section copy not acked this long after it went is sent again (one tick for the ack to come back, one so a copy sent just before a tick boundary is never sent twice)
     ST_WHOLE_T: 240,             // ST.2: a direct status beat goes whole at least this often to each beat target (2 min, G0c's backstop): a lost ask or a hash collision costs at most this
+    SUB_OPEN_WAIT: 2,            // SUB.2: a subroom is opening: ticks before the page reads the relay's door list again. Depends on: the founder's grant and its registration, one edge round trip each
     TALK_HOLD: 10,               // L6.2: a talker who stops keeps its place on the stage this long (a restart inside it is no flicker)
     TALK_ON: 4,                  // L6.2: a seat talks this long before it enters the stage set
     TENURE: 40,                  // S2: a seat heard at its cell this long is its incumbent

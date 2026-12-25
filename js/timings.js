@@ -459,6 +459,7 @@
     SUBS_POLL_FOR_MS: 900000,   // ms
     SUBS_POLL_MS: 3000,   // ms
     SUBS_RETRY_MS: 20000,   // ms
+    SUB_OPEN_WAIT_MS: 1000,   // ms (SUB_OPEN_WAIT)
     SUCC_CONTRADICTION_MS: 180000,   // ms
     SWAP_PIC_NOTE_HOLD_MS: 3000,   // ms
     SYNC_ALONE_MS: 20000,   // ms
