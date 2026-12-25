@@ -1317,7 +1317,7 @@
       "appId": "breaklock",
       "name": "BreakLock",
       "shortName": "BreakLock",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "You draw the secret. They have to crack it. Your streak lives in the file.",
       "author": {
         "name": "maxwellito",
@@ -1352,7 +1352,7 @@
         153
       ],
       "cover": "/apps/breaklock/cover.jpg",
-      "bytes": 307342,
+      "bytes": 91661,
       "download": 0,
       "provides": null,
       "signature": {
@@ -1360,7 +1360,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "f301086e44c61e43990b60949aef253c723cd9fbed8bac6328554828a09b8c01"
+      "sha256": "279a6eb2704b70cc48011a455da6ba3b29149b4ecce5b50430942d576e7027d4"
     },
     {
       "slug": "breakout",
@@ -3951,7 +3951,7 @@
       "appId": "hangman",
       "name": "Hangman",
       "shortName": "Hangman",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Hangman for two: race a friend, or share the rope on one phone.",
       "author": {
         "name": "simonjsuh",
@@ -3985,7 +3985,7 @@
         176
       ],
       "cover": "/apps/hangman/cover.jpg",
-      "bytes": 216270,
+      "bytes": 99509,
       "download": 0,
       "provides": null,
       "signature": {
@@ -3993,7 +3993,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "fd96377d475f372e2669f214a33a1a7b784e99fa5ee7d1bb38e15574a61d5c25"
+      "sha256": "ba4d52b165ce3514d427ccbdde790e624763d6a1c0cba0467ff65bccc1b21047"
     },
     {
       "slug": "hanzi-writer",
@@ -7126,7 +7126,7 @@
       "appId": "paint-board",
       "name": "Paint Board",
       "shortName": "Paint Board",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "A freehand board with wild brushes. Draw together.",
       "author": {
         "name": "LHRUN",
@@ -7162,7 +7162,7 @@
         99
       ],
       "cover": "/apps/paint-board/cover.jpg",
-      "bytes": 238676,
+      "bytes": 76407,
       "download": 0,
       "provides": null,
       "signature": {
@@ -7170,7 +7170,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "79ba87c36aab73bacb21d3b2c679a522f6f968c76a8f576975537014ed6bf246"
+      "sha256": "b41e9e1bc10c36611360023752e63e84708ca0c008862e8b8027767144d430b4"
     },
     {
       "slug": "parable-of-polygons",
@@ -7719,7 +7719,7 @@
       "appId": "pixel-paint",
       "name": "Pixel Paint",
       "shortName": "Pixel Paint",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "A tiny 32×32 pixel canvas. Draw a sprite. Draw together.",
       "author": {
         "name": "Kully",
@@ -7756,7 +7756,7 @@
         252
       ],
       "cover": "/apps/pixel-paint/cover.jpg",
-      "bytes": 259694,
+      "bytes": 98741,
       "download": 0,
       "provides": null,
       "signature": {
@@ -7764,7 +7764,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "63ed4c69652050be410cd814b27e706ded7afa8005e0a353909386f32a9443f3"
+      "sha256": "805072ef258fa1b10a280881078b94b0ab9acd1a5c89c6aa82934e5cd0a51b57"
     },
     {
       "slug": "pixelit",
@@ -9116,7 +9116,7 @@
       "appId": "signature-pad",
       "name": "Signature Pad",
       "shortName": "Sign",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Sign with a finger, save the picture. Your signature stays on your device.",
       "author": {
         "name": "szimek",
@@ -9151,7 +9151,7 @@
         156
       ],
       "cover": "/apps/signature-pad/cover.jpg",
-      "bytes": 244728,
+      "bytes": 88928,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9159,7 +9159,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "9cf1808edbf2aed4cdccb69f46951410f8fd543581204dde13b6527d4c408d69"
+      "sha256": "af891a9d4aa33631efff43c181f4538bc6a4f3af9ee6e272c09ca77e53942070"
     },
     {
       "slug": "skifree",
@@ -9366,7 +9366,7 @@
       "appId": "sokoban",
       "name": "Sokoban",
       "shortName": "Sokoban",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Push the boxes onto the spots. Race a friend on the same warehouse.",
       "author": {
         "name": "klevze",
@@ -9401,7 +9401,7 @@
         58
       ],
       "cover": "/apps/sokoban/cover.jpg",
-      "bytes": 245126,
+      "bytes": 86416,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9409,7 +9409,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "6dd2cbc124d5c11430c76586ad72bfa0246c3275c6ff24842ebc9228a0507f58"
+      "sha256": "2bb4255306d07f9994b6a07aa9fc91337cc28ab3e4f11d35558b7d11294c0b33"
     },
     {
       "slug": "solitaire",
@@ -11684,7 +11684,7 @@
       "appId": "word-master",
       "name": "Word Master",
       "shortName": "Words",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Six guesses, as many words as you like. Race a friend on the same secret.",
       "author": {
         "name": "octokatherine",
@@ -11718,7 +11718,7 @@
         85
       ],
       "cover": "/apps/word-master/cover.jpg",
-      "bytes": 253722,
+      "bytes": 122635,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11726,7 +11726,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "85cbe89bdaf74af4b14753f99462a938d7bee2ab5ee03d3d6cc7aeca9578fb94"
+      "sha256": "a4320f7a769a1c4349bd8e9d1b5daa732c5a76dd923758cce0e43cbd4ba26860"
     },
     {
       "slug": "worldview",
