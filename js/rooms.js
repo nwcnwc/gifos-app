@@ -189,6 +189,10 @@
     if (!bellBox) { bellBox = doc.createElement('div'); bellBox.id = 'rooms-bell'; bellBox.className = 'bell'; }
     $('bell-slot').appendChild(bellBox);
     wire(m);
+    // A room that got a new host password has a new link (js/core/meeting.js renewHostPassword notes it in the room's record).
+    for (const x of m.hosted) GifOS.store.getState('meet::' + pk(x)).then((rec) => {
+      const q = rec && rec.hpwNext && doc.querySelector('#rooms [data-hk="' + pk(x).replace(/["\\]/g, '\\$&') + '"] .quiet'); if (q) q.textContent = 'Old link: this room has a new one';
+    }, () => {});
   }
 
   function byKey(k) { const i = k.lastIndexOf('.'); return { room: k.slice(0, i), v: k.slice(i + 1) }; }

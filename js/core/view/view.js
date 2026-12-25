@@ -5971,6 +5971,7 @@
         : __G.pure.uiText('pwTip', 'Lock this room with a password');
       // Vote-off only exists where there is no admin to ban bad actors.
       document.body.classList.toggle('canvote', !hasAdmin);
+      try { paintHostPwOffer(); } catch (e) {}
       if (typeof updateMuteAllBtn === 'function') updateMuteAllBtn();
       if (typeof updateBlurAllBtn === 'function') updateBlurAllBtn();
       if (typeof updateCamAllBtn === 'function') updateCamAllBtn();
@@ -6442,7 +6443,30 @@
     document.getElementById('pw-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('pw-save').click(); });
 
     // ---- admin UI --------------------------------------------------------------
-    const admModal = document.getElementById('adm-modal');
+    const admModal = document.getElementById('adm-modal'),
+    // THE OFFER, once per old room: a card in the host's own meeting, beside everything else (nothing waits for it).
+    paintHostPwOffer = () => {
+      const ask = __C.model.door.hostPwState() === 'ask'; let card = document.getElementById('hpw-offer');
+      if (!ask) { if (card) card.remove(); return; }
+      if (card) return;
+      const t = (k, en) => __G.pure.uiText(k, en), el = (tag, id, text) => { const e = document.createElement(tag); if (id) e.id = id; if (text) e.textContent = text; return e; };
+      card = el('div', 'hpw-offer'); card.setAttribute('role', 'status'); card.setAttribute('aria-labelledby', 'hpw-offer-h');
+      const row = el('div'); row.className = 'hpw-offer-row';
+      const go = el('button', 'hpw-offer-go', t('hpwOfferGo', 'Make a new host password')), no = el('button', 'hpw-offer-no', t('hpwOfferNo', 'Not now'));
+      go.type = no.type = 'button';
+      go.onclick = () => renewHostPw(go);
+      no.onclick = () => { __C.act.hostPwLater(); paintHostPwOffer(); };
+      row.append(go, no);
+      card.append(el('h3', 'hpw-offer-h', t('hpwOfferH', 'A stronger host password')), el('p', '', t('hpwOfferBody', 'This room may have an older host password. Anyone with the link could work an older one out and take over as host. A new password gives the room a new link; this meeting goes on as it is.')), row);
+      document.body.appendChild(card);
+    },
+    renewHostPw = async (btn) => {
+      btn.disabled = true; btn.textContent = __G.pure.uiText('creating', 'Creating…');
+      let r = null; try { r = await __C.act.renewHostPassword(); } catch (e) { r = null; }
+      paintHostPwOffer();
+      if (!r) { btn.disabled = false; btn.textContent = __G.pure.uiText('hpwOfferGo', 'Make a new host password'); __C.act.say(__G.pure.uiText('hpwRenewFail', 'Could not make a new host password. Nothing changed.')); return; }
+      await showHostPwOnce(r.pass, r);
+    };
     function showAdmModal() {
       const setup = document.getElementById('adm-setup'), panel = document.getElementById('adm-panel');
       const btn = document.getElementById('adm-enable');
@@ -6470,7 +6494,25 @@
     // moment a hosted room is made (showHostPwOnce), and then it is gone.
     function paintHostPw() {
       // A public open-floor meeting has no host password, even for whoever took charge of it.
-      document.getElementById('adm-hpw').hidden = !(__C.model.door.amAdmin() && __C.model.me.av());
+      const sec = document.getElementById('adm-hpw');
+      sec.hidden = !(__C.model.door.amAdmin() && __C.model.me.av());
+      // A room that may have an old, weak host password: the way to a new one stays here after the offer was answered.
+      const st = __C.model.door.hostPwState(), old = document.getElementById('hpw-old'); if (old) old.remove();
+      if (!st) return;
+      const t = (k, en) => __G.pure.uiText(k, en);
+      const box = document.createElement('div'); box.id = 'hpw-old';
+      const p = document.createElement('p'), b = document.createElement('button'); b.type = 'button';
+      if (st === 'moved') {
+        p.textContent = t('hpwMoved', 'You made a new host password for this room, and it has a new link. This is the old room: tell people here to use the new link.') + ' ';
+        const a = document.createElement('input'); a.readOnly = true; a.value = __C.model.door.hostPwNextLink(); a.setAttribute('aria-label', t('hpwNewLink', 'New link')); a.id = 'hpw-old-link';
+        b.id = 'hpw-old-open'; b.textContent = t('hpwOpenNew', 'Open the new room'); b.onclick = () => __C.act.hostPwOpenNext();
+        box.append(p, a, b);
+      } else {
+        p.textContent = t('hpwOfferBody', 'This room may have an older host password. Anyone with the link could work an older one out and take over as host. A new password gives the room a new link; this meeting goes on as it is.');
+        b.id = 'hpw-old-new'; b.textContent = t('hpwOfferGo', 'Make a new host password'); b.onclick = () => { admModal.style.display = 'none'; renewHostPw(b); };
+        box.append(p, b);
+      }
+      sec.appendChild(box);
     }
     // Shown once: the password just typed (or made) for a new hosted room, with
     // Copy, until the person says they saved it. Nothing else closes it
@@ -6490,14 +6532,26 @@
       row.appendChild(el('input', { id: 'hpw-once-val', type: 'text', readonly: '', autocomplete: 'off', spellcheck: 'false', 'aria-label': t('admHpwH', 'Host password'), style: 'flex:1;min-width:0;font-family:monospace' }));
       row.appendChild(el('button', { type: 'button', id: 'hpw-once-copy' }, t('admHpwCopy', 'Copy')));
       inner.appendChild(row);
+      // A room that got a new password (renewHostPw): its new link, and what happens to the old one.
+      const mv = el('div', { id: 'hpw-once-move', hidden: '' });
+      const lrow = el('div', { style: 'display:flex;gap:.5rem;align-items:center;margin:.45rem 0' });
+      lrow.appendChild(el('input', { id: 'hpw-once-link', type: 'text', readonly: '', autocomplete: 'off', spellcheck: 'false', 'aria-label': t('hpwNewLink', 'New link'), style: 'flex:1;min-width:0' }));
+      lrow.appendChild(el('button', { type: 'button', id: 'hpw-once-linkcopy' }, t('admHpwCopy', 'Copy')));
+      mv.appendChild(el('p', { style: 'font-weight:600;margin-bottom:0' }, t('hpwNewLinkH', 'The room\'s new link')));
+      mv.appendChild(lrow);
+      mv.appendChild(el('p', {}, t('hpwOldLink', 'Replace the old link everywhere you shared it. It cannot be made safe, and it does not lead to the new room: people who use it wait in the old one. Your saved links on this device are already changed, and the room password, if there is one, stays the same.')));
+      mv.appendChild(el('p', { id: 'hpw-once-cards', hidden: '' }));
+      inner.appendChild(mv);
       inner.appendChild(el('p', { id: 'hpw-once-why' }, t('hpwOnceWhy', "You don't need it to be host: this device holds the room's host key, and copying My identity makes your other devices host too. Give the password only to someone you want as a co-host.")));
-      const foot = el('div', { style: 'display:flex;justify-content:center' });
+      const foot = el('div', { style: 'display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap' });
+      foot.appendChild(el('button', { type: 'button', id: 'hpw-once-open', hidden: '' }, t('hpwOpenNew', 'Open the new room')));
       foot.appendChild(el('button', { type: 'button', id: 'hpw-once-ok' }, t('hpwOnceOk', 'I saved it')));
       inner.appendChild(foot);
       box.appendChild(inner);
       document.body.appendChild(box);
     }
-    function showHostPwOnce(pw) {
+    // moved: { link, cards } when the password is a new one for a room that had another.
+    function showHostPwOnce(pw, moved) {
       if (!document.getElementById('hpw-once')) buildHostPwOnce();
       const box = document.getElementById('hpw-once');
       const val = document.getElementById('hpw-once-val');
@@ -6505,23 +6559,34 @@
       const ok = document.getElementById('hpw-once-ok');
       if (!box || !val || !ok || !pw) return Promise.resolve();
       val.value = pw;
-      if (copy) {
+      const copies = (copy, val) => {
+        if (!copy) return;
         copy.textContent = __G.pure.uiText('admHpwCopy', 'Copy');
         copy.onclick = () => {
           const done = () => { copy.textContent = __G.pure.uiText('admHpwCopied', 'Copied'); };
           const fallback = () => { try { val.select(); if (document.execCommand('copy')) done(); } catch (e) {} };
           try { navigator.clipboard.writeText(val.value).then(done, fallback); } catch (e) { fallback(); }
         };
-      }
+      };
+      copies(copy, val);
+      const link = document.getElementById('hpw-once-link'), cards = document.getElementById('hpw-once-cards'), open = document.getElementById('hpw-once-open');
+      const mv = document.getElementById('hpw-once-move'); if (mv) mv.hidden = !moved;
+      open.hidden = !moved;
+      link.value = moved ? moved.link : '';
+      cards.hidden = !(moved && moved.cards);
+      cards.textContent = cards.hidden ? '' : __G.pure.uiText('hpwOldCards', 'Cards and invites you gave for this personal room open the old one. Give those people new ones from Rooms.');
+      copies(document.getElementById('hpw-once-linkcopy'), link);
       box.style.display = 'flex';
       try { val.focus(); val.select(); } catch (e) {}
       return new Promise((resolve) => {
-        ok.onclick = () => {
-          ok.onclick = null;
+        const end = () => {
+          ok.onclick = open.onclick = null;
           val.value = '';
           box.style.display = 'none';
           resolve();
         };
+        ok.onclick = end;
+        open.onclick = () => { end(); __C.act.hostPwOpenNext(); };
       });
     }
     document.getElementById('adm-close').onclick = () => { admModal.style.display = 'none'; };
