@@ -22,7 +22,8 @@
 // the lobby bundle with the page and the join bundle right after the lobby has started (as above). The after bundle
 // loads without anything waiting for it: on a bare visit right after the join bundle; on a visit with a room once the
 // call's first sound has arrived (GifOS.bgq.sound: on a slow link the join's bytes and the first voice go first), or at
-// once when a person asks for something in it, or after BGQ_ALONE_MS with no sound (alone in the room), and at once on a bodycam (its recorder is in it). Code that needs
+// once when a person asks for something in it, or after BGQ_ALONE_MS with no sound (alone in the room), and at once on a bodycam (its recorder is in it)
+// and in a Monitor wall's room (what tells the wall about the room is in it). Code that needs
 // an after script before it has come asks GifOS.after (js/core/host.js). A failed after bundle is loaded again (with
 // backoff, then every AFTER_RETRY_MS) and is never a missing unit: it cannot hold or end a join.
 // A page whose every visit carries its room (remotectl.html) has no lobby of its own: its join mark comes right below the
@@ -195,7 +196,7 @@ function bundlePage(PAGE, NAME) {
     'setTimeout(function(){aft(n+1);},n<' + AFTER_BACKOFF.length + '?' + JSON.stringify(AFTER_BACKOFF) + '[n]:' + AFTER_RETRY_MS + ');});}' +
     'var go0;function go(){if(go0)return;go0=1;aft(0);}if(g)g.afterGo=go;' +
     'document.addEventListener("DOMContentLoaded",function(){if(!r){add(B,function(){if(g&&g.pending===p)g.pending=null;done();});go();return;}' +
-    'var G=self.GifOS||{},Q=G.bgq,bc=0;try{bc=(JSON.parse(localStorage.getItem("gifos_bodycam"))||{}).on;}catch(x){}if(!bc&&Q&&Q.sound)Q.sound().then(go);else go();setTimeout(go,(G.timings&&G.timings.BGQ_ALONE_MS)||' + ALONE_MS + ');});' +
+    'var G=self.GifOS||{},Q=G.bgq,now=/[#&]watch=1(&|$)/.test(location.hash);try{now=now||(JSON.parse(localStorage.getItem("gifos_bodycam"))||{}).on;}catch(x){}if(!now&&Q&&Q.sound)Q.sound().then(go);else go();setTimeout(go,(G.timings&&G.timings.BGQ_ALONE_MS)||' + ALONE_MS + ');});' +
     '}catch(e){}})();</script>'
     : head + 'var B=' + JSON.stringify(bundleUrl) + ';' + (one ? 'w(B);}catch(e){}})();</script>' : 'if(' + room + '){w(B);return;}w(' + JSON.stringify(lobbyUrl) + ');' +
     'var g=self.__gifosLoadGate,done;var p=new Promise(function(r){done=r;});if(g)g.pending=p;' +
