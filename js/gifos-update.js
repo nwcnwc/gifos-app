@@ -583,8 +583,8 @@
   // follows the release pointer.
   //
   // IN A GIFOS PHONE APP (GifosNative: Meet, Bodycam, Monitor) the page is a signed bundle the app holds, so the app
-  // updates it: this page asks once when it is turned away (appUpdate, no tap), and again every minute while the answer
-  // is not final. The app answers with a state, and the words follow it:
+  // updates it: this page asks when it is turned away (appUpdate, no tap: the meeting's second beat), and again every
+  // minute while the answer is not final. The app answers with a state, and the words follow it:
   //   ready    the newer page is in: this page opens itself again on it
   //   opened   the app opens its own page again (GifOS Bodycam: the shift that never began, or its start screen)
   //   held     a bodycam is recording its shift: the app updates by itself when the shift ends
@@ -616,6 +616,13 @@
     if (appSaid === 'current') return { title: tr('update.phone.soonTitle', 'The update for {app} is not ready yet', app), body: tr('update.phone.soonBody', 'This meeting needs a newer {app}. This phone keeps trying by itself.', app), action: tr('update.phone.again', 'Try again') };
     if (appSaid === 'failed') return { title: tr('update.phone.failedTitle', '{app} could not update', app), body: tr('update.phone.failedBody', 'Check the internet connection of this phone. It keeps trying by itself.'), action: tr('update.phone.again', 'Try again') };
     return { title: tr('update.phone.title', 'Updating {app}\u2026', app), body: tr('update.phone.body', 'This meeting needs a newer {app}. It opens again by itself in a moment.', app), action: '' };
+  }
+  // The same in one line, for the meeting's status line (js/core/meeting.js relayRefusalOf); '' on a page outside the apps.
+  // `company`: someone is still here with this seat, so nothing opens under them.
+  function phoneLine(company) {
+    const w = wall(); if (w) return w.phoneLine(company);
+    if (!native()) return '';
+    return company ? tr('update.phone.callTitle', '{app} updates after this meeting', { app: appInfo().name }) : appWords().title;
   }
   // The one tap of the words below.
   function now() {
@@ -659,5 +666,5 @@
     let here = null; try { here = running().version; } catch (e) {}
     return (pin && /^\d+\.\d+\.\d+(\.\d+)?$/.test(pin) && here !== pin) ? '/versions/' + pin + '/' : './';
   }
-  GifOS.update = { homeHref, cmpVer, liveOf, pinnable, pinBelowFloor, running, criticalSince, notesOf, underFloor, decide, updateUrl, go, check, mount, paint, watch, now, tooOldWords, refusedTooOld, cleanAddress, cleanPath, rest, MINUTE, appUpdate };
+  GifOS.update = { homeHref, cmpVer, liveOf, pinnable, pinBelowFloor, running, criticalSince, notesOf, underFloor, decide, updateUrl, go, check, mount, paint, watch, now, phoneLine, tooOldWords, refusedTooOld, cleanAddress, cleanPath, rest, MINUTE, appUpdate };
 })(typeof window !== 'undefined' ? window : globalThis);

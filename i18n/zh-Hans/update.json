@@ -34,6 +34,7 @@
   "update.phone.shellTitle": "更新 {app}",
   "update.phone.shellBody": "此会议需要更新版本的 {app}。请从应用商店获取，然后重新打开 {app}。",
   "update.phone.shellAction": "打开应用商店",
+  "update.phone.callTitle": "{app} 将在本次会议结束后更新",
   "update.phone.heldTitle": "{app} 将在本次执勤后更新",
   "update.phone.heldBody": "这部手机会继续录制。会议需要更新版本的 {app}：结束执勤后会自动更新。",
   "update.phone.soonTitle": "{app} 的更新尚未就绪",

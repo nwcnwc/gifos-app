@@ -444,10 +444,9 @@
   // again at first sight, a camera that went missing meanwhile is missed, an offline ring carries on where it was.
   function paintTooOld() {
     const U = GifOS.update, box = doc.getElementById('too-old');
-    const old = !!(U && U.refusedTooOld) && Array.from(frames.values()).some((f) => f.st && f.st.door && !f.st.door.seated && U.refusedTooOld({ code: f.st.door.refused }));
+    const old = !!(U && U.refusedTooOld) && Array.from(frames.values()).some((f) => f.st && f.st.door && U.refusedTooOld({ code: f.st.door.refused }));
     box.hidden = !old;
     if (!old) return;
-    U.appUpdate();
     const w = U.tooOldWords(), b = box.querySelector('button');
     for (const [el, t] of [[box.querySelector('b'), w.title], [box.querySelector('p'), w.body], [b, w.action]]) if (el.textContent !== t) el.textContent = t;
     b.hidden = !w.action;

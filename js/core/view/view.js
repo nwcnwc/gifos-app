@@ -5876,7 +5876,6 @@
       // older release in Settings on that release. The veil says what is true and offers one tap, Update GifOS
       // (GifOS.update.now: unpin, then this link on the live release).
       const U = GifOS.update, old = !!(refusal && U && U.refusedTooOld && U.refusedTooOld(refusal));
-      if (old) U.appUpdate();   // in a GifOS phone app the app updates itself, unasked (once, then every minute)
       const ow = old ? U.tooOldWords() : null;
       let go = joinVeilEl.querySelector('#jv-update');
       if (ow && ow.action && !go) {

@@ -557,7 +557,6 @@
       refused = !!refusal;
       if (!refusal) { if (refusedEl) { refusedEl.remove(); refusedEl = null; } return; }
       var U = GifOS.update, old = !!(U && U.refusedTooOld && U.refusedTooOld(refusal));
-      if (old) U.appUpdate();   // in a GifOS phone app the app updates itself, unasked
       var w = old ? U.tooOldWords() : { title: String(refusal.words || ''), body: '', action: '' };
       if (!refusedEl) {
         refusedEl = document.createElement('div');

@@ -34,6 +34,7 @@
   "update.phone.shellTitle": "Обновите {app}",
   "update.phone.shellBody": "Для этой встречи нужна более новая версия {app}. Установите её из магазина приложений и снова откройте {app}.",
   "update.phone.shellAction": "Открыть магазин приложений",
+  "update.phone.callTitle": "{app} обновится после этой встречи",
   "update.phone.heldTitle": "{app} обновится после этой смены",
   "update.phone.heldBody": "Телефон продолжает запись. Для встречи нужна более новая версия {app}: она установится сама, когда вы закончите смену.",
   "update.phone.soonTitle": "Обновление {app} ещё не готово",

@@ -34,6 +34,7 @@
   "update.phone.shellTitle": "Update {app}",
   "update.phone.shellBody": "This meeting needs a newer {app}. Get it from the app store, then open {app} again.",
   "update.phone.shellAction": "Open the app store",
+  "update.phone.callTitle": "{app} updates after this meeting",
   "update.phone.heldTitle": "{app} updates after this shift",
   "update.phone.heldBody": "This phone keeps recording. The meeting needs a newer {app}: it updates by itself when you end the shift.",
   "update.phone.soonTitle": "The update for {app} is not ready yet",

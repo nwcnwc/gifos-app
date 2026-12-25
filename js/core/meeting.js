@@ -11876,11 +11876,14 @@
     // quiet time as the reconnecting note).
     // progressBegin(): the way in is a wait from the page's first paint (the status line calls this before its first words)
     function progressBegin() { if (!progRun && !progEndedJoin && room && typeof meshSeat === 'function') { progressStart(updateResume ? 'update' : 'join'); progressTick(); } }
+    // Too old for the relay, in a GifOS phone app: the app updates itself, unasked (js/gifos-update.js appUpdate paces it).
+    // Not while someone is still here with this seat: they talk on, and it asks when it is alone.
+    function tooOldBeat() { const U = __G.update; if (U && U.appUpdate && U.refusedTooOld(relaySaidNo()) && nearCount() <= 1) U.appUpdate(); }
     function progressBeat(seated, now) {
       // the relay said no for good (relaySaidNo): no wait is on, so no flow runs and no step is shown (the line says the refusal)
       // a page that has left (End/Leave pressed, or its left screen up) is waiting for nothing: no wait is shown over it
       if (leaving || (typeof leftDialogUp === 'function' && leftDialogUp())) { if (progRun) { progRun = null; progMend = false; try { updateStatus(); } catch (e) {} } try { changed('paintProgressSteps', null); } catch (e) {} return null; }
-      if (typeof relaySaidNo === 'function' && relaySaidNo()) { if (progRun) { progRun = null; progMend = false; if (typeof clog === 'function') clog('progress dropped: the relay said no for good'); } try { changed('paintProgressSteps', null); } catch (e) {} return null; }
+      if (typeof relaySaidNo === 'function' && relaySaidNo()) { tooOldBeat(); if (progRun) { progRun = null; progMend = false; if (typeof clog === 'function') clog('progress dropped: the relay said no for good'); } try { changed('paintProgressSteps', null); } catch (e) {} return null; }
       if (!progRun && !progEndedJoin) progressStart(updateResume ? 'update' : 'join');
       else if (!progRun && progEndedJoin) {
         // the room link is down NOW and has been for the quiet time. The beat keeps the down clock itself: the status line
@@ -11916,7 +11919,7 @@
     // The words are plain (one voice: setStatus drops a leading symbol; the line and the veil say it the same way).
     function relayRefusalOf(code) {
       const plain = (m) => String(m).replace(/^(?:[\u2600-\u27BF]|[\uD83C-\uD83E][\uDC00-\uDFFF])\uFE0F?\s*/, '');
-      if (code === 4010 || code === 4013 || code === 4014) return { code, words: plain(__G.pure.uiText('stThisMeetingNeedsTheCurrent', '\u26d4 This meeting needs the current GifOS. Reload the page to update.')) };   // 4010: the version floor, or no key proof; 4013: a failed key proof; 4014: a frame outside the relay's types
+      if (code === 4010 || code === 4013 || code === 4014) return { code, words: (__G.update && __G.update.phoneLine && __G.update.phoneLine(nearCount() > 1)) || plain(__G.pure.uiText('stThisMeetingNeedsTheCurrent', '\u26d4 This meeting needs the current GifOS. Reload the page to update.')) };   // 4010: the version floor, or no key proof; 4013: a failed key proof; 4014: a frame outside the relay's types
       // 4021: a care organization stopped this device (its care pass was revoked): the device locks and leaves its care pass.
       if (code === 4021) { try { if (__G.care) __G.care.stopped('relay'); } catch (e) {} return { code, words: plain(__G.pure.uiText('stCareStopped', '\u26d4 Your organization stopped GifOS care on this device.')) }; }
       if (code === 4011) return { code, words: plain(__G.pure.uiText('stThisRoomAlreadyHasYou', '\u26d4 This room already has you connected from another device. Close it there, or reload here.')) };
@@ -30130,8 +30133,8 @@
           // the password the wall's person typed goes in as typed at the door (kept on this device as a meeting keeps it).
           locked: () => !!pwBlocked, unlock: (pw) => joinWithPw(pw),
           // Where this seat stands at the door, for the wall's room card: seated in the meeting or not, and the meeting's own
-          // status line (the words this seat's meeting screen shows: "Connecting…", a refusal, "Just you"); refused: the relay's final close code, or 0.
-          door: () => { const s = meshSeat(); return { seated: !!(s && s.hasCoord), words: ((statusLine.count || '') + (statusLine.rest ? ' ' + statusLine.rest : '')).trim(), why: statusLine.why || '', refused: (relaySaidNo() || { code: 0 }).code }; },
+          // status line (the words this seat's meeting screen shows: "Connecting…", a refusal, "Just you"); refused: the relay's final close code (0: none, or someone is still here with this seat).
+          door: () => { const s = meshSeat(); return { seated: !!(s && s.hasCoord), words: ((statusLine.count || '') + (statusLine.rest ? ' ' + statusLine.rest : '')).trim(), why: statusLine.why || '', refused: nearCount() > 1 ? 0 : (relaySaidNo() || { code: 0 }).code }; },
           blurOf: (pid) => blurLevelFor(pid),
           // why that picture is blurred, in the words the meeting's own tile says (the wall shows them on every blurred tile)
           blurWhy: (pid) => { try { const r = tileBlurWhy(pid, statusOf.get(pid) || null); return r ? blurWhyWords(r, 'tile') : ''; } catch (e) { return ''; } },

@@ -34,6 +34,7 @@
   "update.phone.shellTitle": "Actualiza {app}",
   "update.phone.shellBody": "Esta reunión necesita una versión más nueva de {app}. Descárgala de la tienda de apps y vuelve a abrir {app}.",
   "update.phone.shellAction": "Abrir la tienda de apps",
+  "update.phone.callTitle": "{app} se actualiza después de esta reunión",
   "update.phone.heldTitle": "{app} se actualizará después de este turno",
   "update.phone.heldBody": "Este teléfono sigue grabando. La reunión necesita una versión más nueva de {app}: se actualizará sola cuando termines el turno.",
   "update.phone.soonTitle": "La actualización de {app} aún no está lista",
