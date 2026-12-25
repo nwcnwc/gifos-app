@@ -53,6 +53,8 @@
  "desktop.badge.arriving": "EN CAMINO",
  "desktop.badge.arrivingTip": "Esta app está llegando a este dispositivo. Se abre en cuanto esté aquí.",
  "desktop.arriving.title": "{name} todavía está en camino",
+ "desktop.arriving.getting": "Obteniendo {name}…",
+ "desktop.arriving.retry": "Intentar de nuevo",
  "desktop.arriving.body": "Se descarga sola mientras este dispositivo tiene conexión y después se queda en él. Inténtalo de nuevo en un momento.",
  "desktop.toast.undo": "Deshacer",
  "desktop.toast.moved": "<b>{name}</b> se movió a {place}",

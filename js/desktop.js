@@ -918,13 +918,16 @@
   // permanent slow path, cut it here on first sight and store it, so a desktop
   // migrates itself one icon at a time. `srcLen` catches an ornament left
   // behind by bytes that changed without going through putFile.
-  const artCache = new Map(); // fileId -> ornament record (or null)
+  // The READ is what is kept, not its answer: forgetFile drops a read still on
+  // its way too, so one that began before a write cannot put "none" back after.
+  const artCache = new Map(); // fileId -> promise of the ornament record (or null)
   function getArtCached(fileId) {
     if (!fileId) return Promise.resolve(null);
-    if (artCache.has(fileId)) return Promise.resolve(artCache.get(fileId));
-    return Promise.resolve(store.getArt ? store.getArt(fileId) : null)
-      .then((rec) => { const v = (rec && rec.art) ? rec : null; artCache.set(fileId, v); return v; })
-      .catch(() => { artCache.set(fileId, null); return null; });
+    if (!artCache.has(fileId)) {
+      artCache.set(fileId, Promise.resolve(store.getArt ? store.getArt(fileId) : null)
+        .then((rec) => ((rec && rec.art) ? rec : null), () => null));
+    }
+    return artCache.get(fileId);
   }
 
   // ---------- decorations: everything an icon wears that costs a read --------
@@ -2095,18 +2098,46 @@
     }).catch(bail);
   }
 
-  // An app opened while it is still arriving: brought now, ahead of the rest, then opened. The tab is reserved in the
-  // gesture (see openItem). When it cannot be had now, one line says so; it arrives by itself later.
+  // An app opened while it is still arriving: brought now, ahead of the rest, then opened, whichever of the tap and the
+  // app comes first. The tab is reserved in the gesture (see openItem) and says what it waits for. It closes only when
+  // the app cannot be had now: then the Home says so and offers another try; the app also arrives by itself later.
   function openArriving(it, d) {
     const win = root.open('', '_blank');
+    if (win) sayGetting(win, dispName(it.name));
     Promise.resolve(d ? bringHome(d) : null).then(async () => {
-      const live = items.find((i) => i.id === it.id), art = live && !live.arriving ? await getArtCached(live.fileId) : null;
-      if (!art) { try { if (win) win.close(); } catch (e) {} showModal(dt('desktop.arriving.title', { name: dispName(it.name) }), dt('desktop.arriving.body')); return; }
-      primeItem(live, art, art);
-      const url = 'run.html#id=' + encodeURIComponent(live.fileId) + nsParam('&db=');
+      // Here = its icon waits no more, or (installed another way meanwhile) this Home holds a copy with an icon.
+      const live = items.find((i) => i.id === it.id);
+      let fileId = live && !live.arriving ? live.fileId : null;
+      if (!fileId && d) {
+        const [metas, rows] = await Promise.all([store.allFileMeta(), store.allItems()]).catch(() => [[], []]);
+        const f = homeCopies(d, metas).find((x) => rows.some((i) => i.fileId === x.id));
+        fileId = f ? f.id : null;
+      }
+      if (!fileId) {
+        try { if (win) win.close(); } catch (e) { /* already gone */ }
+        showConfirm(dt('desktop.arriving.title', { name: dispName(it.name) }), dt('desktop.arriving.body'),
+          [{ label: dt('desktop.arriving.retry'), fn: () => openArriving(it, d) }]);
+        return;
+      }
+      const url = 'run.html#id=' + encodeURIComponent(fileId) + nsParam('&db=');
       try { if (win) win.opener = null; } catch (e) { /* not ours to set */ }
       if (win && !win.closed) win.location.href = url; else root.open(url, '_blank');
     });
+  }
+  // The reserved tab while it waits: the words on the stage run.html opens an app over (runtime.js launch splash), never
+  // a white page.
+  function sayGetting(win, name) {
+    try {
+      const doc = win.document, line = doc.createElement('div');
+      doc.title = name;
+      doc.documentElement.lang = document.documentElement.lang;
+      doc.documentElement.style.cssText = 'height:100%;background:#0a0a0f;color-scheme:dark';
+      const vp = doc.createElement('meta'); vp.name = 'viewport'; vp.content = 'width=device-width, initial-scale=1'; doc.head.appendChild(vp);
+      doc.body.style.cssText = 'margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:#0a0a0f;color:#8f93a8;font:15px/1.5 system-ui,sans-serif;text-align:center';
+      line.setAttribute('role', 'status'); line.style.padding = '0 16px';
+      line.textContent = dt('desktop.arriving.getting', { name });
+      doc.body.appendChild(line);
+    } catch (e) { /* the words are a courtesy, never what the open waits on */ }
   }
 
   // ---------- import files (shared by OS drag-drop and the ＋ Add picker) -----
@@ -5263,10 +5294,11 @@
   // Any write to a file's bytes (create, rename, sign, wallpaper) or its removal
   // must drop that file's cached record/blob/node, so the next paint rebuilds it
   // from fresh bytes instead of the stale cache. Wrapped once, here, so every
-  // call site is covered.
+  // call site is covered. Dropped again when the write is DONE: a paint during
+  // it read the file as it was before (a new app: no picture at all).
   (function invalidateOnFileWrites() {
     const put = store.putFile.bind(store);
-    store.putFile = (rec) => { if (rec && rec.id) forgetFile(rec.id); return put(rec); };
+    store.putFile = (rec) => { const drop = () => { if (rec && rec.id) forgetFile(rec.id); }; drop(); const p = put(rec); p.then(drop, drop); return p; };
     const del = store.deleteFile.bind(store);
     store.deleteFile = (id) => { forgetFile(id); return del(id); };
   })();
