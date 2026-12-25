@@ -235,6 +235,7 @@
     HOLD_SECONDS: 60,   // s
     HOME_DEFAULT_CHECK_MS: 86400000,   // ms
     HOME_HOLD_MS: 500,   // ms
+    HOME_SETUP_WAIT_MS: 4400,   // ms
     HOME_TV_REFRESH_MS: 600000,   // ms
     HOME_UNDO_MS: 8000,   // ms
     HOSTBOT_ACK_MS: 700,   // ms
@@ -314,6 +315,8 @@
     PASS_S: 14400,   // s
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
+    PAY_BUSY_FOR_MS: 60000,   // ms
+    PAY_CANCEL_TIMEOUT_MS: 10800,   // ms
     PAY_CONFIRM_ARM_MS: 500,   // ms
     PAY_FETCH_TIMEOUT_MS: 2800,   // ms
     PINCH_DOUBLE_TAP_MS: 300,   // ms

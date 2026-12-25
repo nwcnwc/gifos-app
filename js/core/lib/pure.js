@@ -163,6 +163,20 @@
       return h === 'auto-hide' || h === 'larger' ? h : '';
     }
     function systemHeader(kind) { return kind === 'meet' ? 'auto-hide' : ''; }
+    // IS THE PLACE OF A MEMBER WHO IS NOT HERE STILL THEIRS? A closed tab and a reload say the same thing (L3.11): the mesh holds
+    // the cell for the return and lets the goodbye land when none came, so the row reads 'reload' and then 'bye'. Leave, a
+    // vote-off and a refusal let the place go at once. A silence has no such word (some pages call it gone after 19 s, others say
+    // nothing, and a row's 'silent' can come before the lease is out): the place is remembered for the lease (leaseMs: SEAT_MEM_MS).
+    // row: the member's row or undefined; seated: this page holds a seat; awayMs: since the member was last there, on this
+    // page's AWAKE clock. The caller keeps a "no": a goodbye's row does not stay.
+    function placeHeld(row, seated, awayMs, leaseMs) {
+      if (row && row.state === 'gone') {
+        if (row.why === 'reload') return true;
+        if (row.why === 'kick' || row.why === 'refused') return false;
+        if (row.why === 'bye') return !!(row.said && seated);   // said by this page this instant: the Seat's next tick says which goodbye it is
+      }
+      return awayMs <= leaseMs;
+    }
   // PURE-END
-  GifOS.pure = Object.freeze({ fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, cleanName, addrShape, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
+  GifOS.pure = Object.freeze({ placeHeld, fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, cleanName, addrShape, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
 })(typeof window !== 'undefined' ? window : globalThis);

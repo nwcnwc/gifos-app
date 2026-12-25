@@ -4,7 +4,7 @@
   "appId": "splat",
   "name": "Splat",
   "shortName": "Splat",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 947,
   "tagline": "A small 3D scene you can walk around, packed whole into the app.",
   "description": "Open it and you are already standing in a small 3D scene — a ring of colour, a few glossy balls, a patch of ground. Drag to look around. On a phone, one finger orbits; pinch with two to move closer or farther. Arrow keys walk, and the letter keys turn, if you have a keyboard.\n\nThe scene is packed inside the app.\n\nAn unofficial port of splat by antimatter15. The original loads a scene from the internet; this copy carries a tiny one of its own, so it works with no network at all.\n\nIf you have a scene file, drop it on the window to look at that instead. What you drop stays on this device.",
@@ -38,14 +38,14 @@
   "cover": "/apps/splat/cover.jpg",
   "screenshots": [],
   "gif": "/apps/splat/splat.gif",
-  "bytes": 200471,
+  "bytes": 242921,
   "download": 0,
   "provides": null,
-  "sha256": "c3c08d8b1af8dcc6a6657e9cae5102001b3b484ec6f87d68311f82209ee7de8c",
+  "sha256": "b0edcd33204f8e33aaa2bfc0650e29843b07550949bb0992e5099130747b424d",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
