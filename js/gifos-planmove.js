@@ -123,7 +123,8 @@
 
   async function post(path, body) {
     var t0 = Date.now();
-    var r = await fetch(payBase() + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    var o = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    var r = await (path === '/gifos/move/open' ? GifOS.net.payFetch(payBase(), path, o) : fetch(payBase() + path, o));   // opening a box starts something: it carries a payment ticket
     var j = null;
     try { j = await r.json(); } catch (e) {}
     return { ok: r.ok, status: r.status, body: j || {}, ms: Date.now() - t0 };
@@ -163,6 +164,8 @@
     var hash = b64u(await sha256(fromB64(k.buyerKey)));
     var u = payBase() + '/gifos/sub/restore/start?k=' + hash;
     if (subId) u += '&sub=' + encodeURIComponent(subId);
+    var jt = await GifOS.net.payTicket(payBase());
+    if (jt) u += '&jt=' + encodeURIComponent(jt);
     return u;
   }
   async function restoreKey() {
