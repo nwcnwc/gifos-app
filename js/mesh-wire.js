@@ -834,7 +834,7 @@
           if (f.t === 'WHOHOME' && doorBlocks(f, via, m.dir, dir)) return;   // waiting room: no HOME, no roster
           const deliver = () => {
             if (stopped || !raw) return;
-            if (ok && dir && m.pd) layer.sideIn(String(via), f, m.pd);
+            if (ok && dir) layer.sideIn(String(via), f, m.pd);   // also with nothing beside it: the page reads from the digest what it lacks, and asks (a reloaded page's neighbours believe it has it all)
             if (ok && f.t === 'LEAVE' && f.rel && f.bye && !f.mvd) markBye(msgM.clone(relayForm(msgM, f)), via, dirOf(m.dir), dir);
             if (ok && sponsored && claim === layer.ids.nid(String(origin))) proven = origin;
             penv.frame(ok ? relayForm(msgM, f) : f, String(via), dirOf(m.dir), dir, sponsored, proven);
