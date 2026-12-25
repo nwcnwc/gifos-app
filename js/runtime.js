@@ -6108,6 +6108,7 @@
         return store.getState(fileId + '::session').then((sess) => {
           const now = Date.now();
           const valid = sess && sess.lsec && sess.keep === 'persist' && (!sess.exp || now < sess.exp);
+          if (opts.session && !(valid && sess.sid === opts.session)) opts.lifetime = 'forever';   // the share to resume is not the one stored: a new one
           // Resolve this session's identity — minting a fresh link when asked.
           // Every link carries a LINK SECRET (lsec): the relay-facing token and
           // the E2E key derive from it; the relay never sees it. DEFAULT is an
@@ -6122,7 +6123,7 @@
               const spec = opts.lifetime ? lifetimeToSpec(opts.lifetime, now) : { keep: 'close', exp: 0 };
               const wantHeal = spec.keep === 'persist' && !!opts.resilient;
               const lsec = shortCode();
-              if (wantHeal) return Promise.resolve({ sid: 'j' + lsec, lsec, epoch: 0, keep: spec.keep, exp: spec.exp, heal: true, av: null, sec: null }); // lane id, not crypto — the room key seals transport (one-runtime)
+              if (wantHeal) return Promise.resolve({ sid: 'j' + lsec, lsec, epoch: 0, keep: spec.keep, exp: spec.exp, heal: true, av: null, sec: randHex(32) }); // lane id, not crypto — the room key seals transport (one-runtime); sec: the owner key survives the sharer's reload
               const signed = !!(GifOS.sign && GifOS.sign.readSig && GifOS.sign.readSig(appBytes));
               const shortName = manifest.shortName || manifest.name || manifest.appId || 'app';
               const room = slug(signed ? shortName : shortName + '-anon');
