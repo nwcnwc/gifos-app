@@ -2113,6 +2113,7 @@
       sub.seatIn = null;
       sendAsk(L); askMine(L);
     }
+    const pipeHolds = () => { const P = livePipe(io.sub ? io.sub() : 0); return !!(P && P.state === 'up' && io.pcUp(P.far) && io.knownSub && io.knownSub(P.farR)); };
     function subStep(now) {
       head.want = headWants(now);
       const inNow = gotIn();   // SUB.2.6: a joiner's ask and probe end once its seat got in (the 'head' ask is a seated seat's own)
@@ -2133,6 +2134,9 @@
       }
       if (sub.looking && sub.st !== 'idle' && !inNow) { sub.asker = 'probe'; asker = 'probe'; }   // SUB.2.5.1: a held newcomer's look is JOIN.2's probe to its end: it asks nothing of the Worker
       if (!asker) { if (sub.st !== 'idle') subIdle(now, null, sub.retryAt); else if (sub.out && sub.out.join != null) sub.out = null; return; }
+      // SUB.3: the Worker reads a re-pipe ask of a pipe's own end as "that pipe closed", and grants my room a new one. Mine is up and its
+      // far door is in my fold: what my fold lost is another room, whose own people ask. (My lost seat link is asked under its own number.)
+      if (sub.st === 'idle' && asker === 'repipe' && !sub.seatIn && pipeHolds()) { log('turn-sub re-pipe not asked: my own pipe is up'); sub.repipe = false; return; }
       sub.asker = asker;
       // A re-pipe is granted to a greeter of its door only. While my own door is empty at the relay and its fresh grant is
       // on its way (regrantStep), the re-pipe ask waits for it: asked now it is refused no-room and waits TURN_RETRY.

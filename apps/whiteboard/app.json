@@ -4,7 +4,7 @@
   "appId": "whiteboard",
   "name": "Whiteboard",
   "shortName": "Whiteboard",
-  "version": "1.4",
+  "version": "1.4.1",
   "minBuild": 5861,
   "tagline": "A shared whiteboard for workshops. Everyone in the meeting draws on it together.",
   "description": "Draw freehand with the pen or the highlighter, put up sticky notes in colours, add shapes, arrows that stay attached to what they point at, and text. Group notes into clusters, put them in frames, and vote with dots. A shared timer keeps the room on track, and ready-made brainstorm and retrospective templates get a session started in one tap.\n\nEveryone in the meeting or the app room sees every change as it happens, and anyone who joins late gets the whole board. Nothing to set up and no account to make.\n\nExport to PowerPoint with one slide per frame, where notes and shapes stay editable, or save a PNG or a PDF. Built on Excalidraw. An unofficial port; bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/excalidraw/excalidraw"
   },
   "releaseDate": "2026-11-13",
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "categories": [
     "Productivity"
   ],
@@ -44,10 +44,10 @@
   "cover": "/apps/whiteboard/cover.jpg",
   "screenshots": [],
   "gif": "/apps/whiteboard/whiteboard.gif",
-  "bytes": 4701212,
+  "bytes": 4543584,
   "download": 0,
   "provides": null,
-  "sha256": "73b6df88570182b9e6bd81d71e05b748b910719008c39e040779c155a36d0296",
+  "sha256": "138dba0693d91c71f088767ffc035a2a202b319ecdf448fa2670e05445448634",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
