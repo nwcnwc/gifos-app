@@ -143,6 +143,7 @@
     COMPACT_SETTLE: 300,   // C++: mesh.cpp:COMPACT_SETTLE  (LAW_COMPACT_SETTLE)
     COMPACT_TTL: 30,   // C++: mesh.cpp:COMPACT_TTL  (LAW_COMPACT_TTL)
     L16_17_DOOR: 10,   // C++: mesh.cpp:L16_17_DOOR  (LAW_L16_17_DOOR)
+    get L7_SPREAD() { return byC([2,3,4,5]); },   // C++: mesh.cpp:L7_SPREAD  (C)
     L7_HOLD: 24,   // C++: mesh.cpp:L7_HOLD  (LAW_L7_HOLD)
     ASK_GAP: 2,   // C++: mesh.cpp:ASK_GAP  (LAW_ASK_GAP)
     L5_SETTLE: 16,   // C++: mesh.cpp:L5_SETTLE  (LAW_L5_SETTLE)
@@ -241,6 +242,7 @@
     SOCK_CLOSE_CRASH: 4,   // C++: mesh.cpp:SOCK_CLOSE_CRASH
     TURN_BASE_BYTES: 3000,   // C++: mesh.cpp:TURN_BASE_BYTES  (LAW_TURN_BASE_BYTES)
     TURN_DIAL: 6,   // C++: mesh.cpp:TURN_DIAL  (LAW_TURN_DIAL)
+    SUB_OPEN_WAIT: 2,   // C++: mesh.cpp:SUB_OPEN_WAIT  (LAW_SUB_OPEN_WAIT)
     TURN_WEB_WAIT: 6,   // C++: mesh.cpp:TURN_WEB_WAIT  (LAW_TURN_WEB_WAIT)
     TURN_FREE_CLAMP: 6000,   // C++: mesh.cpp:TURN_FREE_CLAMP  (LAW_TURN_FREE_CLAMP)
     TURN_FREE_LINKS: 6,   // C++: mesh.cpp:TURN_FREE_LINKS  (LAW_TURN_FREE_LINKS)
@@ -547,6 +549,10 @@
     L16_DOORPEAK: 0,   // C++: mesh_link.inc:L16_DOORPEAK
     L16_EVILPEAK: 0,   // C++: mesh_link.inc:L16_EVILPEAK
     TIERMIX: 0,   // C++: mesh_link.inc:TIERMIX
+    L53_LINES: 64,   // C++: mesh_link.inc:L53_LINES
+    L53_LINES_MOBILE: 8,   // C++: mesh_link.inc:L53_LINES_MOBILE
+    L53_LINES_TURN: 2,   // C++: mesh_link.inc:L53_LINES_TURN
+    L53EAR_AT: -1,   // C++: mesh_link.inc:L53EAR_AT
     CLOSEDROPS: 0,   // C++: mesh_link.inc:CLOSEDROPS
     ERASEDROPS: 0,   // C++: mesh_link.inc:ERASEDROPS
     L22_CLOSED: 0,   // C++: mesh_link.inc:L22_CLOSED

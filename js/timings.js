@@ -260,6 +260,8 @@
     JOIN_VEIL_QUIET_MS: 4000,   // ms
     KEY_FLIP_MS: 150,   // ms
     KEY_FLIP_MS_W: 150,   // ms
+    L53_LINE_PTIME_MS: 60,   // ms
+    L53_LINE_VOICE_BYTES_S: 2000,   // bytes/s
     LATE_ASK_MS: 15000,   // ms
     LIBRARY_RETRY_MS: 2000,   // ms
     LOST_OFFER_MS: 1000,   // ms
@@ -465,6 +467,7 @@
     SUBS_POLL_FOR_MS: 900000,   // ms
     SUBS_POLL_MS: 3000,   // ms
     SUBS_RETRY_MS: 20000,   // ms
+    SUB_OPEN_WAIT_MS: 1000,   // ms (SUB_OPEN_WAIT)
     SUCC_CONTRADICTION_MS: 180000,   // ms
     SWAP_PIC_NOTE_HOLD_MS: 3000,   // ms
     SYNC_ALONE_MS: 20000,   // ms

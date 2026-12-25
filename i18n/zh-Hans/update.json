@@ -31,7 +31,17 @@
   "update.old.body": "此邀请使用的 GifOS 比此页面更新。“更新 GifOS”会用最新版本重新打开它。",
   "update.old.pinnedBody": "此邀请使用更新的 GifOS。此电脑在设置中固定为 GifOS v{version}。“更新 GifOS”会改回最新版本并重新打开邀请。",
   "update.old.action": "更新 GifOS",
-  "update.old.appBody": "此邀请使用的 GifOS 比这部手机上的 GifOS Meet 应用更新。请更新应用，然后重新打开邀请。",
-  "update.old.appStoreBody": "此邀请使用的 GifOS 比这部手机上的 GifOS Meet 应用更新。请在 App Store 中更新它，然后重新打开邀请。",
-  "update.old.appAction": "更新 GifOS Meet"
+  "update.phone.shellTitle": "更新 {app}",
+  "update.phone.shellBody": "此会议需要更新版本的 {app}。请从应用商店获取，然后重新打开 {app}。",
+  "update.phone.shellAction": "打开应用商店",
+  "update.phone.callTitle": "{app} 将在本次会议结束后更新",
+  "update.phone.heldTitle": "{app} 将在本次执勤后更新",
+  "update.phone.heldBody": "这部手机会继续录制。会议需要更新版本的 {app}：结束执勤后会自动更新。",
+  "update.phone.soonTitle": "{app} 的更新尚未就绪",
+  "update.phone.soonBody": "此会议需要更新版本的 {app}。这部手机会自动继续尝试。",
+  "update.phone.again": "重试",
+  "update.phone.failedTitle": "{app} 无法更新",
+  "update.phone.failedBody": "请检查这部手机的网络连接。它会自动继续尝试。",
+  "update.phone.title": "正在更新 {app}…",
+  "update.phone.body": "此会议需要更新版本的 {app}。稍后会自动重新打开。"
 }

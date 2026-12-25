@@ -1646,9 +1646,9 @@
         if (!p || stg.includes(pid) || C.isHeld(pid)) continue;
         add(p.relayed ? 'friend' : 'direct', String(pid).slice(0, 8), nm(pid), p.relayed ? (C.relayVia.get(pid) || {}).stream : p.stream);
       }
-      let stad = false;
+      let stad = false; const line = C.lineVoice(); if (line) add('stage', 'door', null, line.ear || line.stream);   // L53.4: a door's one voice, or my cell's feeds
       for (const [k, f] of C.mosIn) {
-        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && (f.ear || f.stream));   // the ear's copy (claimRedun f.ear)
+        if (k.indexOf('stg:') === 0) { if (!line) add('stage', 'stage', null, f && (f.ear || f.stream)); }   // the ear's copy (claimRedun f.ear)
         else if ((k === 'sdm' || k === 'sd') && !(k === 'sdm' && slotDark('sdm') && downStreams.get('earView')) && add('stadium', k, null, f && f.stream)) stad = true;   // SUB.4.1.5: a dark head's view gives way to my own ear
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
@@ -1672,7 +1672,7 @@
       return held;
     }
     function earState(id, listing) {
-      const listed = (listing || C.stageSeats()).includes(id);
+      const listed = (listing || []).includes(id);
       const st = id === C.myId ? C.myStatus : C.statusOf.get(id);
       let mute = null; try { mute = C.modOf(id).mute; } catch (e) {}
       const out = { id, me: id === C.myId, listed, audible: false, said: (st && st.stg) || 0, fold: false, foldAge: null,
@@ -1685,7 +1685,8 @@
         out.audible = listed && out.trackLive && !C.myStatus.muted && !out.modMuted;
         return out;
       }
-      const k2 = [...C.mosIn.keys()].find((k) => k.indexOf('stg:') === 0 && k.slice(4).split('^')[0] === id);
+      const line = C.lineVoice();   // L53.4: this voice reaches me inside a door's one
+      const k2 = line && ((line.meta && line.meta.ids) || []).indexOf(id) >= 0 ? 'ldm' : [...C.mosIn.keys()].find((k) => k.indexOf('stg:') === 0 && k.slice(4).split('^')[0] === id);
       const f = k2 ? C.mosIn.get(k2) : null;
       if (!f) return out;
       const fb = mosFb.get(k2);
@@ -1780,7 +1781,7 @@
       for (const s of feedSeen.values()) if (s.at && now - s.at <= M.STG_PIC_LIVE_MS) return true;
       return false;
     }
-    def('stageAudible', (id) => earState(id).audible);
+    def('stageAudible', (id, listing) => earState(id, listing).audible);
     def('stageEarLiveTrack', stageEarLiveTrack);
     // THE BOOT'S DEVICE ASK: the host hands a Node seat its tracks and gives it no navigator.mediaDevices, so the boot takes
     // its no-device path; these answer as the browser plane's do should a host ever hand it a device API.
