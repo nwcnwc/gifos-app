@@ -3488,7 +3488,7 @@
       "appId": "hexgl",
       "name": "HexGL",
       "shortName": "HexGL",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "The original futuristic racer, offline — your best lap lives in the GIF, and Invite is a ghost race.",
       "author": {
         "name": "Thibaut Despoulain",
@@ -3523,15 +3523,15 @@
         187
       ],
       "cover": "/apps/hexgl/cover.jpg",
-      "bytes": 4192333,
+      "bytes": 4236097,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "9357a982a8a3a07c89b6d1e3b292a90e45c7560aa0e1f43df52c6f69896f05f7"
+      "sha256": "1c02210094386cccc2bb100957aa42c8dbfcd882b70b7fb69b63637f92703b19"
     },
     {
       "slug": "hextris",
@@ -7842,7 +7842,7 @@
       "appId": "skifree",
       "name": "SkiFree",
       "shortName": "Ski",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "SkiFree on a phone: tilt to steer, race a friend's ghost.",
       "author": {
         "name": "basicallydan",
@@ -7878,22 +7878,22 @@
         196
       ],
       "cover": "/apps/skifree/cover.jpg",
-      "bytes": 215864,
+      "bytes": 258213,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "c918c169f575a04509a7950de5d92a844b4993c7507055168ad8aa897735dc25"
+      "sha256": "62710831dc7fba409c095dbaf0c47a645de2431f66f7335279213b15d4b7d2bf"
     },
     {
       "slug": "slots",
       "appId": "slots",
       "name": "Slots",
       "shortName": "Slots",
-      "version": "1.2",
+      "version": "1.3",
       "tagline": "Five fruit reels and a lever. Friends watch the same spin from one link.",
       "author": {
         "name": "johakr",
@@ -7928,15 +7928,15 @@
         48
       ],
       "cover": "/apps/slots/cover.jpg",
-      "bytes": 195737,
+      "bytes": 238740,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "1894390859eee76eaa71fa732463993280daff4e49d4aaafc83e1f7339520207"
+      "sha256": "2dea42e059769ea9f5404df0176bc836819a62cae1776fefdf8f6de720c3bc37"
     },
     {
       "slug": "smartcrop",
@@ -8092,7 +8092,7 @@
       "appId": "solitaire",
       "name": "Solitaire",
       "shortName": "Solitaire",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Klondike with undo, sized for a phone. Close it mid-deal — it keeps.",
       "author": {
         "name": "rjanjic",
@@ -8126,22 +8126,22 @@
         58
       ],
       "cover": "/apps/solitaire/cover.jpg",
-      "bytes": 193533,
+      "bytes": 236813,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "d6b1daaafff893da520d4db267d839922baad62fec2aca22d7c2e7f6ec3a3bba"
+      "sha256": "92d7aa7197cd1690ef069c3469821e4eb3ade1ca7c62b75e4a0b15356997e110"
     },
     {
       "slug": "sound-it-out",
       "appId": "sound-it-out",
       "name": "Sound It Out",
       "shortName": "SoundItOut",
-      "version": "1.6.1",
+      "version": "1.7.0",
       "tagline": "Any sentence they love, built up from its sounds — in your own voice.",
       "author": {
         "name": "GifOS",
@@ -8170,15 +8170,15 @@
         102
       ],
       "cover": "/apps/sound-it-out/cover.jpg",
-      "bytes": 3929164,
+      "bytes": 3930300,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "7c846481499e1b877e9a3e51312e5af193de4d76e47951e8163efe132f6e59e8"
+      "sha256": "c7192fdc0ad13ae2d72d5fab689defc40da5e7bb3729810dccf4b235548a8478"
     },
     {
       "slug": "spider",
@@ -8836,7 +8836,7 @@
       "appId": "the-house",
       "name": "The House",
       "shortName": "House",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "You wake in a room you do not know. Find the way out.",
       "author": {
         "name": "Artur Kot",
@@ -8870,15 +8870,15 @@
         48
       ],
       "cover": "/apps/the-house/cover.jpg",
-      "bytes": 18350525,
+      "bytes": 18394779,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "1367850dd33333cfe8243c8eed87284fbbc13ec9eaf97b074173a828951b722a"
+      "sha256": "61f648170deb73f2bb29a59b5aefd4e08060af2d34983d052778cf83012209df"
     },
     {
       "slug": "thinktank",
@@ -9872,7 +9872,7 @@
       "appId": "webamp",
       "name": "Webamp",
       "shortName": "Webamp",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Winamp 2.9 that lives in a GIF — playlist, EQ, and your MP3s stay in the file, even on a plane.",
       "author": {
         "name": "Jordan Eldredge",
@@ -9910,22 +9910,22 @@
         0
       ],
       "cover": "/apps/webamp/cover.jpg",
-      "bytes": 681924,
+      "bytes": 684106,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "b151f82385594cac4d0ef5a0ab971e4bf5bb817275634ed288d7f5a6834ad929"
+      "sha256": "b538a38ec220ee0a1248411eebbb02620205769a879644a601f6ef18e3c5a22a"
     },
     {
       "slug": "whiteboard",
       "appId": "whiteboard",
       "name": "Whiteboard",
       "shortName": "Whiteboard",
-      "version": "1.3",
+      "version": "1.4",
       "tagline": "A shared whiteboard for workshops. Everyone in the meeting draws on it together.",
       "author": {
         "name": "Excalidraw",
@@ -9964,15 +9964,15 @@
         219
       ],
       "cover": "/apps/whiteboard/cover.jpg",
-      "bytes": 4700476,
+      "bytes": 4701212,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "6037fdb5b7190c307b2124db51d0001dda80e4d87cd23cf4ace8fd9489275898"
+      "sha256": "73b6df88570182b9e6bd81d71e05b748b910719008c39e040779c155a36d0296"
     },
     {
       "slug": "wifi-card",
