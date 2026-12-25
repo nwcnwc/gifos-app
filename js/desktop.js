@@ -2017,7 +2017,11 @@
     if (lastOpen.id === it.id && now - lastOpen.t < 700) return;
     lastOpen = { id: it.id, t: now };
     if (it.kind === 'folder') return navTo(it.id);
-    if (it.arriving) { openArriving(it); return; }
+    if (it.arriving) {
+      const d = homeDefaults().find((x) => x.slug === it.arriving);
+      if (d && d.system) root.open(gif.systemPage(d.system, store.dbName), '_blank'); else openArriving(it, d);
+      return;
+    }
     // Fast path — the common case. An app GIF's URL is known from its fileId, so
     // open it SYNCHRONOUSLY in the tap gesture. iOS/WebKit blocks window.open()
     // after any await, which is why double-tap and "Open" did nothing on iPhone.
@@ -2076,14 +2080,13 @@
 
   // An app opened while it is still arriving: brought now, ahead of the rest, then opened. The tab is reserved in the
   // gesture (see openItem). When it cannot be had now, one line says so; it arrives by itself later.
-  function openArriving(it) {
+  function openArriving(it, d) {
     const win = root.open('', '_blank');
-    const d = homeDefaults().find((x) => x.slug === it.arriving);
     Promise.resolve(d ? bringHome(d) : null).then(async () => {
       const live = items.find((i) => i.id === it.id), art = live && !live.arriving ? await getArtCached(live.fileId) : null;
       if (!art) { try { if (win) win.close(); } catch (e) {} showModal(dt('desktop.arriving.title', { name: dispName(it.name) }), dt('desktop.arriving.body')); return; }
       primeItem(live, art, art);
-      const url = live._sysPage || 'run.html#id=' + encodeURIComponent(live.fileId) + nsParam('&db=');
+      const url = 'run.html#id=' + encodeURIComponent(live.fileId) + nsParam('&db=');
       try { if (win) win.opener = null; } catch (e) { /* not ours to set */ }
       if (win && !win.closed) win.location.href = url; else root.open(url, '_blank');
     });

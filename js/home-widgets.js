@@ -90,6 +90,11 @@
         found.set(key, { key, appId: c.a, id: w.id, name: w.name, sizes: w.sizes.length ? w.sizes : ['medium'], bare: w.bare, entry: w.entry, fileId: it.fileId, itemId: it.id, system, appName: c.n || String(it.name || '').replace(/\.gif$/i, ''), i18n: !!c.i, locked: !!it.passkey });
       }
     }
+    // A launcher whose GIF is still arriving (a new Home on a slow link): its widgets are this page's own, so they are here.
+    for (const it of H.items()) {
+      const d = it.arriving && GifOS.install && GifOS.install.defaults.find((x) => x.slug === it.arriving && x.system);
+      if (d) Object.keys(SYS_DEF).filter((k) => k.indexOf(d.appId + '/') === 0 && !found.has(k)).forEach((k) => found.set(k, { key: k, appId: d.appId, id: k.slice(d.appId.length + 1), name: SYS_DEF[k].name, sizes: SYS_DEF[k].sizes, bare: false, entry: '', fileId: it.fileId, itemId: it.id, system: d.system, appName: d.name, i18n: false, locked: false }));
+    }
     const full = afterRender && scannedSig !== null;
     if (full) cat.clear();
     found.forEach((v, k) => cat.set(k, v));

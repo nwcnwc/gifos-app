@@ -46,7 +46,8 @@
   //  - a LAZY default (the Whisper provider, 13 MB) waits for the first paint, an idle moment and the network.
   // name: what the icon says while the app arrives (the listing's own name). folder: a Home default's folder, a path of
   // folder names; `at` instead for one on the Home Screen itself (desktop.js homeSpot); a system folder's id for a lazy
-  // one. appId: when it is not the slug. was: the ids a copy an older page made may still carry. builtSince: the first
+  // one. system: the page of this site a launcher opens (its GIF's own manifest says the same), so a launcher works from
+  // the first paint, before its GIF is here. appId: when it is not the slug. was: the ids a copy an older page made may still carry. builtSince: the first
   // release build whose page built this app itself; a Home last set up by such a build and holding no copy had it
   // deleted (desktop.js noteDeletedDefaults). A default added from now on has none.
   const home = (slug, name, folder, more) => Object.assign({ slug, name, folder, seed: true, builtSince: 0 }, more);
@@ -55,12 +56,12 @@
     onHome('welcome', 'Welcome', 'left'),
     onHome('camera', 'Camera', 'left'),
     onHome('mymedia', 'My Media', 'left'),
-    onHome('rooms', 'Rooms', 'beside', { builtSince: 6987 }),
-    onHome('meet', 'Meeting', 'right'),
-    onHome('broadcast', 'Broadcast', 'right'),
-    onHome('appstore', 'App Store', 'store'),
-    onHome('monitor', 'Monitor', 'beside', { builtSince: 7872 }),
-    onHome('bodycam', 'Bodycam', 'beside', { builtSince: 8437 }),
+    onHome('rooms', 'Rooms', 'beside', { system: 'rooms', builtSince: 6987 }),
+    onHome('meet', 'Meeting', 'right', { system: 'meet' }),
+    onHome('broadcast', 'Broadcast', 'right', { system: 'broadcast' }),
+    onHome('appstore', 'App Store', 'store', { system: 'store' }),
+    onHome('monitor', 'Monitor', 'beside', { system: 'monitor', builtSince: 7872 }),
+    onHome('bodycam', 'Bodycam', 'beside', { system: 'bodycam', builtSince: 8437 }),
     home('tictactoe', 'Tic-Tac-Toe', 'Games'),
     home('connect4', 'Connect Four', 'Games'),
     home('minesweeper', 'Minesweeper', 'Games'),
@@ -76,7 +77,7 @@
     home('askai', 'Ask AI', 'Tools'),
     home('reader', 'Reader', 'Tools'),
     home('clock', 'Clock', 'Tools', { builtSince: 7181 }),
-    home('remotectl', 'Remote Control', 'Tools', { builtSince: 8175 }),
+    home('remotectl', 'Remote Control', 'Tools', { system: 'remotectl', builtSince: 8175 }),
     home('calendar', 'Calendar', 'Tools', { builtSince: 7181 }),
     home('guestbook', 'Guestbook', 'Social'),
     home('chat', 'Chat', 'Social'),

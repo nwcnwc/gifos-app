@@ -772,8 +772,9 @@
   } catch (e) {}
   GifOS.display = { snap: displaySnap, apply: applyDisplay, refresh: publishDisplay };
   // An app's words (gifos.i18n.load): its own i18n/<locale>.json files when
-  // the GIF carries them; for a built-in app (manifest "i18n": "gifos") the
-  // site's i18n/<locale>/apps/<appId>.json. -> { order, catalogs }.
+  // the GIF carries them, as every app's does now; a copy of a default app that
+  // a page up to 0.9.28.129 built (manifest "i18n": "gifos"), stolen, shared or
+  // saved as a file, reads the site's i18n/<locale>/apps/<appId>.json. -> { order, catalogs }.
   function appCatalogs(files, manifest) {
     const I = GifOS.i18n;
     if (!I) return Promise.resolve({ order: ['en'], catalogs: {} });
