@@ -186,20 +186,20 @@
     }
     const had = ID().exists() ? ID().counts() : null;
     // Say what the file would add, and ask, before anything is merged.
-    const add = ID().peek(copy), list = addWords(add);
+    const add = ID().peek(copy), list = addWords(add), whose = ID().kin(copy);
     const go = await sheet('confirm', '<h3>' + esc(had ? tx('mergeTitle', 'Merge in this file?') : tx('restoreTitle', 'Restore from this file?')) + '</h3>' +
       '<p>' + (list ? tx('adds', 'This file would add: {list}.', { list: '\u0001' }).split('\u0001').map(esc).join('<b>' + list + '</b>') : esc(tx('nothing', 'Nothing in this file is new to this device.'))) + '</p>' +
-      '<p>' + esc(had ? tx('mergeLead', 'Nothing here is replaced or deleted.') : tx('restoreLead', 'Your personal room and your private rooms will open from here as they did before.')) + '</p>',
+      '<p>' + esc(had ? (whose === 'own' ? tx('mergeOwn', 'This is a saved copy of the file this device already uses. Anything newer in it, removals too, applies here.') : tx('mergeOther', 'This is a different Me & My Contacts file. Only what this device doesn\'t have is added; nothing here is replaced or deleted, and this device keeps its own file.')) : tx('restoreLead', 'Your personal room and your private rooms will open from here as they did before.')) + '</p>',
       [['yes', had ? tx('doMerge', 'Merge it in') : tx('doRestore', 'Restore'), true], ['no', tx('cancel', 'Cancel')]]).done;
     if (go !== 'yes') return false;
     const r = ID().take(copy);
-    ID().noteSaved(Object.keys(copy.recs).filter((rid) => rid.indexOf('private/') === 0 && !copy.recs[rid].d).length);   // the person holds this file: it is their kept copy
+    if (whose !== 'other') ID().noteSaved(Object.keys(copy.recs).filter((rid) => rid.indexOf('private/') === 0 && !copy.recs[rid].d).length);   // the person holds this file: it is their kept copy
     await ID().sync();
     try { if (root.navigator.storage && root.navigator.storage.persist) root.navigator.storage.persist().catch(() => {}); } catch (e) {}
     paintAll();
     const c = r.counts;
     await sheet('opened', '<h3>' + (had ? 'The file was merged in' : 'Me & My Contacts is on this device') + '</h3><p>It holds ' + holds(c) + '.</p>' +
-      (had ? '<p>Nothing on this device was lost: what the file had and what this device had are both here now.</p>' : '<p>Your personal room and your private rooms open from here as they did before.</p>'), [['close', 'Done', true]]).done;
+      (had ? (whose === 'own' ? '' : '<p>Nothing on this device was lost: what the file had and what this device had are both here now.</p>') : '<p>Your personal room and your private rooms open from here as they did before.</p>'), [['close', 'Done', true]]).done;
     return true;
   }
   function pickFile() {
@@ -290,7 +290,7 @@
     const s = doc.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = draw; doc.head.appendChild(s);
   }
   let part = null;          // this meeting's copy part (made by the My Room part)
-  let giveSheet = null, getSheet = null;
+  let giveSheet = null, getSheet = null, linkSheet = null;
   const waitPart = (ms) => new Promise((res) => {
     const t0 = Date.now();
     const look = () => { const p = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.identity; if (p) return res(p); if (Date.now() - t0 > ms) return res(null); root.setTimeout(look, T().IDENTITY_LOOK_MS); };
@@ -311,7 +311,7 @@
     const linkCode = absUrl(meetUrl(h.room, h.v, { copy: code })), linkAsk = absUrl(meetUrl(h.room, h.v, { copy: 'ask' }));
     const mins = Math.round((T().IDENTITY_CODE_MS || 0) / 1000 / 60);
     giveSheet = sheet('give', '<h3>' + esc(tx('copyOut', 'Copy to another device')) + '</h3>' +
-      '<p>Scan this with the other device\'s camera. Both devices end up with everything, and nothing leaves them: the copy goes straight from this page to that one, encrypted.</p>' +
+      '<p>Scan this with the other device\'s camera. It gets a copy of everything in your file, straight from this page to that one, encrypted. Nothing comes back from it. It works on a device that has no Me & My Contacts file yet, or already has this one.</p>' +
       '<div class="idn-qr" id="idn-qr"></div>' +
       '<p>No camera? Open your room on the other device (<i>Copy room link</i>), then type this code there:</p>' +
       '<div class="idn-code" id="idn-code">' + esc(ID().showCode(code)) + '</div>' +
@@ -322,31 +322,36 @@
     qrInto(giveSheet.q('#idn-qr'), linkCode);
     giveSheet.done.then((act) => { if (act === 'stop') { sset(GIVE, ''); if (part) part.stop(); } giveSheet = null; });
   }
+  // A CODE IN A LINK IS NOT THIS DEVICE'S YES. Anyone can send the link a code rides in (the QR the other device shows),
+  // as an ordinary meeting invitation. The page only finds out who answers to it (state 'found', nothing copied yet), names
+  // that device and asks, Cancel first. A code the person typed here is that yes already (typed).
+  let typed = false;
   async function startGet(word) {
     const p = part || await waitPart(20000); if (!p) return;
-    if (ID().tidyCode(word).length === ID().CODE_LEN) return askLink(word);
+    typed = false;
+    if (ID().tidyCode(word).length === ID().CODE_LEN) return askWith(word);
     getSheet = sheet('getcode', '<h3>' + esc(tx('copyFrom', 'Copy from another device')) + '</h3><p>Type the code your other device shows under <i>' + esc(tx('copyOut', 'Copy to another device')) + '</i>.</p>' +
       '<input type="text" id="idn-code-in" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
       '<div class="idn-err" id="idn-get-err" hidden></div>', [['go', tx('copyFrom', 'Copy from another device'), true], ['cancel', 'Cancel']]);
     const go = getSheet.q('[data-act="go"]'); go.setAttribute('data-stay', '1');
     const s = getSheet;
     s.done.then((act) => { if (act === 'cancel') sset(COPY, ''); });
-    const run = () => { const v = s.q('#idn-code-in').value; if (ID().tidyCode(v).length !== ID().CODE_LEN) { const er = s.q('#idn-get-err'); er.hidden = false; er.textContent = 'The code has ' + ID().CODE_LEN + ' letters and digits.'; return; } sset(COPY, ID().tidyCode(v)); s.close('go'); askWith(v); };
+    const run = () => { const v = s.q('#idn-code-in').value; if (ID().tidyCode(v).length !== ID().CODE_LEN) { const er = s.q('#idn-get-err'); er.hidden = false; er.textContent = 'The code has ' + ID().CODE_LEN + ' letters and digits.'; return; } sset(COPY, ID().tidyCode(v)); s.close('go'); typed = true; askWith(v); };
     go.onclick = run;
     s.q('#idn-code-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
     try { s.q('#idn-code-in').focus(); } catch (e) {}
   }
-  // A CODE IN A LINK IS NOT THIS DEVICE'S YES. Anyone can send the link a code rides in (the QR the other device shows),
-  // as an ordinary meeting invitation. So before anything crosses, this device asks, Cancel first, and says both ways:
-  // it takes the other device's file and sends back everything it holds. A code typed here is that yes already.
-  function askLink(code) {
-    const st = ID().status();
-    const back = st.exists ? tx('getLinkBack', 'and this device sends everything it holds back to that device: your personal room and its key, your private rooms and their keys, your contacts and cards.') : tx('getLinkBackNone', 'and both devices end up with everything.');
-    sheet('getlink', '<h3>' + esc(tx('getLinkTitle', 'Copy from another device?')) + '</h3>' +
-      '<p>' + esc(tx('getLinkWhat', 'This link copies a Me & My Contacts file onto this device from the device that shows the code below,')) + ' ' + esc(back) + '</p>' +
-      '<div class="idn-code">' + esc(ID().showCode(ID().tidyCode(code))) + '</div>' +
+  function askLink(name, same) {
+    const s = sheet('getlink', '<h3>' + esc(tx('getLinkTitle', 'Copy from another device?')) + '</h3>' +
+      '<p>' + tx('getLinkWho', 'The device that shows the code below calls itself {name}.', { name: '\u0001' }).split('\u0001').map(esc).join('<b>' + esc(name || tx('getLinkNoName', 'a device with no name')) + '</b>') + '</p>' +
+      '<div class="idn-code">' + esc(ID().showCode(ID().tidyCode(sget(COPY)))) + '</div>' +
+      '<p>' + esc(same ? tx('getLinkSame', 'It uses the same Me & My Contacts file as this device. What is newer there, removals too, is copied here. Nothing is sent back.')
+        : tx('getLinkNew', 'If you go on, its Me & My Contacts file becomes this device\'s own: its personal room, private rooms, contacts and settings. Nothing is sent back.')) + '</p>' +
       '<p>' + esc(tx('getLinkOnly', 'Go on only if that device is yours, it is beside you, and it shows this same code. If someone sent you this link, choose Cancel.')) + '</p>',
-      [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('copyFrom', 'Copy from another device')]]).done.then((act) => { if (act === 'go') askWith(code); else sset(COPY, ''); });
+      [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('copyFrom', 'Copy from another device')]]);
+    try { s.q('[data-act="cancel"]').focus(); } catch (e) {}
+    s.done.then((act) => { if (linkSheet === s) linkSheet = null; if (act === 'go') { part.go(); return; } if (act === 'cancel') { sset(COPY, ''); if (getSheet) getSheet.close(); part.stop(); } });
+    linkSheet = s;
   }
   async function askWith(code) {
     getSheet = sheet('getting', '<h3>Copying from your other device</h3><div class="idn-state" id="idn-get-state">Looking for your other device in this room…</div>', [['cancel', 'Cancel']]);
@@ -357,11 +362,18 @@
     if (ev.type === 'give') {
       const el = giveSheet && giveSheet.q('#idn-give-state');
       if (ev.state === 'copying' && el) el.textContent = 'Copying to ' + (ev.name || 'your other device') + '…';
-      if (ev.state === 'done') { sset(GIVE, ''); if (giveSheet) giveSheet.close(); paintAll(); ID().sync().catch(() => {}); sheet('gave', '<h3>Done</h3><p>' + esc(ev.name || 'Your other device') + ' now has your Me & My Contacts file' + (ev.news ? ', and what it had is here too' : '') + '. It holds ' + holds(ev.counts) + '.</p>', [['close', 'Done', true]]); }
+      if (ev.state === 'done') { sset(GIVE, ''); if (giveSheet) giveSheet.close(); paintAll(); ID().sync().catch(() => {}); sheet('gave', '<h3>Done</h3><p>' + esc(ev.name || 'Your other device') + ' now has your Me & My Contacts file' + '. It holds ' + holds(ev.counts) + '.</p>', [['close', 'Done', true]]); }
       if (ev.state === 'expired' || ev.state === 'spent') { sset(GIVE, ''); if (giveSheet) giveSheet.close(); say(ev.state === 'spent' ? 'That code was stopped' : 'The code ran out', ev.state === 'spent' ? 'Too many wrong tries. Nothing was copied. Start again for a new code.' : 'Nothing was copied. Start again for a new code.'); }
     }
     if (ev.type === 'get') {
       const el = getSheet && getSheet.q('#idn-get-state');
+      if (ev.state !== 'found' && linkSheet) linkSheet.close();   // the question is over (it ran out, or the code was used)
+      if (ev.state === 'found') { if (typed) part.go(); else askLink(ev.name, ev.same); }
+      if (ev.state === 'other' || ev.state === 'failed') {
+        sset(COPY, ''); if (getSheet) getSheet.close();
+        if (ev.state === 'failed') say(tx('getFailTitle', 'Nothing was copied'), tx('getFail', 'What the other device sent could not be read. Start again there for a new code.'));
+        else say(tx('getOtherTitle', 'This device has its own file'), tx('getOther', 'Nothing was copied: this device already has its own Me & My Contacts file. If {name} is yours and you want what it has here too, choose Save this file on it, then open that file on this device.', { name: ev.name || tx('getLinkNoName', 'a device with no name') }));
+      }
       if (ev.state === 'copying' && el) el.textContent = 'Found it. Copying…';
       if (ev.state === 'no') { sset(COPY, 'ask'); if (getSheet) getSheet.close(); sheet('getno', '<h3>That code did not work</h3><p>Check the code on your other device and type it again. A code works once and for a few minutes.</p>', [['again', 'Type the code again', true], ['close', 'Close']]).done.then((a) => { if (a === 'again') startGet('ask'); else sset(COPY, ''); }); }
       if (ev.state === 'expired') { sset(COPY, ''); if (getSheet) getSheet.close(); say('Could not find your other device', 'Open your personal room on the device that has your file, choose Copy to another device there, and try again.'); }
