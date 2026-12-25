@@ -6717,7 +6717,8 @@
     // start (no WebRTC, offer refused) proves nothing: 'unknown'.
     // late (optional): with no reflexive candidate at the limit the answer is still 'blocked' for now, but that is no
     // measure: late(null) says so, gathering goes on, and late(verdict) brings its own end or a slow server's word.
-    function probeDirectPath(makePc, timeoutMs, late) {
+    // seen (optional): called at the first reflexive candidate: UDP gets out of this network, whatever its kind turns out to be.
+    function probeDirectPath(makePc, timeoutMs, late, seen) {
       return new Promise((resolve) => {
         let pc;
         try { pc = makePc(); } catch (e) { resolve('unknown'); return; }
@@ -6740,7 +6741,7 @@
           // the local socket; a browser that hides it (rport 0) is read by its public address instead
           const base = m ? (m[4] && m[4] !== '0' ? m[3] + ':' + m[4] : 'ip ' + m[1]) : '?';
           let ports = maps.get(base); if (!ports) maps.set(base, ports = new Set()); ports.add(m ? m[2] : '?');
-          if (!settle) settle = setTimeout(() => finish(verdict()), 1500);
+          if (!settle) { settle = setTimeout(() => finish(verdict()), 1500); if (seen) seen(); }
         };
         pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') finish(maps.size ? verdict() : 'blocked'); };
         try { pc.createDataChannel('probe'); } catch (e) {}
@@ -6760,6 +6761,7 @@
       return pc;
     }
     let directPath = 'pending'; // 'pending' | 'ok' | 'strict' | 'blocked' | 'unknown' — this network's verdict
+    let udpOut = false;   // SUB.2.8: the running probe heard a STUN answer: this network lets UDP out
     let directPathRun = 0, reprobeAt = 0, reprobeGap = 0, reprobeT = null;   // reprobe*: L8.54.14 (6), startDirectPathProbe
     // L4.1.1: a firewall that blocks UDP drops it silently, so 'blocked' at the probe's limit (REACH_PROBE_MS) IS the verdict every
     // law reads (the seat's kind, the blocked seeker's entry, the TURN client end); an answer that comes later corrects it (remeasure).
@@ -6783,7 +6785,7 @@
         reprobeGap = reprobeGap ? Math.min(reprobeGap * 2, K.REDIAL_MAX) : K.REDIAL_GAP;
         reprobeT = setTimeout(() => { reprobeT = null; if (directPath === 'blocked' && meshNode) startDirectPathProbe(); }, reprobeGap * tk);
       }
-      const gen = ++directPathRun; directMeasured = true;
+      const gen = ++directPathRun; directMeasured = true; udpOut = false;
       const forced = (typeof DEBUG_ON !== 'undefined' && DEBUG_ON && window.__gifosDirectPath) ? String(window.__gifosDirectPath) : '';
       if (forced === 'ok' || forced === 'blocked' || forced === 'strict') { directPath = forced; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); return Promise.resolve(forced); }
       if (typeof RTCPeerConnection !== 'function') { directPath = 'unknown'; return Promise.resolve('unknown'); }
@@ -6791,7 +6793,7 @@
         if (gen !== directPathRun) return;
         directMeasured = v !== null; if (v === null) return;
         directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); reprobeBlocked();
-      }).then((v) => {
+      }, () => { if (gen === directPathRun) udpOut = true; }).then((v) => {
         if (gen !== directPathRun) return v; // a newer probe owns the verdict
         directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); reprobeBlocked(); return v;   // a 'blocked' at the limit is re-checked even while this probe still gathers: the next one owns the verdict
       });
@@ -14339,7 +14341,7 @@
       try { LIC.enter(); } catch (e) {}   // THE TICKET IS THE USE: the meeting is registered with the Rights layer; nothing is presented and no service is called
       if (meshNode) { try { meshNode.stop(); } catch (e) {} meshNode = null; } joinEverSat = false;
       meshBootGen++;
-      if (directPath === 'pending') startDirectPathProbe(); // this network's verdict, once per page (re-run when the network comes back)
+      if (directPath === 'pending' ? !directPathRun : (directPath === 'blocked' && !reprobeAt)) startDirectPathProbe(); // this network's verdict, once per page (re-run when the network comes back); a 'blocked' found before the mesh stood starts its re-checks here
       if (!myId && !myIdReadyResolve) myIdReady = new Promise((res) => { myIdReadyResolve = res; });   // a re-arm keeps the promise the waiters already hold
       // Why a retry: one rejected or hung identity/open-key step used to leave meshNode null for good (the page loaded, never opened its relay socket).
       const bootGen = meshBootGen; let booted = false;
@@ -14453,7 +14455,7 @@
           tier: () => { const E = __G.meshConsts.enums, hc = navigator.hardwareConcurrency | 0; return IS_MOBILE || (hc > 0 && hc <= 2) ? E.TIER_MOBILE : E.TIER_DESKTOP; },   // a 2-core desktop carries like a phone
           nat: () => { const E = __G.meshConsts.enums; return directPath === 'blocked' ? E.NAT_BLOCKED : directPath === 'strict' ? E.NAT_STRICT : E.NAT_OPEN; },
           probed: () => directPath === 'ok' || directPath === 'strict' || directPath === 'blocked',   // L8.54.4: my own network's verdict is in
-          noCand: () => pcGathers === false,
+          noCand: () => pcGathers === false, udpOut: () => udpOut,
           netTag: () => netTagNow,   // L8.54.14: a dial verdict is my network's; another network spends it   // L8.54.10: my probe connection finished gathering with no candidate: I meet nobody
           lgHealth: () => lgHealth(), lgCamOn: () => myStatus.camOff === false, lgWoke: () => lgWoken.size, lgStarve: () => lgStarvedNow(), lgDutyMute: () => owedMuteNow(), lgNoMake: () => dutyNoMakeNow(), lgLeave: () => lgLeave(),
         },
@@ -16129,6 +16131,7 @@
       // The device tag is ROOM-SALTED here too: the relay only ever receives a
       // per-room hash of my device id, so it can enforce bans/votes by equality
       // but can never correlate my device across rooms or back to a person.
+      if (directPath === 'pending' && !directPathRun) startDirectPathProbe();   // SUB.2.8: asked before the keys are made, so the first door list finds the answer here
       Promise.all([
         net.deriveMeet(room, av, roomPw), // locked room ⇒ the password IS in the key (docs/meet-security.md §LOCK)
         net.meetPwProof(room, av, roomPw),

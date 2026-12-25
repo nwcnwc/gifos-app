@@ -497,6 +497,16 @@
     // L8.54.12 (C++: mesh_net.inc:fabricDoorVerdict): my connection to this page was answered and then found no path, and
     // none between us has opened since
     const fabricDoorVerdict = (a, g) => a === me && !!pcw.doorVerdict && pcw.doorVerdict(g);
+    // SUB.2.8 (C++: mesh_net.inc:fabricNetOpen): my own network lets UDP out, as far as my probe has heard: true from its first reflexive
+    // answer (the kind, open or strict, comes later); false: blocked, no candidate at all, or no answer yet
+    const fabricNetOpen = (a) => {
+      if (a !== me) return true;
+      if (measure.noCand && measure.noCand()) return false;
+      if (measure.udpOut && measure.udpOut()) return true;
+      return !!(measure.probed && measure.probed()) && ((measure.nat ? measure.nat() : E.NAT_OPEN) | 0) !== E.NAT_BLOCKED;
+    };
+    // SUB.2.8 (C++: mesh_net.inc:fabricMate): the list I hold tags g with my own network, and no answered dial of mine to g found no path
+    const fabricMate = (a, g) => { if (a !== me || !fh || !fh.myTag) return false; const mine = fh.myTag(), w = doorNt.get(g); return !!mine && !!w && w.slice(0, 8) === mine && !fabricDoorVerdict(a, g); };
     const fabricDoorNet = (a, g) => {
       if (a !== me || !fh || !fh.myTag) return -1;
       if (fabricSeatHolder(a) === g) return 2;   // SUB.13.2.1 (C++: mesh_net.inc:fabricDoorNet): my seat link to g is up: I hold a path to it, whatever my network's word
@@ -608,7 +618,7 @@
       fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff, fabricNoteReseat: noop, fabricNoteRollback: noop,
       fabricNoteSwap: noop, fabricVerdict: noop,   /* a death is the member row (LAW M, members()): the page keeps no queue of verdicts */ l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
       fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate, fabricBare,
-      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubProbeOut, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
+      fabricDoorNet, fabricNetOpen, fabricMate, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubProbeOut, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricSeatLinked: (id) => fabricSeatHolder(id) >= 0, fabricSeatHolder, sub13Na: noop,   // SUB.13.3/.10 (C++: mesh_turn.inc fabricSeatLinked / fabricSeatHolder): my seat link up on TURN with my own pc to my holder up (meet-turn seatHolder)
       // SUB.13.6 the walk out (the referral, "you alone", my seat leaves for its own number: meet-turn walkOutStep)
       fabricSeatNumber: (id) => { if (id !== me || !subF || !subF.seatNumber) return -1; const r = subF.seatNumber(); return Number.isInteger(r) && r > 0 ? r : -1; },   // C++: mesh_turn.inc:fabricSeatNumber (my seat link's number while I am a TURN seat)
@@ -637,9 +647,10 @@
         return undefined;
       }
     };
-    const F = {};
+    const F = {}, unwired = [];   // unwired: a call the Seat makes that neither half supplies: the guard would answer it "no" and a rule would be off unseen (page-env.test.js reads it)
     for (const n of seatM.FABRIC_CALLS) {
       const fn = (pcw.fns && pcw.fns[n]) || OWN[n];
+      if (!fn) unwired.push(n);
       F[n] = fn ? guard(n, fn) : guard(n, () => { throw new Error('mesh env: ' + n + ' is not wired'); });
     }
     w.f = F;
@@ -874,7 +885,7 @@
     function stats() { return Object.assign({ tick: w.TICK, me, ids: ID.size(), woken, dead }, JSON.parse(JSON.stringify(st))); }
 
     const env = {
-      me, world: w, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); },
+      me, world: w, unwired, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); },
       // SUB.13.14: my seat link to peer was let go for a free friend and its pc ends now: an AGREED close at my end (the Link reads closed/none at once, no
       // transport loss reaches the Seat: pageClosed is the orderly close; a later frame dials afresh), then the Seat forgets what the closed channel proved
       // (C++: mesh_turn.inc turnTick: the Link closed as an agreed close, then Seat::sub13Freed at each end)
