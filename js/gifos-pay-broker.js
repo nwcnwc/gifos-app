@@ -603,6 +603,8 @@
   // What the human may be told. DECLINED_BY_USER is not in this list: that
   // name means the person pressed No thanks before any PayPal order existed.
   const PAYPAL_UNCONFIRMED = 'GifOS has not confirmed this PayPal payment yet. If PayPal shows a charge, it was paid. Do not pay again. This computer will keep checking.';
+  const X402_UNCONFIRMED = 'GifOS could not confirm this payment. If your wallet shows that it went through, do not pay again: write to support@gifos.app.';
+  const PAY_FINISHING_BUSY = 'Many people are paying right now. We keep trying to finish this payment.';
   const PAYPAL_UNFILED = 'PayPal took the money. This computer refused to file the receipt. Do not pay again.';
   const PAYPAL_NOT_CHARGED = 'PayPal closed this checkout without charging.';
   const PAYPAL_STOPPED = 'GifOS stopped checking a PayPal checkout from this computer. If PayPal shows a charge, it was paid. Do not pay again until you have checked.';
@@ -838,7 +840,9 @@
       // leg asked FIRST (the order the Worker settles in); the payloads come
       // back in transfers order, which is the order the Worker reads.
       // a third-party sku: the maker's leg (transfers[0]) carries the permission line's hash as its EIP-3009 nonce
-      const nonces = permLine ? { 0: await GifOS.appPerm.nonceBytes(permLine) } : undefined;
+      // any other payment: the nonce is the purchase and its claim, so a payment whose answer is lost is found again on chain
+      const nonces = permLine ? { 0: await GifOS.appPerm.nonceBytes(permLine) }
+        : sheetData.claim ? { 0: new Uint8Array(await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(GifOS.charge.settleNonceText(sheetData.claim, { type: sheetData.payingToType, id: sheetData.payingTo, appId: manifest.appId, sku: sheetData.sku, amount: String(amount) })))) } : undefined;
       // The line is kept BEFORE anything is signed (as a waiting purchase, with what is paid and to whom), so a tab closed
       // mid-payment still finds the paid line on chain by its nonce; dropped at once on a decline.
       const pk = permLine ? pendKey(perm.scope, perm.word) : null;
@@ -856,26 +860,35 @@
       } catch (e) { if (pk) store.del(pk); throw e; }
       if (pk) { const w = store.get(pk); if (w) { w.until = Number((payloads[0] && payloads[0].authorization && payloads[0].authorization.validBefore) || 0); store.set(pk, w); } }
       busyUi.say('Settling on ' + chainName() + '…');
-      const settleBody = { proof, sku: sheetData.sku || null, amount: String(amount), transfers, payloads };
+      const settleBody = { proof, sku: sheetData.sku || null, amount: String(amount), transfers, payloads, claim: (!permLine && sheetData.claim) || undefined };
       // A half-settled payment (the fee leg moved, the author leg did not) is
       // finished by sending the SAME body again: the Worker resumes at the
       // author leg once the chain shows this body's fee leg moved. Nothing
       // is signed again and nothing can move twice (each nonce spends once).
       const T = GifOS.timings || {};
-      let r = null, text = '', half = sheetData.claim ? '?claim=' + encodeURIComponent(sheetData.claim) : '';
+      // An answer that never came is no answer: the payment may have gone through. The same body is sent again (nothing is
+      // signed again, each nonce spends once) and the payment service finds it on chain, or finishes it.
+      let r = null, text = '', half = sheetData.claim ? '?claim=' + encodeURIComponent(sheetData.claim) : '', unsure = false;
+      const unsureUntil = Date.now() + (T.PAY_BUSY_FOR_MS || 0);
       for (let t = 0; ; t++) {
-        r = await GifOS.net.payFetch(base, '/x402/settle' + half, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(settleBody),
-        }, { own: !!half, onBusy: () => busyUi.say(GifOS.net.PAY_BUSY_TEXT) });
-        if (r.ok) break;
-        text = await r.text();
-        let resume = false; try { const a = JSON.parse(text); resume = a.resume === true; if (a.resumeToken) half = '?resume=' + encodeURIComponent(a.resumeToken); } catch (e) {}
-        if (!resume || t + 1 >= (T.X402_RESUME_TRIES || 3)) break;
+        let resume = false;
+        try {
+          r = await GifOS.net.payFetch(base, '/x402/settle' + half, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settleBody),
+          }, { own: !!half, onBusy: () => busyUi.say(t ? PAY_FINISHING_BUSY : GifOS.net.PAY_BUSY_TEXT) });
+          if (r.ok) break;
+          text = await r.text();
+          let a = null; try { a = JSON.parse(text); } catch (e) {}
+          resume = !!(a && a.resume === true); if (a && a.resumeToken) half = '?resume=' + encodeURIComponent(a.resumeToken);
+          if (r.status === 500 || (r.status > 500 && !a) || (a && a.unsure)) unsure = resume = true;   // no verdict on the payment
+        } catch (e) { r = null; text = String((e && e.message) || e); unsure = resume = true; }
+        if (!resume || (unsure ? Date.now() > unsureUntil : t + 1 >= (T.X402_RESUME_TRIES || 3))) break;
+        settleBody.again = true;
         busyUi.say('Finishing the payment on ' + chainName() + '…');
         await GifOS.std.sleep(T.X402_RESUME_MS || 6000);
       }
-      if (!r.ok) throw new Error('settlement failed (HTTP ' + r.status + '): ' + text.slice(0, 200));
+      if (!(r && r.ok)) throw new Error(unsure ? X402_UNCONFIRMED : 'settlement failed (HTTP ' + r.status + '): ' + text.slice(0, 200));
       const body = await r.json(); // { status, receiptJson, sig }
       if (pk) {   // the receipt's maker-leg tx is only a hint: the hold rests on the chain, before and whatever the receipt says
         try { const w = store.get(pk), hint = String(JSON.parse(body.receiptJson).tx || '').split(',')[0]; if (w && /^0x[0-9a-fA-F]{64}$/.test(hint)) { w.evidence = { by: 'base-usdc', tx: hint, network }; store.set(pk, w); } } catch (e) {}
