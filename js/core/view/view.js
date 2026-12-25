@@ -7485,9 +7485,8 @@
     function openShareLiveModal(nm, saved, go) {
       const bg = document.createElement('div'); bg.className = 'name-modal';
       bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + __G.std.escapeHtml(nm) + ' live</h3>' +
-        '<p>Friends join you with one link. If you drop off (close the tab, lose battery)…</p>' +
-        '<label class="perm-row"><input type="radio" name="rmcls" value="owned"' + (!saved || saved.owned ? ' checked' : '') + '><span><b>Only I can host it</b> — the app pauses for everyone until I return. Safest for private data.</span></label>' +
-        '<label class="perm-row"><input type="radio" name="rmcls" value="heal"' + (saved && !saved.owned ? ' checked' : '') + '><span><b>Let a friend keep it going</b> — someone still connected takes over hosting. Best for casual shared apps and games.</span></label>' +
+        '<p>Friends join you with one link. ' + __G.std.escapeHtml(GifOS.viewKit.keepLead()) + '</p>' +
+        GifOS.viewKit.keepChoiceHtml(!saved || saved.owned, false) +
         (saved
           ? '<p style="margin-top:.9rem"><b>This app already has a link</b> — friends you invited before may still hold it.</p>' +
             '<label class="perm-row"><input type="radio" name="rmlink" value="same" checked><span><b>Keep the same link</b> — everyone you already invited can come right back.</span></label>' +
@@ -12803,7 +12802,7 @@
     document.getElementById('appstop').onclick = () => {
       if (__C.model.me.myStatus().app && __C.model.apps.appKey() === __C.model.me.myStatus().app.s) { __C.act.stopApp(); return; }
       const want = __C.model.apps.findSharedApp();
-      if (!want) return;
+      if (!want && !__C.model.apps.appKey()) return;   // a paused app has no ad and can be stopped too
       if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) { __C.act.say(__G.pure.uiText('stOnlyThisRoomSAdmins2', '🛡 Only this room\u2019s hosts can stop the shared app.')); return; }
       __C.act.stopRoomApp(want);
     };
@@ -12848,16 +12847,16 @@
       const r = await __C.act.importGif(bytes, rawName);
       if (r.error) { showAddErr(r.error); return; }
       document.getElementById('app-modal').style.display = 'none';
-      __C.act.runApp(r.fileId, r.name);
+      __C.act.runApp(r.fileId, r.name, GifOS.viewKit.keepPicked('app-keep'));
     }
     yield 3345;
     async function runChoice(c, say) {
-      if (c.fileId) { document.getElementById('app-modal').style.display = 'none'; __C.act.runApp(c.fileId, c.name); return true; }
+      if (c.fileId) { document.getElementById('app-modal').style.display = 'none'; __C.act.runApp(c.fileId, c.name, GifOS.viewKit.keepPicked('app-keep')); return true; }
       say(__G.pure.uiText('appInstalling', 'Getting {name}…').split('{name}').join(c.name));
       let r; try { r = await __C.act.installRunApp(c.install); } catch (e) { r = { error: String(e && e.message || e) }; }
       if (!r || r.error) { say(__G.pure.uiText('appInstallFail', 'Couldn’t get {name}. Check the connection and try again.').split('{name}').join(c.name), true); return false; }
       document.getElementById('app-modal').style.display = 'none';
-      __C.act.runApp(r.fileId, r.name);
+      __C.act.runApp(r.fileId, r.name, GifOS.viewKit.keepPicked('app-keep'));
       return true;
     }
     document.getElementById('app-file').onclick = () => document.getElementById('app-file-input').click();
@@ -12934,6 +12933,10 @@
       allLb.textContent = __G.pure.uiText('appPickAll', 'Or pick from all your apps:');
       // A device with no apps beyond the meeting apps has nothing more to pick: the dropdown stays in the page, hidden.
       if (choices.length <= nDef) { allLb.style.display = 'none'; row.style.display = 'none'; }
+      // asked afresh each time the sheet opens: a choice made for a game never carries over to an app with private data
+      const keepBox = document.createElement('div'); keepBox.id = 'app-keep'; keepBox.setAttribute('role', 'radiogroup'); keepBox.setAttribute('aria-label', GifOS.viewKit.keepLead());
+      keepBox.innerHTML = '<p>' + __G.std.escapeHtml(GifOS.viewKit.keepLead()) + '</p>' + GifOS.viewKit.keepChoiceHtml(true, true);
+      list.appendChild(keepBox);
       list.appendChild(quick); list.appendChild(allLb); list.appendChild(row); list.appendChild(note);
       // The not-on-this-device note speaks of the dropdown's pick, so it waits for one (the quick buttons say "Getting…").
       // More apps: the App Store, in a new tab (the meeting stays open; Run app lists what it adds).
