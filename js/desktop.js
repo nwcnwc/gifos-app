@@ -136,6 +136,8 @@
 
   let items = [];                 // all desktop items (files + folders)
   const homeHook = {};            // filled in below: what another view of the Home Screen may use (GifOS.desktop.home)
+  // Every icon this Home has is in its place (its app may still be on its way): an app sheet opened before that fills now.
+  function laidOut() { homeHook.laid = true; if (homeHook.onLaid) { try { homeHook.onLaid(); } catch (e) { /* another view's sheet never breaks this one */ } } }
   let currentFolder = null;       // null = root, else folder id
   const blobUrls = new Map();     // fileId -> object URL (for gif thumbnails)
   let selectedId = null;
@@ -397,6 +399,7 @@
     await ensureSystemItems(true);
     for (const d of onHome) if (d.at === 'store') await layIcon(d, null, homeSpot(d));
     await load();
+    laidOut();
     markSetUp();
     try { localStorage.setItem(nsKey(HOME_CHECKED), String(Date.now())); } catch (e) {}   // every listing is read now: no index check today
     // The Home Screen's own apps, before the first paint. A link too slow for that (or none) paints with the icons that
@@ -5647,7 +5650,7 @@
   });
   Promise.resolve(desktopWords).catch(() => {})
     .then(step('load', () => load())).then(step('seed', seedIfEmpty)).then(step('reseed', reseedDefaultsIfNeeded))
-    .then(step('system items', () => ensureSystemItems())).then(step('receipts', drainPendingReceipts)).then(step('identity', ensureIdentity))
+    .then(step('system items', () => ensureSystemItems())).then(laidOut).then(step('receipts', drainPendingReceipts)).then(step('identity', ensureIdentity))
     .then(step('layout', destackForThisScreen)).then(step('render', render)).then(step('store defaults', () => { scheduleStoreDefaults(); }))
     .then(step('retired build', noteRetiredBuild)).then(step('pin', notePinEnded))
     .then(step('run link', handleRunParam)).then(step('place', handlePlaceParam)).then(step('folder link', handleFolderParam)).then(step('edge link', handleEdgeLink))
