@@ -394,6 +394,7 @@
     bg.className = 'cs';
     bg.setAttribute('data-gifos-capture', '1');
     bg.setAttribute('data-gifos-studio', '1');
+    bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', label);   // a full-screen dialog of its own shape, marked as js/dialog.js marks the cards
     bg.innerHTML = '<style>' + CSS + '</style><div class="cs-finder" data-cs="finder"><div class="cs-frame" data-cs="frame">'
       + '<video playsinline autoplay muted></video>'
       + '<canvas class="cs-grid" data-cs="grid"></canvas>'

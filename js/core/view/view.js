@@ -10768,8 +10768,11 @@
       // a phone, and a tap brings them back. More, chat, a tray, a waiting
       // list, or a dialog holds them up.
       const CHROME_IDLE_MS = GifOS.timings.CHROME_IDLE_MS; // 0.9.23b: calm after 3 s
-      // Dialogs and sheets that sit over the call (dialog.js shapes the same set).
-      const CHROME_DIALOGS = '.name-modal, .modal-bg, .rb-sheet, .lock-modal, .perm-modal, .rec-replay';
+      // THE CALL: the faces, the pane a shared app's frame stands in, the live captions, the Focus view. Only a tap that lands
+      // on it is a wake. Everything else on the screen (a sheet, a dialog, a menu, a notice) stands over the call and takes
+      // its own taps, always: it needs no name here. A dialog is never put inside these (test: rooms/wake-tap.js).
+      const CALL = '#feed, #appmount, #livecap, body.view-focus #fsview';
+      const onCall = (t) => !t || !t.closest || t === document.body || t === document.documentElement || !!t.closest(CALL);
       let chromeTimer = 0;
       let swallowClick = false;
       function phoneCall() {
@@ -10800,12 +10803,8 @@
         if (vpk && !vpk.hidden && !vpk.dataset.picked) return true;
         // A tile's window is open: its controls are the screen, not chrome.
         if (window.__tileWin && window.__tileWin.isOpen()) return true;
-        const modals = document.querySelectorAll('.name-modal');
-        for (let i = 0; i < modals.length; i++) {
-          if (modals[i].style.display === 'none') continue;
-          const cs = getComputedStyle(modals[i]);
-          if (cs.display !== 'none' && cs.visibility !== 'hidden') return true;
-        }
+        // Any dialog or sheet is open: nothing moves under a person who is reading it.
+        if (GifOS.dialog.open()) return true;
         return false;
       }
       function showChrome() {
@@ -10862,13 +10861,9 @@
         if (!callOpen() || !phoneCall()) return;
         if (!document.body.classList.contains('chrome-away')) return;
         const t = e.target;
-        // #appbar never tucks while an app is up, so its tap is a press, not
-        // a wake: swallowing it left Help and Abilities dead on a solo app.
-        // A dialog (an app's abilities card, a sheet) is a press too: its
-        // buttons were dead to every tap that came after a quiet spell.
-        // The content bar never tucks, so its tabs and tools, its exit and the view menu are presses too.
-        // So is the My Room bar ("Give my card", "Swap cards"): it never tucks either, and its first tap was eaten.
-        if (t && t.closest && t.closest('.fitbtn, .topchip, #unmute, #showcam, #chatnote, #chatpanel, #chatbadge, #chatpreview, .name-modal, #waitlist, #tilewin, .tile-open, #appbar, .ct-bar, .ct-exit, #viewpick, .ctarea button, #mr-bar, ' + CHROME_DIALOGS)) {
+        // What stands over the call is pressed, and the press wakes the controls too. So are the call's own controls that
+        // never tuck: a tile's Open, the content area's tabs, tools and exit.
+        if (!onCall(t) || t && t.closest && t.closest('.tile-open, .ct-bar, .ct-exit, .ctarea button')) {
           wakeOnClick = true;
           return;
         }
@@ -10895,7 +10890,7 @@
         if (!__C.model.consts.IS_MOBILE() || !callOpen() || !phoneCall()) return;
         if (document.body.classList.contains('chrome-away') || chromeHeld()) return;
         const t = e.target;
-        if (t && t.closest && t.closest('button, a, input, select, textarea, label, .bar, #appbar, .fitbtn, .topchip, .tile-open, .name-modal, #tilewin, #tilewin-veil, #waitlist, #chatpanel, #chatnote, #unmute, #showcam, #callstate, ' + CHROME_DIALOGS)) return;
+        if (!onCall(t) || t && t.closest && t.closest('button, a, input, select, textarea, label, .tile-open')) return;
         hideChrome();
       }, true);
       document.addEventListener('click', () => { try { syncChrome(); } catch (e) {} });
@@ -10925,7 +10920,7 @@
       watchChrome(document.getElementById('camchooser'), ['hidden']);
       watchChrome(document.getElementById('micchooser'), ['hidden']);
       watchChrome(document.getElementById('waitlist'), ['hidden']);
-      window.__gifosChrome = { ms: CHROME_IDLE_MS, idle: hideChrome, show: showChrome, safeBottom: safeBottomPx };
+      window.__gifosChrome = { ms: CHROME_IDLE_MS, idle: hideChrome, show: showChrome, safeBottom: safeBottomPx, call: CALL };
       syncChrome();
       // A hold no watched element reports (a host's first viewer comes in, a
       // dialog closes) still ends: look once a second, softly.
@@ -10980,10 +10975,7 @@
         if (bar.querySelector('[aria-expanded="true"], .on:not(#ccdock):not(#sharebtn):not(#stagebtn):not(#barmore .on)')) return true;
         const chat = document.getElementById('chatpanel');
         if (chat && chat.classList.contains('open')) return true;
-        for (const d of document.querySelectorAll('[role="dialog"][aria-modal="true"]')) {
-          if (d.style.display !== 'none' && d.getClientRects().length) return true;
-        }
-        return false;
+        return GifOS.dialog.open();
       }
       setInterval(() => {
         let calm = false;
