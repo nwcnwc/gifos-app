@@ -1213,7 +1213,8 @@
     const passes = (Array.isArray(w.passes) ? w.passes : []).filter((p) => p && typeof p.passJson === 'string' && typeof p.sig === 'string' && p.passJson.length <= 1024 && p.sig.length <= 100).slice(-64)
       .map((p) => ({ passJson: p.passJson, sig: p.sig }));
     const pending = typeof w.pending === 'string' && ORDER_ID_RE.test(w.pending) ? w.pending : undefined;
-    return { v: 1, kind: WALLET_KIND, seed: w.seed, buyerKey: edKeyOk(w.buyerKey) || undefined, passes, pending };
+    const pendingClaim = pending && typeof w.pendingClaim === 'string' && /^[0-9a-f]{32}$/.test(w.pendingClaim) ? w.pendingClaim : undefined;   // the payment service's proof that it started that order
+    return { v: 1, kind: WALLET_KIND, seed: w.seed, buyerKey: edKeyOk(w.buyerKey) || undefined, passes, pending, pendingClaim };
   }
   // credentialFiles(c, wallet): either may be missing, not both.
   function credentialFiles(c, wallet) {

@@ -245,14 +245,15 @@
   // after the click. mode is the worker's PayPal mode from this same
   // response. Only the exact string LIVE is live; a missing or other value
   // stays sandbox so an older worker is not labeled as real money.
-  // Returns { accepted: {rail: true}, why: {rail: reason}, mode }.
-  async function railsNow(proof, signer) {
+  // Returns { accepted: {rail: true}, why: {rail: reason}, mode, claim }: claim is the payment service's proof that it opened
+  // this purchase; the USDC payment signed on this sheet carries it, so it never waits behind new purchases.
+  async function railsNow(proof, signer, onBusy) {
     let r;
     try {
       r = await GifOS.net.payFetch(workerBase(), '/rails', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ proof }),
-      });
+      }, { onBusy });
     } catch (e) { throw new Error('payments cannot be reached right now — check your connection and try again'); }
     let body = null; try { body = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error((body && body.error) || ('payments are unavailable right now (HTTP ' + r.status + ')'));
@@ -265,7 +266,7 @@
     // the Worker says, and the human is told why.
     for (const rail of Object.keys(accepted)) if (offeredRails([rail], signer).length === 0) delete accepted[rail];
     if (!paypalFor(signer)) why.paypal = PAYPAL_PENDING;
-    return { accepted, why, mode: body && body.mode === 'LIVE' ? 'LIVE' : 'test' };
+    return { accepted, why, mode: body && body.mode === 'LIVE' ? 'LIVE' : 'test', claim: (body && body.claim) || '' };
   }
 
   // ---- receipt ↔ request binding -----------------------------------------------
@@ -355,6 +356,7 @@
       if (bytes.length !== 32) throw new Error('/gifos-pay.key is not a 32-byte Ed25519 key');
       return bytes;
     });
+    keyPromise.catch(() => { keyPromise = null; });   // a failed fetch is tried again at the next receipt
     return keyPromise;
   }
   async function verifyReceipt(receiptJson, sigB64) {
@@ -602,6 +604,10 @@
   // What the human may be told. DECLINED_BY_USER is not in this list: that
   // name means the person pressed No thanks before any PayPal order existed.
   const PAYPAL_UNCONFIRMED = 'GifOS has not confirmed this PayPal payment yet. If PayPal shows a charge, it was paid. Do not pay again. This computer will keep checking.';
+  const X402_UNCONFIRMED = 'GifOS could not confirm this payment yet. If your wallet shows that it went through, do not pay again. This computer will keep checking.';
+  const X402_STOPPED = 'GifOS stopped checking a USDC payment from this computer. If your wallet shows that it went through, do not pay again until you have asked support.';
+  const X402_HALF = 'Only a small part of a USDC payment went through (the fee), and it can no longer be finished. That money is owed back to you. Please write to support.';
+  const PAY_FINISHING_BUSY = 'Many people are paying right now. We keep trying to finish this payment.';
   const PAYPAL_UNFILED = 'PayPal took the money. This computer refused to file the receipt. Do not pay again.';
   const PAYPAL_NOT_CHARGED = 'PayPal closed this checkout without charging.';
   const PAYPAL_STOPPED = 'GifOS stopped checking a PayPal checkout from this computer. If PayPal shows a charge, it was paid. Do not pay again until you have checked.';
@@ -617,7 +623,9 @@
   const paypalLive = new Set();
   let paypalTimer = null;
 
+  let x402Note = '', x402About = [];   // what is still to be said about a USDC payment, whenever PayPal has nothing to say
   function paypalBanner(text, about) {
+    if (!text && x402Note) { text = x402Note; about = x402About; }
     const doc = root.document;
     if (!doc || !doc.body) return;
     let el = doc.getElementById('gifos-pay-banner');
@@ -678,7 +686,7 @@
   async function paypalStatus(rec) {
     let rr;
     try {
-      rr = await GifOS.net.payFetch(workerBase(), '/receipt/' + encodeURIComponent(rec.id) + '?claim=' + encodeURIComponent(rec.claim || '') + whoQuery(rec));
+      rr = await GifOS.net.payFetch(workerBase(), '/receipt/' + encodeURIComponent(rec.id) + '?claim=' + encodeURIComponent(rec.claim || '') + whoQuery(rec), undefined, { own: true });
     } catch (e) { return { status: 'UNKNOWN' }; }
     if (!rr || !rr.ok) return { status: 'UNKNOWN' };
     let body = null;
@@ -696,12 +704,13 @@
     return { status: 'PENDING' };
   }
 
-  async function filePaypal(rec, paid) {
+  async function filePaid(rec, paid, rail) {
     const r = paid.receipt, p = purse();
     const tx = r.tx || r.orderId || null, at = r.at || Date.now();
     const scope = entScope(r.payeeId, rec.appId);
-    if (recordOnce(scope, { amount: String(rec.amount), rail: 'paypal', sku: rec.sku || null, reason: rec.reason, payeeId: r.payeeId, tx, at }, r) && rec.sku) {
-      if (gifosMade(r.payeeId)) p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail: 'paypal', at, payeeId: r.payeeId });
+    if (!recordOnce(scope, { amount: String(rec.amount), rail, sku: rec.sku || null, reason: rec.reason, payeeId: r.payeeId, tx, at }, r)) return;   // another tab filed it
+    if (rec.sku) {
+      if (gifosMade(r.payeeId)) p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail, at, payeeId: r.payeeId });
     }
     try { await mintReceiptFile(paid, { sku: rec.sku }, { payingTo: rec.payingTo }, rec.appName); } catch (e) { try { console.warn('receipt file not minted:', e); } catch (e2) {} }
   }
@@ -730,7 +739,7 @@
       if (store.get(k) === undefined) continue;
       if (st.status === 'COMPLETED') {
         store.del(k);
-        await filePaypal(rec, st.paid);
+        await filePaid(rec, st.paid, 'paypal');
         note(2, PAYPAL_WENT_THROUGH, rec.id);
       } else if (st.status === 'UNFILED') {
         keepPaypal(rec, { unfiled: true, receiptJson: st.receiptJson, sig: st.sig, why: st.why });
@@ -764,7 +773,7 @@
           sku: sheetData.sku || null,
           reason: sheetData.reason,
         }),
-      });
+      }, { onBusy: () => busyUi.say(GifOS.net.PAY_BUSY_TEXT) });
       if (!r.ok) throw new Error('checkout failed (HTTP ' + r.status + '): ' + (await r.text()).slice(0, 200));
       const co = await r.json(); // { id, approveUrl, claim }
       if (!co.id || !co.approveUrl || !co.claim) throw new Error('checkout answered without an order');
@@ -809,11 +818,54 @@
     }
   }
 
+  // A signed USDC payment is remembered from before it is first sent until its answer is known (pay.x402:<claim>), so a tab
+  // that closes in between neither loses the purchase nor pays twice: the next visit sends the same body again, and the
+  // payment service finds it on chain or finishes it (each nonce spends once).
+  const X402_KEY = 'pay.x402:';
+  const x402Live = new Set();
+  let x402Timer = null;
+  // A payment of this very thing whose answer is still out (or is being sent right now, here or in another tab).
+  const x402Unanswered = (appId, who, sku) => !!sku && store.keys().some((k) => { const w = k.indexOf(X402_KEY) === 0 && store.get(k); return !!w && !w.stopped && w.sku === sku && w.appId === appId && w.payingTo === who; });
+  async function resumeX402() {
+    let waiting = 0, newest = 0, note = ''; const about = [];
+    const say = (t, k) => { note = t; about.push(k); };
+    for (const k of store.keys().filter((x) => x.indexOf(X402_KEY) === 0)) {
+      const rec = store.get(k);
+      if (!rec || !rec.claim || (!rec.body && !rec.stopped)) { store.del(k); continue; }
+      if (rec.stopped) { say(rec.stopped, k); continue; }
+      if (x402Live.has(k)) continue;
+      if (Date.now() - Number(rec.at || 0) > PAYPAL_KEEP_MS) { store.set(k, Object.assign({}, rec, { body: undefined, stopped: X402_STOPPED })); say(X402_STOPPED, k); continue; }
+      newest = Math.max(newest, Number(rec.at) || 0);
+      let r = null, a = null;
+      try {
+        r = await GifOS.net.payFetch(workerBase(), '/x402/settle?claim=' + encodeURIComponent(rec.claim), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, rec.body, { again: true })) }, { own: true });
+        a = await r.json();
+      } catch (e) {}
+      if (store.get(k) === undefined) continue;   // another tab settled it while we asked
+      if (r && r.ok && a && a.receiptJson && a.sig) {
+        // Filed first, forgotten last: whatever fails in between, the next look asks again and gets the same receipt.
+        try {
+          const receipt = await verifyReceipt(a.receiptJson, a.sig);
+          bindReceipt(receipt, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType, address: rec.address }, rec.amount, 'x402');
+          await filePaid(rec, { receipt, receiptJson: a.receiptJson, sig: a.sig }, 'x402');
+          store.del(k);
+        } catch (e) { waiting++; }
+      } else if (a && a.final === true) {   // the payment service read the chain: it was not made and cannot be any more
+        if (a.feeTx) { store.set(k, Object.assign({}, rec, { body: undefined, stopped: X402_HALF })); say(X402_HALF, k); } else store.del(k);
+      } else waiting++;   // anything else is no verdict
+    }
+    x402Note = note; x402About = about;
+    if (note) paypalBanner('');
+    if (waiting && !x402Timer && typeof setTimeout === 'function') x402Timer = setTimeout(() => { x402Timer = null; resumeX402().catch(() => {}); }, Math.max(Number((GifOS.timings || {}).X402_RESUME_MS) || 0, (Date.now() - newest) / 20));   // an old one is asked about ever more rarely
+    return waiting;
+  }
+
   // ---- the x402 rail ---------------------------------------------------------
   // The 97/3 split needs no contract because this broker constructs the
   // payment (docs/payments.md). The wallet adapter signs one EIP-3009
   // authorization per leg; the Worker settles them through the facilitator.
-  async function payWithX402(manifest, sheetData, amount, proof, perm) {
+  async function payWithX402(manifest, sheetData, amount, proof, perm, appName) {
+    let keepKey = null, done = null;
     const permLine = perm ? perm.line : null;
     const wallet = GifOS.payWallet;
     if (!wallet || !wallet.available()) throw new Error('no wallet is available on this computer');
@@ -837,7 +889,9 @@
       // leg asked FIRST (the order the Worker settles in); the payloads come
       // back in transfers order, which is the order the Worker reads.
       // a third-party sku: the maker's leg (transfers[0]) carries the permission line's hash as its EIP-3009 nonce
-      const nonces = permLine ? { 0: await GifOS.appPerm.nonceBytes(permLine) } : undefined;
+      // any other payment: the nonce is the purchase and its claim, so a payment whose answer is lost is found again on chain
+      const nonces = permLine ? { 0: await GifOS.appPerm.nonceBytes(permLine) }
+        : sheetData.claim ? { 0: new Uint8Array(await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(GifOS.charge.settleNonceText(sheetData.claim, { type: sheetData.payingToType, id: sheetData.payingTo, appId: manifest.appId, sku: sheetData.sku, amount: String(amount) })))) } : undefined;
       // The line is kept BEFORE anything is signed (as a waiting purchase, with what is paid and to whom), so a tab closed
       // mid-payment still finds the paid line on chain by its nonce; dropped at once on a decline.
       const pk = permLine ? pendKey(perm.scope, perm.word) : null;
@@ -845,6 +899,8 @@
         let fromBlock = null; try { fromBlock = await chainRpc('eth_blockNumber', []); } catch (e) {}
         store.set(pk, { line: permLine, evidence: null, share: String(transfers[0].amount), payTo: transfers[0].to, network, until: 0, fromBlock, at: Date.now() });
       }
+      const twice = () => { if (!permLine && x402Unanswered(manifest.appId, sheetData.payingTo, sheetData.sku)) throw new Error(X402_UNCONFIRMED); };
+      twice();   // two sheets open for one thing: the second does not pay while the first is unanswered
       let payloads;
       try {
         payloads = await wallet.signTransfers(transfers, {
@@ -855,26 +911,42 @@
       } catch (e) { if (pk) store.del(pk); throw e; }
       if (pk) { const w = store.get(pk); if (w) { w.until = Number((payloads[0] && payloads[0].authorization && payloads[0].authorization.validBefore) || 0); store.set(pk, w); } }
       busyUi.say('Settling on ' + chainName() + '…');
-      const settleBody = { proof, sku: sheetData.sku || null, amount: String(amount), transfers, payloads };
+      const settleBody = { proof, sku: sheetData.sku || null, amount: String(amount), transfers, payloads, claim: (!permLine && sheetData.claim) || undefined };
       // A half-settled payment (the fee leg moved, the author leg did not) is
       // finished by sending the SAME body again: the Worker resumes at the
       // author leg once the chain shows this body's fee leg moved. Nothing
       // is signed again and nothing can move twice (each nonce spends once).
       const T = GifOS.timings || {};
-      let r = null, text = '', half = '';
+      // An answer that never came is no answer: the payment may have gone through. The same body is sent again (nothing is
+      // signed again, each nonce spends once) and the payment service finds it on chain, or finishes it.
+      let r = null, text = '', half = sheetData.claim ? '?claim=' + encodeURIComponent(sheetData.claim) : '', unsure = false, final = false, refused = false;
+      const unsureUntil = Date.now() + (T.PAY_BUSY_FOR_MS || 0);
+      twice();
+      if (settleBody.claim) {
+        keepKey = X402_KEY + settleBody.claim; x402Live.add(keepKey);
+        try { store.set(keepKey, { claim: settleBody.claim, body: settleBody, appId: manifest.appId, appName: appName || manifest.name || manifest.appId, sku: sheetData.sku || null, amount: String(amount), reason: sheetData.reason || '', payingTo: sheetData.payingTo, payingToType: sheetData.payingToType, address: signed.to, at: Date.now() }); } catch (e) {}   // no room to remember it: the payment still goes on
+      }
       for (let t = 0; ; t++) {
-        r = await GifOS.net.payFetch(base, '/x402/settle' + half, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(settleBody),
-        });
-        if (r.ok) break;
-        text = await r.text();
-        let resume = false; try { const a = JSON.parse(text); resume = a.resume === true; if (a.resumeToken) half = '?resume=' + encodeURIComponent(a.resumeToken); } catch (e) {}
-        if (!resume || t + 1 >= (T.X402_RESUME_TRIES || 3)) break;
+        let resume = false;
+        try {
+          r = await GifOS.net.payFetch(base, '/x402/settle' + half, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settleBody),
+          }, { own: !!half, onBusy: () => busyUi.say(t ? PAY_FINISHING_BUSY : GifOS.net.PAY_BUSY_TEXT) });
+          if (r.ok) break;
+          text = await r.text();
+          let a = null; try { a = JSON.parse(text); } catch (e) {}
+          final = !!(a && a.final === true); refused = !!(a && a.error); resume = !!(a && a.resume === true); if (a && a.resumeToken) half = '?resume=' + encodeURIComponent(a.resumeToken);
+          if (r.status === 500 || (r.status > 500 && !a) || (a && a.unsure)) unsure = resume = true;   // no verdict on the payment
+        } catch (e) { r = null; text = String((e && e.message) || e); unsure = resume = true; }
+        if (!resume || (t + 1 >= (T.X402_RESUME_TRIES || 3) && !(unsure && Date.now() < unsureUntil))) break;
+        settleBody.again = true;
         busyUi.say('Finishing the payment on ' + chainName() + '…');
         await GifOS.std.sleep(T.X402_RESUME_MS || 6000);
       }
-      if (!r.ok) throw new Error('settlement failed (HTTP ' + r.status + '): ' + text.slice(0, 200));
+      // refused at the first send with a reason of the payment service's own: nothing had moved. Later only a final word counts.
+      if (keepKey && r && !r.ok && (final || (refused && !settleBody.again))) store.del(keepKey);
+      if (!(r && r.ok)) throw new Error(unsure ? X402_UNCONFIRMED : 'settlement failed (HTTP ' + r.status + '): ' + text.slice(0, 200));
       const body = await r.json(); // { status, receiptJson, sig }
       if (pk) {   // the receipt's maker-leg tx is only a hint: the hold rests on the chain, before and whatever the receipt says
         try { const w = store.get(pk), hint = String(JSON.parse(body.receiptJson).tx || '').split(',')[0]; if (w && /^0x[0-9a-fA-F]{64}$/.test(hint)) { w.evidence = { by: 'base-usdc', tx: hint, network }; store.set(pk, w); } } catch (e) {}
@@ -883,8 +955,9 @@
       if (body.status !== 'COMPLETED' || !body.receiptJson || !body.sig) throw new Error('settlement did not complete');
       const receipt = await verifyReceipt(body.receiptJson, body.sig);
       bindReceipt(receipt, manifest, sheetData, amount, 'x402');
-      return { receipt, receiptJson: body.receiptJson, sig: body.sig };
-    } finally { busyUi.close(); }
+      done = keepKey;   // forgotten by the caller, once the purchase is written down
+      return { receipt, receiptJson: body.receiptJson, sig: body.sig, filed: () => { if (done) { store.del(done); x402Live.delete(done); } } };
+    } finally { busyUi.close(); if (keepKey && !done) { x402Live.delete(keepKey); if (store.get(keepKey) !== undefined) resumeX402().catch(() => {}); } }
   }
 
   // ---- the wallet-transfer rail (RockWallet and every other wallet) ---------
@@ -967,7 +1040,7 @@
         const rr = await GifOS.net.payFetch(base, '/transfer/receipt', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: inv.token }),
-        }).catch(() => null);
+        }, { own: true }).catch(() => null);
         if (rr && rr.ok) {
           const body = await rr.json();
           if (body.status === 'COMPLETED' && body.receiptJson && body.sig) {
@@ -1033,7 +1106,7 @@
     const rr = await GifOS.net.payFetch(workerBase(), '/mpp/status', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ offer: rec.token, claim: rec.claim }),
-    }).catch(() => null);
+    }, { own: true }).catch(() => null);
     if (!rr) return { status: 'PENDING' };
     if (rr.status === 410) return { status: 'EXPIRED' };
     if (!rr.ok) return { status: 'PENDING' };
@@ -1142,7 +1215,7 @@
       const deadline = Date.now() + 5 * 60 * 1000;
       while (Date.now() < deadline) {
         if (busyUi.cancelled()) throw new Error(GifOS.charge.DECLINED);
-        const rr = await GifOS.net.payFetch(base, '/fednow/receipt/' + encodeURIComponent(rfp.id) + '?claim=' + encodeURIComponent(rfp.claim || '') + whoQuery(sheetData)).catch(() => null);
+        const rr = await GifOS.net.payFetch(base, '/fednow/receipt/' + encodeURIComponent(rfp.id) + '?claim=' + encodeURIComponent(rfp.claim || '') + whoQuery(sheetData), undefined, { own: true }).catch(() => null);
         if (rr && rr.ok) {
           const body = await rr.json();
           if (body.status === 'COMPLETED' && body.receiptJson && body.sig) {
@@ -1171,6 +1244,7 @@
     // so "already purchased" is answered from what was really paid.
     try { await resumeAgentOffers(); } catch (e) {}
     try { await resumePaypalOrders(); } catch (e) {}
+    try { await resumeX402(); if (x402Unanswered(manifest.appId, elig.identity.id, req && req.sku)) throw Object.assign(new Error(X402_UNCONFIRMED), { waiting: true }); } catch (e) { if (e && e.waiting) throw e; }   // the same thing is not paid for twice while its first payment is unanswered
     const p = purse();
     // A third-party sku is a PERMISSION: sold for USDC on Base only, held by its chain evidence (js/gifos-app-perm.js).
     // Refused before any sheet when it could not be held (a word outside the permission grammar, a manifest that takes no
@@ -1197,9 +1271,13 @@
     // The proof is what the Worker verifies instead of consulting the store;
     // /rails narrows the author's allowed rails to what can be processed now.
     const proof = await proofFor(appBytes);
-    const now = await railsNow(proof, elig.identity);
+    let wait = null;   // shown only while the payment service has more to do than it can
+    let now;
+    try { now = await railsNow(proof, elig.identity, () => { wait = showBusy(GifOS.net.PAY_BUSY_TEXT); }); } finally { if (wait) wait.close(); }
+    if (wait && wait.cancelled()) throw new Error(GifOS.charge.DECLINED);
     const sheetData = GifOS.charge.sheet(elig, request, appName || manifest.name, thirdSku ? (now.accepted.x402 ? { x402: true } : {}) : now.accepted);
     sheetData.mode = now.mode;
+    sheetData.claim = now.claim;
     const r = sheetData.rails;
     if (!r.paypal && !r.x402 && !r.transfer && !r.fednow && !r.mpp) {
       const reasons = elig.rails.map((k) => now.why[k]).filter((w, i, all) => w && all.indexOf(w) === i);
@@ -1218,7 +1296,7 @@
     sheetData.amount = String(choice.amount);
 
     const paid = choice.rail === 'paypal' ? await payWithPaypal(manifest, sheetData, choice.amount, choice.win, proof, appName || manifest.name)
-      : choice.rail === 'x402' ? await payWithX402(manifest, sheetData, choice.amount, proof, thirdSku ? { line: GifOS.appPerm.lineOf({ signer: elig.identity.id, appId: manifest.appId, word: request.sku, holderKey: (await holderKeys(scope)).pub }), who: elig.identity.id, scope, word: request.sku } : null)
+      : choice.rail === 'x402' ? await payWithX402(manifest, sheetData, choice.amount, proof, thirdSku ? { line: GifOS.appPerm.lineOf({ signer: elig.identity.id, appId: manifest.appId, word: request.sku, holderKey: (await holderKeys(scope)).pub }), who: elig.identity.id, scope, word: request.sku } : null, appName)
       : choice.rail === 'transfer' ? await payWithTransfer(manifest, sheetData, choice.amount, proof)
       : choice.rail === 'mpp' ? await payWithAgent(manifest, sheetData, choice.amount, proof, appName || manifest.name)
       : await payWithFednow(manifest, sheetData, choice.amount, proof);
@@ -1234,12 +1312,13 @@
     // (An agent payment another tab already wrote down is not written twice.)
     if (paid.recorded) return out;
     if (request.sku && txSpentOn(out.tx, scope, request.sku)) throw new Error('that payment already bought something else on this computer — one payment, one purchase');
-    if (!recordOnce(scope, { amount: String(choice.amount), rail: choice.rail, sku: request.sku || null, reason: request.reason, payeeId: receipt.payeeId, tx: out.tx, at: out.at }, receipt)) return out;
+    if (!recordOnce(scope, { amount: String(choice.amount), rail: choice.rail, sku: request.sku || null, reason: request.reason, payeeId: receipt.payeeId, tx: out.tx, at: out.at }, receipt)) { if (paid.filed) paid.filed(); return out; }
     if (request.sku && gifosMade(receipt.payeeId)) p.grant(scope, request.sku, { tx: out.tx, amount: out.amount, rail: out.rail, at: out.at, payeeId: receipt.payeeId });
     // The receipt becomes a FILE (docs/payments.md "The receipt is a file"):
     // proof you can hold, back up, and carry to a new computer. Best-effort
     // and AFTER the money facts are recorded — a mint failure must never
     // unwind a payment that already happened.
+    if (paid.filed) paid.filed();
     try { await mintReceiptFile(paid, request, sheetData, appName || manifest.name); } catch (e) { try { console.warn('receipt file not minted:', e); } catch (e2) {} }
     return out;
   }
@@ -1372,10 +1451,10 @@
   async function findPaid(line, p) {
     const AP = GifOS.appPerm, leg = usdcLeg();
     let from = p && /^0x[0-9a-f]+$/i.test(String(p.fromBlock)) ? p.fromBlock : null;
-    if (!from) {   // no block was read at the start: look back one block a second since then (Base makes one every 2 s)
+    if (!from) {   // no block was read at the start: look back ten blocks a second since then (Base made five a second on 2026-12-25)
       const head = await chainRpc('eth_blockNumber', []);
       if (!head) return undefined;   // could not look (undefined) is not "not paid" (null)
-      const back = Math.ceil(Math.max(0, Date.now() - Number(p && p.at || 0)) / 1000) + 1;
+      const back = Math.ceil(Math.max(0, Date.now() - Number(p && p.at || 0)) / 100) + 1;
       from = '0x' + Math.max(0, parseInt(head, 16) - back).toString(16);
     }
     const logs = await chainRpc('eth_getLogs', [{ address: leg.asset, fromBlock: from, toBlock: 'latest', topics: [AP.AUTH_USED_TOPIC, null, await AP.nonceHex(line)] }]);
@@ -1568,6 +1647,7 @@
   if (root.document && typeof setTimeout === 'function') setTimeout(() => {
     resumeAgentOffers().catch(() => {});
     resumePaypalOrders().catch(() => {});
+    resumeX402().catch(() => {});
   }, 1500);
 
   function annotatePayError(e) {
@@ -1599,7 +1679,7 @@
   }
 
   GifOS.payBroker = {
-    charge, entitled, license, purchases, appRights, ingestReceiptFiles, resumeAgentOffers, resumePaypalOrders, showSheet,
+    charge, entitled, license, purchases, appRights, ingestReceiptFiles, resumeAgentOffers, resumePaypalOrders, resumeX402, showSheet,
     PENDING_KEY,
     // The Settings surface reads and writes through these — the panel owns no
     // storage of its own.
