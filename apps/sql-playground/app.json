@@ -4,7 +4,7 @@
   "appId": "sql-playground",
   "name": "SQL Playground",
   "shortName": "SQL",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 947,
   "tagline": "A SQLite database that lives in this file. Invite shares it.",
   "description": "The database is the file. Close it, come back, your tables are still there. Press Invite and someone else lands on the same database — they can query and change it, with no server and no account. It works on a plane.\n\nA tiny music shop (artists, albums, tracks, invoices) is already loaded, so the first query can join tables. Type SQL and press Run. The schema is on the left; tap a table to select it. Open a .sqlite from this device, or save one out.\n\nUnofficial port of sql.js (SQLite compiled to run in the browser). Their demo forgets the database when you close the tab. This one does not.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/sql-js/sql.js"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Developer",
     "Utilities"
@@ -41,14 +41,14 @@
   "cover": "/apps/sql-playground/cover.jpg",
   "screenshots": [],
   "gif": "/apps/sql-playground/sql-playground.gif",
-  "bytes": 751815,
+  "bytes": 794864,
   "download": 0,
   "provides": null,
-  "sha256": "b4bd582fc83c2e5f188fc94af5ae2952ba4db05f70f3e6760909354122c8386f",
+  "sha256": "01530b81a671dec8017f00ec4cd312b9d8dbdf6e23809b09ac2a91966d706274",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
