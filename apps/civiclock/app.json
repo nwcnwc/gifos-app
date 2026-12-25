@@ -4,7 +4,7 @@
   "appId": "civiclock",
   "name": "Civiclock",
   "shortName": "Civiclock",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 5861,
   "tagline": "Paint a little city and watch it grow month by month. Invite a co-mayor.",
   "description": "Close it and the streets are still there. Send someone your copy and they get the city too. Press Invite in the bar above the app and a friend is co-mayor on the same land, live.\n\nPaint homes, shops and works. Run a plant and a river pump. Time ticks in months you can watch: buildings grow when the city works, people walk the roads to jobs, windows light up at night. Cut the power, jack the tax, or isolate a neighbourhood, and they leave. Tap Look and a lot will tell you why it will not grow.\n\nInspired by SimCity (Maxis / Electronic Arts). This is our own engine and our own pictures — not a port of theirs.",
@@ -13,7 +13,7 @@
     "url": "https://gifos.app"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/civiclock/cover.jpg",
   "screenshots": [],
   "gif": "/apps/civiclock/civiclock.gif",
-  "bytes": 238252,
+  "bytes": 281345,
   "download": 0,
   "provides": null,
-  "sha256": "5f578bab3c23046b68879ced94cae370cf2775783f3e76033b1c4d87ce863fe7",
+  "sha256": "868f85685362b0acbe2407e8c47acd2109b0ff34532bbdaf8e699aa9bc543d96",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-22"
+    "ts": "2026-12-25"
   },
   "inspiredBy": {
     "name": "SimCity",

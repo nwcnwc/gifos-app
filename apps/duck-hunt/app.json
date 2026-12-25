@@ -4,7 +4,7 @@
   "appId": "duck-hunt",
   "name": "Pond Hunt",
   "shortName": "Pond Hunt",
-  "version": "1.3",
+  "version": "1.4",
   "minBuild": 5861,
   "tagline": "Click the ducks. The dog laughs.",
   "description": "Open the file, tap a duck, and the dog will tell you how you did. Close it, come back — your best run is saved.\n\nDucks fly left and right. You have three shots a wave. Miss too many and the dog laughs. Hit enough and the next round is faster. On a phone the tap is the zapper; a thumb does not have to be pixel-perfect.\n\nSend the invite and a friend sits their own pond on their device. Two zappers, two dogs, one board of bests.\n\nAn unofficial remake based on DuckHunt JS by MattSurabian, MIT-licensed. Pictures and sounds are from that port. This copy adds the save and the pond.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/MattSurabian/DuckHunt-JS"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -39,14 +39,14 @@
   "cover": "/apps/duck-hunt/cover.jpg",
   "screenshots": [],
   "gif": "/apps/duck-hunt/duck-hunt.gif",
-  "bytes": 1543397,
+  "bytes": 1585606,
   "download": 0,
   "provides": null,
-  "sha256": "114a64e8cbc2a261e4c01bbf25b9071f1d8eb899ecb0304ff7c3915f87f30488",
+  "sha256": "18480a79ac1e714b8e4cd4481443f9a1ff6e9a3e1dc39170fb443d96f7bd8611",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-22"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

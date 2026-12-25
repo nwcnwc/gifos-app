@@ -4,7 +4,7 @@
   "appId": "delta",
   "name": "Delta",
   "shortName": "Delta",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 947,
   "tagline": "A C64-style shmup. Your best score is saved.",
   "description": "Close it, copy it, come back — your best score is still there.\n\nYou are a little ship on the left. Waves of aliens come from the right in C64 Delta formations: lines, loops, rocks that scrape the hull. Three lives. Shoot, dodge, last.\n\nOn a phone the D-pad and FIRE sit under your thumbs (slide the pad for diagonals). On a computer it is the arrows or WASD, and space to fire. Tap or press space on the title to start. Back on a phone returns to the title.\n\nAn unofficial port of HTML5 Delta by Jake Gordon, MIT-licensed. The original title tune was a SID recording and is not in this copy — the formations are. Shoot and explode are synthesized here.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/jakesgordon/javascript-delta"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -38,14 +38,14 @@
   "cover": "/apps/delta/cover.jpg",
   "screenshots": [],
   "gif": "/apps/delta/delta.gif",
-  "bytes": 321764,
+  "bytes": 364354,
   "download": 0,
   "provides": null,
-  "sha256": "b27a108b3c1c0bfd5884108fb4ead5e08298333ce916ffadb148480ab3d53d86",
+  "sha256": "a4687e964cd1debcbb2761cadca97f3f5484f96b02416d9292a8befad395926b",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

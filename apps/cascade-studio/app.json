@@ -4,7 +4,7 @@
   "appId": "cascade-studio",
   "name": "CascadeStudio",
   "shortName": "Cascade",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 1178,
   "tagline": "Sketch a profile, pull it into a solid. The model lives in the file — works offline.",
   "description": "This copy runs entirely on your device. Close it and the last sketch is still there; share the GIF and the model goes with it. No install, no account, no FreeCAD.\n\nTap the plane to draw a closed profile, round the corners, set how far to pull it, and OpenCascade builds a real solid — not a triangle soup. A bracket plate is already open so you can orbit a part before you draw your own.\n\nPress Invite in the bar above and a friend lands on the same sketch. Either of you can move a point; the solid rebuilds for both.\n\nAn unofficial port of Cascade Studio by Johnathon Selstad. Same B-rep kernel. The document is the GIF.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/zalo/CascadeStudio"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities",
     "Creativity"
@@ -43,14 +43,14 @@
   "cover": "/apps/cascade-studio/cover.jpg",
   "screenshots": [],
   "gif": "/apps/cascade-studio/cascade-studio.gif",
-  "bytes": 9301902,
+  "bytes": 9345193,
   "download": 0,
   "provides": null,
-  "sha256": "6f18a0f6003bf253882f1c569514b520ff2c216dd5a707bd46b4bb7df1711e98",
+  "sha256": "245a7b62996f83896d9a1f304b3c72589cc9a36feab8ca4dd5b95ac3e902db37",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

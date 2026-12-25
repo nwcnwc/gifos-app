@@ -4,7 +4,7 @@
   "appId": "gltf-viewer",
   "name": "glTF Viewer",
   "shortName": "glTF",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 947,
   "tagline": "Open a 3D model. Orbit it, inspect the scene.",
   "description": "The last model is saved, so you can close the app and come back still looking at it.\n\nOpen a .glb or .gltf. Drag to orbit, pinch or scroll to zoom, two fingers to pan. The panel lists meshes, materials, cameras and clips — tap a row to flash that object. Play a clip if the file has one. Switch wireframe, a floor grid, skeleton, or a slow auto-rotate. Lighting is a built-in studio.\n\nOn a phone the inspect sheet folds under the view so the model keeps the screen. One finger orbits, a pinch zooms.\n\nPress Invite in the bar above and a friend sits with you. Each of you opens a file on your own device; the model is not sent.\n\nAn unofficial port of Don McCurdy's glTF Viewer. Same job: open a model, look at it.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/donmccurdy/three-gltf-viewer"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities",
     "Developer"
@@ -41,14 +41,14 @@
   "cover": "/apps/gltf-viewer/cover.jpg",
   "screenshots": [],
   "gif": "/apps/gltf-viewer/gltf-viewer.gif",
-  "bytes": 504801,
+  "bytes": 547240,
   "download": 0,
   "provides": null,
-  "sha256": "f4a97f40d2fa23c021bcd3450ab8d9ea2c3130cf5a525108e0eb6f07b8c8e24f",
+  "sha256": "6e45bfe0c0317bc99ffab73ec4f48a16ede22fdd54440c51c9304a987946f0e3",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

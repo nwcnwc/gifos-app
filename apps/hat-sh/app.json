@@ -4,7 +4,7 @@
   "appId": "hat-sh",
   "name": "hat.sh",
   "shortName": "hat.sh",
-  "version": "1.0",
+  "version": "1.1",
   "minBuild": 947,
   "tagline": "Encrypt and decrypt files in this tab. Nothing leaves this device.",
   "description": "Drop a file, pick a password (or a pair of keys), and get an encrypted copy back — or drop a .enc and get the original back. The file stays on this device.\n\nAn unofficial port of hat.sh by sh-dv. Same file format: a file this app encrypts opens in hat.sh, and a file hat.sh encrypted opens here. You can lock it with a password, or with a key pair if you would rather exchange keys than share a password.\n\nVery large files have to fit in this tab at once, the same way hat.sh already does in Safari. A few hundred megabytes is fine; a multi-gigabyte file may not fit. Old hat.sh v1 files (the “Encrypted Using Hat.sh” header) are refused rather than guessed at. Passwords must be at least 12 characters.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/sh-dv/hat.sh"
   },
   "releaseDate": "2026-08-22",
-  "updated": "2026-08-22",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities"
   ],
@@ -38,14 +38,14 @@
   "cover": "/apps/hat-sh/cover.jpg",
   "screenshots": [],
   "gif": "/apps/hat-sh/hat-sh.gif",
-  "bytes": 661325,
+  "bytes": 704056,
   "download": 0,
   "provides": null,
-  "sha256": "1699f687d92798eee64ecf77403362e7775c90a56c438467e1cea96bea5012c5",
+  "sha256": "580aeab97c70cfd300096ab2f0b5b37c8dd1283fa8f9cbe9cb19cc0d9e701c60",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

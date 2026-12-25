@@ -4,7 +4,7 @@
   "appId": "fieldplay",
   "name": "Field Play",
   "shortName": "Field",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 5861,
   "tagline": "A plane of arrows. Pour particles with a finger and watch them flow.",
   "description": "The last field, camera, and knobs are saved with the app. Press Play together, then Invite in the bar above the app, and a friend lands on the same recipe.\n\nEvery point on the plane has a little arrow. Particles follow those arrows: spirals, cogs, rain, a black hole. Tap a named field to try one. Tap the picture to pour more particles. Drag to pan, pinch or scroll to zoom. Change a number in the recipe, press Apply, and the flow becomes yours.\n\nOn a phone the recipe sheet starts closed so the field fills the screen. Recipe opens the program and the knobs.\n\nAn unofficial port of Field Play by anvaka.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/anvaka/fieldplay"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Creativity"
   ],
@@ -42,14 +42,14 @@
   "cover": "/apps/fieldplay/cover.jpg",
   "screenshots": [],
   "gif": "/apps/fieldplay/fieldplay.gif",
-  "bytes": 207634,
+  "bytes": 250074,
   "download": 0,
   "provides": null,
-  "sha256": "946d1a87ac48e5b7d69ab609c1b3a533f995422dfcd5cd912c9057467f900d0a",
+  "sha256": "3f491ea9ef1c4f77aa19dd46aae84c4d7d5aa69dcae093024e10cdda8aa718ee",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

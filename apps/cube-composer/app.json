@@ -4,7 +4,7 @@
   "appId": "cube-composer",
   "name": "Cube Composer",
   "shortName": "Cubes",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 5861,
   "tagline": "Stack and transform the cubes. Race a friend on the same puzzles.",
   "description": "Press Play a friend, then Invite in the bar above the app, and send the link. You both get the same picture. First to match it wins. Your progress is saved.\n\nOn your own it is Cube Composer. You have a row of coloured cubes and a picture of how they should look. Tap a function to add it, tap it again to take it out, drag to change the order. Watch the cubes change with each step. Six short chapters; skip around if you like.\n\nYou never see each other's functions — only who finished, and how many steps they used.\n\nAn unofficial port of Cube Composer by David Peter. The puzzles, the cubes and the functions are his.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/sharkdp/cube-composer"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games",
     "Learning"
@@ -40,14 +40,14 @@
   "cover": "/apps/cube-composer/cover.jpg",
   "screenshots": [],
   "gif": "/apps/cube-composer/cube-composer.gif",
-  "bytes": 173314,
+  "bytes": 215983,
   "download": 0,
   "provides": null,
-  "sha256": "7e34fcc2badaca61f6abe85bc306ffad4ab467f3079e86c454366bbd2ec63b67",
+  "sha256": "bc6a0212e0f01edf4def358388630ec111da5d2014c815f9844234040810e196",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

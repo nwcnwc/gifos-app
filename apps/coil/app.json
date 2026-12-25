@@ -4,7 +4,7 @@
   "appId": "coil",
   "name": "Coil",
   "shortName": "Coil",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 947,
   "tagline": "Loop a trail around the orbs. Your best score is saved.",
   "description": "Close it, copy it, come back — your high score is still there.\n\nDrag a glowing trail with a finger or the mouse. Wrap it around the blue orbs before they burst. Catch several in one loop and the multiplier climbs. Red orbs are bombs: looping one costs energy. Energy hitting zero ends the run.\n\nAn unofficial port of Coil by Hakim El Hattab, MIT-licensed.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/leereilly/Coil"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -37,14 +37,14 @@
   "cover": "/apps/coil/cover.jpg",
   "screenshots": [],
   "gif": "/apps/coil/coil.gif",
-  "bytes": 367829,
+  "bytes": 410533,
   "download": 0,
   "provides": null,
-  "sha256": "6b19b063bd98c3954f1c265319bfd1b55f1728401549ef92db565295ddf64cad",
+  "sha256": "ab0003cd8a059dfd377ed83e216d14dd1ccee5cc5e383a819488cc948c605c53",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

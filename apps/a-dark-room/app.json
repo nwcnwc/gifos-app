@@ -4,7 +4,7 @@
   "appId": "a-dark-room",
   "name": "A Dark Room",
   "shortName": "Dark Room",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "minBuild": 5861,
   "tagline": "The fire lives in the file. Close the tab — still stoking. Invite someone to the same fire.",
   "description": "Close it mid-stoke and open it: the fire, the wood, the village are still there, inside this copy of the app. Send the Invite in the bar and a friend sits at the same fire — they can stoke, gather, and build while you keep the room going.\n\nYou wake in a dark room. Light the fire. Stoke it. A stranger arrives who can build. The village grows, the path opens, the world is a map of letters, and then there is a ship.\n\nThe original sent phones to an app-store splash. This copy plays on a phone: light fire is on the screen, the buttons are thumb-sized, the log sits above the room, and a pad under the map walks the wanderer. Sound is packed in — nothing is fetched. Lights start off.\n\nAn unofficial port of A Dark Room by Michael Townsend and doublespeak games.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/doublespeakgames/adarkroom"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-31",
+  "updated": "2026-12-25",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/a-dark-room/cover.jpg",
   "screenshots": [],
   "gif": "/apps/a-dark-room/a-dark-room.gif",
-  "bytes": 5316892,
+  "bytes": 5353094,
   "download": 0,
   "provides": null,
-  "sha256": "2272b0f472bd9b37906d09c07c28505e45ef96e6efddbe3c283eebdaa84e7279",
+  "sha256": "d5226e75b76f74dd3285929ad0f3b946262e53c78e2574983a187227d159aac6",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-22"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
