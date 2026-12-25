@@ -315,13 +315,31 @@
   // PayPal order), so purchases() can link each transaction to where anyone
   // can check it. Lines written before 2026-11-24 lack them.
   const PROOF_FIELDS = ['network', 'payee', 'orderId', 'feeCollected', 'legs'];
+  const onLedger = (scope, entry) => purse().history(scope).some((e) => e && e.tx === entry.tx && e.rail === entry.rail);
   function recordOnce(scope, entry, receipt) {
     const p = purse();
-    if (entry.tx && p.history(scope).some((e) => e && e.tx === entry.tx && e.rail === entry.rail)) return false;
+    if (entry.tx && onLedger(scope, entry)) return false;
     const line = Object.assign({}, entry);
     for (const k of PROOF_FIELDS) if (receipt && receipt[k] != null && line[k] == null) line[k] = receipt[k];
     p.record(scope, line);
     return true;
+  }
+  // THE ONE WRITER of a verified payment, for every rail, on the open sheet and at a later look. The purchase first, its
+  // ledger line last, both read back. Doing it again changes nothing (one line and one purchase per payment), so a record
+  // of a waiting payment goes only after this returned: wherever a page stops, the next look finishes the same purchase.
+  // Throws UNWRITTEN when this computer could not keep it (no room): the waiting record stays.
+  // -> true when this payment was not on the ledger before.
+  function writeDown(scope, entry, receipt) {
+    const p = purse(), sku = entry.sku;
+    if (sku && txSpentOn(entry.tx, scope, sku)) throw Object.assign(new Error('that payment already bought something else on this computer — one payment, one purchase'), { spent: true });
+    const buys = !!sku && gifosMade(entry.payeeId);
+    let first = false;
+    try {
+      if (sku && gifosMade(entry.payeeId)) p.grant(scope, sku, { tx: entry.tx, amount: entry.amount, rail: entry.rail, at: entry.at, payeeId: entry.payeeId });
+      first = recordOnce(scope, entry, receipt);
+    } catch (e) { throw new Error(UNWRITTEN); }
+    if ((buys && !p.entitled(scope, sku)) || !onLedger(scope, entry)) throw new Error(UNWRITTEN);
+    return first;
   }
 
   // ---- whose purchase it is ------------------------------------------------------
@@ -622,6 +640,8 @@
   const X402_STOPPED = 'GifOS stopped checking a USDC payment from this computer. If your wallet shows that it went through, do not pay again until you have asked support.';
   const X402_HALF = 'Only a small part of a USDC payment went through (the fee), and it can no longer be finished. That money is owed back to you. Please write to support.';
   const PAY_FINISHING_BUSY = 'Many people are paying right now. We keep trying to finish this payment.';
+  const UNWRITTEN = 'The payment went through, but this computer has no room to write it down. Do not pay again. Make some room, then open this app again.';
+  const NO_ROOM = 'This computer has no room to remember a payment, so none was started. Nothing was paid. Make some room and try again.';
   const PAYPAL_UNFILED = 'PayPal took the money. This computer refused to file the receipt. Do not pay again.';
   const PAYPAL_NOT_CHARGED = 'PayPal closed this checkout without charging.';
   const PAYPAL_STOPPED = 'GifOS stopped checking a PayPal checkout from this computer. If PayPal shows a charge, it was paid. Do not pay again until you have checked.';
@@ -699,7 +719,7 @@
   }
 
   // Asking for an approved order is what takes its money. So an order for something that was bought another way meanwhile (a
-  // second sheet, another tab) is dropped, not asked for. Not one whose last answer was lost (asked): its money may be taken.
+  // second sheet, another tab) is dropped, not asked for. Not one whose last answer was lost (asked): its money may be taken. Nor one that is paid: it stays asked until it is written down.
   function boughtElsewhere(rec) {
     const k = PAYPAL_KEY + rec.id, w = store.get(k);
     if (!w || !w.sku || w.asked || !purse().entitled(entScope(w.payingTo, w.appId), w.sku)) return false;
@@ -712,7 +732,7 @@
     mark({ asked: true, untouched: undefined });
     const st = await paypalAsk(rec);
     if (st.receiptJson) mark({ receiptJson: st.receiptJson, sig: st.sig });
-    if (st.status !== 'UNKNOWN') mark({ asked: undefined, untouched: st.untouched });
+    if (st.status !== 'UNKNOWN' && st.status !== 'COMPLETED') mark({ asked: undefined, untouched: st.untouched });
     return st;
   }
   async function paypalAsk(rec) {
@@ -734,21 +754,19 @@
     const p = { receiptJson: a.receiptJson, sig: a.sig };
     try {
       const paid = await readPaper(p, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType }, rec.amount, 'paypal');
-      return paid ? { status: 'COMPLETED', paid } : Object.assign({ status: 'UNKNOWN' }, p);
+      return Object.assign(paid ? { status: 'COMPLETED', paid } : { status: 'UNKNOWN' }, p);
     } catch (e) { return Object.assign({ status: 'UNFILED', why: e.message }, p); }
   }
 
+  // A payment found with no sheet waiting for it: written down, its receipt filed. The caller drops the waiting record after.
   async function filePaid(rec, paid, rail) {
-    const r = paid.receipt, p = purse();
-    const tx = r.tx || r.orderId || null, at = r.at || Date.now();
-    const scope = entScope(r.payeeId, rec.appId);
-    if (!recordOnce(scope, { amount: String(rec.amount), rail, sku: rec.sku || null, reason: rec.reason, payeeId: r.payeeId, tx, at }, r)) return;   // another tab filed it
-    // A tip buys nothing, so nothing on this computer shows that it was given: the next press is told (tipBegun).
-    if (!rec.sku) { try { store.set(TIP_FOUND + entScope(rec.payingTo, rec.appId), { amount: String(rec.amount), rail, reason: rec.reason || '', payingTo: rec.payingTo, address: rec.address || null, mode: rec.mode, tx, at, found: Date.now() }); } catch (e) {} }
-    if (rec.sku) {
-      if (gifosMade(r.payeeId)) p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail, at, payeeId: r.payeeId });
-    }
-    try { await mintReceiptFile(paid, { sku: rec.sku }, { payingTo: rec.payingTo }, rec.appName); } catch (e) { try { console.warn('receipt file not minted:', e); } catch (e2) {} }
+    const r = paid.receipt, tx = r.tx || r.orderId || null, at = r.at || Date.now(), scope = entScope(r.payeeId, rec.appId);
+    const entry = { amount: String(rec.amount), rail, sku: rec.sku || null, reason: rec.reason, payeeId: r.payeeId, tx, at };
+    // A tip buys nothing, so nothing on this computer shows that it was given: the next press is told (tipBegun). Said before
+    // the line is written: a payment on the ledger was already told of.
+    if (!rec.sku && rail !== 'mpp' && !onLedger(scope, entry)) { try { store.set(TIP_FOUND + entScope(rec.payingTo, rec.appId), { amount: String(rec.amount), rail, reason: rec.reason || '', payingTo: rec.payingTo, address: rec.address || null, mode: rec.mode, tx, at, found: Date.now() }); } catch (e) {} }
+    writeDown(scope, entry, r);
+    await fileReceipt(paid, { sku: rec.sku }, { payingTo: rec.payingTo }, rec.appName);
   }
 
   function keepPaypal(rec, extra) {
@@ -758,7 +776,10 @@
   // Rank: a payment we refused to file outranks one we have not heard about,
   // which outranks one we already filed. The banner says the most serious
   // open fact, not the most recent one.
-  async function resumePaypalOrders() {
+  // One look at a time, and only the last one sets the next: an older one would find nothing left and take its word away.
+  let paypalLook = null;
+  const resumePaypalOrders = () => paypalLook || (paypalLook = lookAtPaypal().finally(() => { paypalLook = null; }));
+  async function lookAtPaypal() {
     const keys = store.keys().filter((k) => k.indexOf(PAYPAL_KEY) === 0);
     if (!keys.length) { paypalBanner(''); return 0; }
     let waiting = 0, rank = 0, banner = '', about = [], newest = 0;
@@ -775,8 +796,8 @@
       try { st = await paypalStatus(rec); } catch (e) { st = { status: 'UNKNOWN' }; }
       if (store.get(k) === undefined) continue;
       if (st.status === 'COMPLETED') {
+        try { await filePaid(rec, st.paid, 'paypal'); } catch (e) { if (!e.spent) { waiting++; note(5, UNWRITTEN, rec.id); continue; } }
         store.del(k);
-        await filePaid(rec, st.paid, 'paypal');
         note(2, PAYPAL_WENT_THROUGH, rec.id);
       } else if (st.status === 'UNFILED') {
         keepPaypal(rec, { unfiled: true, receiptJson: st.receiptJson, sig: st.sig, why: st.why });
@@ -790,7 +811,8 @@
       }
     }
     paypalBanner(banner, about);
-    if (waiting && !paypalTimer && typeof setTimeout === 'function') {
+    if (paypalTimer) { clearTimeout(paypalTimer); paypalTimer = null; }
+    if (waiting && typeof setTimeout === 'function') {
       paypalTimer = setTimeout(() => { paypalTimer = null; resumePaypalOrders().catch(() => {}); }, Math.max(PAYPAL_POLL_MS, (Date.now() - newest) / 20));   // an old unfinished checkout is asked about ever more rarely
     }
     return waiting;
@@ -838,7 +860,7 @@
   async function payWithPaypal(manifest, sheetData, amount, win, proof, appName) {
     const base = workerBase();
     const busyUi = showBusy('Starting the PayPal checkout…', 'Hide');
-    let rec = null;
+    let rec = null, paid = null;
     let keepWindow = false;
     try {
       const r = await GifOS.net.payFetch(base, '/checkout', {
@@ -867,8 +889,8 @@
         if (boughtElsewhere(rec)) notBought(sheetData);
         const st = await paypalStatus(rec);
         if (st.status === 'COMPLETED') {
-          store.del(PAYPAL_KEY + rec.id);
-          return st.paid;
+          paid = st.paid;
+          return Object.assign({ filed: (ok) => { paypalLive.delete(rec.id); if (ok) store.del(PAYPAL_KEY + rec.id); else resumePaypalOrders().catch(() => {}); } }, paid);
         }
         if (st.status === 'UNFILED') {
           keepPaypal(rec, { unfiled: true, receiptJson: st.receiptJson, sig: st.sig, why: st.why });
@@ -888,10 +910,10 @@
       paypalBanner(PAYPAL_UNCONFIRMED, [rec.id]);
       throw new Error(PAYPAL_UNCONFIRMED);
     } finally {
-      if (rec) paypalLive.delete(rec.id);
+      if (rec && !paid) paypalLive.delete(rec.id);
       busyUi.close();
       if (!keepWindow && win && !win.closed) { try { win.close(); } catch (e) {} }
-      if (rec && store.get(PAYPAL_KEY + rec.id) !== undefined) resumePaypalOrders().catch(() => {});
+      if (rec && !paid && store.get(PAYPAL_KEY + rec.id) !== undefined) resumePaypalOrders().catch(() => {});
     }
   }
 
@@ -925,7 +947,7 @@
         try {
           const paid = await readPaper(a, { appId: rec.appId }, { sku: rec.sku, payingTo: rec.payingTo, payingToType: rec.payingToType, address: rec.address }, rec.amount, 'x402');
           if (paid) { await filePaid(rec, paid, 'x402'); store.del(k); } else waiting++;
-        } catch (e) { waiting++; }
+        } catch (e) { if (e.spent) store.del(k); else waiting++; if (e.message === UNWRITTEN) say(UNWRITTEN, k); }
       } else if (a && a.final === true) {   // the payment service read the chain: it was not made and cannot be any more
         if (a.feeTx) { store.set(k, Object.assign({}, rec, { body: undefined, stopped: X402_HALF })); say(X402_HALF, k); } else store.del(k);
       } else waiting++;   // anything else is no verdict
@@ -999,7 +1021,7 @@
       twice();
       if (settleBody.claim) {
         keepKey = X402_KEY + settleBody.claim; x402Live.add(keepKey);
-        try { store.set(keepKey, { claim: settleBody.claim, body: settleBody, appId: manifest.appId, appName: appName || manifest.name || manifest.appId, sku: sheetData.sku || null, amount: String(amount), reason: sheetData.reason || '', payingTo: sheetData.payingTo, payingToType: sheetData.payingToType, mode: sheetData.mode, address: signed.to, at: Date.now() }); } catch (e) {}   // no room to remember it: the payment still goes on
+        try { store.set(keepKey, { claim: settleBody.claim, body: settleBody, appId: manifest.appId, appName: appName || manifest.name || manifest.appId, sku: sheetData.sku || null, amount: String(amount), reason: sheetData.reason || '', payingTo: sheetData.payingTo, payingToType: sheetData.payingToType, mode: sheetData.mode, address: signed.to, at: Date.now() }); } catch (e) { throw new Error(NO_ROOM); }   // nothing was sent yet, so nothing moves
       }
       for (let t = 0; ; t++) {
         let resume = false;
@@ -1031,7 +1053,7 @@
       const paid = await readPaper(body, manifest, sheetData, amount, 'x402');
       if (!paid) throw new Error(X402_UNCONFIRMED);
       done = keepKey;   // forgotten by the caller, once the purchase is written down
-      return { receipt: paid.receipt, receiptJson: paid.receiptJson, sig: paid.sig, filed: () => { if (done) { store.del(done); x402Live.delete(done); } } };
+      return { receipt: paid.receipt, receiptJson: paid.receiptJson, sig: paid.sig, filed: (ok) => { if (!done) return; x402Live.delete(done); if (ok) store.del(done); else resumeX402().catch(() => {}); } };
     } finally { busyUi.close(); if (keepKey && !done) { x402Live.delete(keepKey); if (store.get(keepKey) !== undefined) resumeX402().catch(() => {}); } }
   }
 
@@ -1192,15 +1214,6 @@
     }
     return { status: body.status === 'FAILED' ? 'FAILED' : 'PENDING' };
   }
-  // Record a payment that landed with no sheet waiting for it.
-  async function settleAgentOffer(rec, paid) {
-    const r = paid.receipt, p = purse();
-    const tx = r.tx || null, at = r.at || Date.now();
-    const scope = entScope(r.payeeId, rec.appId);
-    if (!recordOnce(scope, { amount: String(rec.amount), rail: 'mpp', sku: rec.sku || null, reason: rec.reason, payeeId: r.payeeId, tx, at }, r)) return;
-    if (rec.sku && gifosMade(r.payeeId)) p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail: 'mpp', at, payeeId: r.payeeId });
-    try { await mintReceiptFile(paid, { sku: rec.sku }, { payingTo: rec.payingTo }, rec.appName); } catch (e) { try { console.warn('receipt file not minted:', e); } catch (e2) {} }
-  }
   let agentTimer = null;
   async function resumeAgentOffers() {
     let waiting = 0;
@@ -1213,7 +1226,9 @@
       try { st = await agentStatus(rec); } catch (e) { store.del(k); continue; }   // a receipt that was checked and does not verify or bind is dropped, never recorded
       // Re-read: a sheet on another tab may have settled it while we asked.
       if (store.get(k) === undefined) continue;
-      if (st.status === 'COMPLETED') { store.del(k); await settleAgentOffer(rec, st.paid); }
+      if (st.status === 'COMPLETED') {
+        try { await filePaid(rec, st.paid, 'mpp'); store.del(k); } catch (e) { if (e.spent) store.del(k); else waiting++; }
+      }
       else if (st.status === 'FAILED') store.del(k);
       else if (st.status === 'EXPIRED') store.del(k);
       // Past its paying window and still unpaid after the search lag: it
@@ -1245,16 +1260,15 @@
     };
     store.set(key, rec);
     agentLive.add(key);
+    let paid = null;
     const ui = showAgentSheet(offer.url);
     try {
       while (Date.now() < rec.exp + AGENT_GRACE_MS) {
         if (ui.cancelled()) throw new Error(GifOS.charge.DECLINED);
         const st = await agentStatus(rec);
         if (st.status === 'COMPLETED') {
-          // Gone from the record = another tab already wrote this payment down.
-          const mine = store.get(key) !== undefined;
-          store.del(key);
-          return Object.assign({ recorded: !mine }, st.paid);
+          paid = st.paid;
+          return Object.assign({ filed: (ok) => { agentLive.delete(key); if (ok) store.del(key); else resumeAgentOffers().catch(() => {}); } }, paid);
         }
         if (st.status === 'FAILED') { store.del(key); throw new Error('your agent\u2019s payment did not go through — start the payment again for a new link'); }
         if (st.status === 'EXPIRED') { store.del(key); break; }
@@ -1264,10 +1278,10 @@
       // still found, and written down, by the next resume.
       throw new Error('the agent did not pay in time — start the payment again');
     } finally {
-      agentLive.delete(key);
+      if (!paid) agentLive.delete(key);
       ui.close();
       // Cancelled with the link still payable: keep watching for it.
-      if (store.get(key) !== undefined) resumeAgentOffers().catch(() => {});
+      if (!paid && store.get(key) !== undefined) resumeAgentOffers().catch(() => {});
     }
   }
 
@@ -1401,18 +1415,15 @@
     // The app learns the worker's PayPal mode from the OS result. It does
     // not call /health. Only the exact string LIVE means real PayPal money.
     out.mode = sheetData.mode === 'LIVE' ? 'LIVE' : 'test';
-    // (An agent payment another tab already wrote down is not written twice.)
-    if (paid.recorded) return out;
-    if (!request.sku && (store.get(TIP_FOUND + scope) || {}).tx === out.tx) store.del(TIP_FOUND + scope);   // another tab found this one first: this press is told now
-    if (request.sku && txSpentOn(out.tx, scope, request.sku)) throw new Error('that payment already bought something else on this computer — one payment, one purchase');
-    if (!recordOnce(scope, { amount: String(choice.amount), rail: choice.rail, sku: request.sku || null, reason: request.reason, payeeId: receipt.payeeId, tx: out.tx, at: out.at }, receipt)) { if (paid.filed) paid.filed(); return out; }
-    if (request.sku && gifosMade(receipt.payeeId)) p.grant(scope, request.sku, { tx: out.tx, amount: out.amount, rail: out.rail, at: out.at, payeeId: receipt.payeeId });
-    // The receipt becomes a FILE (docs/payments.md "The receipt is a file"):
-    // proof you can hold, back up, and carry to a new computer. Best-effort
-    // and AFTER the money facts are recorded — a mint failure must never
-    // unwind a payment that already happened.
-    if (paid.filed) paid.filed();
-    try { await mintReceiptFile(paid, request, sheetData, appName || manifest.name); } catch (e) { try { console.warn('receipt file not minted:', e); } catch (e2) {} }
+    // The purchase is written down and its receipt becomes a FILE (docs/payments.md "The receipt is a file"), and only then is
+    // the record of the waiting payment dropped. A payment another tab wrote down first is not written twice.
+    let kept = false;
+    try {
+      if (!request.sku && (store.get(TIP_FOUND + scope) || {}).tx === out.tx) store.del(TIP_FOUND + scope);   // another tab found this one first: this press is told now
+      writeDown(scope, { amount: String(choice.amount), rail: choice.rail, sku: request.sku || null, reason: request.reason, payeeId: receipt.payeeId, tx: out.tx, at: out.at }, receipt);
+      await fileReceipt(paid, request, sheetData, appName || manifest.name);
+      kept = true;
+    } catch (e) { kept = !!e.spent; throw e; } finally { if (paid.filed) paid.filed(kept); }
     return out;
   }
 
@@ -1611,19 +1622,24 @@
   // The file's contents come from ONE builder (gifos-charge.js receiptFile)
   // shared with the pay Worker, which packs the same file for an agent's
   // purchase — the Worker's signed strings go in VERBATIM either way.
+  // Best effort: it never unwinds a payment that happened.
+  async function fileReceipt(paid, request, sheetData, appName) {
+    try { await mintReceiptFile(paid, request, sheetData, appName); } catch (e) { try { console.warn('receipt file not minted:', e); } catch (e2) {} }
+  }
+  // One file per payment: its id comes from the transaction, so a second look files the same one again.
   async function mintReceiptFile(paid, request, sheetData, appName) {
     const { label, files } = GifOS.charge.receiptFile(paid.receipt, paid.receiptJson, paid.sig, {
       appName: appName || paid.receipt.appId,
       payingTo: sheetData && sheetData.payingTo,
     });
     const bytes = await GifOS.gif.encode(files, { accent: [255, 196, 57] });
-    const fileId = GifOS.store.uid('file');
+    const fileId = 'file_receipt_' + String(paid.receipt.rail + (paid.receipt.tx || paid.receipt.orderId || paid.sig)).replace(/[^A-Za-z0-9]/g, '');
     await GifOS.store.putFile({ id: fileId, name: label + '.gif', bytes, kind: 'gif', isApp: true, appId: 'gifos-receipt', mime: 'image/gif' });
     // The desktop places icons, never this page (saveItem's monopoly): queue
     // the fileId; desktop.js drains it into the Purchases folder on its next
     // boot or focus (it listens for this key's storage event too).
     let q = []; try { q = JSON.parse(ls().getItem(PENDING_KEY) || '[]') || []; } catch (e) {}
-    q.push(fileId);
+    if (q.indexOf(fileId) < 0) q.push(fileId);
     ls().setItem(PENDING_KEY, JSON.stringify(q));
   }
 
