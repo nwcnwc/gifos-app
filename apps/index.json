@@ -4730,7 +4730,7 @@
       "appId": "json-crack",
       "name": "JSON Crack",
       "shortName": "JSON",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Paste JSON, see it as a graph. Your data stays on your device.",
       "author": {
         "name": "Aykut Saraç",
@@ -4766,7 +4766,7 @@
         241
       ],
       "cover": "/apps/json-crack/cover.jpg",
-      "bytes": 242115,
+      "bytes": 77632,
       "download": 0,
       "provides": null,
       "signature": {
@@ -4774,7 +4774,7 @@
         "id": "gifos.app",
         "ts": "2026-12-25"
       },
-      "sha256": "06613eb66df6e438737f835e9fb81e172f995af0b96afe6e24342e32bce83edb"
+      "sha256": "b041c859b7a3eed5d958b5048614280ad4af4f28f2380eb4c65aa75dc76b46bc"
     },
     {
       "slug": "json-diff",
@@ -7668,7 +7668,7 @@
       "appId": "pivot",
       "name": "Pivot",
       "shortName": "Pivot",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Drop in a CSV, drag fields, get a pivot table.",
       "author": {
         "name": "Nicolas Kruchten",
@@ -7685,7 +7685,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Productivity",
         "Utilities"
@@ -7704,22 +7704,22 @@
         232
       ],
       "cover": "/apps/pivot/cover.jpg",
-      "bytes": 382578,
+      "bytes": 426338,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "770adc7c2c256e2539b4f58e3407c65d954d5919342b8e5de337dcf6d4aab5ee"
+      "sha256": "019e1c61bbcb7a2888ff4ed23e0a1bb84dd2ac58c00939492fec5ac2aafa1d87"
     },
     {
       "slug": "pixel-paint",
       "appId": "pixel-paint",
       "name": "Pixel Paint",
       "shortName": "Pixel Paint",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "A tiny 32×32 pixel canvas. Draw a sprite. Draw together.",
       "author": {
         "name": "Kully",
@@ -7736,7 +7736,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -7756,22 +7756,22 @@
         252
       ],
       "cover": "/apps/pixel-paint/cover.jpg",
-      "bytes": 215189,
+      "bytes": 259694,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "e485413151015f8f2dd0c215f0073cb21b65490cc51574bf585f7ad6507f9422"
+      "sha256": "63ed4c69652050be410cd814b27e706ded7afa8005e0a353909386f32a9443f3"
     },
     {
       "slug": "pixelit",
       "appId": "pixelit",
       "name": "Pixel It",
       "shortName": "PixelIt",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Turn a photo into pixel art, right on your device.",
       "author": {
         "name": "giventofly",
@@ -7788,7 +7788,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -7806,22 +7806,22 @@
         58
       ],
       "cover": "/apps/pixelit/cover.jpg",
-      "bytes": 193979,
+      "bytes": 237087,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "41abd9a80cfee6cf0e4dbd50485fe61c13f01110378d278b9e6005ffdf4f9bf3"
+      "sha256": "ed5345f7013509d2fc749a41e786c118521c4d558481bd6677a920ae89c7332d"
     },
     {
       "slug": "polygon-shredder",
       "appId": "polygon-shredder",
       "name": "Polygon Shredder",
       "shortName": "Shredder",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Cubes shred into confetti. Twiddle the knobs, save the look.",
       "author": {
         "name": "spite",
@@ -7838,7 +7838,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -7857,15 +7857,15 @@
         90
       ],
       "cover": "/apps/polygon-shredder/cover.jpg",
-      "bytes": 411336,
+      "bytes": 454348,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "a9d994054911b590583649ccc3c80348d12c0e5578030394293f5dc2086c83a9"
+      "sha256": "b8aaead61099fa2b866af27d8bd0593fd236f50b423f5012c7b65d302c9eb8c1"
     },
     {
       "slug": "pong",
@@ -7970,7 +7970,7 @@
       "appId": "primitive",
       "name": "Primitive",
       "shortName": "Primitive",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "Redraw a photo as triangles — on this device, saved in the file.",
       "author": {
         "name": "Ondřej Žára",
@@ -7987,7 +7987,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -8005,15 +8005,15 @@
         64
       ],
       "cover": "/apps/primitive/cover.jpg",
-      "bytes": 204330,
+      "bytes": 247875,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "f611b6cb2361bb08abbd9cfdb9a92b07d5548267cbbe47c3825dcec41da8d78d"
+      "sha256": "79f813ce6537f280e9c5cbda39a96e76d47ab00624e340f314a3d842d366e7d1"
     },
     {
       "slug": "promptlab",
@@ -8060,7 +8060,7 @@
       "appId": "q1k3",
       "name": "Q1K3",
       "shortName": "Q1K3",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "tagline": "Quake in 13 kB: a shotgun and two torch-lit halls.",
       "author": {
         "name": "phoboslab",
@@ -8077,7 +8077,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -8095,15 +8095,15 @@
         36
       ],
       "cover": "/apps/q1k3/cover.jpg",
-      "bytes": 235943,
+      "bytes": 278906,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "7ca3a4d924dd4493271d55c72080a1f962c1644df872f599c62aa90206dcdb28"
+      "sha256": "1c4752ece6a84d97fae59fa4ac186a4e4819e7ade14921a731dbe027b36e1f29"
     },
     {
       "slug": "qr-code",
@@ -8259,7 +8259,7 @@
       "appId": "quiz-buzzer",
       "name": "Quiz Buzzer",
       "shortName": "Buzzer",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Send one link and every phone in the room becomes a buzzer.",
       "author": {
         "name": "GifOS",
@@ -8272,7 +8272,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games",
         "Learning"
@@ -8290,22 +8290,22 @@
         72
       ],
       "cover": "/apps/quiz-buzzer/cover.jpg",
-      "bytes": 205869,
+      "bytes": 248453,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "1d654bd0ba774d06e727aa7ba24330bfe6c77997b8bda43fc6350f6fe9eca07d"
+      "sha256": "073034f7bad0b7cd466550db9b6d61c1ebd20c3962828e708e120cad0b79e16c"
     },
     {
       "slug": "racer",
       "appId": "racer",
       "name": "Racer",
       "shortName": "Racer",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "A sunset highway, a red car, and whoever you send the link to.",
       "author": {
         "name": "Jake Gordon",
@@ -8322,7 +8322,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -8340,22 +8340,22 @@
         64
       ],
       "cover": "/apps/racer/cover.jpg",
-      "bytes": 514810,
+      "bytes": 557592,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "060ec9a4340c7dcd91f65b4356234db75a35ff6ec9785f9057819ac6ea81927d"
+      "sha256": "6e11ee5ab8fa60d4c185c6cf1304babba24324b318e26a6501ededf85e81d3fc"
     },
     {
       "slug": "radius-raid",
       "appId": "radius-raid",
       "name": "Radius Raid",
       "shortName": "Raid",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "A tiny ship, a swarm of enemies, and a friend on the other stick.",
       "author": {
         "name": "jackrugile",
@@ -8372,7 +8372,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -8390,15 +8390,15 @@
         255
       ],
       "cover": "/apps/radius-raid/cover.jpg",
-      "bytes": 226941,
+      "bytes": 269216,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "bed7ddbae80891da677098875ed8cf3691990aa9b894ee04c89bcf3279372250"
+      "sha256": "c31c7aa443a1599015c96169f210ba88bca34ecca050fb51952ba301cae37c17"
     },
     {
       "slug": "rawgraphs",
@@ -8498,7 +8498,7 @@
       "appId": "regexper",
       "name": "Regexper",
       "shortName": "Regexper",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "Type a regular expression, see it as a railroad diagram.",
       "author": {
         "name": "javallone",
@@ -8515,7 +8515,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Developer",
         "Utilities"
@@ -8534,15 +8534,15 @@
         85
       ],
       "cover": "/apps/regexper/cover.jpg",
-      "bytes": 297557,
+      "bytes": 340431,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "02333d5bf92cbc86a4eeec3edf9d4c3ecf4fb3db53a66e5a95c8a70f6b5a91d3"
+      "sha256": "3883be134be280bd4ce50d85924e7f0b924507ef661836479cca4a2d0460e9be"
     },
     {
       "slug": "regexr",
@@ -8642,7 +8642,7 @@
       "appId": "restfox",
       "name": "Restfox",
       "shortName": "Restfox",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "An HTTP client. Collections stay here. Requests leave when you send them.",
       "author": {
         "name": "Flawid D'Souza",
@@ -8659,7 +8659,7 @@
       "minBuild": 947,
       "offline": false,
       "releaseDate": "2026-08-22",
-      "updated": "2026-08-22",
+      "updated": "2026-12-25",
       "categories": [
         "Developer",
         "Utilities"
@@ -8680,22 +8680,22 @@
         213
       ],
       "cover": "/apps/restfox/cover.jpg",
-      "bytes": 201292,
+      "bytes": 244414,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "9ff45da2726024a57eabff8a674490a8b17619a4c68a55d00155824ca67fe225"
+      "sha256": "f5c161a1c1c10bc06821f42c13ed668d622b3339b089c6b75d582fa73547af17"
     },
     {
       "slug": "retirement",
       "appId": "retirement",
       "name": "Retirement Calculator",
       "shortName": "Retirement",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "Will your money last? Tested against every real retirement since 1871.",
       "author": {
         "name": "GifOS",
@@ -8704,7 +8704,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-25",
-      "updated": "2026-08-25",
+      "updated": "2026-12-25",
       "categories": [
         "Productivity",
         "Utilities"
@@ -8725,15 +8725,15 @@
         229
       ],
       "cover": "/apps/retirement/cover.jpg",
-      "bytes": 395255,
+      "bytes": 438269,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "9d783de67fab8e5871b764d494c659bcd443bd1f356d78190c7c5965a1ce53b9"
+      "sha256": "19e0c726d5a984f93fc944e64f484882d77fa63c31f11e91e12fdb28ae6a288a"
     },
     {
       "slug": "reversi",
@@ -9014,7 +9014,7 @@
       "appId": "server-survival",
       "name": "Server Survival",
       "shortName": "Servers",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "You are the cloud architect. Packets are coming — survive the traffic.",
       "author": {
         "name": "Kostyantyn Pshenychnyy",
@@ -9031,7 +9031,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games",
         "Learning"
@@ -9049,22 +9049,22 @@
         133
       ],
       "cover": "/apps/server-survival/cover.jpg",
-      "bytes": 13173574,
+      "bytes": 13217917,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "3a8755594bc84f902fce0e935351da5c04a3aac91f228d5c4d8326ebfddf4a92"
+      "sha256": "5a155357239919bd05dbcd8831b64ad548aae69076fa3163df68ef23e56ede27"
     },
     {
       "slug": "shapez",
       "appId": "shapez",
       "name": "shapez.io",
       "shortName": "shapez",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "The factory lives in the GIF. One invite, and a friend is on the same belts.",
       "author": {
         "name": "tobspr Games",
@@ -9081,7 +9081,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -9101,22 +9101,22 @@
         255
       ],
       "cover": "/apps/shapez/cover.jpg",
-      "bytes": 254282,
+      "bytes": 296714,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "ba37a1a1997b0f6480e1afaa0e76004b5399e5e7aea3ddb0325b35a3c875492e"
+      "sha256": "053263ebee91f2ae1a20ace26af14e6019e4108520602f7d897a418172333789"
     },
     {
       "slug": "signature-pad",
       "appId": "signature-pad",
       "name": "Signature Pad",
       "shortName": "Sign",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Sign with a finger, save the picture. Your signature stays on your device.",
       "author": {
         "name": "szimek",
@@ -9133,7 +9133,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -9151,15 +9151,15 @@
         156
       ],
       "cover": "/apps/signature-pad/cover.jpg",
-      "bytes": 201973,
+      "bytes": 244728,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "4d6652e437861d009486317cb1f479d065e680b122094b379c4d6d763206995a"
+      "sha256": "9cf1808edbf2aed4cdccb69f46951410f8fd543581204dde13b6527d4c408d69"
     },
     {
       "slug": "skifree",
@@ -9267,7 +9267,7 @@
       "appId": "smartcrop",
       "name": "Smartcrop",
       "shortName": "Smartcrop",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "Content-aware crop on this device — faces stay in the frame.",
       "author": {
         "name": "Jonas Wagner",
@@ -9284,7 +9284,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -9302,15 +9302,15 @@
         72
       ],
       "cover": "/apps/smartcrop/cover.jpg",
-      "bytes": 201571,
+      "bytes": 244878,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "74b789a1655ab426fc6228ad2a78a859f7a53864bcd285776ffae6a544b675f5"
+      "sha256": "832f168b252ee7b937d3276d669b19eb3b42f66c067ab8612ba3b7547f57cad8"
     },
     {
       "slug": "snake",
@@ -9693,7 +9693,7 @@
       "appId": "sql-playground",
       "name": "SQL Playground",
       "shortName": "SQL",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "A SQLite database that lives in this file. Invite shares it.",
       "author": {
         "name": "sql.js authors",
@@ -9710,7 +9710,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Developer",
         "Utilities"
@@ -9728,15 +9728,15 @@
         160
       ],
       "cover": "/apps/sql-playground/cover.jpg",
-      "bytes": 751815,
+      "bytes": 794864,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "b4bd582fc83c2e5f188fc94af5ae2952ba4db05f70f3e6760909354122c8386f"
+      "sha256": "01530b81a671dec8017f00ec4cd312b9d8dbdf6e23809b09ac2a91966d706274"
     },
     {
       "slug": "squoosh",
@@ -9799,7 +9799,7 @@
       "appId": "star-battle",
       "name": "Star Battle",
       "shortName": "Star Battle",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "tagline": "Friends who open your link fly extra ships in the same sky.",
       "author": {
         "name": "gd4Ark",
@@ -9816,7 +9816,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -9833,15 +9833,15 @@
         48
       ],
       "cover": "/apps/star-battle/cover.jpg",
-      "bytes": 832121,
+      "bytes": 833705,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "3750b2ff86ce21881c9e60de85d62024e6853ce3b87d207002fd9bd033dd38fd"
+      "sha256": "de752f41c778123115c6287e5c01944f3c8ac54dcddcd1d6ed3616bafab128a0"
     },
     {
       "slug": "stolen-sword",
@@ -9949,7 +9949,7 @@
       "appId": "survey",
       "name": "Survey",
       "shortName": "Survey",
-      "version": "1.6",
+      "version": "1.7",
       "tagline": "Ask the room, and watch the votes come in.",
       "author": {
         "name": "GifOS",
@@ -9958,7 +9958,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-12-25",
       "categories": [
         "Productivity"
       ],
@@ -9976,15 +9976,15 @@
         214
       ],
       "cover": "/apps/survey/cover.jpg",
-      "bytes": 179875,
+      "bytes": 180641,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "6230c4872c261e4aa9ab4b337216e85f92a7584a2705884f602f30971b207da2"
+      "sha256": "fd23a18056f2981aa76b01549e81ca8e1a12df472c23bd8125c509ef4b14b040"
     },
     {
       "slug": "svg-edit",
@@ -10041,7 +10041,7 @@
       "appId": "svgomg",
       "name": "SVGOMG",
       "shortName": "SVGOMG",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "Make SVG files smaller. Watch the bytes fall as you tune.",
       "author": {
         "name": "jakearchibald",
@@ -10058,7 +10058,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -10077,15 +10077,15 @@
         181
       ],
       "cover": "/apps/svgomg/cover.jpg",
-      "bytes": 508983,
+      "bytes": 552593,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "d24c8062a5f8d1c902a6300f15b6b936eaa2f03c8320f158bca31aadf8e3ee17"
+      "sha256": "6b7f2bd215143cc2b260bd5ff52c656cffeaae244e936754c067687355017350"
     },
     {
       "slug": "taketurns",
@@ -10182,7 +10182,7 @@
       "appId": "tesseract",
       "name": "Tesseract OCR",
       "shortName": "OCR",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "Point it at a photo or a page; the words come out. OCR runs on your device.",
       "author": {
         "name": "naptha",
@@ -10199,7 +10199,7 @@
       "minBuild": 1381,
       "offline": true,
       "releaseDate": "2026-08-22",
-      "updated": "2026-08-22",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -10218,7 +10218,7 @@
         48
       ],
       "cover": "/apps/tesseract/cover.jpg",
-      "bytes": 1699715,
+      "bytes": 1742384,
       "download": 0,
       "optionalCount": 1,
       "optionalDownload": 15400601,
@@ -10226,16 +10226,16 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "060785348a5b7893e202664f4f97e4817f7243ab1668605be5de865084ae40d8"
+      "sha256": "131d70280ea14c3083a9b605e35b75db5f67900199fed32ece99ea88f175bdce"
     },
     {
       "slug": "texgen",
       "appId": "texgen",
       "name": "TexGen",
       "shortName": "TexGen",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Procedural textures, live — tweak the recipe, watch it redraw.",
       "author": {
         "name": "mrdoob",
@@ -10252,7 +10252,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -10270,15 +10270,15 @@
         220
       ],
       "cover": "/apps/texgen/cover.jpg",
-      "bytes": 197761,
+      "bytes": 240828,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "2a86077347325bba0d8825aa1673ed2c5bb424929144f85a157257324dadfcc3"
+      "sha256": "a87037266cb3c534c9982b4f6b4eb00f9b05d90789bdba423610dce28a4d52da"
     },
     {
       "slug": "the-house",
@@ -10334,7 +10334,7 @@
       "appId": "thinktank",
       "name": "Thinktank",
       "shortName": "Thinktank",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Destroy the other base — against the computer, or a friend from one link.",
       "author": {
         "name": "averycrespi",
@@ -10351,7 +10351,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -10368,22 +10368,22 @@
         74
       ],
       "cover": "/apps/thinktank/cover.jpg",
-      "bytes": 208585,
+      "bytes": 251877,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "e43be678a77c0291e2eac958152987e416731c1593ea5f97905991e9324b1b2b"
+      "sha256": "83fd2cf9cacad2a8150d5f8dba4e5c42af8fc794b5bf547abcdad20f51a8996d"
     },
     {
       "slug": "thumb-sprint",
       "appId": "thumb-sprint",
       "name": "Thumb Sprint",
       "shortName": "Sprint",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Mash your thumb to sprint. A friend races the next lane from one link.",
       "author": {
         "name": "GifOS",
@@ -10392,7 +10392,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -10409,15 +10409,15 @@
         74
       ],
       "cover": "/apps/thumb-sprint/cover.jpg",
-      "bytes": 227337,
+      "bytes": 269841,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "15221284a9d63c9a6a1e16e11b9340ab03857d9a839da7cf99c6a560dc6f0aae"
+      "sha256": "5c4775fa8da49f9b8de5476818b4abde09f17ae0cc5aa7f3b078e33b4fba3726"
     },
     {
       "slug": "tic-tac-toe",
@@ -10700,7 +10700,7 @@
       "appId": "tiny-platformer",
       "name": "Tiny Platformer",
       "shortName": "Platformer",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "A yellow square, a brick cave, and a best run that is still there when you come back.",
       "author": {
         "name": "Jake Gordon",
@@ -10717,7 +10717,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -10733,22 +10733,22 @@
         120
       ],
       "cover": "/apps/tiny-platformer/cover.jpg",
-      "bytes": 191750,
+      "bytes": 234261,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "4bc4d9399e3d6ce38a550034d0c3e4b5a12c3c0910d7dbd1f6c43ae0101f237f"
+      "sha256": "d5517adc9276a30aca3064dbbeb99fabf1d374b7c0854ce45cceecf83719a227"
     },
     {
       "slug": "tiny-yurts",
       "appId": "tiny-yurts",
       "name": "Tiny Yurts",
       "shortName": "Yurts",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "Drag a path from the yurt to the farm. The file keeps your best.",
       "author": {
         "name": "burntcustard",
@@ -10765,7 +10765,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -10781,22 +10781,22 @@
         70
       ],
       "cover": "/apps/tiny-yurts/cover.jpg",
-      "bytes": 248360,
+      "bytes": 249858,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "60c63323c1b73f4f3ccfcd0392e639aa0fbd7c6ac3f1425ce8f1e3b7ffa7bb24"
+      "sha256": "8e5c72e165d716bf96624230e5988a7004343c01f6c5c9246b07be2da986dcd0"
     },
     {
       "slug": "tip-creators",
       "appId": "tip-creators",
       "name": "Tip GifOS Creators",
       "shortName": "Tip",
-      "version": "1.3",
+      "version": "1.4",
       "tagline": "Like GifOS? Buy the people who make it a coffee.",
       "author": {
         "name": "GifOS",
@@ -10805,7 +10805,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-25",
-      "updated": "2026-08-25",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -10821,22 +10821,22 @@
         57
       ],
       "cover": "/apps/tip-creators/cover.jpg",
-      "bytes": 184421,
+      "bytes": 227129,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-13"
+        "ts": "2026-12-25"
       },
-      "sha256": "f3ae0da9e76996fe6d7374f610a2b21eaa2173fc5407964ae70d3e18d3625dda"
+      "sha256": "8d0b86b8584263276981ae00e8d5c150754470242ecf8efa8e63852d084f6b79"
     },
     {
       "slug": "tosios",
       "appId": "tosios",
       "name": "TOSIOS",
       "shortName": "TOSIOS",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "A top-down dungeon, a staff, and whoever you send the link to.",
       "author": {
         "name": "halftheopposite",
@@ -10853,7 +10853,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -10871,15 +10871,15 @@
         88
       ],
       "cover": "/apps/tosios/cover.jpg",
-      "bytes": 201674,
+      "bytes": 244305,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "8e23a196e154819633e903945772a5111016655d4591d4c78258f08ff1cd95b1"
+      "sha256": "cf34ac99e2856e06d7fed07c54d668e56b610dae8b65fb8fa13b34294d3f2669"
     },
     {
       "slug": "tower-defense",
@@ -10935,7 +10935,7 @@
       "appId": "tower-game",
       "name": "Tower Game",
       "shortName": "Tower",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Tap to drop each floor. Race a friend to the tallest tower.",
       "author": {
         "name": "iamkun",
@@ -10952,7 +10952,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -10969,22 +10969,22 @@
         64
       ],
       "cover": "/apps/tower-game/cover.jpg",
-      "bytes": 876512,
+      "bytes": 919542,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "60a96ad54ac0377c21f76bedabcd413fd419f5561c81b2b7316604e2069aee75"
+      "sha256": "7824c24f8115ce45bb1151e9d284088d73d2937900dc994e20f902fcdb01a284"
     },
     {
       "slug": "trianglify-studio",
       "appId": "trianglify-studio",
       "name": "Trianglify",
       "shortName": "Trianglify",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Low-poly triangle wallpapers. The seed lives in the file. One invite shares it.",
       "author": {
         "name": "Quinn Rohlf",
@@ -11001,7 +11001,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -11022,15 +11022,15 @@
         196
       ],
       "cover": "/apps/trianglify-studio/cover.jpg",
-      "bytes": 252797,
+      "bytes": 295161,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "9afd291fa19739dd8569c9d0614fe54cc4935a6f86765e59350cfbd4a0209f8c"
+      "sha256": "cf5a59b0be3676aac9459afd59ceed788a0781dfdc54a7babde5b59d4e47bcec"
     },
     {
       "slug": "tuner",
@@ -11136,7 +11136,7 @@
       "appId": "ui-gradients",
       "name": "uiGradients",
       "shortName": "Gradients",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Beautiful colour gradients. Browse, copy the CSS, keep favourites.",
       "author": {
         "name": "ghosh",
@@ -11153,7 +11153,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Creativity"
       ],
@@ -11172,22 +11172,22 @@
         118
       ],
       "cover": "/apps/ui-gradients/cover.jpg",
-      "bytes": 203680,
+      "bytes": 246875,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "f6639680d4237507e1c977b2dce49c318c8ce1deca3c30e4c3aa18273cf35ecb"
+      "sha256": "8902ff767bfee1e2310dbe68b0948def150d224d49b636ba7c44f3a73818565c"
     },
     {
       "slug": "underrun",
       "appId": "underrun",
       "name": "Underrun",
       "shortName": "Underrun",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "Underrun: the corridor shooter, complete in one GIF.",
       "author": {
         "name": "phoboslab",
@@ -11204,7 +11204,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -11222,22 +11222,22 @@
         0
       ],
       "cover": "/apps/underrun/cover.jpg",
-      "bytes": 216983,
+      "bytes": 259849,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "661cbae25bb5453fd3e2f2bf18a8b4f5152968821e48ce63f0d46277dfa83c67"
+      "sha256": "d5ff0b9b38522976098f5d118b6bf8a27ee7848c209c3b55e379fd6c878d3a01"
     },
     {
       "slug": "v86",
       "appId": "v86",
       "name": "v86",
       "shortName": "v86",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "tagline": "A PC inside a GIF — FreeDOS boots offline, and the floppy is the save.",
       "author": {
         "name": "copy / v86 contributors",
@@ -11254,7 +11254,7 @@
       "minBuild": 1314,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-08-30",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -11273,22 +11273,22 @@
         96
       ],
       "cover": "/apps/v86/cover.jpg",
-      "bytes": 2231477,
+      "bytes": 2274417,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "800394628de25012b6fff8e1a18f27d6fe12b9b1e89bd9a01d9e5b78d6e8dfd2"
+      "sha256": "2eb363d134d023fe353fdbdc1f21616363297dc0d0ba444c5fb1c73908e33130"
     },
     {
       "slug": "vintage-poker",
       "appId": "vintage-poker",
       "name": "Vintage Poker",
       "shortName": "Poker",
-      "version": "1.2",
+      "version": "1.3",
       "tagline": "Texas Hold'em with friends. Everyone who opens your link takes a seat.",
       "author": {
         "name": "Patrick Obermeier",
@@ -11305,7 +11305,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -11323,22 +11323,22 @@
         58
       ],
       "cover": "/apps/vintage-poker/cover.jpg",
-      "bytes": 201726,
+      "bytes": 245024,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-21"
+        "ts": "2026-12-25"
       },
-      "sha256": "2fb80f5aab68d277e4f66d43b8da55f5cde3cbefdb04e754163772ba0dba8733"
+      "sha256": "e22ab5ef059ebac6121d3e12305ea3efcc4f52e663f3fbe8f5d507f022258edb"
     },
     {
       "slug": "vocal-remover",
       "appId": "vocal-remover",
       "name": "Vocal Remover",
       "shortName": "Vocals",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "Pull the singing out of a song, on your own device. Slowly, and for nothing.",
       "author": {
         "name": "Anjok07 & aufr33",
@@ -11355,7 +11355,7 @@
       "minBuild": 1381,
       "offline": true,
       "releaseDate": "2026-08-22",
-      "updated": "2026-08-22",
+      "updated": "2026-12-25",
       "categories": [
         "Media",
         "Creativity"
@@ -11376,7 +11376,7 @@
         148
       ],
       "cover": "/apps/vocal-remover/cover.jpg",
-      "bytes": 12486431,
+      "bytes": 12530171,
       "download": 0,
       "optionalCount": 2,
       "optionalDownload": 119545940,
@@ -11384,16 +11384,16 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "3f980687edab6c54ff19f433a403226288695d9e215ed757eec3ca33a955a954"
+      "sha256": "78d58382fb6b55dc08ad3e903b865f21a71dd73d37d01cba7bf246ee7641a979"
     },
     {
       "slug": "waveforms",
       "appId": "waveforms",
       "name": "Waveforms",
       "shortName": "Waves",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Hear sine, square, and saw. An explorable that fits a phone.",
       "author": {
         "name": "Josh Comeau",
@@ -11410,7 +11410,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Learning",
         "Creativity"
@@ -11429,15 +11429,15 @@
         255
       ],
       "cover": "/apps/waveforms/cover.jpg",
-      "bytes": 194435,
+      "bytes": 237206,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "5e67047fc2ac61e333974f14a8fe589289e2cbf254532af16c611d676b2d5a8d"
+      "sha256": "eb16e9f4b5e4f05d0fb158151cdf4d434f10127cbcde522494a1604c4e188690"
     },
     {
       "slug": "webamp",
@@ -11592,7 +11592,7 @@
       "appId": "wifi-card",
       "name": "WiFi Card",
       "shortName": "WiFi",
-      "version": "1.1",
+      "version": "1.2",
       "tagline": "Print a little card with your WiFi name, password and a QR code.",
       "author": {
         "name": "bndw",
@@ -11609,7 +11609,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-08-23",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -11627,15 +11627,15 @@
         199
       ],
       "cover": "/apps/wifi-card/cover.jpg",
-      "bytes": 211126,
+      "bytes": 254121,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-23"
+        "ts": "2026-12-25"
       },
-      "sha256": "d015be591a1291b322ed8f927d47ceeb12ce5770edc809eaa208c74e3d4131e6"
+      "sha256": "420b0e22cebc6db0815f8e4dcda1bab3712beabee0d49f654153028332101862"
     },
     {
       "slug": "wolves",
@@ -11733,7 +11733,7 @@
       "appId": "worldview",
       "name": "Worldview",
       "shortName": "worldview",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "tagline": "NASA's satellite pictures of the whole Earth, every day since 2000 — most of them hours old.",
       "author": {
         "name": "NASA EOSDIS Worldview",
@@ -11750,7 +11750,7 @@
       "minBuild": 5861,
       "offline": false,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Learning",
         "Utilities",
@@ -11775,15 +11775,15 @@
         255
       ],
       "cover": "/apps/worldview/cover.jpg",
-      "bytes": 1127854,
+      "bytes": 1130705,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "6d060bc14116d58155b678f8dbe9dd0fbd6f63fc27d33e9ed4e94b6af4f466e8"
+      "sha256": "82d59e72342b5324710e2ff63c032b095d94239bdb38817ccf69db17f56ebee8"
     },
     {
       "slug": "yahtzee",
@@ -11839,7 +11839,7 @@
       "appId": "yoinks",
       "name": "yoinks",
       "shortName": "yoinks",
-      "version": "0.3.1",
+      "version": "0.3.1.1",
       "tagline": "yoink any video. paste. yoink. done. YouTube, X, Instagram, TikTok and twenty more sites.",
       "author": {
         "name": "Pablo Stanley",
@@ -11856,7 +11856,7 @@
       "minBuild": 2154,
       "offline": false,
       "releaseDate": "2026-09-29",
-      "updated": "2026-09-29",
+      "updated": "2026-12-25",
       "categories": [
         "Media",
         "Utilities"
@@ -11878,22 +11878,22 @@
         27
       ],
       "cover": "/apps/yoinks/cover.jpg",
-      "bytes": 144192,
+      "bytes": 186966,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "f1f6e949b2f9da6f283927c82c793da8055cd1312075687b7334365a2d96c11e"
+      "sha256": "fd2861d0e35b639215d2a8b0d78ee05596bb5b63e691f97a141ec7085c10679d"
     },
     {
       "slug": "yopass",
       "appId": "yopass",
       "name": "Yopass",
       "shortName": "Yopass",
-      "version": "1.0",
+      "version": "1.1",
       "tagline": "Share a secret face to face: it goes device to device, not a server.",
       "author": {
         "name": "Johan Haals",
@@ -11910,7 +11910,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-08-24",
+      "updated": "2026-12-25",
       "categories": [
         "Utilities"
       ],
@@ -11928,15 +11928,15 @@
         210
       ],
       "cover": "/apps/yopass/cover.jpg",
-      "bytes": 256943,
+      "bytes": 299740,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-10-08"
+        "ts": "2026-12-25"
       },
-      "sha256": "ba962c0b119fa22dccc3717b091b03a1ba4fcbd27c35e79838fb38ce2eeacd48"
+      "sha256": "b4797da151fd7b235030a5021a52ad1a7ed2dc47430bf10bd24ee2ab6dcee51a"
     }
   ]
 }

@@ -4,7 +4,7 @@
   "appId": "pixel-paint",
   "name": "Pixel Paint",
   "shortName": "Pixel Paint",
-  "version": "1.1",
+  "version": "1.2",
   "minBuild": 5861,
   "tagline": "A tiny 32×32 pixel canvas. Draw a sprite. Draw together.",
   "description": "A small pixel canvas. Pencil, fill, eraser, a colour picker, and a selection you can move or copy. Palettes from the NES and the Game Boy. Undo, redo, a grid. When you want a picture in your hands, save it as a PNG on this device.\n\nYour sprite stays on this device, inside the app. Close it, open it later, the pixels are where you left them.\n\nPress Draw together, then Invite (in the GifOS menu), and everyone who opens the link paints on the same 32×32. Each person draws their own strokes; they land on the shared board.\n\nAn unofficial port of Pixel Paint by Kully. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/Kully/pixel-paint"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-08-23",
+  "updated": "2026-12-25",
   "categories": [
     "Creativity"
   ],
@@ -42,14 +42,14 @@
   "cover": "/apps/pixel-paint/cover.jpg",
   "screenshots": [],
   "gif": "/apps/pixel-paint/pixel-paint.gif",
-  "bytes": 215189,
+  "bytes": 259694,
   "download": 0,
   "provides": null,
-  "sha256": "e485413151015f8f2dd0c215f0073cb21b65490cc51574bf585f7ad6507f9422",
+  "sha256": "63ed4c69652050be410cd814b27e706ded7afa8005e0a353909386f32a9443f3",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
