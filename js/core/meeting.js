@@ -22321,10 +22321,10 @@
         if (!bestPid || t > bestTs || (t === bestTs && String(pid) < bestPid)) { bestPid = String(pid); bestTs = t; }
       };
       if (myId) take(myId, myStatus.app, myStatus.app && myStatus.app.ts);
-      for (const [pid, st] of statusOf) if (st && appStSpeaks(pid)) take(pid, st.app, st.app && st.app.ts);
       const dg = typeof digLists === 'function' ? digLists() : null;
+      for (const [pid, st] of statusOf) if (st && appStSpeaks(pid, dg)) take(pid, st.app, st.app && st.app.ts);
       if (dg) for (const e of dg.apps) {
-        if (!e.id || e.id === myId || memberGone(e.id) || appStSpeaks(e.id)) continue;
+        if (!e.id || e.id === myId || memberGone(e.id) || appStSpeaks(e.id, dg)) continue;
         take(e.id, e.a, e.a && (e.a.ts || e.k));
       }
       return bestPid;
@@ -25560,6 +25560,9 @@
       },
       // A stop names a share. It ends that share and one that took over from it (from): the taker had not heard the stop.
       appStopped = (ad) => { const stop = appStops.get(ad.s); return !!(stop && (ad.ts || 0) <= stop.at) || !!(ad.from && appStops.has(ad.from)); },
+      // WHOSE WORD NAMES A MEMBER'S APP (LAW ST.6): their status while it reaches me, else the fold. A member of another section
+      // can be held here (a link of the tree, a door) and their status still never come: held alone does not silence the fold.
+      appStSpeaks = (pid, fold = digLists()) => held(pid) && !memberGone(pid) && (!fold || freshSt(pid)),   // a walk of many reads the fold once
       // A sharer who was away when the app was stopped comes back still showing it: whoever is linked to them says the signed
       // stop again, so the app does not run on alone at their end.
       appStopTell = () => {
@@ -25791,9 +25794,6 @@
     // ONE app wins everywhere, deterministically: the newest AUTHORIZED ad
     // (timestamp, then peer id) that isn't tombstoned. Every phone computes
     // this identically, so the room can never split between two shares.
-    // WHOSE WORD NAMES A MEMBER'S APP (LAW ST.6): their status while it reaches me, else the fold. A member of another section
-    // can be held here (a link of the tree, a door) and their status still never come: held alone does not silence the fold.
-    const appStSpeaks = (pid) => held(pid) && !memberGone(pid) && (!digLists() || freshSt(pid));
     function findSharedApp() {
       let best = null, bestPid = '';
       const consider = (pid, ad) => {
@@ -25806,10 +25806,10 @@
       // A dead owner's ad must not haunt the room: only a member the Seat still holds
       // carries a live ad. Without this a closed tab's ad sat in statusOf forever and owner-away never fired.
       // A confirmed departure (a gone member row) kills the ad at once.
-      for (const [pid, st] of statusOf) if (st && st.app && appStSpeaks(pid)) consider(pid, st.app);
-      // Beyond my section the room's app ads arrive folded — the newest K (G9).
       const dgA = digLists();
-      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || appStSpeaks(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
+      for (const [pid, st] of statusOf) if (st && st.app && appStSpeaks(pid, dgA)) consider(pid, st.app);
+      // Beyond my section the room's app ads arrive folded — the newest K (G9).
+      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || appStSpeaks(e.id, dgA)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
       // Remember WHOSE ad won — and WHEN — retained across null returns: when
       // the ad later vanishes, ownerAway() must ask whether that owner's SEAT
       // is gone or only their STATUS PATH, and by then the ad that named them
