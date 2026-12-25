@@ -147,7 +147,7 @@
     b.type = 'button'; b.className = 'hv-app ' + (cls || ''); b.dataset.act = (it.kind === 'folder' ? 'folder:' : 'app:') + it.id;
     b.innerHTML = '<span class="hv-app-pic">' + (it.kind === 'folder' ? '📁' : '') + '</span><span class="hv-app-n">' + esc(plain(it.name)) + '</span>';
     const pic = b.firstChild, H = hook();
-    if (H) H.picture(it).then((r) => { if (r && r.img) { pic.textContent = ''; pic.appendChild(r.img); } else if (it.kind !== 'folder') pic.textContent = '📄'; }).catch(() => {});
+    if (H) H.picture(it).then((r) => { if (r && r.img) { pic.textContent = ''; pic.appendChild(r.img); } else if (it.kind !== 'folder') { pic.textContent = r && r.arriving ? '⏳' : '📄'; if (r && r.arriving) b.classList.add('arriving'); } }).catch(() => {});
     return b;
   }
   function allApps(cls) {
