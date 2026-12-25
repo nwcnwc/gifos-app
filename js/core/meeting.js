@@ -25870,12 +25870,9 @@
     let appOwnerPid = '', appOwnerAd = null, appOwnerSeenAt = 0;   // whose ad we are mounted on, the ad itself (the choice it carries, the share a stop names), when it was last seen
     let appAwayAt = 0, appGoneAt = 0, succSince = 0,   // when this pause began, when their seat was seen let go (kept: a goodbye's row does not stay), when the ad vanished INTO A CONTRADICTION (owner still seated)
       appWasGone = false;   // their row said gone in this pause (a returner's rights are proved a moment after its status)
-    // THE SEAT, NOT THE FIRST DEATH WORD. A closed tab and a reload say the same thing (L3.11): the mesh holds the cell for
-    // the return and lets the goodbye land when none came, so the row reads 'reload' and then 'bye'. A silence has no such
-    // word: some pages call it gone after 19 s, others say nothing (a phone asleep for 25 s closed its game on half the
-    // room). Where a friend may keep it going, a silence the mesh has called gone is held as long as a closed tab is
-    // (RELOAD_HOLD_MS): a lost phone must not stop the game for two minutes. Otherwise the seat is remembered for the
-    // lease (SEAT_MEM_MS). Both on an AWAKE clock, from when their ad was last seen.
+    // THE SEAT, NOT THE FIRST DEATH WORD: placeHeld, the one rule for a place whose member is not here. One wait is shorter:
+    // where a friend may keep the app going, a silence the mesh has called gone is held as long as a closed tab is
+    // (RELOAD_HOLD_MS): a lost phone must not stop the game for two minutes.
     const appKept = () => (ROOM.appPinned ? !(ROOM.join && ROOM.join.owned) : !!(appOwnerAd && appOwnerAd.keep));   // the owner's choice: a friend may keep it going
     function ownerWhere() {   // 'here' (seated, the ad is not) | 'held' | 'gone' | 'ended' (stopped, removed, not allowed)
       const pid = appOwnerPid, ad = appOwnerAd;
@@ -25885,16 +25882,15 @@
       if (r && r.state === 'gone') {
         appWasGone = true;
         if (r.why === 'kick' || r.why === 'refused') return 'ended';
-        if (r.why === 'reload') return 'held';
-        if (r.why === 'silent') return 'gone';   // the lease itself ran out
-        if (r.why === 'bye') { const s = meshSeat(); return r.said && s && s.hasCoord && s.state === 3 ? 'held' : 'gone'; }   // said by this page this instant: the Seat's next tick says which goodbye it is
+        // a silence, and a friend may keep it going: waited for as long as a closed tab
+        if (r.why !== 'reload' && r.why !== 'bye' && appKept() && Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > __G.timings.RELOAD_HOLD_MS) return 'gone';
       } else {
         const st = statusOf.get(pid);
         if (st) return (!st.app || (!appWasGone && !appAllowed(pid))) ? 'ended' : 'here';
         // past my section the fold names its people and their apps: the owner is there and the app is not
         if (r && r.state === 'live' && digLists() && appAwayAt && Date.now() - appAwayAt > SUCC_STEP_MS) return 'ended';
       }
-      return Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > (r && r.state === 'gone' && appKept() ? __G.timings.RELOAD_HOLD_MS : __G.timings.SEAT_MEM_MS) ? 'gone' : 'held';
+      return placeHeld(pid, appOwnerSeenAt) ? 'held' : 'gone';
     }
     // How long a live contradiction (stale status path, seated owner) may hold
     // the room frozen before we seize anyway. Past the Seat's own death and the transport blip this file already waits out.
