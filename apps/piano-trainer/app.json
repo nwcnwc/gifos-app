@@ -4,7 +4,7 @@
   "appId": "piano-trainer",
   "name": "Piano Trainer",
   "shortName": "Piano",
-  "version": "1.2",
+  "version": "1.3",
   "minBuild": 5861,
   "tagline": "Scales, chords, the circle of fifths, and a quiz to drill them.",
   "description": "Practice scales, triads, sevenths, and the circle of fifths on a two-octave keyboard. Your quiz score and finished rounds are saved.\n\nTap the keys on a phone, or use the home row (A to quote). A MIDI keyboard is optional. Hard mode hides the next note. Shuffle starts each round on a new degree. Hear plays the notes you are about to find.\n\nThe quiz asks which fifth, the key signature, the name of a chord, or to play a named note — tap an answer, no MIDI required.\n\nPress Practice together, then Invite in the bar above, and a friend sees the same prompt.\n\nAn unofficial port of Piano Trainer by Zane Helton. The piano sounds are built in.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/ZaneH/piano-trainer"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-08-24",
+  "updated": "2026-12-25",
   "categories": [
     "Learning"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/piano-trainer/cover.jpg",
   "screenshots": [],
   "gif": "/apps/piano-trainer/piano-trainer.gif",
-  "bytes": 200812,
+  "bytes": 244076,
   "download": 0,
   "provides": null,
-  "sha256": "db84671ab5a2e40b36c7632f21e3931b013071ad8864d3f906b53f827f8a79f0",
+  "sha256": "35bdfc32d45ab734cdcefab03d4d2124bb920b92a934e70a58f3c4a8b9cfcdae",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-23"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

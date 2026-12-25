@@ -4,7 +4,7 @@
   "appId": "snake",
   "name": "Snake",
   "shortName": "Snake",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minBuild": 5861,
   "tagline": "Two snakes on one grid. Send a friend the link.",
   "description": "Send the Invite in the bar above the game. A friend opens the link and drops onto the same board as you — two snakes, one apple, last one still moving wins.\n\nOn your own it is the classic: eat, grow, don't hit the wall. Arrows or WASD on a computer; swipe or the pad on a phone. Your best length is saved.\n\nAn unofficial port of JavaScript Snake by patorjk.",
@@ -39,14 +39,14 @@
   "cover": "/apps/snake/cover.jpg",
   "screenshots": [],
   "gif": "/apps/snake/snake.gif",
-  "bytes": 240963,
+  "bytes": 242463,
   "download": 0,
   "provides": null,
-  "sha256": "b12e79a10801b1c87f986623bad6b5d73dcbadec47f7f5e7c59538e11c839e16",
+  "sha256": "c885c0ad6cbebd8d2aa82f8000cdab2ab2e7f4bbdaf3d1d38105f7a90b69af6c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",

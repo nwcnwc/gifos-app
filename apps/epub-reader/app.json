@@ -4,7 +4,7 @@
   "appId": "epub-reader",
   "name": "EPUB Reader",
   "shortName": "EPUB",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minBuild": 947,
   "tagline": "The book lives in the app. Invite a friend onto the same page — nothing is uploaded.",
   "description": "Open an EPUB and it lives inside the app. Close it, come back, you are still on the same page. It never leaves this device — not to a server, not when you send an invite.\n\nPress Invite in the bar above and a friend lands on the page you are reading. Turn a page, they turn. Press Point, then hold a line, and a pointer appears on theirs. The file itself is not sent to a website; they are looking at the same copy, on their own device, even on a plane.\n\nSwipe to turn pages on a phone. Contents lists every chapter. A− / A+ change the type. Find jumps to every match in the chapter.\n\nA short public-domain book is already open the first time, so you can try it before you pick a file of your own.\n\nThe engine is FuturePress's epub.js, packed in. Unofficial — FuturePress did not bless this copy.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/futurepress/epub.js"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-08-30",
+  "updated": "2026-12-25",
   "categories": [
     "Utilities"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/epub-reader/cover.jpg",
   "screenshots": [],
   "gif": "/apps/epub-reader/epub-reader.gif",
-  "bytes": 355557,
+  "bytes": 398081,
   "download": 0,
   "provides": null,
-  "sha256": "3d1fedd2aae450cb6142c79e8ff7c49f5fafea5bfb1600dc8e7f457cd976763c",
+  "sha256": "9cfa39d3c151b61dad2a15a6b50e59043bd80a24190b98f36d416da5ecfe1ffa",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
