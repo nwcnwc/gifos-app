@@ -198,8 +198,6 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
 <script src="js/mesh-media.js" defer></script>
 <script src="js/mesh-pipe.js" defer></script>
 <script src="js/meet-bgfx.js" defer></script>
-<script src="js/gifos-explicit.js" defer></script>
-<script src="js/core/media/textclear.js" defer></script>
 <script src="js/core/media/xvcheck.js" defer></script>
 <script src="js/core/media/plane-browser.js" defer></script>
 <script src="js/gifos-fullscreen.js" defer></script>
@@ -209,13 +207,17 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
 <script src="js/meet-subs.js" defer></script>
 <script src="js/remotectl/wire.js" defer></script>
 <script src="js/remotectl/pair.js" defer></script>
-<script src="js/remotectl/home.js" defer></script>
 <script src="js/remotectl/phone.js" defer></script>
 <!-- the lobby's scripts end here -->
 <!-- the join's scripts end here -->
 <!-- THE AFTER SCRIPTS: every visit carries its room, so the scripts above are this page's shell and come with it; these
      come after it (the published page's after bundle, gifos-app .github/scripts/bundle/bundle.mjs) and nothing waits for
-     them. The pairing code's picture (js/vendor/qrcode.js) is painted when it has come (js/remotectl/home.js). -->
+     them. The home computer's end (js/remotectl/home.js) is one of them: the phone, on its mobile line, never runs it, and at
+     the computer the page starts when it has come. The picture check's library (js/gifos-explicit.js) too: until it has run
+     this seat cannot check, so every picture that needs a check stays held (js/core/media/xvcheck.js asks each beat). -->
+<script src="js/gifos-explicit.js" defer></script>
+<script src="js/core/media/textclear.js" defer></script>
+<script src="js/remotectl/home.js" defer></script>
 <script src="js/meet-agent.js" defer></script>
 <script src="js/meet-camwatch.js" defer></script>
 <script src="js/vendor/qrcode.js" defer></script>
@@ -238,7 +240,9 @@ window.addEventListener('DOMContentLoaded', function () {
   if (!GifOS.runtime) GifOS.runtime = { SYSTEM_HEADER: {} };
   var started = false;
   GifOS.rcStart = function () { if (started) return; started = true; GifOS.core.startPage(); };
-  if (GifOS.rcEnd) GifOS.rcEnd.boot();
+  // this visit's end (GifOS.rcEnd): the phone's comes with the page, the home computer's with the after scripts
+  var boot = function () { if (GifOS.rcEnd) GifOS.rcEnd.boot(); };
+  if (GifOS.rcEnd || !GifOS.after(boot)) boot();
 });
 </script>
 </body>
