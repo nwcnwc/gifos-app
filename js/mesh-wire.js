@@ -1944,6 +1944,14 @@
       // Transport events from the page's pc/dc callbacks and watchdogs (env.js maps hard/quiet and debounces).
       remeasure() { netWordChanged(); /* L4.1.1: the page env's tick reads the verdict itself (js/mesh/page/env.js tick: nat, cnat, l411Verdict), so a verdict that lands after the join is acted on at the next tick; nothing to do here */ },   // a network verdict that lands after the join (seat.join reads it once)
       doorForgive(pid) { if (penv && penv.doorForgive) penv.doorForgive(String(pid)); },
+      // SUB.2.9: the sealed door entries of seats at other doors (peer id -> entry, as the relay's door list hands them out). Each one my
+      // room key opens gives that seat's network word, kept exactly as a word from my own door's list is.
+      async doorWords(b) {
+        if (stopped || !penv || !penv.doorNote || !b) return;
+        for (const p of Object.keys(b).slice(0, 32)) {
+          try { const o = await net.open(roomKey, JSON.parse(String(b[p]))); if (o && o.p === p && typeof o.nw === 'string' && /^[0-9a-f]{8}[012]?$/.test(o.nw) && penv && !stopped) penv.doorNote(p, o.nw.slice(0, 8) + ':' + o.nw.slice(8)); } catch (e) {}
+        }
+      },
       transport(pid, ev, arg) { if (stopped || !penv) return undefined; try { return penv.transport(String(pid), ev, arg); } catch (e) { return undefined; } },
       sub13Freed(pid) { if (stopped || !penv || !penv.sub13Freed) return false; try { return penv.sub13Freed(String(pid)); } catch (e) { return false; } },   // SUB.13.14: my seat link's pc ends for a free friend: an agreed close (no loss), the seat forgets its proof
       dialHeld(pid) { if (stopped || !penv || !penv.dialHeld) return false; try { return penv.dialHeld(String(pid)); } catch (e) { return false; } },

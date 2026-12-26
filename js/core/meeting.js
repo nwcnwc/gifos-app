@@ -9484,6 +9484,7 @@
           let pending = false;
           for (const pid of pids || []) {
             if (doorNoWay(pid)) continue;   // a room that itself waits outside the meeting is no door of it for me (doorWordIn)
+            if (meshNode.doorNet && meshNode.doorNet(pid) === 0) continue;   // SUB.2.9: its own door entry says its network and mine can hold no connection: that verdict is in, no dial is spent on it
             const p = peers.get(pid);
             if (p && p.connected) return true;
             const at = turnProbeAt.get(pid);
@@ -14973,7 +14974,7 @@
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
-      if (m.t === 'tdoors') { const w = turnDoorsWait.splice(0); const ans = typeof m.v === 'string' ? { v: m.v, p: m.p && typeof m.p === 'object' ? m.p : {}, h: m.h && typeof m.h === 'object' ? m.h : {} } : null; for (const res of w) res(ans); return; }   // the relay's signed door list (the subroom ask)   // the relay's seated vouch for one of my TURN links
+      if (m.t === 'tdoors') { const w = turnDoorsWait.splice(0); const ans = typeof m.v === 'string' ? { v: m.v, p: m.p && typeof m.p === 'object' ? m.p : {}, h: m.h && typeof m.h === 'object' ? m.h : {} } : null; const done = () => { for (const res of w) res(ans); }; /* SUB.2.9: the named seats' own door entries are read first, so the try of a door knows which of its seats my network can never meet */ if (ans && m.b && typeof m.b === 'object' && meshNode && meshNode.doorWords) Promise.resolve(meshNode.doorWords(m.b)).then(done, done); else done(); return; }   // the relay's signed door list (the subroom ask)   // the relay's seated vouch for one of my TURN links
       if (m.t === 'joined') {
         updateStatus(); broadcastStatus();
         // admins[] comes from VERIFIED signatures (adminsNow, \u00a79), never the relay

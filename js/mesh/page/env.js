@@ -886,7 +886,7 @@
     function stats() { return Object.assign({ tick: w.TICK, me, ids: ID.size(), woken, dead }, JSON.parse(JSON.stringify(st))); }
 
     const env = {
-      me, world: w, unwired, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); },
+      me, world: w, unwired, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorNote: (peer, nt) => { const x = learnPeer(peer); if (x >= 0 && x !== me && typeof nt === 'string' && nt) doorNt.set(x, nt); },   /* SUB.2.9: the network word of a seat at another door, from its own door entry */ doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); },
       // SUB.13.14: my seat link to peer was let go for a free friend and its pc ends now: an AGREED close at my end (the Link reads closed/none at once, no
       // transport loss reaches the Seat: pageClosed is the orderly close; a later frame dials afresh), then the Seat forgets what the closed channel proved
       // (C++: mesh_turn.inc turnTick: the Link closed as an agreed close, then Seat::sub13Freed at each end)
