@@ -166,6 +166,13 @@
   // Change one record: its own fields only (undefined removes that field of it); a key is appended, never replaced.
   function putRec(subId, patch, key) {
     const l = readLedger();
+    const r = setRec(l, subId, patch, key);
+    writeJson(LEDGER_KEY, l);
+    project(l);
+    return r;
+  }
+  // The same change on a ledger in memory: nothing is written.
+  function setRec(l, subId, patch, key) {
     const r = l.subs[subId] || { subId, at: Date.now(), keys: [], state: 'held' };
     if (!Array.isArray(r.keys)) r.keys = [];
     for (const f of Object.keys(patch || {})) {
@@ -184,8 +191,6 @@
     }
     if (everPaid(r)) { r.paid = true; if (r.state === 'pending') r.state = 'held'; }
     l.subs[subId] = r;
-    writeJson(LEDGER_KEY, l);
-    project(l);
     return r;
   }
   // The copy for pages from before the ledger: the chosen record's credential, state and purchase facts.
@@ -633,6 +638,39 @@
     })().catch(() => {}).finally(() => { receiptBusy = null; });
     return receiptBusy;
   }
+  // A PLAN BROUGHT HERE FROM ANOTHER DEVICE (a link, a file). Its key is tried at the payment service before anything here
+  // changes: only a key the service accepts takes the place of the one this browser works with. Throws, with nothing
+  // changed, when the service refuses the key or cannot be asked.
+  async function tryKey(c) {
+    try {
+      const got = await askLicense(c);
+      if (got.j.active && !got.lic) throw new Error('the license could not be checked');
+      return got;
+    } catch (e) {
+      if (e && (e.status === 403 || e.status === 404)) throw new Error(tx('planKeyRefused', 'This copy of the plan does not work any more. Nothing was changed. Copy the plan again from a device that uses it.'));
+      throw new Error(tx('planUnchecked', 'This plan cannot be checked right now. Nothing was changed; try again.'));
+    }
+  }
+  // What a plan from another device would do here, for the person to read before saying yes; nothing is written.
+  // -> {plan: {subId, tier}, on (it is running), storage, held (this browser has it already), using ({subId, tier} of the
+  //     running plan in use here, or null), takes (the new plan would be the one in use), passes (how many come with it)}
+  async function planOffer(pkg) {
+    const c = SUB.credentialOk(pkg && pkg.credential);
+    if (!c) throw new Error('That is not a GifOS subscription.');
+    const got = await tryKey(c);
+    await credential();
+    const l = readLedger(), n = nowS(), had = l.subs[c.subId], act = activeRec(l);
+    const using = act && liveLicense(act, n) ? { subId: act.subId, tier: act.tier } : null;
+    const held = !!had && had.state !== 'pending';
+    setRec(l, c.subId, { tier: c.tier, period: c.period, state: 'held', at: Date.now() }, c);
+    const r = setRec(l, c.subId, answerFields(l.subs[c.subId], got)), g = recGrants(r);
+    let passes = 0;
+    for (const w of [pkg.wallet].concat(Array.isArray(pkg.wallets) ? pkg.wallets.slice(0, 16) : []).map((x) => (x ? SUB.walletOk(x) : null)).filter(Boolean)) {
+      const pub = await seedPub(w.seed).catch(() => null);
+      for (const p of w.passes) { const o = await SUB.verifyPass(p, verifyPay).catch(() => null); if (o && o.buyerKey === pub) passes++; }
+    }
+    return { plan: { subId: r.subId, tier: r.tier }, on: !!liveLicense(r, n), storage: !!(g && g.storage), held, using, takes: (activeRec(l) || {}).subId === r.subId, passes };
+  }
   // Use a file brought from another browser. Its key must be the key the
   // subscription was made for (checked by the payment service on every ask).
   // Install a credential (and an optional pass wallet) already checked by credentialOk / walletOk.
@@ -641,6 +679,9 @@
   async function installCreds(c, w, via, more) {   // via: how it came (checkout|restore|move|file|rekey, RECEIPTS); more: kept wallets (WALLET)
     if (GifOS.remoteCtl.refuse('pay')) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');   // THE LOWEST PLAN LAYER: no credential or pass is taken in over Remote Control
     const took = { plan: null, passes: null };
+    ingestLegacy();
+    const cc = c ? SUB.credentialOk(c) : null, cur = cc && recKey(readLedger().subs[cc.subId]);
+    const got = cc && (via === 'move' || (via === 'file' && cur && cur.seed !== cc.seed)) ? await tryKey(cc) : null;   // before anything changes
     const told = (st) => { try { console.info('[meet-subs] credentials taken: ' + JSON.stringify(took)); } catch (e) {} return Object.assign({}, st || {}, { took }); };
     const ws = [w].concat(Array.isArray(more) ? more.slice(0, 16) : []).map((x) => (x ? SUB.walletOk(x) : null)).filter(Boolean);
     if (w && !ws.length && !c) throw new Error('That file’s passes could not be read.');
@@ -657,14 +698,13 @@
       if (ws.length) return told(readState());
       throw new Error('That file is not a GifOS subscription.');
     }
-    const ok = SUB.credentialOk(c);
+    const ok = cc;
     if (!ok) throw new Error('That file is not a GifOS subscription.');
     // Its own record (a new key of the same plan, from a restore or a re-key, joins that record and supersedes the
     // older keys); brought here on purpose, so it is the latest one held. No other record changes.
-    ingestLegacy();
-    putRec(ok.subId, { tier: ok.tier, period: ok.period, state: 'held', at: Date.now() }, { seed: ok.seed, buyerKey: ok.buyerKey, libSeed: ok.libSeed, via: typeof via === 'string' ? via : 'file' });
+    const r = putRec(ok.subId, { tier: ok.tier, period: ok.period, state: 'held', at: Date.now() }, { seed: ok.seed, buyerKey: ok.buyerKey, libSeed: ok.libSeed, via: typeof via === 'string' ? via : 'file' });
     let st = null;
-    try { st = await refresh(ok.subId); } catch (e) { st = stateOf(readLedger().subs[ok.subId]); }
+    try { st = got ? await keepAnswer(ok.subId, r, got) : await refresh(ok.subId); } catch (e) { st = stateOf(readLedger().subs[ok.subId]); }
     rejoin(true);
     took.plan = ok.subId;
     return told(st);
@@ -874,9 +914,32 @@
     const at = nowS();
     return { subId: c.subId, buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.askMessage(action, c.subId, at)))) };
   }
-  // Ask the payment service for a fresh license for one record (the plan in use when none is named); keep what it
-  // says in that record. A license is kept only when it verifies: signed by the payment service, for this record's id
-  // and its current key. An "active" answer whose license does not verify changes nothing.
+  // Ask the payment service for a fresh license for one credential. -> {j: its answer, lic: the license, only when it
+  // verifies: signed by the payment service, for this plan's id and this key}. Writes nothing.
+  async function askLicense(c) {
+    const ask = await signedBy(c, 'license');
+    const j = await post('/gifos/sub/license', ask);
+    let lic = null;
+    if (j.active && j.licenseJson && j.sig) {
+      lic = await SUB.verifyLicense({ licenseJson: j.licenseJson, sig: j.sig }, verifyPay, nowS()).catch(() => null);
+      if (lic && (lic.subId !== c.subId || lic.buyerKey !== ask.buyerKey)) lic = null;
+    }
+    return { j, lic };
+  }
+  // The answer as the fields of its record r.
+  function answerFields(r, { j, lic }) {
+    const next = { status: j.status, tier: j.tier || r.tier, until: j.until || null, paidThrough: j.paidThrough || null, checkedAt: Date.now(), refused: undefined };
+    if (lic) { next.licenseJson = j.licenseJson; next.sig = j.sig; next.lastLicenseJson = undefined; next.lastSig = undefined; }
+    else if (!j.active) {
+      // The last license is kept for My library: after a plan ends, its
+      // files stay readable for the keep window, shown with that license.
+      if (r.licenseJson) { next.lastLicenseJson = r.licenseJson; next.lastSig = r.sig; }
+      next.licenseJson = undefined; next.sig = undefined;
+    }
+    return next;
+  }
+  // Ask for one record (the plan in use when none is named) and keep what the service says in that record. An "active"
+  // answer whose license does not verify changes nothing.
   async function refresh(subId) {
     if (!subId) await credential();
     ingestLegacy();
@@ -884,36 +947,26 @@
     const r = id ? readLedger().subs[id] : null;
     const c = r ? recCred(r) : null;
     if (!c) return null;
-    const ask = await signedBy(c, 'license');
-    let j;
-    try { j = await post('/gifos/sub/license', ask); }
+    let got;
+    try { got = await askLicense(c); }
     catch (e) {
       // The service holds this plan under another key now (restored, or stopped on other devices, from elsewhere): a
       // fact about this record's key, shown in its row. Nothing else changes; a new key here clears it.
       if (e && e.status === 403 && /another key/.test(String(e.message || ''))) putRec(id, { refused: Date.now() });
       throw e;
     }
-    const next = { status: j.status, tier: j.tier || r.tier, until: j.until || null, paidThrough: j.paidThrough || null, checkedAt: Date.now(), refused: undefined };
-    let lic = null;
-    if (j.active && j.licenseJson && j.sig) {
-      lic = await SUB.verifyLicense({ licenseJson: j.licenseJson, sig: j.sig }, verifyPay, nowS()).catch(() => null);
-      if (lic && (lic.subId !== id || lic.buyerKey !== ask.buyerKey)) lic = null;
-    }
-    const cur = readLedger().subs[id] || r;
-    if (lic) { next.licenseJson = j.licenseJson; next.sig = j.sig; next.lastLicenseJson = undefined; next.lastSig = undefined; }
-    else if (!j.active) {
-      // The last license is kept for My library: after a plan ends, its
-      // files stay readable for the keep window, shown with that license.
-      if (cur.licenseJson) { next.lastLicenseJson = cur.licenseJson; next.lastSig = cur.sig; }
-      next.licenseJson = undefined; next.sig = undefined;
-    }
+    return keepAnswer(id, r, got);
+  }
+  // Write one answer into its record. paid0: whether the plan was ever paid here before.
+  async function keepAnswer(id, r, got) {
+    const { j, lic } = got, paid0 = !!r.paid;
     const was = (activeRec() || {}).subId;
-    putRec(id, next);
+    putRec(id, answerFields(readLedger().subs[id] || r, got));
     if (lic) { adoptIssued(id, j.licenseJson); keepReceipt(); }
     // A plan's first license here: a plan it replaced (an upgrade, a store plan change) may have ended at the service
     // before its license runs out. Ask once about every other record still holding a license, so the choice reads
     // what the service says now, not a license it has replaced.
-    if (lic && !r.paid) {
+    if (lic && !paid0) {
       const l = readLedger(), n = nowS();
       for (const other of Object.keys(l.subs)) if (other !== id && liveLicense(l.subs[other], n)) { try { await refresh(other); } catch (e) {} }
     }
@@ -2261,7 +2314,7 @@
     tx, nowS, rail: RAIL, verifiedLicense, readState, wallet, b64, fromB64,
     rights, planRights, refresh, keepFresh, subscribe, cancel, buyPass, claimPass, passes, livePass, credentialsNow, subSelection, mayCreateAdminRoom, fullOffers, hostOffer, doorRight,
     roomOrder, roomTier, meetingRight, proveAtDoor, checkShown, newNonce, xblkOffHeld,
-    appNow, enterMeeting, useMeeting, leaveMeeting, currentTicket, canCapture, captureTicket, captureCurrent, captureOrder, captureKeys, fileBytes, downloadFile, giveFile, paperBytes, useFile, installCreds, movePackage, heldMeetings, credential, librarySigner, restoreInApp,
+    appNow, enterMeeting, useMeeting, leaveMeeting, currentTicket, canCapture, captureTicket, captureCurrent, captureOrder, captureKeys, fileBytes, downloadFile, giveFile, paperBytes, useFile, installCreds, planOffer, movePackage, heldMeetings, credential, librarySigner, restoreInApp,
     keepReceipt, subReceiptFiles,
     pendingCheckout, checkPending, dismissPending, continueCheckout, receiptSets, purchases, hidePurchase, continuePurchase,
     passMeeting: () => (pmeet ? { grants: pmeet.grants || null, room: pmeet.room, gen: pmeet.gen, exp: pmeet.exp, until: pmeet.until, moved: pmeet.moved, held: !!pmeet.ticket } : null),

@@ -368,9 +368,10 @@
     return line('owned', owned, keepText('appKeepOwned', 'Only I can host it'), meeting
       ? keepText('appKeepOwnedMeet', 'the app pauses for everyone, and closes if I’m not back soon. Safest for private data.')
       : keepText('appKeepOwnedRoom', 'the app pauses for everyone until I return. Safest for private data.'))
-      + line('heal', !owned, keepText('appKeepHeal', 'Let a friend keep it going'), keepText('appKeepHealRest', 'someone still connected takes over hosting. Best for casual shared apps and games.'));
+      + line('heal', !owned, keepText('appKeepHeal', 'Let a friend keep it going'), keepText('appKeepHealRest', 'someone still connected takes over hosting. They get the app and what it showed everyone, never what it kept to you.'));
   }
   function keepPicked(boxId) { var r = document.querySelector('#' + boxId + ' input[name="rmcls"][value="heal"]'); return !!(r && r.checked); }
+  function keepPick(boxId, friend) { var r = document.querySelector('#' + boxId + ' input[name="rmcls"][value="' + (friend ? 'heal' : 'owned') + '"]'); if (r) r.checked = true; }
   function armAppGif(img, full, onTap) {
     if (!img) return;
     img.__agFull = full || null; img.__agClean = null;
@@ -1066,8 +1067,8 @@
   // are the media plane's, measured when the chooser opens (act.camChooser -> model.media.cam()), and a row is the person's
   // own pick (act.camDevice). A blur pick turns the camera on at that level (act.camPick). The core shutting the camera
   // (changed('cam')) shuts a chooser left open. btn: the surface's Camera button (null: a surface with none; tap() is its
-  // tap). opts.place(el, anchor): the surface's popover placement.
-  // -> { tap, open, close, dismiss, isOpen, pick, then, anchor }
+  // tap). opts.place(el, anchor): the surface's popover placement. opts.may(): the surface's own last word before a pick
+  // turns the camera on (the player on another site: embed.js devOn). -> { tap, open, close, dismiss, isOpen, pick, then, anchor }
   var camCtl = null;   // the page's camera chooser: the microphone chooser shuts it as it opens
   function camControls(C, btn, opts) {
     opts = opts || {};
@@ -1126,6 +1127,7 @@
     // blur pipe kept) and turns the camera on with the blur already chosen; the button keeps the focus after a switch.
     function pickDevice(id) {
       close();
+      if (opts.may && !opts.may()) return;
       if (C.act.camDevice(id) && btn && btn.focus) { try { btn.focus(); } catch (e) {} }
     }
     function open(anchor, thenPick) {
@@ -1164,6 +1166,7 @@
     }
     // A blur pick (the chooser closed first): the camera comes on at that level; the button keeps the focus.
     function pick(lvl) {
+      if (opts.may && !opts.may()) return;
       C.act.camPick(lvl);
       if (btn && btn.focus) { try { btn.focus(); } catch (e) {} }
     }
@@ -1266,5 +1269,5 @@
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, keepLead: keepLead, keepChoiceHtml: keepChoiceHtml, keepPicked: keepPicked, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, keepLead: keepLead, keepChoiceHtml: keepChoiceHtml, keepPicked: keepPicked, keepPick: keepPick, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

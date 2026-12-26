@@ -132,6 +132,8 @@
       get state() { const s = raw(); return s ? s.state : 0; },
       get hasCoord() { const s = raw(); return !!(s && s.hasCoord); },
       get coord() { const s = raw(); return s && s.hasCoord ? { pc: s.coord.pc, r: s.coord.r, i: s.coord.i } : null; },
+      // L4.3.12: the cell my page works in: the one I sit in, or, between the two cells of a swap, the one I stepped out of (I go back to it if my partner stays)
+      get stand() { const s = raw(); return s && (s.hasCoord || s.l4Out) ? { pc: s.coord.pc, r: s.coord.r, i: s.coord.i } : null; },
       get stranded() { const s = raw(); return !!(s && s.stranded); },
       get seatedAt() { const s = raw(); return s ? s.seatedAt : -1; },
       get genKey() { const s = raw(); return s ? s.genKey : 0; },
@@ -211,6 +213,7 @@
       l14Served() { const s = raw(), out = []; if (!s || !s.hasCoord) return out; for (const x of s.l14Served.keys()) { if (!s.l14Serve(x)) continue; const p = P(x); if (p != null && p !== me) out.push(p); } return out; },
       // L53: the knockers at my door that hear the room from me while the door stands; the greeters at whose door I stand (read only).
       doorServed() { const s = raw(), out = []; if (!s || !s.hasCoord || s.state !== 3 || !s.f.fabricDoorServed) return out; for (const x of s.f.fabricDoorServed(s.id)) { const p = P(x); if (p != null && p !== me) out.push(p); } return out; },
+      get doorRoom() { const s = raw(); return !!(s && s.f.fabricDoorRoom && s.f.fabricDoorRoom(s.id)); },   // the pcs I hold are inside my class budget: a knocker gets the strip too
       // L53: a link of my own cell feeds me (the media plane's reading, packet by packet): no newcomer any more.
       get doorNew() { const s = raw(); return !!(s && s.l53New); },
       doorFed(by) { const s = raw(); if (!s || !s.l53New || !s.hasCoord || s.state !== 3) return; s.l53New = false; s.l53At = s.TICK; if (s.trace) s.trace('L53-FED', s.id, s.coord, 'by=%d after=%lld', ids.nid(by), s.TICK - s.seatedAt); },
@@ -583,7 +586,7 @@
     // column). The page keeps the capable ones and takes the one with the fewest connections.
     function standbyCands() {
       const s = raw(), tp = TP(), out = []; if (!s || !tp || s.state !== 3 || !s.hasCoord || s.coord.pc !== 0) return out;
-      const add = (c, head) => { const x = s.occGet(tp.ckey(c)); if (x < 0 || x === s.id) return; const p = P(x); if (p == null || out.some((e) => e.pid === p)) return; const f = facts.get(x); out.push({ pid: p, dev: f && f.dv ? f.dv : '', head, r: c.r, i: c.i }); };
+      const add = (c, head) => { const x = s.occGet(tp.ckey(c)); if (x < 0 || x === s.id) return; const p = P(x); if (p == null || out.some((e) => e.pid === p)) return; const f = facts.get(x); out.push({ pid: p, dev: f && f.dv ? f.dv : '', head, rides: s.l4NatOf(x) === GifOS.meshConsts.enums.NAT_TURN, r: c.r, i: c.i }); };
       for (let r = 0; r < tp.C; r++) add({ pc: 0, r, i: 0 }, true);
       for (let i = 0; i < tp.C; i++) if (i !== s.coord.i && i !== 0) add({ pc: 0, r: s.coord.r, i }, false);
       for (let r = 0; r < tp.C; r++) for (let i = 1; i < tp.C; i++) add({ pc: 0, r, i }, false);

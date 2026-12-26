@@ -649,28 +649,30 @@
     }
     return once();
   }
-  function liveId() {
-    if (!MS().credentialsNow) return Promise.resolve(null);
-    return MS().credentialsNow().then(function (c) { return c && c.sub && c.sub.subId ? c.sub.subId : null; }, function () { return null; });
-  }
-  function askReplace() {
-    return new Promise(function (resolve) {
-      var box = $('pm-replace');
-      if (!box) return resolve(true);
-      box.hidden = false;
-      var yes = $('pm-replace-yes'), no = $('pm-replace-no');
-      var done = function (v) { box.hidden = true; resolve(v); };
-      if (yes) yes.onclick = function () { done(true); };
-      if (no) no.onclick = function () { done(false); };
-    });
+  // A plan as the person can recognise it: its name, and the PayPal subscription id where it has one (what PayPal and
+  // the receipts show).
+  function planId(p) { return /^I-/.test(String(p.subId || '')) ? t('pmRestorePlanId', { plan: planLabel(p.tier), id: p.subId }) : planLabel(p.tier); }
+  // A plan that arrived by a link is added only after a yes: the card says which plan it is and whose, and what it does
+  // to the plan this device uses now.
+  function askAdd(o) {
+    var box = $('pm-add-body');
+    if (!box) return Promise.resolve(false);
+    box.textContent = '';
+    var line = function (text, tag) { var p = el('p'); p.appendChild(tag ? el(tag, null, text) : document.createTextNode(text)); box.appendChild(p); };
+    var same = o.using && planLabel(o.using.tier) === planLabel(o.plan.tier);
+    var now = o.using && (same ? planId(o.using) : planLabel(o.using.tier)), next = same ? planId(o.plan) : planLabel(o.plan.tier);
+    line(planId(o.plan), 'b');
+    line(t('pmAddWhose'));
+    if (o.storage) line(t('pmAddLib'));
+    if (!o.on) line(t('pmAddEnded'));
+    line(o.held ? t('pmAddSame') : !o.using ? t('pmAddNone') : o.takes ? t('pmAddInstead', { old: now, plan: next }) : t('pmAddBeside', { old: now, plan: next }));
+    if (o.passes) line(t('pmAddPasses', { n: o.passes }));
+    return askFirst('pm-add-ask');
   }
   function maybeInstall(pkg) {
     var cred = pkg && pkg.credential;
     if (!cred) return Promise.reject(new Error(t('pmFailed')));
-    return liveId().then(function (id) {
-      if (id && cred.subId && id !== cred.subId) return askReplace();
-      return true;
-    }).then(function (go) {
+    return MS().planOffer(pkg).then(askAdd).then(function (go) {
       if (!go) return false;
       return MS().installCreds(cred, pkg.wallet || null, 'move', Array.isArray(pkg.wallets) ? pkg.wallets : null).then(function () { return true; });
     });
@@ -684,6 +686,7 @@
     var status = function (msg) { var n = $('pm-recv-status'); if (n) n.textContent = msg || ''; };
     if (!parsed) { status(t('pmFailed')); return; }
     status(t('pmWaiting'));
+    i18n.load('meet');   // the words of a plan that cannot be added (js/meet-subs.js tx)
     return P.boxId(parsed.chan).then(function (box) {
       return P.ecdh().then(function (eB) {
         return P.codeOf(parsed.K, parsed.chan, eB.pub).then(function (code) {
@@ -695,7 +698,7 @@
           }).then(function (ct) { return P.openPkg(parsed.K, parsed.chan, box, eB.privateKey, ct); }).then(maybeInstall);
         });
       });
-    }).then(function (installed) { if (installed) status(t('pmRecvDone')); }, function (e) {
+    }).then(function (installed) { status(t(installed ? 'pmRecvDone' : 'pmAddNot')); if (installed) return paint(); }, function (e) {
       var big = $('pm-recv-code'); if (big) big.textContent = '';
       status(e && e.used ? t('pmUsed') : e && (e.expired || e.gone) ? t('pmExpired') : (String((e && e.message) || e) || t('pmFailed')));
     });
@@ -779,6 +782,7 @@
       var f = pick.files && pick.files[0];
       if (!f || !MS().useFile) return;
       say(t('pmWorking'));
+      i18n.load('meet');
       show('pm-key-note', false);
       f.arrayBuffer().then(function (b) { return MS().useFile(new Uint8Array(b)); }).then(function (st) {
         say(t('pmRecvDone'));

@@ -31,7 +31,17 @@
   "update.old.body": "Diese Einladung läuft auf einem neueren GifOS als diese Seite. „GifOS aktualisieren“ öffnet sie erneut mit dem neuesten.",
   "update.old.pinnedBody": "Diese Einladung läuft auf einem neueren GifOS. Dieser Computer ist in den Einstellungen auf GifOS v{version} festgelegt. „GifOS aktualisieren“ stellt ihn auf das neueste zurück und öffnet die Einladung erneut.",
   "update.old.action": "GifOS aktualisieren",
-  "update.old.appBody": "Diese Einladung läuft auf einem neueren GifOS als die GifOS-Meet-App auf diesem Telefon. Aktualisiere die App und öffne die Einladung dann erneut.",
-  "update.old.appStoreBody": "Diese Einladung läuft auf einem neueren GifOS als die GifOS-Meet-App auf diesem Telefon. Aktualisiere sie im App Store und öffne die Einladung dann erneut.",
-  "update.old.appAction": "GifOS Meet aktualisieren"
+  "update.phone.shellTitle": "{app} aktualisieren",
+  "update.phone.shellBody": "Dieses Meeting braucht eine neuere Version von {app}. Hol sie dir aus dem App-Store und öffne {app} dann erneut.",
+  "update.phone.shellAction": "App-Store öffnen",
+  "update.phone.callTitle": "{app} aktualisiert sich nach diesem Meeting",
+  "update.phone.heldTitle": "{app} wird nach dieser Schicht aktualisiert",
+  "update.phone.heldBody": "Dieses Telefon nimmt weiter auf. Das Meeting braucht eine neuere Version von {app}: Sie wird von selbst geladen, wenn du die Schicht beendest.",
+  "update.phone.soonTitle": "Das Update für {app} ist noch nicht bereit",
+  "update.phone.soonBody": "Dieses Meeting braucht eine neuere Version von {app}. Dieses Telefon versucht es von selbst weiter.",
+  "update.phone.again": "Erneut versuchen",
+  "update.phone.failedTitle": "{app} konnte nicht aktualisiert werden",
+  "update.phone.failedBody": "Prüfe die Internetverbindung dieses Telefons. Es versucht es von selbst weiter.",
+  "update.phone.title": "{app} wird aktualisiert…",
+  "update.phone.body": "Dieses Meeting braucht eine neuere Version von {app}. Es öffnet sich gleich von selbst wieder."
 }

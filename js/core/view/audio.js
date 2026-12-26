@@ -563,7 +563,7 @@
         refusedEl.id = 'joinveil';
         refusedEl.innerHTML = '<div class="jv-box" role="alert"><h3 id="jv-t"></h3><p id="jv-p"></p><button type="button" class="jv-go" id="jv-update" hidden></button></div>';
         body.appendChild(refusedEl);
-        refusedEl.querySelector('#jv-update').onclick = function () { this.disabled = true; GifOS.update.now(); };
+        refusedEl.querySelector('#jv-update').onclick = function () { var b = this; b.disabled = true; GifOS.update.now().then(function () { b.disabled = false; }); };
       }
       refusedEl.dataset.refused = String(refusal.code);
       var put = function (sel, t) { var el = refusedEl.querySelector(sel); if (el.textContent !== t) el.textContent = t; };
@@ -776,11 +776,11 @@
     };
     // "Share <app> live" (Invite from a solo app): who may host it while I am away and, for an app that already has a
     // link, keep that link or start a fresh one. The choice goes to the core's go(owned, fresh).
-    fn('openShareLiveModal', function (nm, saved, go) {
+    fn('openShareLiveModal', function (nm, saved, go, friend) {
       var esc = K.esc;
       var bg = document.createElement('div'); bg.className = 'name-modal'; bg.id = 'sharelive';
       bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + esc(nm) + ' live</h3>' +
-        '<p>Friends join you with one link. ' + esc(K.keepLead()) + '</p>' + K.keepChoiceHtml(!saved || saved.owned, false) +
+        '<p>Friends join you with one link. ' + esc(K.keepLead()) + '</p>' + K.keepChoiceHtml(saved ? saved.owned : !friend, false) +
         // STREAM IT: a hosted meeting with this app, you its host: your camera shows on the Stage over the app, everyone
         // else listens and talks. A room password lets faces be clear (the core's rule, as in every hosted room).
         '<label class="perm-row"><input type="radio" name="rmcls" value="stream"><span><b>' + esc(T('streamIt', 'Stream it')) + '</b> — ' + esc(T('streamItTip', 'you host a meeting with this app: your camera shows on the Stage over it, everyone else listens and talks.')) + '</span></label>' +

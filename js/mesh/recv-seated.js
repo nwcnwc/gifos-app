@@ -217,7 +217,9 @@
 
       if (prev !== m.id) {
         { const bare = prev < 0 && !prov; this.bareSetting = bare; this.setOcc(m.ck, m.id); this.bareSetting = false; if (bare && this.occGet(m.ck) === m.id) { if (this.bareAt.size > 64) this.bareAt.clear(); this.bareAt.set(m.ck, TICK); } }
-        if (this.hasCoord) {
+        // L8.9.1: a HELLO is answered only if it put its sender into my view. Two seats that each dropped the other (no direct path) refuse
+        // each other's cell, so an answer would draw another answer without end.
+        if (this.hasCoord && this.occGet(m.ck) === m.id) {
           const h = hello(ckey(this.coord), id);
           { const kc = unck(m.ck); const R = { pc: childPath(kc.pc, kc.i), r: kc.r, i: 0 }; const u = this.u2Rows.get(ckey(R) * 2); if (u !== undefined && u.heir >= 0 && TICK - u.at <= 16) h.rmKids = true; }   // L11
           this.emit(m.id, h);
@@ -272,7 +274,10 @@
       if (roomTerm(this, 1) && m.nc >= 0 && m.nc !== id) { const cb = this.l829Bye.get(m.nc); if (cb !== undefined && TICK - cb <= K.RELAY_TTL) { this.trace('L8.29-ANSWER', id, this.coord, 'by=%d named=%d', by, m.nc); this.emit(by, hello(ckey(this.coord), id)); return; } }   // L8.29
       if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && m.pp >= 0 && m.ppL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && m.nc >= 0 && m.nc !== id && l165Earlier(this.ppL, this.pp, id, m.ppL, m.pp, m.nc) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d', by, m.nc); return; }
       if (this.l167Stand(m.nc, m.born) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d rivalBorn=%lld born=%lld', by, m.nc, m.born, this.rmBornAt); return; }
-      if (!this.moving && this.l25Yield(m, by)) return;   // L25
+      // SUB.13.10.12 A TURN SEAT TAKES ITS HOLDER'S RULING: L25's quorum asks the seats that hear me at my cell, and a TURN seat is heard by one, its holder: no majority can ever form.
+      const holderRules = !this.moving && m.nc >= 0 && m.nc !== id && by === this.f.fabricSeatHolder(id);
+      if (holderRules) this.trace('SUB.13.10.12-RULED', id, this.coord, 'by=%d rival=%d', by, m.nc);
+      if (!this.moving && !holderRules && this.l25Yield(m, by)) return;   // L25
       if (!this.moving && this.placer >= 0 && this.placer !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.placer);
       if (!this.moving && this.l25OrderBy >= 0 && TICK - this.l25OrderAt <= 2 * K.L11_ARRIVE && this.l25OrderBy !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.l25OrderBy);
       this.trace('YIELD-TAKEN', id, this.coord, 'by=%d site=%d nc=%d ypp=%d yppAt=%d mypp=%d myppAt=%d born=%lld moving=%d', by, m.tag, m.nc, m.pp, m.ppAt, this.pp, this.ppAt, this.rmBornAt, this.moving ? 1 : 0);
@@ -683,7 +688,7 @@
         if (m.id >= 0 && this.hasCoord && tk !== ckey(this.coord) && this.probeAsked(tk, m.pn) && !(cur >= 0 && cur !== m.id && this.holdsCell(tk, 60))) {
           this.setOcc(ckey(m.target), m.id); this.noteS1(ckey(m.target)); this.probeAck.set(ckey(m.target), TICK); this.upAck.set(ckey(m.target), [m.id, TICK]); if (this.upAck.size > 64) eraseFirst(this.upAck);
           { const ex = this.upExpired.get(ckey(m.target)); if (ex !== undefined && ex === m.id) this.upExpired.delete(ckey(m.target)); }
-          const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(m.id, h);
+          if (this.occGet(tk) === m.id) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(m.id, h); }   // L8.9.1
         }
       }
     },   // probeAck AFTER setOcc (a changed occupant clears the observation first); never about MY OWN cell

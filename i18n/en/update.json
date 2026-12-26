@@ -31,7 +31,17 @@
   "update.old.body": "This invite runs on a newer GifOS than this page. Update GifOS opens it again on the newest.",
   "update.old.pinnedBody": "This invite runs on a newer GifOS. This computer is set to GifOS v{version} in Settings. Update GifOS sets it back to the newest and opens the invite again.",
   "update.old.action": "Update GifOS",
-  "update.old.appBody": "This invite runs on a newer GifOS than the GifOS Meet app on this phone. Update the app, then open the invite again.",
-  "update.old.appStoreBody": "This invite runs on a newer GifOS than the GifOS Meet app on this phone. Update it from the App Store, then open the invite again.",
-  "update.old.appAction": "Update GifOS Meet"
+  "update.phone.shellTitle": "Update {app}",
+  "update.phone.shellBody": "This meeting needs a newer {app}. Get it from the app store, then open {app} again.",
+  "update.phone.shellAction": "Open the app store",
+  "update.phone.callTitle": "{app} updates after this meeting",
+  "update.phone.heldTitle": "{app} updates after this shift",
+  "update.phone.heldBody": "This phone keeps recording. The meeting needs a newer {app}: it updates by itself when you end the shift.",
+  "update.phone.soonTitle": "The update for {app} is not ready yet",
+  "update.phone.soonBody": "This meeting needs a newer {app}. This phone keeps trying by itself.",
+  "update.phone.again": "Try again",
+  "update.phone.failedTitle": "{app} could not update",
+  "update.phone.failedBody": "Check the internet connection of this phone. It keeps trying by itself.",
+  "update.phone.title": "Updating {app}…",
+  "update.phone.body": "This meeting needs a newer {app}. It opens again by itself in a moment."
 }

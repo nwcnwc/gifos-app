@@ -54,6 +54,7 @@
       this.e3Note(m.list);   // E3.A: a stranger on the list wants the next audit listing
       this.ddKnockAt = -1;   // TURN.5.4: the list is here
       this.l8511Note();   // L8.54.11 (mesh_roomterm.inc): a word with no kind yet
+      this.subLead();   // SUB.2.8 (1)
       if (this.doorWordList(m)) return;   // FHOP.8.2 (mesh_island.inc): the friend whose door word I heard is listed: asked now
       if (this.foundKnock && this.state === 3) { this.foundKnock = false; const un = this.l813Unfound(m); this.islandAsked.clear(); this.entEp.clear(); if (un) return; }   // L8.1.3 (mesh_roomterm.inc)
       if (this.state === 3) this.l853Door();   // L8.53.3 (mesh_island.inc): the door's second word for a vouch I hold
@@ -61,7 +62,8 @@
       if (this.state === 1 && this.islandAskAt < 0 && !this.l8471() && this.l8475()) { this.l411Verdict(); return; }   // L8.47.5 with L8.54.11: the fresh list says the pair is the blocked pair: its entry from now
       if (this.state === 0 && this.entryTerm()) { this.islandAsk(m.list); return; }   // L8.2
       if (this.state === 0) {
-        const more16 = []; let g = !this.l16Ref.size ? m.list[Math.floor(this.rng() * m.list.length)] : this.l16Door(m.list, more16);
+        const mt = this.matesOf(m.list), pl = mt.length ? mt : m.list;   /* SUB.2.8 (2) */
+        const more16 = []; let g = !this.l16Ref.size ? pl[Math.floor(this.rng() * pl.length)] : this.l16Door(pl, more16);
         { const via = this.w.L31_VIA; const dv = via ? via.get(id) : undefined; if (dv !== undefined && m.list.includes(dv)) g = dv; }
         { const dv = this.l853Pick(m.list); if (dv >= 0) g = dv; }   /* L8.53.4 */
         this.gateway = g; this.entNote(g); if (this.f.fabricDoors()) { this.l16AskOne(g); this.l16Hedged = false; }
@@ -245,7 +247,7 @@
     onPlace(m) {
       const id = this.id, lv = this.w.lv;
       if (this.l44Answer(m)) this.state = 2;   // L44.6: the answer to my own FIND, after an early re-ask sent me back to the door
-      if (this.state === 2 && m.l31 === 7) return;   // L31.4: a withdrawal is no placement: the seeker has already moved on, and it names no neighbours
+      if (this.state === 2 && (m.l31 === 7 || m.l31 === 9)) return;   // L31.4: a withdrawal is no placement: the seeker has already moved on, and it names no neighbours
       if (this.state === 2 && this.l317Declined(m)) { this.trace('L31.7-DECLINED', id, m.coord, 'owner=%d at=%d', m.owner, m.ppAt); if (m.nc === id && m.owner >= 0 && m.owner !== id) { const p = newMsg('SITPONG'); p.ck = ckey(m.coord); p.id = id; p.tag = 2; this.emit(m.owner, p); this.l711Reask('spent'); }   /* L31.7.2: the decline is said and my search asks again */ return; }   // L31.7: a placement I declined while seated is no answer to this search
       if (this.state === 2 && roomTerm(this, 1) && this.TICK - this.c7At < K.RELAY_TTL && (this.c7Old.has(m.owner) || this.c7Old.has(m.from)) && !this.l853Stays(m) && !this.stayGone() /* L8.5.11 */) return;   // L8.5 (L8.5.3: a placer already seated in the ring we move toward names it below the ring I left)
       if (this.state === 2 && this.l851Moves(m)) return;   // L8.5.1
@@ -253,7 +255,7 @@
       if (this.state === 2 && m.nbrs.length === 0 && ckey(m.coord) !== 0) { lv.L25_TWICE++; this.l25Mark(m.owner, true); this.trace('L25-BARE-PLACE', id, m.coord, 'owner=%d', m.owner); this.l2520Door(m.owner); if (m.nc === id) this.l711Reask('bare', m.owner >= 0 ? m.owner : m.from); return; }   // L25
       if (this.state === 2) { if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'place'); if (m.lineF) this.lineFork = true; } this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, m.row, m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // placer: only this intake
       if (this.state === 3 && m.nc === id && m.owner >= 0 && m.owner !== id && m.l31 !== 5 && m.l31 !== 7 && m.tag !== 1 && this.hasCoord && !(m.owner === this.myPlacer && m.ppAt === this.ppAt)) this.l317Decline(m);   // L31.7
-      if (this.state === 3 && (m.l31 === 5 || m.l31 === 7) && this.l31Replace(m)) return;   // L31.4
+      if (this.state === 3 && (m.l31 === 5 || m.l31 === 7 || m.l31 === 9) && this.l31Replace(m)) return;   // L31.4
       if (this.state === 3 && m.tag === 1 && m.nc === id) lv.COMPACT_PLACES++;
       if (this.state === 3 && m.tag === 1 && m.nc === id && this.hasCoord && !this.moving && !this.hasChildren() && pcDepth(m.coord.pc) < pcDepth(this.coord.pc) && !this.firstHandLive(ckey(m.coord))) {
         let trailing = true; for (let j = this.coord.i + 1; j < C; j++) if (this.occGet(ckey({ pc: this.coord.pc, r: this.coord.r, i: j })) >= 0) { trailing = false; break; }   // re-validate clean departure

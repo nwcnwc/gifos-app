@@ -55,6 +55,7 @@
     // C++: mesh_tier.inc:Seat::l4Bad
     l4Bad(stier, snat, f) {
       if (stier === E.TIER_MOBILE && f.i <= 1 && !this.l4MassNow()) return true;
+      if (snat === E.NAT_BLOCKED && this.nat === E.NAT_BLOCKED) return false;   // L4.2.1: a blocked seat meets nobody outside its network, so a blocked seeker in my room shares mine: my child row is the best place it has
       if (snat !== E.NAT_OPEN && snat !== E.NAT_TURN) {   // SUB.13.10.6: no cell is bad for a turn seeker on NAT grounds: its pairs ride its holder
         if (this.nat !== E.NAT_OPEN) return true;
         const rc = this.rosterCells();

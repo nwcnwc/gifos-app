@@ -2,6 +2,38 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.132",
+      "date": "2026-12-25",
+      "headline": "You hear the meeting as soon as you reach the door",
+      "critical": true,
+      "features": [
+        "Join a meeting and you hear it at once, also while your place is still being found.",
+        "Large groups that join together get their places sooner.",
+        "Games with seats keep going when the person who shared them leaves; you can turn this off when you share.",
+        "A saved file that was cut short can be opened up to the point where it stops: Settings, Saved files.",
+        "A link that adds a plan to your device asks you first."
+      ],
+      "fixes": [
+        "A purchase that was paid but never arrived is found and added by itself.",
+        "A tip whose answer got lost is not charged again when you press the button again.",
+        "In meetings that join several offices, sound stays when one office leaves.",
+        "A whole office that joins from behind a firewall hears the people outside, and sooner.",
+        "Sound no longer drops out for a few seconds when places change in a large meeting.",
+        "When the person who shares an app leaves a large meeting, the next one takes over sooner.",
+        "The meeting's buttons also answer to screen readers and switches after the bar was away.",
+        "All apps shows the picture of every folder.",
+        "A purchase is not forgotten when your device could not write it down at once.",
+        "Restore your purchases with PayPal tries again when the first answer gets lost.",
+        "In a broadcast, the picture of someone who only watches stays on their device.",
+        "When pictures are checked, a new picture waits for its own check, also on a busy device.",
+        "Meetings stay quick when some people in them cannot reach each other directly.",
+        "The recording mark is up before any recorder keeps its first second.",
+        "A meeting shown on another site turns your microphone or camera on only from a button you can see.",
+        "When a meeting needs a newer version, the phone app fetches it for you and says so.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.131",
       "date": "2026-12-25",
       "headline": "Safer payments, and a meeting bar that stays out of a shared app's way",
