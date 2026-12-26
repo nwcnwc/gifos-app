@@ -10690,14 +10690,16 @@
       p.neg.minting = mark;
       const settled = () => { if (p.neg.minting === mark) p.neg.minting = null; };
       pipeSlotBirth(p, pc);   // a pipe's (or standby's) sound slot rides its first offer over the pair's own channel (never the relay bootstrap)
+      offerLines(pc);
       pc.createOffer(opts).then((offer) => (p.pc === pc ? pc.setLocalDescription(offer) : null))
         .then(() => {
           settled();
           if (p.pc !== pc) return; // rebuilt while minting: this offer belongs to a closed pc
+          p.neg.refused = 0;
           p.offerSentAt = Date.now(); p.offerSentPc = pc; p.offerSentKey = typeof offerKeyOf === 'function' ? offerKeyOf(pc.localDescription) : '';   // offerAgain sends only this offer again
           sendSig(peerId, Object.assign({ kind: 'offer', sdp: pc.localDescription, ib: 1, dr: doorWord() }, sigMeta(peerId)));
         })
-        .catch((e) => { settled(); if (p.pc === pc) noteNegFail('offer', peerId, e); });
+        .catch((e) => { settled(); if (p.pc !== pc) return; noteNegFail('offer', peerId, e); offerRefused(p, e); maybeRebuildNeg(p, e); });
     }
     // A SLOW PAGE IS NOT A LOST OFFER (2026-11-12, r26-redial). A page on a fifth of a core takes seconds to set an offer
     // and answer it, and its "dial me" requests made before it got there keep coming. Each request rebuilt the pc and sent
@@ -19127,6 +19129,24 @@
       } catch (e) {}
       try { if (typeof sd.setStreams === 'function') sd.setStreams(); } catch (e) {}
     }
+    // A LINE THAT AN OFFER HAS NAMED IS STOPPED ONLY ONCE IT IS NEGOTIATED. Until then it sleeps (auxDrop took its track
+    // and its stream), and the first offer after it settled stops it. A line stopped while the offer that opened it was
+    // still unanswered loses its place when that offer is taken back (a crossing on a loaded page), and Chromium and
+    // WebKit then refuse every later offer on that pc ("Transceiver type does not match media description type"): what
+    // was added after it never reached the far end, though both ends read settled.
+    const txLines = new WeakMap();   // pc -> { named: the lines an offer of mine has named, late: sender -> key, to stop once negotiated }
+    const linesOf = (pc) => { let l = txLines.get(pc); if (!l) { l = { named: new Set(), late: new Map() }; txLines.set(pc, l); } return l; };
+    // Run before each offer of mine: the sleeping lines that have settled stop with it, and every line is named by it.
+    function offerLines(pc) {
+      const l = linesOf(pc), txs = pc.getTransceivers();
+      for (const [sd, key] of [...l.late]) {
+        const tx = txs.find((t) => t.sender === sd);
+        if (tx && !tx.stopped && !sd.track && !tx.currentDirection) continue;   // not negotiated yet
+        l.late.delete(sd);
+        if (!sd.track) stopAuxTx(pc, sd, key);
+      }
+      l.named = new Set(pc.getTransceivers());
+    }
     function stopAuxTx(pc, sd, key) {
       try {
         const tx = pc.getTransceivers().find((t) => t.sender === sd);
@@ -19141,6 +19161,7 @@
           if (typeof clog === 'function') clog('aux-keep ' + String(key) + ' mid=' + tx.mid + ' ' + cd + ': far side sends on it');
           return;
         }
+        if (!cd && linesOf(pc).named.has(tx)) { linesOf(pc).late.set(sd, key); return; }
         tx.stop();
       } catch (e) {}
     }
@@ -19374,12 +19395,22 @@
       // Neither of these heals on the same pc, however long its channel has stood.
       const extPoison = /extension ID reassignment/i.test(msg);
       const mline = /m-line|order of/i.test(msg);
-      if (!extPoison && !mline) return;
+      const refused = !!(p.neg && p.neg.refused >= 2);
+      if (!extPoison && !mline && !refused) return;
       const now = Date.now();
       if (p.rebuildNegAt && now - p.rebuildNegAt < 8000) return;
       p.rebuildNegAt = now;
-      if (typeof clog === 'function') clog('neg-desync ' + String(p.id).slice(0, 6) + ' ' + (extPoison ? 'ext' : 'm-line') + ': fresh pc');
+      if (typeof clog === 'function') clog('neg-desync ' + String(p.id).slice(0, 6) + ' ' + (extPoison ? 'ext' : mline ? 'm-line' : 'offer refused') + ': fresh pc');
       try { rebuildPc(p, 'neg-fail'); sendOffer(p.id, false); } catch (e2) {}
+    }
+    // MY OWN OFFER REFUSED TWICE IN A ROW IS REFUSED FOR GOOD, whatever the browser calls it: the pc was idle both times, so
+    // nothing raced it, and what this page has added can never cross on that pc. The first refusal is offered again at once
+    // (offerRefused says so), the second takes the fresh pc. Before this the page offered every few seconds into the same
+    // refusal and a person heard only what had crossed earlier.
+    function offerRefused(p, e) {   // counts a refusal; true: offer once more now
+      if (!p || !p.pc || p.pc.signalingState !== 'stable' || (e && e.name === 'GlareRace')) return false;
+      p.neg.refused = (p.neg.refused || 0) + 1;
+      return p.neg.refused === 1;
     }
     // PERFECT NEGOTIATION over the DataChannel: EITHER side may re-offer (a
     // fold sender must be able to open its own m-lines — an answer can never
@@ -19404,7 +19435,7 @@
       // settles its createOffer/setLocalDescription in Chromium, so a rebuild
       // drops the mark (rebuildPc); left set, the new pc never offered and held
       // then dropped every offer the far end sent.
-      const pc = p.pc, mark = {};
+      const pc = p.pc, mark = {}; let again = false;
       p.neg.minting = mark;
       // This offer carries every change made so far, so nothing is owed
       // after its answer. Left set, afterNeg re-offered on every answer and
@@ -19412,10 +19443,12 @@
       p.renegAgain = false;
       preferHwVideo(pc); // renegotiations add fresh m-lines (folds, stg, relay jobs) — they must inherit the preference
       pipeSlotBirth(p, pc);   // the first negotiation on a pipe's own channel carries its sound slot (dc.onopen starts it)
+      offerLines(pc);
       pc.createOffer()
         .then((o) => { if (pc.signalingState !== 'stable') { const e = new Error('raced'); e.name = 'GlareRace'; throw e; } return pc.setLocalDescription(o); })
         .then(() => {
           endTurn(p); // this offer is the turn's one offer
+          p.neg.refused = 0;
           // Each offer carries an id (oid). The answer echoes it, so a late answer to an offer this pc no longer holds is dropped by
           // name, and a stale offer is sent AGAIN under the same id instead of being taken back (see offer-stale).
           const oid = Math.random().toString(36).slice(2, 10);
@@ -19433,8 +19466,9 @@
           if (hold > 0 && holdTo) { window.__offerHoldTo = null; window.__offerHoldMs = 0; window.__offerHeldAt = Date.now(); }
           send();
         })
-        .catch((e) => { if (p.pc !== pc) return; if (typeof clog === 'function') clog('roffer-FAIL ' + String(p.id).slice(0, 6) + ' ' + (p.pc && p.pc.signalingState) + ' ' + (e && e.name)); p.renegAgain = true; maybeRebuildNeg(p, e); })
-        .finally(() => { if (p.neg.minting === mark) p.neg.minting = null; if (p.neg.turnWanted) giveTurn(p); });
+        .catch((e) => { if (p.pc !== pc) return; if (typeof clog === 'function') clog('roffer-FAIL ' + String(p.id).slice(0, 6) + ' ' + (p.pc && p.pc.signalingState) + ' ' + (e && e.name) + ' ' + String((e && e.message) || '').slice(-140)); p.renegAgain = true;
+          again = offerRefused(p, e); maybeRebuildNeg(p, e); })
+        .finally(() => { if (p.neg.minting === mark) p.neg.minting = null; if (p.neg.turnWanted) giveTurn(p); if (again && p.pc === pc && !leaving) renegotiate(p); });
     }
     function startRelayJob(reqP, target) {
       if (rcSurfaceOn) { dcSend(reqP, { k: 'relay-no', target }); return; }   // the Remote Control surface carries no one's media to anyone

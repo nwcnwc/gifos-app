@@ -107,7 +107,7 @@
     // reads 'stable' meanwhile. kind says what the pc is for.
     const newNeg = (why, kind) => ({ why: why || '', kind: kind || 'pair', at: Date.now(), minting: null, offerFp: '',
       glareTimer: null, glareOffer: null, answerIn: false, rofferYieldTimer: null, rofferYield: null, kickVideo: false,
-      turnAskT: null, turnOkT: null, turnGivenT: null, turnOk: false, turnGiven: false, turnWanted: false, offeredPend: '' });
+      turnAskT: null, turnOkT: null, turnGivenT: null, turnOk: false, turnGiven: false, turnWanted: false, offeredPend: '', refused: 0 });
     const rbNoun = () => 'broadcast';
     const trLangOf = (l) => String(l || '').toLowerCase().split(/[-_]/)[0];
     const ccMB = (n) => Math.max(1, Math.round((n || 0) / 1e6));

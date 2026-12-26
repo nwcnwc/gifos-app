@@ -7177,8 +7177,8 @@
         // the moment of the kick. Consult it here too — stable + pending is an
         // impossible resting state, so re-offer. Idempotent: it is a no-op the
         // instant the m-line negotiates.
-        if (p.pc && p.pc.signalingState === 'stable' && (0, /*()*/__C.hasPendingTx)(p)) {
-          p.renegAgain = false;
+        // (renegAgain on a settled pc is the same debt: an offer that was refused, or a change with no live track to see.)
+        if (p.pc && p.pc.signalingState === 'stable' && (p.renegAgain || (0, /*()*/__C.hasPendingTx)(p))) {
           if (typeof __C.clog === 'function') (0, /*()*/__C.clog)('stranded-tx heal → ' + String(p.id).slice(0, 6));
           (0, /*()*/__C.renegotiate)(p);
         }
