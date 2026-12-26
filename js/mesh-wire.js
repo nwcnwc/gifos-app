@@ -1941,9 +1941,8 @@
       async lockKnock(k) {
         if (stopped || !raw) return null;
         if (!k) return { gk: gkStr() };
-        if (!iAmInsideTheRoom()) return null;
         const gblob = await myEntry(k), l = lockNow();
-        if (stopped || !iAmInsideTheRoom()) return null;
+        if (stopped || !iAmInsideTheRoom()) return null;   // asked once the entry is sealed: that takes a moment, and the seat can go meanwhile
         if (l) l.nextKey = k;
         return Object.assign({ gk: gkStr(), gblob }, entryWords());
       },
