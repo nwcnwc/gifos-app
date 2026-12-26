@@ -4,8 +4,8 @@
   "appId": "fps-simple",
   "name": "FPS Simple",
   "shortName": "FPS",
-  "version": "0.10.0",
-  "minBuild": 1314,
+  "version": "0.10.1",
+  "minBuild": 5861,
   "tagline": "A sunlit market street, a rifle, and whoever you send the link to.",
   "description": "You start in a market street at midday, holding a rifle. A garrison patrols it and comes looking for you — they take cover, work around your flank, throw grenades to move you, and go down properly when they are hit, because the bodies are simulated rather than animated. Rounds travel, drop over distance and punch through thin material, so what you are standing behind genuinely matters. Lean around a corner before you commit to it.\n\nSend the invite link and the same street becomes a deathmatch. Everyone who opens it lands in the identical world — the same buildings, the same cover, the same sun — and the garrison stands down, because now the other players are the opposition.\n\nOn a phone it is a real phone game rather than a port with the controls missing: left thumb to move, push the pad to its edge to sprint, drag anywhere on the right to aim, tap to fire, with reload, jump, crouch and aim-down-sights under your right thumb. On a computer it takes the mouse the way a shooter should — GifOS asks your permission first, and Esc hands the pointer straight back.\n\nIt looks after itself: the graphics settings pick themselves based on what your device can do, and you can change them, along with sensitivity, field of view and invert-Y, from the pause menu. Your choices are remembered.\n\nAn unofficial port of Claude of Duty by mshumer, MIT-licensed. This copy adds the touch controls, the pointer handling, and all of the multiplayer.",
   "author": {
@@ -42,14 +42,14 @@
   "cover": "/apps/fps-simple/cover.jpg",
   "screenshots": [],
   "gif": "/apps/fps-simple/fps-simple.gif",
-  "bytes": 1154491,
+  "bytes": 1007887,
   "download": 0,
   "provides": null,
-  "sha256": "a59526ac7365211644ebdab9d3ae8c671126f1953188348815df3f0527fbc9cf",
+  "sha256": "4a9525a37971f3bd0b699225db2873b0566a3351ccd4de9805533ad02d2379dd",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
