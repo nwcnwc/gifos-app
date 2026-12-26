@@ -4,7 +4,7 @@
   "appId": "breaklock",
   "name": "BreakLock",
   "shortName": "BreakLock",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "You draw the secret. They have to crack it. Your streak lives in the file.",
   "description": "Invite in the bar above the app. You draw a pattern on the 3×3 lock; they have to find it. Close the app and your streak, best scores, and the lock you were on are still there.\n\nOn your own it is the original BreakLock: Android's pattern lock scored like Mastermind. Link four, five or six dots. After every try a filled peg means that dot is in the right place; an empty peg means it belongs, but in another order. Practice is unlimited. Challenge gives you ten tries. Countdown is one minute.\n\nA game you're gonna love to hate.\n\nAn unofficial port of BreakLock by maxwellito, MIT-licensed. This copy keeps your stats and turns one link into a lock you set.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/maxwellito/breaklock"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/breaklock/cover.jpg",
   "screenshots": [],
   "gif": "/apps/breaklock/breaklock.gif",
-  "bytes": 91944,
+  "bytes": 92427,
   "download": 0,
   "provides": null,
-  "sha256": "31d7b451c1e26932a0af87ef01a09bcad47ebd7a9837542321079c9fa78b35ac",
+  "sha256": "68aa90952c707abf98c56d3d37b248d0e30bf4eb24713013e5e6e9dfe83941ff",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
