@@ -4240,7 +4240,7 @@
       "appId": "hextris",
       "name": "Hextris",
       "shortName": "Hextris",
-      "version": "1.3",
+      "version": "1.3.1",
       "tagline": "Race a friend from the same falling hexes — your high score lives in the GIF.",
       "author": {
         "name": "Logan Engstrom, Garrett Finucane, Noah Moroze, Michael Yang",
@@ -4275,7 +4275,7 @@
         60
       ],
       "cover": "/apps/hextris/cover.jpg",
-      "bytes": 155832,
+      "bytes": 156164,
       "download": 0,
       "provides": null,
       "signature": {
@@ -4283,7 +4283,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "3ae3d790bfe467b9f2c447de39917f8890d66ccd24a0da4f1d00e1864d656e1f"
+      "sha256": "6e37e208c3a31e46060b94943d3e51fc5af5ac9a71dd8afe06f10502b718df4c"
     },
     {
       "slug": "hydra",
