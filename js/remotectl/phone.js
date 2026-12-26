@@ -330,5 +330,5 @@
   }
 
   GifOS.rcPhone = { wants: wants, boot: boot, attach: attach, stats: function () { return { state: state, acks: stats.acks, stale: stats.stale, lat: stats.lat.slice(), refused: stats.refused.slice(), pictures: pictureDebug(), epoch: sender ? sender.epoch() : 0, homePid: homePid }; } };
-  GifOS.rcEnd = wants() ? GifOS.rcPhone : GifOS.rcHome;
+  if (wants()) GifOS.rcEnd = GifOS.rcPhone;   // else this device is the home end (js/remotectl/home.js, below this one in the page)
 })(typeof window !== 'undefined' ? window : globalThis);
