@@ -1183,6 +1183,7 @@
       if (stopped || lockNow() !== l || !sock || sock.conn !== c) return;
       if (c.answers) f.a = '1';
       if (f.kn && !f.kn.gblob) l.door = true;   // L8.56: this lock ends my room (lockEnds)
+      if (f.kn && f.kn.dc && doorCalled()) sendRaw({ t: 'unlist' });   // L8.56.3: I stand at the door already (an earlier lock of mine, a door call): a new call is a new stand. The relay holds a called seat's entry for one stand whatever it knocks meanwhile, so the old entry ends here and the lock lists the new one for a whole hold
       sendRaw(f);
       if (!c.answers) l.done(true);
     }
@@ -1890,7 +1891,13 @@
       // entries at the door are still sealed under the old one until each of its seats has the password. Past the first section I
       // stand at the door as a seat called there does (FHOP.8: registered, socket kept, answering as a greeter, for that law's
       // own hold; then off the list with every called seat). A first-section seat's own re-key lists it (setKey).
-      lockStand() { if (stopped || !raw || !iAmInsideTheRoom() || seat.coord.pc === 0 || typeof raw.doorCall !== 'function') return; raw.doorCall(raw.id, -1); },
+      lockStand() {
+        if (stopped || !raw || !iAmInsideTheRoom() || seat.coord.pc === 0 || typeof raw.doorCall !== 'function') return;
+        const was = doorCalled(); raw.doorCall(raw.id, -1);   // not standing yet: the seat registers (under my key, the new one)
+        // A second change inside the stand, at a relay that took no knock with the lock: my entry there is still sealed under the key
+        // before, and its hold is the first stand's. Off the list and on again: the new key, a whole hold.
+        if (was && !(sock && sock.conn && sock.conn.knocks)) { sendRaw({ t: 'unlist' }); lastRegAt = 0; reregister('lock-stand'); }
+      },
       doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now
       // (re-register as a door, or ask for the list), so a change made while
