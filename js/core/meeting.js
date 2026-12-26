@@ -13182,6 +13182,8 @@
     }
     function pwLeaveForDoor(ep, from, order) {   // order: the host's signed frame that sent me (a page passes it on before it leaves)
       if (DEBUG_ON && window.__pwHoldBoot) { pwLog('sent to the door, stays (test lever: a hostile page)'); return; }
+      if (pwLeaveForDoor.going) return;   // once: the order's copies and the door's own refusal can both arrive while the order is being passed on
+      pwLeaveForDoor.going = true;
       heldGrant = null; grantHoldUntil = 0; retainedGrant = null;
       if (roomPw) storePw('');   // held none (a hosted room before its host): what I saved is still a candidate for the door the host just locked
       pwBlocked = true;
@@ -15882,40 +15884,47 @@
         if (vo && pwEpoch > ep0) return false;   // the re-key after a vote-out waited behind another change: the room has a newer password already
         const pr = await net.meetPwProof(room, av, v);
         if (!(await pwDoorTakes(v, pr, vo ? { vo } : null, !!av && !!v))) return false;
-        changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
-        reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
-        // Two messages, two audiences: the relay's door gate gets the PROOF
-        // (it only ever compares equality); the room's occupants get the
-        // plaintext SEALED ({k:'pwinfo'}), so each can store it and derive
-        // their own proof for reconnects. In an admin room both orders are
-        // SIGNED (§9): the relay verifies the setpw, peers verify the pwinfo.
-        const ep = pwEpoch + 1; // the signed epoch: replaying an older grant can never roll anyone backwards (read at the answer: the room may have moved on while the lock waited)
-        if (!!av && v) {
-          // ADMIN ROOM, A PASSWORD SET OR CHANGED: the door locks with the
-          // new proof, and the room gets the signed ORDER, never the
-          // password. Every other page leaves for the door's prompt
-          // (pwBootToDoor). The order is retained: a page that missed it and
-          // still speaks the old key is sent it again (healStaleFrom,
-          // healBehindDoor).
-          // THE LOCK CARRIES ITS KEEPER (gifos docs/healing-laws.md L8.56).
-          // The order ends the room this page sits in: nobody is left in it,
-          // and every door entry of before was written for it. So the lock
-          // carries this page's own knock (`kn`): the relay changes the lock
-          // and takes the knock in one step, and this page is the founder of
-          // the emptied door before anybody can come back. Its seat then goes
-          // through the door in place (no reload, no new node, no new
-          // socket: camera, share, recording and chat are the page's, not
-          // the seat's), once the order has left under the old key and the
-          // key has moved. One path, seated in Section 1, seated deep or not
-          // seated yet. Before: this page kept its seat; a host outside
-          // Section 1 had no entry, the first guest back with the password
-          // founded a second room beside it (two rooms for up to 40 s in 20
-          // of 20 runs of 30 early guests), and a host not seated yet
-          // knocked again by a 1.5 s timer. A relay that does not say `kn`
-          // gets the lock without the knock: there a seated host keeps its
-          // seat as before, and one not seated yet knocks again at once.
-          const kn = !!(meshNode && meshNode.lockKnocked && meshNode.lockKnocked()), gen = meshBootGen;   // the relay took my knock with the lock
-          try {
+        // The door has the lock. From here the page owes the rest whatever fails on the way: its key moves to the password
+        // the door holds, and where the relay took its knock with the lock (a host's order) its seat goes through the door.
+        // A relay that took no knock (it does not say `kn`) made nobody the founder: a seated host keeps its seat there, as
+        // before L8.56 (its own door entry, if it has one, is a claim its bare knock would wait behind); a host not seated
+        // yet knocks again on the new lock at once. (A newer node owns its own door.)
+        const gen = meshBootGen, kn = !!(meshNode && meshNode.lockKnocked && meshNode.lockKnocked());   // kn: the relay took my knock with the lock
+        let keyed = false, ends = false;
+        try {
+          changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
+          reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
+          // Two messages, two audiences: the relay's door gate gets the PROOF
+          // (it only ever compares equality); the room's occupants get the
+          // plaintext SEALED ({k:'pwinfo'}), so each can store it and derive
+          // their own proof for reconnects. In an admin room both orders are
+          // SIGNED (§9): the relay verifies the setpw, peers verify the pwinfo.
+          const ep = pwEpoch + 1; // the signed epoch: replaying an older grant can never roll anyone backwards (read at the answer: the room may have moved on while the lock waited)
+          if (!!av && v) {
+            // ADMIN ROOM, A PASSWORD SET OR CHANGED: the door locks with the
+            // new proof, and the room gets the signed ORDER, never the
+            // password. Every other page leaves for the door's prompt
+            // (pwBootToDoor). The order is retained: a page that missed it and
+            // still speaks the old key is sent it again (healStaleFrom,
+            // healBehindDoor).
+            // THE LOCK CARRIES ITS KEEPER (gifos docs/healing-laws.md L8.56).
+            // The order ends the room this page sits in: nobody is left in it,
+            // and every door entry of before was written for it. So the lock
+            // carries this page's own knock (`kn`): the relay changes the lock
+            // and takes the knock in one step, and this page is the founder of
+            // the emptied door before anybody can come back. Its seat then goes
+            // through the door in place (no reload, no new node, no new
+            // socket: camera, share, recording and chat are the page's, not
+            // the seat's), once the order has left under the old key and the
+            // key has moved. One path, seated in Section 1, seated deep or not
+            // seated yet. Before: this page kept its seat; a host outside
+            // Section 1 had no entry, the first guest back with the password
+            // founded a second room beside it (two rooms for up to 40 s in 20
+            // of 20 runs of 30 early guests), and a host not seated yet
+            // knocked again by a 1.5 s timer. A relay that does not say `kn`
+            // gets the lock without the knock: there a seated host keeps its
+            // seat as before, and one not seated yet knocks again at once.
+            ends = true;
             const wOrder = await admSigned('pwreset', { ep });
             const order = { k: 'pwreset', by: myName(), w: wOrder, ep };
             sendAll(order);
@@ -15925,54 +15934,52 @@
             // The order is out when the node's own flood is (the farewell's wait, meshNode.flushed), within the time the
             // pairs stay to carry it. Only then the key moves and the seat steps: on the first pages the seat left
             // before its flood, two of six guests got the order at once and the rest 15 s later.
-            await txm(() => (meshNode && typeof meshNode.flushed === 'function' ? meshNode.flushed(PW_BYE_MS) : undefined)).then(() => rekeyRoom());
-          } finally {
-            // A relay that took no knock with the lock (it does not say `kn`) made nobody the founder: a seated page keeps
-            // its seat there, as before this law (its own door entry, if it has one, is a claim its bare knock would wait
-            // behind); a page not seated yet knocks again on the new lock at once. (A newer node owns its own door.)
-            if (gen === meshBootGen && meshNode && meshNode.lockDoor && (kn || !meshCoord())) { pwLog('pwreset-sent: my seat goes through the door'); meshNode.lockDoor(); }
+            await txm(() => (meshNode && typeof meshNode.flushed === 'function' ? meshNode.flushed(PW_BYE_MS) : undefined)).then(() => rekeyRoom()); keyed = true;
+            return true;
           }
+          const wPeers = hasAdminRoom() ? await admSigned('pwinfo', { pw: v, ep }) : undefined;   // a captured room hands the password to everyone inside, signed
+          const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep };
+          if (Array.isArray(vo) && vo.length) grant.vo = vo.slice(0, 16);
+          pwGrantAll(grant);   // never to a seat the room voted out (pwShut)
+          pwDoorOut(grant, roomE2E, null);   // and my door, still under the key the rotation below replaces
+          // RELAY-ENVELOPE COPY (same law as the follow-me link): the flood
+          // above rides DC pairs + gossip, and a member whose pair is
+          // down/rebuilding at THIS instant needs the grant more than anyone
+          // — grant healing covers them only once their stale beats flow,
+          // and a DC-less deep member's beats are occ-gated and may not.
+          // Each relay-reachable member without an open channel also gets a
+          // `password` frame over the relay (→ onRelayPeer), under the SAME
+          // old key as the flood; the epoch guard absorbs doubles.
+          try {
+            // Paced like the door re-grant: one copy per target is one relay
+            // frame, and a large room passes the relay's per-socket burst.
+          } catch (e) {}
+          storePwEpoch(ep); retainedGrant = grant; // the setter retains its own grant — it heals stale neighbours like anyone else
+          // KEY ROTATION (§8): the pwinfo above is sealed under the OLD key —
+          // that is exactly how current occupants learn the new password. Only
+          // after those seals have left the queue do I move to the new key
+          // (txm is a chain; a queued no-op resolves after every earlier seal).
+          // Whoever doesn't learn the new password falls out of the ciphertext
+          // — which upgrades vote-off to a hard exclusion in locked rooms.
+          // The old ONE-SHOT sharp edge (a present member whose DC was
+          // mid-rebuild at this instant was orphaned; a delayed rotation was
+          // tried and REVERTED — it broke the R6 stale-pw bounce) is closed
+          // by GRANT HEALING now: rotation stays PROMPT, and a member who
+          // missed the flood keeps sealing under the previous key, which any
+          // neighbour recognizes and answers by replaying the retained signed
+          // grant one hop over their pair — see the §LOCK GRANT HEALING note
+          // at the state block. Exclusion is untouched: the excluded are
+          // disconnected/tombstoned before the change and no one heals them.
+          await txm(() => Promise.resolve()).then(() => rekeyRoom()); keyed = true;
+          // THE LOCK CALLS ITS SETTER TO THE DOOR (L8.56.3): nobody was sent out, and the first section's door entries stay
+          // sealed under the old key until each of its seats has this password. A setter past the first section stands at
+          // the door meanwhile as a seat called there does (FHOP.8, that law's own hold); its lock carried the entry.
+          if (meshNode && meshNode.lockStand) meshNode.lockStand();
           return true;
+        } finally {
+          if (!keyed && (ends || kn)) { try { await rekeyRoom(); } catch (e) {} }   // the room this page sat in has ended at the door: its key is the new password's, whatever failed
+          if (gen === meshBootGen && meshNode && meshNode.lockDoor && (kn || (ends && !meshCoord()))) { pwLog('pwreset-sent: my seat goes through the door'); meshNode.lockDoor(); }
         }
-        const wPeers = hasAdminRoom() ? await admSigned('pwinfo', { pw: v, ep }) : undefined;   // a captured room hands the password to everyone inside, signed
-        const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep };
-        if (Array.isArray(vo) && vo.length) grant.vo = vo.slice(0, 16);
-        pwGrantAll(grant);   // never to a seat the room voted out (pwShut)
-        pwDoorOut(grant, roomE2E, null);   // and my door, still under the key the rotation below replaces
-        // RELAY-ENVELOPE COPY (same law as the follow-me link): the flood
-        // above rides DC pairs + gossip, and a member whose pair is
-        // down/rebuilding at THIS instant needs the grant more than anyone
-        // — grant healing covers them only once their stale beats flow,
-        // and a DC-less deep member's beats are occ-gated and may not.
-        // Each relay-reachable member without an open channel also gets a
-        // `password` frame over the relay (→ onRelayPeer), under the SAME
-        // old key as the flood; the epoch guard absorbs doubles.
-        try {
-          // Paced like the door re-grant: one copy per target is one relay
-          // frame, and a large room passes the relay's per-socket burst.
-        } catch (e) {}
-        storePwEpoch(ep); retainedGrant = grant; // the setter retains its own grant — it heals stale neighbours like anyone else
-        // KEY ROTATION (§8): the pwinfo above is sealed under the OLD key —
-        // that is exactly how current occupants learn the new password. Only
-        // after those seals have left the queue do I move to the new key
-        // (txm is a chain; a queued no-op resolves after every earlier seal).
-        // Whoever doesn't learn the new password falls out of the ciphertext
-        // — which upgrades vote-off to a hard exclusion in locked rooms.
-        // The old ONE-SHOT sharp edge (a present member whose DC was
-        // mid-rebuild at this instant was orphaned; a delayed rotation was
-        // tried and REVERTED — it broke the R6 stale-pw bounce) is closed
-        // by GRANT HEALING now: rotation stays PROMPT, and a member who
-        // missed the flood keeps sealing under the previous key, which any
-        // neighbour recognizes and answers by replaying the retained signed
-        // grant one hop over their pair — see the §LOCK GRANT HEALING note
-        // at the state block. Exclusion is untouched: the excluded are
-        // disconnected/tombstoned before the change and no one heals them.
-        await txm(() => Promise.resolve()).then(() => rekeyRoom());
-        // THE LOCK CALLS ITS SETTER TO THE DOOR (L8.56.3): nobody was sent out, and the first section's door entries stay
-        // sealed under the old key until each of its seats has this password. A setter past the first section stands at
-        // the door meanwhile as a seat called there does (FHOP.8, that law's own hold); its lock carried the entry.
-        if (meshNode && meshNode.lockStand) meshNode.lockStand();
-        return true;
       }).finally(() => { if (pwSetting === mine) pwSetting = null; }));
     }
     // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames under a
