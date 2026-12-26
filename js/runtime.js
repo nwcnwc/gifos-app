@@ -516,24 +516,28 @@
   // (an update keeps your answer); an unsigned app is its code (any change of code asks again).
   const appKeys = new WeakMap();   // manifest -> key, once known
   const appKeyPs = new WeakMap();  // manifest -> Promise<key>
-  function noteAppKey(manifest, files, bytes, fileId) {
-    if (!manifest || appKeyPs.has(manifest)) return;
+  // What an app IS, by its code: the hash of its files, its saved state and pinned downloads left out.
+  function appCodeId(manifest, files) {
     const app = String(manifest.appId || manifest.name || 'app');
     const subtle = root.crypto && root.crypto.subtle;
     // A pinned download is named by its hash in the manifest; any other file of the app is its code.
     const pinned = (x) => Array.isArray(manifest.assets) && manifest.assets.some((a) => a && String(a.path || '').replace(/^\.?\/+/, '') === x);
-    const codeKey = () => {
-      if (!subtle || !files) return Promise.resolve('code:?|' + app);
-      const enc = new TextEncoder(), parts = [];
-      for (const pth of Object.keys(files).sort()) {
-        if (pth.startsWith('.state/') || pth.startsWith('.lock/') || (pth.startsWith('.assets/') && pinned(pth.slice(8)))) continue;
-        const v = files[pth];
-        parts.push(enc.encode(pth + '\u0000'), v instanceof Uint8Array ? v : enc.encode(String(v)), enc.encode('\u0000'));
-      }
-      let n = 0; for (const x of parts) n += x.length;
-      const all = new Uint8Array(n); let o = 0; for (const x of parts) { all.set(x, o); o += x.length; }
-      return subtle.digest('SHA-256', all).then((d) => 'code:' + hexOf(d).slice(0, 32) + '|' + app);
-    };
+    if (!subtle || !files) return Promise.resolve('code:?|' + app);
+    const enc = new TextEncoder(), parts = [];
+    for (const pth of Object.keys(files).sort()) {
+      if (pth.startsWith('.state/') || pth.startsWith('.lock/') || (pth.startsWith('.assets/') && pinned(pth.slice(8)))) continue;
+      const v = files[pth];
+      parts.push(enc.encode(pth + '\u0000'), v instanceof Uint8Array ? v : enc.encode(String(v)), enc.encode('\u0000'));
+    }
+    let n = 0; for (const x of parts) n += x.length;
+    const all = new Uint8Array(n); let o = 0; for (const x of parts) { all.set(x, o); o += x.length; }
+    return subtle.digest('SHA-256', all).then((d) => 'code:' + hexOf(d).slice(0, 32) + '|' + app);
+  }
+  function noteAppKey(manifest, files, bytes, fileId) {
+    if (!manifest || appKeyPs.has(manifest)) return;
+    const app = String(manifest.appId || manifest.name || 'app');
+    const subtle = root.crypto && root.crypto.subtle;
+    const codeKey = () => appCodeId(manifest, files);
     // A signer whose key cannot be looked up now (offline) never holds the app back: it is known by its code this time.
     const soon = (q) => { const ms = GifOS.timings && GifOS.timings.SIGN_KEY_MS; return ms ? Promise.race([q, new Promise((res) => setTimeout(() => res(null), ms))]) : q; };
     const signedKey = () => (bytes && GifOS.sign && GifOS.sign.verify)
@@ -2265,7 +2269,7 @@
   // levels, from tightest to loosest:
   //   private     — never leaves the owner's tab. Each participant keeps their
   //                 OWN copy (font size, scratch state); the host never mirrors
-  //                 it to guests and a guest's copy dies with the tab.
+  //                 it to guests and a guest's copy ends with their tab (openGuestMem).
   //   read-only   — guests SEE it, but only the host writes (broadcast state).
   //   read-write  — guests see AND write it (communal collaboration).
   // An UNDECLARED collection is 'private' — privacy-first: inviting someone in
@@ -2377,89 +2381,100 @@
     };
   }
 
-  // Remote (guest): a HYBRID db. Ops on a collection the manifest declares
-  // 'private' NEVER leave this tab — they live in an in-memory Map, so a guest's
-  // font size / scratch state stays personal and dies with the tab (the host
-  // never sees it, and it can't leak to other guests). Ops on any SHARED
-  // collection ('read-only' / 'read-write') forward to the host, which is the
-  // sole authority on what the guest may read or write. Forwarded requests are
-  // remembered until answered so they can be REPLAYED after a host blip —
-  // at-least-once on reconnect beats an app hung on a promise forever.
-  //   opts.manifest     — for the collection-default visibility lookup
-  //   opts.onLocalChange — notify our own iframe after a private-collection write
-  function makeRemoteDb(send, opts) {
-    opts = opts || {};
-    const data = (opts.manifest && opts.manifest.data) || {};
-    const onLocalChange = typeof opts.onLocalChange === 'function' ? opts.onLocalChange : function () {};
-    let seq = 1; const pending = new Map();
-    let hostDown = false;
-    // Per-collection in-tab store for private collections: coll -> Map(id -> rec).
-    const localCols = new Map();
-    let localSeq = 1;
-    const localOf = (coll) => { let m = localCols.get(coll); if (!m) { m = new Map(); localCols.set(coll, m); } return m; };
-    const isPrivate = (coll) => collVis(data, coll) === 'private';
-
-    const forward = (op, collection, key, value) => {
-      if (hostDown) return Promise.reject(new Error('host offline'));
-      return new Promise((res, rej) => {
-        const id = 'q' + (seq++);
-        const req = { t: 'rpc', id, op, collection, key, value };
-        pending.set(id, { res, rej, req });
-        send(req);
-      });
+  // A FRIEND'S PRIVATE COLLECTIONS, KEPT FOR A RELOAD. In a shared app a collection the manifest declares 'private' never
+  // leaves the friend's own tab: the owner and the other friends cannot see it. It lives in memory (bootClientBus
+  // localCols) and in this tab's sessionStorage, so a reload is not the end of it; it ends when the friend leaves the
+  // meeting, when the shared app is ended, and with the tab (js/core/meeting.js appMemDrop).
+  //   mem   the meeting's word for WHICH share this is (js/core/meeting.js appMemFor): its key maker, the head
+  //         [meeting, share, may be handed on, the owner's key], the share this one took over from, and whether it still runs
+  //   code  what the app is, in a way it cannot fake (appCodeId): other code under the same share reads nothing
+  // One entry a record. The app is not trusted, so what it may take is bounded (MEM_APP of its own, MEM_TAB for every
+  // shared app of this tab) and leaves the page's own entries their room. A record that does not fit, or that JSON cannot
+  // give back exactly (a Blob, a Date), stays in memory only; its older saved copy goes, so a reload never brings back a
+  // state the app had already left.
+  const MEM_APP = 2 * 1024 * 1024, MEM_TAB = 3 * 1024 * 1024;   // bytes; a browser gives a page about 5 MB
+  const memCost = (k, v) => (k.length + v.length) * (/[^\u0000-\u00ff]/.test(k + v) ? 2 : 1);   // as the strictest browser counts
+  // A record as text: plain JSON, with bytes (Uint8Array) as { $bin: base64 }. Throws when it would not come back the same.
+  function memText(n, rec) {
+    let left = MEM_APP;
+    const spend = (x) => { left -= x; if (left < 0) throw new Error('too big'); };
+    return JSON.stringify([n, rec], function (k) {
+      const v = this[k];
+      if (typeof v === 'string') { spend(v.length); return v; }
+      if (v === undefined ? Array.isArray(this) : typeof v === 'number' && !Number.isFinite(v)) throw new Error('not JSON');
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+      if (v instanceof Uint8Array) { if (v.length * 4 / 3 > left) throw new Error('too big'); return { $bin: gif.b64encode(v) }; }
+      if (![Object.prototype, null].includes(Object.getPrototypeOf(v)) || Object.prototype.hasOwnProperty.call(v, '$bin')) throw new Error('not JSON');
+      return v;
+    });
+  }
+  function openGuestMem(mem, code, cols, colOf) {
+    const none = { put() {}, del() {}, close() {} };
+    let ss = null; try { ss = root.sessionStorage; } catch (e) { /* storage blocked */ }
+    if (!ss || !mem || !mem.on || !code) return none;
+    const head = mem.head.concat(code), rows = new Map(), dirty = new Map();   // rows: key -> { n: its place in the app's order, size }
+    const keyOf = (c, id) => mem.key(head.concat(c, id));
+    const drop = (k) => { try { ss.removeItem(k); } catch (e) { /* storage blocked */ } };
+    let next = 1, used = 0, room = MEM_APP, timer = null;
+    const flush = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (!mem.on) { dirty.clear(); return; }   // left, or ended: nothing is written after that
+      for (const [k, [c, id]] of dirty) {
+        const row = rows.get(k), m = cols.get(c), rec = m && m.get(id);
+        used -= row.size; row.size = 0;
+        let ok = false;
+        if (rec) {
+          try { const t = memText(row.n, rec), size = memCost(k, t); if (used + size <= room) { ss.setItem(k, t); row.size = size; used += size; ok = true; } } catch (e) { /* in memory only */ }
+        } else rows.delete(k);
+        if (!ok) drop(k);
+      }
+      dirty.clear();
     };
-    const putLocal = (collection, value) => {
-      const m = localOf(collection);
-      const rec = safeRecord(value);
-      if (rec.id == null) rec.id = collection + '_local_' + (localSeq++);
-      delete rec._vis; // private is a collection fact here; no per-record override in-tab
-      m.set(rec.id, rec);
-      onLocalChange(collection);
-      return Promise.resolve(rec);
+    const touch = (c, id, gone) => {
+      if (typeof c !== 'string' || !(typeof id === 'string' || Number.isFinite(id))) return;
+      const k = keyOf(c, id), row = rows.get(k);
+      if (gone && !row) return;
+      if (!row) rows.set(k, { n: next++, size: 0 }); else if (gone) row.gone = true; else if (row.gone) { row.gone = false; row.n = next++; }
+      dirty.set(k, [c, id]);
+      if (root.document && root.document.hidden) flush();   // a page in the background may be closed without a word
+      else if (!timer) timer = setTimeout(flush, GifOS.timings.APP_MEM_SAVE_MS);
     };
-    const db = {
-      op(op, collection, key, value) {
-        // 'dump' is a whole-computer read (steal/mirror) — always the host's
-        // authoritative, visibility-filtered copy; local private state is
-        // per-tab and deliberately not part of a stolen snapshot. setVisibility
-        // is the host's alone: forward it (a guest gets refused).
-        if (op === 'dump' || op === 'setVisibility') return forward(op, collection, key, value);
-        const priv = collection && isPrivate(collection);
-        const m = collection ? localOf(collection) : null;
-        if (op === 'get') {
-          if (m && m.has(key)) return Promise.resolve(m.get(key));
-          return forward(op, collection, key, value); // a shared record, or a host-visible one
-        }
-        if (op === 'getAll') {
-          // A shared collection is the host's to answer. A PRIVATE one is mine —
-          // but the host may have opted a few of ITS records in (read-only), so
-          // I merge my own in-tab items with whatever it shares, and tolerate a
-          // down host so my own copy is always readable.
-          if (!priv) return forward(op, collection, key, value);
-          return forward(op, collection, key, value).catch(() => []).then((rows) => {
-            const out = Array.isArray(rows) ? rows.slice() : [];
-            const seen = new Set(out.map((r) => r && r.id));
-            for (const rec of m.values()) if (!seen.has(rec.id)) out.push(rec);
-            return out;
-          });
-        }
-        if (op === 'put') return priv ? putLocal(collection, value) : forward(op, collection, key, value);
-        if (op === 'delete') {
-          if (m && m.has(key)) { m.delete(key); onLocalChange(collection); return Promise.resolve(true); }
-          return forward(op, collection, key, value); // a shared record — the host decides
-        }
-        return Promise.resolve(null);
+    const hidden = () => { if (root.document.hidden) flush(); };
+    try {
+      const all = []; for (let i = 0; i < ss.length; i++) { const k = ss.key(i); if (k && k.startsWith(mem.key([], true))) all.push(k); }
+      const parts = (k) => JSON.parse(k.slice(k.indexOf('[')));
+      let mine = all.filter((k) => k.startsWith(mem.key(head, true)));
+      // a friend went on with the app: what I had under the share it took over from comes along, for the same code only
+      const moved = !mine.length && mem.from ? all.filter((k) => k.startsWith(mem.key([mem.head[0], mem.from, 1], true)) && parts(k)[4] === code) : [];
+      const found = [];
+      for (const k of mine.concat(moved)) {
+        try {
+          const [c, id] = parts(k).slice(5), text = ss.getItem(k), [n, saved] = JSON.parse(text, (x, v) => (v && typeof v === 'object' && typeof v.$bin === 'string' ? gif.b64decode(v.$bin) : v));
+          const rec = safeRecord(saved);
+          if (typeof c === 'string' && rec.id === id && Number.isFinite(n)) found.push({ k, c, id, n, rec, size: memCost(k, text) }); else drop(k);
+        } catch (e) { drop(k); }
+      }
+      const known = new Set(mine.concat(moved)); let others = 0;
+      for (const k of all) if (!known.has(k)) others += memCost(k, ss.getItem(k) || '');
+      room = Math.max(0, Math.min(MEM_APP, MEM_TAB - others));
+      for (const f of found.sort((a, b) => a.n - b.n)) {
+        if (!colOf(f.c).has(f.id)) colOf(f.c).set(f.id, f.rec);
+        if (moved.length) continue;
+        rows.set(f.k, { n: f.n, size: f.size }); used += f.size; next = Math.max(next, f.n + 1);
+      }
+      if (moved.length) { moved.forEach(drop); for (const f of found) touch(f.c, f.id); flush(); }
+    } catch (e) { /* unreadable: memory only from here */ }
+    if (root.addEventListener) root.addEventListener('pagehide', flush, true);
+    if (root.document && root.document.addEventListener) root.document.addEventListener('visibilitychange', hidden, true);
+    return {
+      put: (c, id) => touch(c, id, false),
+      del: (c, id) => touch(c, id, true),
+      close() {
+        flush();
+        if (root.removeEventListener) root.removeEventListener('pagehide', flush, true);
+        if (root.document && root.document.removeEventListener) root.document.removeEventListener('visibilitychange', hidden, true);
       },
-      owner: false, // a guest view — visibility is the host's to change
-      getFullState() { return db.op('dump'); },
-      _reply(id, ok, result) { const p = pending.get(id); if (!p) return; pending.delete(id); ok ? p.res(result) : p.rej(new Error(result)); },
-      _replay() { for (const p of pending.values()) { try { send(p.req); } catch (e) { /* still down */ } } },
-      _setHostDown(v) {
-        hostDown = v;
-        if (v) { for (const p of pending.values()) p.rej(new Error('host offline')); pending.clear(); }
-      },
     };
-    return db;
   }
 
   // ---- mount an app into an iframe with the given DB backend ----------------
@@ -6454,7 +6469,8 @@
     let iframe = null, filesRef = null, manifestRef = null, appBytes = null, mounted = false, unmountApp = null;
     let mirror = { collections: {} };
     let dataVis = {};
-    const localCols = new Map(); // private collections stay per-tab (never proposed)
+    const localCols = new Map(); // private collections stay in this tab (never proposed), over a reload too (openGuestMem)
+    let guestMem = null;
     const localOf = (c) => { let m = localCols.get(c); if (!m) { m = new Map(); localCols.set(c, m); } return m; };
     const isPrivate = (c) => collVis(dataVis, c) === 'private';
     let roomC = null; // gifos.room: the guest side, once the app's manifest is known
@@ -6582,7 +6598,7 @@
           }
           if (op === 'put') {
             const rec = safeRecord(value); if (rec.id == null) rec.id = AO.newRecordId(collection); delete rec._vis;
-            if (priv) { localOf(collection).set(rec.id, rec); notify(collection); return Promise.resolve(rec); }
+            if (priv) { localOf(collection).set(rec.id, rec); if (guestMem) guestMem.put(collection, rec.id); notify(collection); return Promise.resolve(rec); }
             // Honest local refusal, mirroring what the host would do to the act
             // anyway (read-only visibility / the signed lead fence) — otherwise
             // the optimistic apply would show a write the room never adopts.
@@ -6600,7 +6616,7 @@
             return Promise.resolve({ id: rec.id });
           }
           if (op === 'delete') {
-            if (priv) { localOf(collection).delete(key); notify(collection); return Promise.resolve(true); }
+            if (priv) { localOf(collection).delete(key); if (guestMem) guestMem.del(collection, key); notify(collection); return Promise.resolve(true); }
             if (frozen) return Promise.reject(new Error('the app is paused — its owner is away'));
             const stored0 = itemsOf(collection)[key];
             const eff0 = stored0 ? visOf(dataVis, collection, stored0) : collVis(dataVis, collection);
@@ -6683,7 +6699,9 @@
           dataVis = manifestRef.data || {};
           if (mountEl && typeof document !== 'undefined') document.title = (manifestRef.name || 'App') + ' — GifOS (mesh)';
           // a guest: the abilities wait for this person's yes (a participant with no screen runs no app frame)
-          return (mountEl ? readyMount(manifestRef, filesRef, appBytes, { own: false, guest: true }) : Promise.resolve()).then(() => { if (!stopped) mount(); });
+          // and what this person kept in it before a reload is there before the app asks
+          const kept = params.mem ? appCodeId(manifestRef, filesRef).then((code) => { if (!stopped && !guestMem && !code.startsWith('code:?')) guestMem = openGuestMem(params.mem, code, localCols, localOf); }).catch(() => {}) : null;
+          return Promise.all([mountEl ? readyMount(manifestRef, filesRef, appBytes, { own: false, guest: true }) : null, kept]).then(() => { if (!stopped) mount(); });
         });
       };
       // "As I joined": the first FULL state this client ever adopted, kept
@@ -6730,7 +6748,7 @@
 
       setStatus(T('runtime.status.connected'));
       return {
-        stop: () => { stopped = true; try { unsub && unsub(); } catch (e) {} clearInterval(actSweep); if (unmountApp) { try { unmountApp(); } catch (e) {} unmountApp = null; } if (roomC) { roomC.stop(); roomC = null; } for (const k of [...pendingActs.keys()]) settle(k, false); pendingActs.clear(); poolDetach(); },
+        stop: () => { stopped = true; try { unsub && unsub(); } catch (e) {} clearInterval(actSweep); if (guestMem) { guestMem.close(); guestMem = null; } if (unmountApp) { try { unmountApp(); } catch (e) {} unmountApp = null; } if (roomC) { roomC.stop(); roomC = null; } for (const k of [...pendingActs.keys()]) settle(k, false); pendingActs.clear(); poolDetach(); },
         // ONE RUNTIME (docs/one-runtime.md): the client's mirror is the room's
         // survival story. snapshot() packs app bytes + the owner-verified
         // mirror into a snapshot GIF — the successor adopts it (resilient

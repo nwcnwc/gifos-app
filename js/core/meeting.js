@@ -14321,7 +14321,7 @@
       const capP = new Promise((r) => setTimeout(() => { gave.up = true; r('timeout'); }, __G.timings.SEAT_LOCK_MAX_MS));
       return Promise.race([lockP, capP]).then((got) => {
         try { clog('reload-lock ' + (got === 'timeout' ? 'timeout' : got ? 'got' : 'busy')); } catch (e) {}
-        if (got !== true) { seatMemErase(); return null; }
+        if (got !== true) { seatMemErase(); if (got === false && navigator.locks) appMemDrop(() => true); return null; }   // the key is in use: a duplicated tab, another person
         seatMemNow = mem; return mem;
       });
     }
@@ -25357,6 +25357,7 @@
         return;
       }
       if (typeof seatMemErase === 'function') seatMemErase();
+      try { appMemDrop(() => true); } catch (e) {}   // and what I kept in shared apps
       // Farewell FIRST (every open channel carries it directly, gossip carries
       // it across my section, belt-and-braces for the unload window), then the
       // seat's own LEAVE + socket close. Receivers confirmGone instantly:
@@ -25731,7 +25732,32 @@
     }
     yield 3288;
     let appClientStop = null; // live client mount's teardown (unsubscribes its sga lane)
-    let appClientCtl = null;  // the client mount's control: snapshot() + setFrozen() (one-runtime freeze/succession)
+    let appClientCtl = null,  // the client mount's control: snapshot() + setFrozen() (one-runtime freeze/succession)
+      // WHAT A FRIEND KEEPS PRIVATE IN A SHARED APP stays in this tab's sessionStorage over a reload (runtime.js openGuestMem).
+      // The meeting says which share it belongs to and when it ends. A share is one sid and one owner key, both the same
+      // after the owner's reload and never minted twice; a friend who goes on with the app names the share they took over
+      // (from), and that is believed only where its owner let friends do so and shows it no more. It ends with Leave (every
+      // share of the tab), when the app is stopped, and when another app takes its place; a duplicated tab is another person
+      // and starts empty (seatMemTake).
+      appMem = null,   // the mounted copy's: { key, head: [meeting, sid, may be handed on, owner key], from, on }
+      appMemKey = (parts, open) => { const s = JSON.stringify(parts); return 'gifos_app_mem:' + (!open ? s : s.slice(0, -1) + (parts.length ? ',' : '')); },
+      appMemDrop = (ended) => {   // ended([meeting, sid, ...]): this one is over; what was kept under it goes, and nothing more is written there
+        if (appMem && ended(appMem.head)) appMem.on = false;
+        try {
+          const ks = []; for (let i = 0; i < sessionStorage.length; i++) ks.push(sessionStorage.key(i));
+          for (const k of ks) if (k && k.startsWith('gifos_app_mem:')) { let p = []; try { p = JSON.parse(k.slice(14)); } catch (e) {} if (!p.length || ended(p)) sessionStorage.removeItem(k); }
+        } catch (e) {}
+      },
+      appMemEnd = (sid) => appMemDrop((p) => p[0] === roomKey() && p[1] === sid),
+      appMemFor = (ad) => {
+        if (EMBED || !ad.pk) return appMem = null;   // embeds of one page share its storage (seatMemSave)
+        appMemDrop((p) => p[0] !== roomKey());   // this tab was in another meeting before: left
+        let from = String(ad.from || '');
+        const dg = digLists();
+        if (from) for (const [pid, st] of statusOf) if (st && st.app && st.app.s === from && appStSpeaks(pid, dg)) from = '';
+        if (from && appMem && appMem.from === from && appMem.head[1] !== ad.s) from = appMem.head[1];   // two went on with it for a moment: mine is under the other one
+        return appMem = { key: appMemKey, head: [roomKey(), String(ad.s), appKept(ad) ? 1 : 0, String(ad.pk)], from, on: true };
+      };
     let appHostCtl = null;    // the host boot's control: save/steal (one-runtime chrome)
     // APP-MOUNT FORENSICS (__appRemounts) — the app lane's __mosReship. Every
     // mount/clear edge, WITH ITS REASON, ring-buffered: a remount loop (the
@@ -25902,6 +25928,7 @@
             s: app.s,
             pk: app.pk || null, // owner pk from the ad — pre-pins the verifier
             self: myId,         // pool claim ordering (see attachStageBus above)
+            mem: appMemFor(app),   // what this person keeps private in it
             send: (kind, d) => stageData.broadcast(app.s, kind, d),
             subscribe: (cb) => stageData.subscribe(app.s, cb),
           }).then((c) => {
@@ -26060,8 +26087,9 @@
       }
       if (want && want.s !== appKey) {
         if (myStatus.app && myStatus.app.s === want.s) { changed('updateAppButtons', want); return; } // I'm the host; already mounted
-        appClear('switch-to-' + String(want.s).slice(0, 8));
+        const was = appKey || appHiddenSid; appClear('switch-to-' + String(want.s).slice(0, 8));
         mountClientApp(want);
+        if (was && !(appMem && appMem.head[1] === want.s && appMem.from === was)) appMemEnd(was);   // another app took its place, not a friend who goes on with it
         recWarnApp(); // someone shared an app — a tiles recording won't capture it
       } else if (!want && appKey && appMode === 'watch') {
         // Watch mode never covered the meeting, so there is no pane to clear.
@@ -26093,7 +26121,7 @@
     // THE SEAT, NOT THE FIRST DEATH WORD: GifOS.pure.placeHeld, the one rule for a place whose member is not here. One wait is shorter:
     // where a friend may keep the app going, a silence the mesh has called gone is held as long as a closed tab is
     // (RELOAD_HOLD_MS): a lost phone must not stop the game for two minutes.
-    const appKept = () => (ROOM.appPinned ? !(ROOM.join && ROOM.join.owned) : !!(appOwnerAd && appOwnerAd.keep));   // the owner's choice: a friend may keep it going
+    const appKept = (ad = appOwnerAd) => (ROOM.appPinned ? !(ROOM.join && ROOM.join.owned) : !!(ad && ad.keep));   // the owner's choice: a friend may keep it going
     // What the room's fold says of a person: 'named', 'none' (it names everybody it counts, and not them), 'cut' (more people than it
     // names: it cannot say), '' (a part of the room is missing from it just now).
     function foldSays(pid) {
@@ -26140,7 +26168,7 @@
     function ownerAway() {
       const pinned = !!ROOM.appPinned, now = Date.now();
       let at = ownerWhere();
-      if (at === 'ended') { if (!pinned) { appThaw(); appClear('ad-gone'); return; } at = memberGone(appOwnerPid) ? 'gone' : 'here'; }
+      if (at === 'ended') { if (!pinned) { const s = appKey; appThaw(); appClear('ad-gone'); appMemEnd(s); return; } at = memberGone(appOwnerPid) ? 'gone' : 'here'; }
       if (!appFrozen) {
         appEv('owner-away-freeze', { at });
         appFrozen = true; appAwayAt = now;
