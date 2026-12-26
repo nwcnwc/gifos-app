@@ -1501,7 +1501,7 @@
       "appId": "calendar",
       "name": "Calendar",
       "shortName": "Calendar",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "tagline": "Your own calendar, kept on this device. Today and Month widgets on the Home Screen.",
       "author": {
         "name": "GifOS",
@@ -1510,7 +1510,7 @@
       "minBuild": 9131,
       "offline": true,
       "releaseDate": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-26",
       "categories": [
         "Productivity"
       ],
@@ -1528,7 +1528,7 @@
         120
       ],
       "cover": "/apps/calendar/cover.jpg",
-      "bytes": 220975,
+      "bytes": 221114,
       "download": 0,
       "provides": {
         "data": [
@@ -1539,9 +1539,9 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "d131509518260a4087bfca90b880ff1b6a9b4db51dd0165ea7c187a29b344364"
+      "sha256": "641faeff272b13cce46638bda1ef3b7517b0aec9179f80e46be4586e21550518"
     },
     {
       "slug": "camera",
@@ -8642,7 +8642,7 @@
       "appId": "restfox",
       "name": "Restfox",
       "shortName": "Restfox",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "An HTTP client. Collections stay here. Requests leave when you send them.",
       "author": {
         "name": "Flawid D'Souza",
@@ -8659,7 +8659,7 @@
       "minBuild": 947,
       "offline": false,
       "releaseDate": "2026-08-22",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Developer",
         "Utilities"
@@ -8680,15 +8680,15 @@
         213
       ],
       "cover": "/apps/restfox/cover.jpg",
-      "bytes": 244414,
+      "bytes": 82432,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "f5c161a1c1c10bc06821f42c13ed668d622b3339b089c6b75d582fa73547af17"
+      "sha256": "16997f4f50e3a03178ca7edd1e613888b41432ba5569852b9941cf0db859bc30"
     },
     {
       "slug": "retirement",
