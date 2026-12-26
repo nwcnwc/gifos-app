@@ -4,7 +4,7 @@
   "appId": "pivot",
   "name": "Pivot",
   "shortName": "Pivot",
-  "version": "1.2",
+  "version": "1.2.1",
   "minBuild": 947,
   "tagline": "Drop in a CSV, drag fields, get a pivot table.",
   "description": "Choose a CSV or paste comma-separated text. Put fields on rows and columns — drag them on a computer, tap a role on a phone. Count, sum, or list unique values. Close the app and come back: the last table and the last arrangement come back with it. Your data stays on your device.\n\nAn unofficial port of PivotTable.js by Nicolas Kruchten. Same drag-and-drop grid. Charts that need extra libraries are not in this app.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/nicolaskruchten/pivottable"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Productivity",
     "Utilities"
@@ -40,14 +40,14 @@
   "cover": "/apps/pivot/cover.jpg",
   "screenshots": [],
   "gif": "/apps/pivot/pivot.gif",
-  "bytes": 426338,
+  "bytes": 262507,
   "download": 0,
   "provides": null,
-  "sha256": "019e1c61bbcb7a2888ff4ed23e0a1bb84dd2ac58c00939492fec5ac2aafa1d87",
+  "sha256": "0fde09d9c7f8f35a1525a201b03662c59ef2cd0b5a8f664f9d49bcc6003419a1",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

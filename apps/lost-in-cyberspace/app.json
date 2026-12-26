@@ -4,7 +4,7 @@
   "appId": "lost-in-cyberspace",
   "name": "Lost in Cyberspace",
   "shortName": "Cyberspace",
-  "version": "1.3",
+  "version": "1.4",
   "minBuild": 5861,
   "tagline": "One of you is lost in the network; the other reads the codes. Talk fast.",
   "description": "Send the invite and the other person is in the same room. One of you is a HACKER lost in an 8×8 corporate network. The other is a NAVIGATOR at a terminal. Walk the maze, read the access codes, type them into nmap together, find the TARGET, and hack it before the locator catches you. The codes ARE the maze — colours, walls, traps, the target.\n\nThe original connection is your voice. You can still shout the codes in a meeting, or the hacker taps Send code and the navigator’s map fills in, layer by layer. On one device you switch seats without losing the maze.\n\nA trap costs you time. Hacking the wrong node costs you more. Time runs out and you are lost in CYBERSPACE. Top scores are saved.\n\nAn unofficial port of Lost in CYBERSPACE by Bartek Szopka and Zofia Korcz (js13kGames 2017). The maze and the terminal are the game.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/bartaz/lost-in-cyberspace"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/lost-in-cyberspace/cover.jpg",
   "screenshots": [],
   "gif": "/apps/lost-in-cyberspace/lost-in-cyberspace.gif",
-  "bytes": 254616,
+  "bytes": 100153,
   "download": 0,
   "provides": null,
-  "sha256": "dcc91c80e0e4c0d2e5428db991b038494e60630b08bbd3ee66d86a3ff9feede3",
+  "sha256": "19daa87edce1bdf983eba7a7a936e11783638bf5ae70944648000200bd893a67",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

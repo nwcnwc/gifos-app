@@ -4,7 +4,7 @@
   "appId": "wifi-card",
   "name": "WiFi Card",
   "shortName": "WiFi",
-  "version": "1.2",
+  "version": "1.2.1",
   "minBuild": 5861,
   "tagline": "Print a little card with your WiFi name, password and a QR code.",
   "description": "Type the network name and the password. A card appears with a code a phone can point at. Print it, tape it to the fridge, keep it in a wallet, or just hold the screen up for a guest. The details stay on this device.\n\nThe last card you typed comes back the next time you open the app. Press Invite (the GifOS bar) if you want the same card to show up for everyone in a meeting. They can point a phone at it too.\n\nAn unofficial port of wifi-card by bndw. Same kind of card: network name, password, and a code that logs a phone in.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/bndw/wifi-card"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Utilities"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/wifi-card/cover.jpg",
   "screenshots": [],
   "gif": "/apps/wifi-card/wifi-card.gif",
-  "bytes": 254121,
+  "bytes": 90490,
   "download": 0,
   "provides": null,
-  "sha256": "420b0e22cebc6db0815f8e4dcda1bab3712beabee0d49f654153028332101862",
+  "sha256": "776c942f2c14b343f2d69b95808903831bc71a21348cc1404090ab2777a1d0a7",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
