@@ -889,7 +889,7 @@
       "appId": "offline-bible",
       "name": "Bible",
       "shortName": "Bible",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "tagline": "139 public-domain Bibles, offline from the first verse. No account.",
       "author": {
         "name": "GifOS",
@@ -898,7 +898,7 @@
       "minBuild": 1381,
       "offline": true,
       "releaseDate": "2026-08-27",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Learning"
       ],
@@ -915,7 +915,7 @@
         39
       ],
       "cover": "/apps/bible/cover.jpg",
-      "bytes": 4113091,
+      "bytes": 3916104,
       "download": 0,
       "optionalCount": 148,
       "optionalDownload": 155743007,
@@ -923,9 +923,9 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "4f9816fcc09ee80a1f22cf580281116070190c2b65e0e5645872a31aaabd37a3"
+      "sha256": "2786f531820037dae66d903290263ea7b484b987485337eec1ce1ad6c9d02470"
     },
     {
       "slug": "bible-browser",
@@ -6034,7 +6034,7 @@
       "appId": "my-mind",
       "name": "My Mind",
       "shortName": "Mind",
-      "version": "1.3",
+      "version": "1.3.1",
       "tagline": "Mind maps at typing speed: Tab for a child, Enter for a sibling.",
       "author": {
         "name": "Ondřej Žára",
@@ -6051,7 +6051,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-26",
       "categories": [
         "Productivity"
       ],
@@ -6068,15 +6068,15 @@
         221
       ],
       "cover": "/apps/my-mind/cover.jpg",
-      "bytes": 439524,
+      "bytes": 275523,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "57cf163eebb00781339b381ad36578a7e4c36bf78a5ba55332dc03bf48bde6d7"
+      "sha256": "92e33883243d4f23742c61a6efeeaf351017a6de2fe8b3bbf4752a00931f4b8b"
     },
     {
       "slug": "mykonos",
@@ -11592,7 +11592,7 @@
       "appId": "wifi-card",
       "name": "WiFi Card",
       "shortName": "WiFi",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Print a little card with your WiFi name, password and a QR code.",
       "author": {
         "name": "bndw",
@@ -11609,7 +11609,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Utilities"
       ],
@@ -11627,15 +11627,15 @@
         199
       ],
       "cover": "/apps/wifi-card/cover.jpg",
-      "bytes": 254121,
+      "bytes": 90490,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "420b0e22cebc6db0815f8e4dcda1bab3712beabee0d49f654153028332101862"
+      "sha256": "776c942f2c14b343f2d69b95808903831bc71a21348cc1404090ab2777a1d0a7"
     },
     {
       "slug": "wolves",
