@@ -8305,7 +8305,7 @@
       "appId": "racer",
       "name": "Racer",
       "shortName": "Racer",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "A sunset highway, a red car, and whoever you send the link to.",
       "author": {
         "name": "Jake Gordon",
@@ -8329,7 +8329,7 @@
       "tags": [
         "racing",
         "driving",
-        "outrun",
+        "retro",
         "multiplayer",
         "offline",
         "touch"
@@ -8340,15 +8340,15 @@
         64
       ],
       "cover": "/apps/racer/cover.jpg",
-      "bytes": 557592,
+      "bytes": 384207,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "6e11ee5ab8fa60d4c185c6cf1304babba24324b318e26a6501ededf85e81d3fc"
+      "sha256": "8284896815511d47a03586738a37db899ef5539fcba8e6f6c538114db0d38c35"
     },
     {
       "slug": "radius-raid",
