@@ -2034,7 +2034,9 @@
   // pair so one gesture opens one tab; a deliberate re-open a moment later still
   // works because the window is short.
   let lastOpen = { id: null, t: 0 };
-  function openItem(it) {
+  // back: what opens the address instead of a new tab, for a person returning to an app (js/home-view.js backTo).
+  function openItem(it, back) {
+    const openTab = (url) => (back ? back(url) : root.open(url, '_blank'));
     const now = Date.now();
     if (lastOpen.id === it.id && now - lastOpen.t < 700) return;
     lastOpen = { id: it.id, t: now };
@@ -2048,12 +2050,12 @@
     // open it SYNCHRONOUSLY in the tap gesture. iOS/WebKit blocks window.open()
     // after any await, which is why double-tap and "Open" did nothing on iPhone.
     // (render() stashed it._isApp so we don't need to read the file first here.)
-    if (it._sysPage) { root.open(it._sysPage, '_blank'); return; }
+    if (it._sysPage) { openTab(it._sysPage); return; }
     if (it._identity && GifOS.identityUI && it.fileId !== GifOS.identity.FILE_ID) { GifOS.identityUI.openOlder(it.fileId); return; }   // put aside by this browser: asks for its passphrase
     if (it._identity && GifOS.identityUI) { GifOS.identityUI.manage(); return; }   // My identity: its own sheet, nothing to run
     if (it._receipt) { root.open('receipt.html#id=' + encodeURIComponent(it.fileId) + nsParam('&db='), '_blank'); return; }
     if (it._isApp) {
-      root.open('run.html#id=' + encodeURIComponent(it.fileId) + nsParam('&db='), '_blank');
+      openTab('run.html#id=' + encodeURIComponent(it.fileId) + nsParam('&db='));
       return;
     }
     // Non-app files (a plain image, or a whole-computer backup GIF) need the
@@ -3026,7 +3028,8 @@
     // Where more apps come from. Also on the Home Screen as a launcher icon,
     // but an icon can be moved into a folder or trashed — the menu is the one
     // route to the store that a user can't misplace.
-    ...(offers('store') ? [{ label: dt('desktop.menu.appStore'), fn: () => { location.href = storeHref(); } }, 'sep'] : []),
+    ...(offers('store') ? [{ label: dt('desktop.menu.appStore'), fn: () => { location.href = storeHref(); } }] : []),
+    ...(GifOS.homeView && GifOS.homeView.kit.hasTv() ? [{ label: 'GifOS.tv', fn: () => GifOS.homeView.kit.A.tv() }, 'sep'] : offers('store') ? ['sep'] : []),
     { label: dt('desktop.menu.arrange'), fn: () => setArrangeMode(true) },
     'sep',
     ...(GifOS.homeView && GifOS.homeView.available() ? [{ label: GifOS.homeView.menuLabel, fn: () => GifOS.homeView.pick() }, 'sep'] : []),
@@ -4042,6 +4045,7 @@
 
   async function showSettings(opts) {
     opts = opts || {};
+    if (GifOS.recent) { GifOS.recent.used('page:settings'); if (GifOS.homeView) GifOS.homeView.repaint(); }
     closeContext();
     if (I18N) await I18N.load(['settings', 'common']).catch(() => null); // before any t() below
     // The field shows the address that is in effect: on gifos.app only one this field saved (gifos_relay_chosen,
@@ -5625,12 +5629,16 @@
     toTrash: (it) => moveToTrash(it),
     restore: (it) => restoreFromTrash(it),
     emptyTrash: () => emptyTrash(),
-    async picture(it) {
+    async prime(it) {
       const a = await getArtCached(it.fileId);
       if (a) primeItem(it, { id: it.fileId, name: a.name, kind: a.kind, mime: a.mime, isApp: a.isApp, appId: a.appId }, a);
+      return a;
+    },
+    async picture(it) {
+      const a = await homeHook.prime(it);
       return { arriving: !!it.arriving, img: a && a.art ? thumbImg(it.fileId, a.art, it.name) : null, system: (a && a.isDefault === true && a.system) || null };
     },
-    open: (it) => openItem(it),
+    open: (it, back) => openItem(it, back),
     settings: () => showSettings(),
     add: () => showAddDialog(),
     storeHref,

@@ -13,7 +13,7 @@
     slots: {
       top: { sizes: ['wide', 'medium', 'small'], start: ['clock/now', 'rooms/missed', 'rooms/people'] },
       hero: { sizes: ['large', 'wide', 'medium'], start: ['meet/join'] },
-      feed: { sizes: ['wide', 'medium', 'small', 'large'], start: ['meet/recent', 'broadcast/live', 'appstore/apps', 'calendar/today'] },
+      feed: { sizes: ['wide', 'medium', 'small', 'large'], start: ['meet/recent', 'home/recent', 'appstore/apps', 'calendar/today', 'tv/live', 'broadcast/recent'] },
     },
     paint(el, d, api) {
       const tab = api.state.tab || 'home', W = api.words, esc = api.esc, svg = api.svg;
@@ -22,8 +22,7 @@
         home: () => api.slot('top') + api.slot('hero') + api.slot('feed') + '<p class="hv-quiet">' + esc(W.honest) + '</p>',
         people: () => '<h1 class="p-title">' + esc(W.people) + '</h1>' + api.missedChip(d.ppl) + api.peopleRows(d.ppl) +
           '<div class="hv-rows">' + row('myroom', 'home', d.ppl.mine ? W.myRoom : W.makeMyRoom, d.ppl.mine ? d.ppl.mine.room : W.myRoomSub) + row('rooms', 'people', W.addSomeone, W.addSomeoneSub) + '</div>',
-        live: () => (!api.offers || api.offers('tv') ? '' : '<h1 class="p-title">' + esc(W.live) + '</h1>') + api.tvStrip(12, { casts: d.casts, before: 12, page: true }) +
-          '<div class="hv-rows">' + row('golive', 'tv', W.goLive, W.goLiveSub, 'live') + '</div>',
+        live: () => (api.hasTv() ? '' : '<h1 class="p-title">' + esc(W.live) + '</h1>') + api.tvStrip(12, true) + api.castStrip(12, d.casts, true),
         apps: () => '<h1 class="p-title">' + esc(W.apps) + '</h1><div class="hv-appgrid p-allapps"></div><div class="hv-sheet-foot">' + (!api.offers || api.offers('store') ? '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button>' : '') + '<button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button></div>',
       };
       const tabBtn = (id, ic, name) => '<button type="button" class="p-tab' + (tab === id ? ' on' : '') + '" data-act="tab:' + id + '" aria-current="' + (tab === id ? 'page' : 'false') + '">' + svg(ic) + '<span>' + esc(name) + '</span></button>';
@@ -31,7 +30,7 @@
         '<nav class="p-tabs" aria-label="' + esc(W.home) + '">' + tabBtn('home', 'home', W.home) + tabBtn('people', 'people', W.people) +
           '<button type="button" class="p-plus" data-act="start" title="' + esc(W.startTitle) + '" aria-label="' + esc(W.startTitle) + '">' + svg('video') + '</button>' +
           tabBtn('live', 'tv', W.live) + tabBtn('apps', 'grid', W.apps) + '</nav>';
-      const all = el.querySelector('.p-allapps'); if (all) api.apps(null).forEach((it) => all.appendChild(api.appTile(it)));
+      const all = el.querySelector('.p-allapps'); if (all) { api.apps(null).forEach((it) => all.appendChild(api.appTile(it))); if (api.hasTv()) all.appendChild(api.tvTile()); }
     },
     css: `
 .hv.hv-pulse, .hv-skin-pulse, body[data-hv="pulse"] .menubar {

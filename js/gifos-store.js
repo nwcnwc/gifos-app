@@ -654,4 +654,58 @@
   }
 
   GifOS.store = makeStore(root.GIFOS_DB_NAME || 'gifos');
+
+  // RECENT APPS: the one record of which apps were used on this device, and when (the Home Screen's widget reads it).
+  // It is written where an app LANDS, never by what opened it, so every way in counts alike: a page of this site that is
+  // an app notes itself below, an app GIF is noted where the runtime mounts it (runtime.js mountApp), and what has no page
+  // here (Settings, GifOS.tv) where it opens. Coming back to a tab counts too. Only a page a person sees counts: one in a
+  // frame, or hidden (a preload), notes nothing.
+  // One localStorage key per app (its value: the time), so two tabs writing at once never lose each other's, and an app is
+  // listed once. An id is a file's, or 'page:<name>'. It stays on this device: no export, backup or link reads it.
+  GifOS.recent = (function () {
+    const PRE = 'gifos_home_recent:', NS = GifOS.store.dbName === 'gifos' ? '' : '::' + GifOS.store.dbName, KEEP = 30;
+    const APP_PAGES = ['meet', 'cast', 'store', 'rooms', 'monitor', 'bodycam', 'remotectl'];   // gifos-gif.js SYSTEM_PAGES, without .html
+    const doc = root.document, key = (id) => PRE + id + NS, tab = (id) => 'gifos-app:' + id + NS;
+    let page = '';   // the app this tab IS ('' for any other page)
+    const seen = () => { try { return !!doc && root.top === root.self && !doc.hidden && !doc.prerendering; } catch (e) { return false; } };
+    function list() {
+      const out = [];
+      try {
+        for (let i = 0, S = root.localStorage; i < S.length; i++) {
+          const k = S.key(i); if (k.indexOf(PRE) !== 0) continue;
+          const at = k.indexOf('::'); if ((at < 0 ? '' : k.slice(at)) !== NS) continue;
+          out.push({ id: k.slice(PRE.length, at < 0 ? undefined : at), ts: +S.getItem(k) || 0 });
+        }
+      } catch (e) {}
+      return out.sort((a, b) => b.ts - a.ts);
+    }
+    const remove = (id) => { try { root.localStorage.removeItem(key(id)); } catch (e) {} };
+    const clear = () => list().forEach((e) => remove(e.id));
+    function used(id) {
+      if (!id || !seen()) return;
+      try { root.localStorage.setItem(key(id), String(Date.now())); } catch (e) { return; }
+      list().slice(KEEP).forEach((e) => remove(e.id));
+    }
+    // This tab is that app: note it, now and each time the person comes back to it, and name the tab, so the Home Screen
+    // finds it again (js/home-view.js backTo).
+    function here(id) {
+      if (!page) doc.addEventListener('visibilitychange', () => used(page));
+      page = id;
+      try { if (root.top === root.self) root.name = tab(id); } catch (e) {}
+      used(id);
+    }
+    // An app GIF was mounted: the tab is that app, unless the tab is a meeting. A guest runs the host's copy (no fileId):
+    // what counts is the person's own copy, if they have one.
+    function app(fileId, appId) {
+      if (!doc) return;
+      if (fileId) { if (page.indexOf('page:') === 0) used(fileId); else here(fileId); return; }
+      if (appId) GifOS.store.allFileMeta().then((fs) => { const own = fs.filter((f) => f.isApp && f.appId === appId), f = own.find((x) => x.isDefault) || own[0]; if (f) used(f.id); }).catch(() => {});
+    }
+    const pageId = (url) => { const n = String(url || '').replace(/[?#].*$/, '').replace(/^\/?(versions\/[^/]+\/)?/, '').split('/')[0].replace(/\.html$/, ''); return APP_PAGES.indexOf(n) >= 0 ? 'page:' + n : ''; };
+    if (doc && root.location) {
+      const id = pageId(root.location.pathname);
+      if (id) here(id); else try { if (String(root.name).indexOf('gifos-app:') === 0) root.name = ''; } catch (e) {}
+    }
+    return { list, used, app, tab, remove, clear, pageId, page: () => page };
+  })();
 })(typeof window !== 'undefined' ? window : globalThis);
