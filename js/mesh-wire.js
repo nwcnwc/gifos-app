@@ -279,6 +279,8 @@
   // me = { peer(), identity(), gk() the genesis key, words() what only this kind of page says, sock() its door socket now or
   //        null, knock() makes a fresh one, renew() ends the one there is and makes a fresh one, moved(s) (optional) s stands at a
   //        door that is mine no more, say(m) sends on it, stopped() }
+  // A door socket with a seat behind it adds two, for the knock its lock carries (healing-laws L8.56):
+  //      { lockOut(l, f) the lock l goes out now as frame f, lockTaken(l) the door has it }
   function createDoorPass(opts, me) {
     const relayBase = String(opts.relayUrl || '').replace(/\/+$/, '');
     // gk rides the URL so the CONNECT knock (and every reconnect) presents the
@@ -386,9 +388,10 @@
         if (Date.now() - l.heldAt < TM.PW_REKEY_SEAT_MS) return;
       }
       l.conn = c; l.at = Date.now();
-      let f; try { f = await l.frame(l.after); } catch (e) { l.done(false); return; }   // signed anew for every connection: an order has a replay window, a line can be down longer
+      let f; try { f = await l.frame(l.after, c.knocks); } catch (e) { l.done(false); return; }   // signed anew for every connection: an order has a replay window, a line can be down longer
       if (me.stopped() || lockNow() !== l || !me.sock() || me.sock().conn !== c) return;
       if (c.answers) f.a = '1';
+      if (me.lockOut) me.lockOut(l, f);
       me.say(f);
       if (!c.answers) l.done(true);
     }
@@ -397,14 +400,14 @@
     function heard(s, m, locked) {
       const l = lockNow();
       if (m.t === 'joined') {
-        s.conn = { answers: m.lk === 1 };   // the door let this connection in (its own word on its own socket: an old socket's close can come late); lk: this relay answers a lock
+        s.conn = { answers: m.lk === 1, knocks: m.lk === 1 && m.kn === 1 && !!me.lockOut };   // the door let this connection in (its own word on its own socket: an old socket's close can come late); lk: this relay answers a lock; kn: and takes the setter's knock with it (a page with no seat has none to give)
         if (m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
         if (l && l.check && l.at) l.done(true);
         return false;
       }
       if (m.t === 'pwset') {
         if (!l || l.check) return true;
-        if (m.pw === l.pw) l.done(true);   // the door has my lock
+        if (m.pw === l.pw) { if (me.lockTaken) me.lockTaken(l); l.done(true); }   // the door has my lock
         else if (m.pw === undefined && m.ts > (l.after || 0)) { l.after = m.ts; l.conn = null; lock(); }   // the door's last order carries a later time than mine (another host's clock is ahead): mine is signed again, past it, once per time told
         return true;
       }
@@ -565,6 +568,13 @@
         + '&dp=1',   // door keepers: I ping while I hold a registration (the relay then reads my silence: late, then gone)
       knock: () => { rejFired = false; makeSock(); },
       renew: () => { if (sock) { try { sock.close(); } catch (e) {} sock = null; } makeSock(); }, moved: (s) => s.door !== doorNow(), say: (m) => sendRaw(m),
+      lockOut: (l, f) => {
+        if (!f.kn) return;
+        if (!f.kn.gblob) l.door = true;   // L8.56: this lock ends my room (lockEnds)
+        else if (l.nextKey) { lockKey = { k: l.nextKey, l, took: false }; lastKnockReg = true; }   // L8.56.3: my entry under the next key is at the door with this frame (doorKey)
+        if (f.kn.dc && doorCalled()) sendRaw({ t: 'unlist' });   // L8.56.3: I stand at the door already (an earlier lock of mine, a door call): a new call is a new stand. The relay holds a called seat's entry for one stand whatever it knocks meanwhile, so the old entry ends here and the lock lists the new one for a whole hold
+      },
+      lockTaken: (l) => { if (l.door) lockHold = true; if (lockKey && lockKey.l === l) lockKey.took = true; },   // l.door: the door took my knock with the lock and my room has ended (L8.56): until my seat has gone through the door I register nothing for that room
     });
     const doorPlace = door.place;
 
@@ -1121,6 +1131,7 @@
         if (m.t !== 'greeters' && m.t !== 'peer' && door.heard(me, m, () => fireLocked(true))) return;
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
+          if (lockEnds()) return;   // L8.56: from my lock's leaving to my seat's step through the door, the door's words are about the room that ends ("your door is empty" at a door past the first one, tag 3, has the page ask the service for a grant for it; an entry under the new key reads as a wrong password). My seat's own knock is answered after the step
           if (lockedFired && !(seat && seat.state === 3)) return;   // a bad password is the lock prompt: an empty list here would mint a founder
           m.atDoor = atDoor;   // SUB.1.1: the answer names the door this socket knocked
           onGreeters(m);
@@ -1199,7 +1210,14 @@
     const iAmInsideTheRoom = () => !!(seat && seat.hasCoord && seat.state === 3);
     // FHOP.8: a deep seat called to the door (the seat's doorCallOn) is a greeter for DOORCALL_HOLD: it registers, keeps its socket, answers WHOHOME
     const doorCalled = () => !!(raw && raw.doorCallOn && raw.doorCallOn());
-    const iAmAGreeter = () => iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
+    // L8.56 THE LOCK CARRIES ITS KEEPER. A lock that sends everybody to the door (a host's order) carries my knock without an
+    // entry: the room I sit in ends with it. From the moment that frame has gone out (l.door, on the page's waiting lock) until
+    // my seat has gone through the door (lockHold, from the relay's answer to lockDoor()) I register nothing for the room that
+    // ended: an entry of my old cell written behind the lock (a reconnect's own, a seal that took a
+    // moment) is a claim against my own founding and a door that seats nobody.
+    let lockHold = false, steps = 0;   // steps: how often my seat went through the door with a lock (a list asked before the last one is the ended room's)
+    const lockEnds = () => { const l = lockNow(); return lockHold || !!(l && l.door); };
+    const iAmAGreeter = () => !lockEnds() && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
     // Is this peer already IN the room? Occupancy is the membership roll, so a
     // peer holding no cell in it has not been seated: it is at the door.
 
@@ -1240,17 +1258,29 @@
     const netWord = () => { const t = opts.netTag ? String(opts.netTag() || '') : '', k = opts.netKind ? opts.netKind() : -1; return /^[0-9a-f]{8}$/.test(t) ? t + ':' + (k === 0 || k === 1 || k === 2 ? k : '') : ''; };
     const netWordBlob = (b) => { const w = netWord(); return w ? Object.assign({}, b, { nw: w.slice(0, 8) + w.slice(9) }) : b; };   /* one short field (the tag, then the kind digit): the sealed address is a fixed 128 bytes */
     function netWordChanged() { if (stopped || !seat || !iAmAGreeter()) return; const w = netWord(); if (w && w !== lastRegWord) { lastRegAt = 0; /* L8.54.11: a changed word is never held back by the register throttle (it changes with a verdict or an address, never in a reply chain): a seeker reads it again when it is due */ reregister('net-word'); } }
+    // My entry at the door: my sealed address under key `k` (a fixed-size sealed part, like every sealed thing on the relay), and the
+    // words that go beside it in the clear.
+    /* e: when my room was founded, so two rooms that meet agree which is the older (the older one stays) */
+    /* nw: my network's word: its tag (the keyed hash of the address the relay saw me connect from, the one my beat carries) and what it measured as (0 open, 1 strict, 2 blocked). A joiner reads from it which doors are on its own network and whether its network and mine can connect at all, and does not wait on a door it cannot reach */
+    // The key my door entry is sealed under: the room's, except from the moment my lock went out with my entry under the room's
+    // NEXT key (L8.56.3) until my own key has moved. Behind that frame the door holds the new lock, so whatever registers me
+    // again in that time (a reconnect, a door that was late, the network back, a word of my network that changed) must not put
+    // an entry of the old key over the one the lock listed: a newcomer could open no entry. A lock that was refused or dropped
+    // listed nothing, and the room's key stands.
+    let lockKey = null;   // { k, l, took }: the next key, the lock that carried it, whether the door has answered it
+    const doorKey = () => (lockKey && (lockKey.took || lockNow() === lockKey.l) ? lockKey.k : roomKey);
+    function myEntry(k) {
+      const blob0 = Object.assign({ p: peer, c: seat.coord, fa: 1 }, raw && raw.lineAt >= 0 ? { e: raw.lineAt } : {});
+      const blob1 = netWordBlob(blob0);
+      return net.sealFixed(k, net.fitsFixed(blob1) ? blob1 : blob0).then((b) => JSON.stringify(b));
+    }
+    const entryWords = () => Object.assign({}, seat.coord.pc !== 0 ? { dc: '1' } : {}, regWords());   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
     function REGISTER_MYSELF_AS_A_GREETER(gk) {
       const k = gk || myKey;
       if (!iAmAGreeter()) { KNOCK_FOR_THE_GREETER_LIST(k); return; }
-      /* e: when my room was founded, so two rooms that meet agree which is the older (the older one stays) */
-      /* nw: my network's word: its tag (the keyed hash of the address the relay saw me connect from, the one my beat carries) and what it measured as (0 open, 1 strict, 2 blocked). A joiner reads from it which doors are on its own network and whether its network and mine can connect at all, and does not wait on a door it cannot reach */
-      const blob0 = Object.assign({ p: peer, c: seat.coord, fa: 1 }, raw && raw.lineAt >= 0 ? { e: raw.lineAt } : {});
-      const blob1 = netWordBlob(blob0);
       lastRegWord = netWord();
-      net.sealFixed(roomKey, net.fitsFixed(blob1) ? blob1 : blob0)
-        // a greeter's sealed address is one fixed-size sealed part, like every sealed thing on the relay
-        .then((b) => { const s = JSON.stringify(b); greeterTrace.push({ t: Date.now(), tick: env.TICK, state: seat.state, post: seat.state, listLen: -1, open: -1, founded: false, action: 'register-blob:' + blobFp(s) }); if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift(); lastKnockReg = true; sendRaw(Object.assign({ t: 'knock', gk: k, gblob: s }, seat.coord.pc !== 0 ? { dc: '1' } : {}, regWords())); })   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
+      myEntry(doorKey())
+        .then((s) => { greeterTrace.push({ t: Date.now(), tick: env.TICK, state: seat.state, post: seat.state, listLen: -1, open: -1, founded: false, action: 'register-blob:' + blobFp(s) }); if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift(); if (!iAmAGreeter()) return;   /* the seal took a moment: I may keep no door any more (my lock ended the room, L8.56; I left Section 1) */ lastKnockReg = true; sendRaw(Object.assign({ t: 'knock', gk: k, gblob: s }, entryWords())); })   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
         .catch(() => { lastKnockReg = false; sendRaw({ t: 'knock', gk: k }); });
     }
     // (2b) RE-REGISTER on a wire event — same door function as (2), fired when
@@ -1282,7 +1312,7 @@
       // ROOMS JOINED BY RELAYED CONNECTIONS: tag 3, my own door is empty (the relay forgot it; the seat asks for a fresh
       // grant); tag 4, door 0 is empty while other doors of the meeting live (the seat asks before founding). The seat decides.
       if ((m.tag === 3 || m.tag === 4) && penv) { regPendingAt = 0; if (m.tag === 3) doorEmptyAt = Date.now(); /* the relay answered: this socket is alive (unanswered, the watchdog rebuilt it 12 s later) */ if (!stopped && seat) penv.relayFrame({ t: 'greeters', list: [], tag: m.tag, sr: m.atDoor }); return; }
-      const list = m.list || [];
+      const list = m.list || [], step = steps;
       const ids = [], sealedFps = [], fa = [], behind = [];
       const ep = new Map(), atOf = (l) => l.map((p) => (ep.has(p) ? ep.get(p) : -1));   // each greeter's word of when its room was founded (-1: not said)
       const ntm = new Map(), ntOf = (l) => l.map((p) => ntm.get(p) || '');   // each greeter's network word: its tag and, after a colon, its kind ('': not said)
@@ -1301,7 +1331,7 @@
           }
         } catch (e) { sealedFps.push('E' + blobFp(s)); }
       }
-      if (stopped || !seat) return;
+      if (stopped || !seat || step !== steps) return;   // step: my room ended while I opened its list (L8.56)
       lastListN = list.length;   // the door named others (sealed ones I cannot open count too): read by the solo probe
       // THE DOOR'S ANSWER IS THE ANSWER (D6c.9): a door that names nobody holds no half of my room, so a cut-off seat has
       // nothing left to ask it. The cut-off probe below ends here and a new link arms it again. Before, everLinked was never
@@ -1704,6 +1734,7 @@
       });
       raw = penv.newSeat ? penv.newSeat() : new GifOS.meshSeat.Seat(penv.me, penv.world);   // the seat is mine (A3); env.seat() reads it back
       penv.world.onRecv = () => { if (!stopped) netEdge(); };
+      if (opts.oldCell >= 0 && opts.oldLineAt >= 0) { raw.oldLineAt = opts.oldLineAt; raw.oldSr = opts.oldSr | 0; }   // L3.10.9: the room my remembered cell is in (its founding time); a memory without it asks as before
       if (opts.oldCell >= 0) raw.oldCell = opts.oldCell + 1;   // L3.10 (key + 1, 0 is none): my cell before this page loaded: the door's HOME sends me to its neighbours first
       node.seat = seat; node.raw = raw; node.penv = penv; node.__pc = opts.pc || {};
       makeSock();
@@ -1900,6 +1931,36 @@
       // The §LOCK door-side heal's own listing (PWSPLIT): a writer was behind me on my last list, so I read the door again
       // at the grant's pace (DOOR_GRANT_PACE_MS) to hand it the grant again while it stays behind. Since DOORE3 nothing
       // else lists the door on a clock: the audit runs only for E3.A's work, and a writer behind me is none of it.
+      // L8.56 THE LOCK CARRIES ITS KEEPER (gifos docs/healing-laws.md). lockDoor: my seat goes through the door
+      // in place (Seat.lockDoor); its own knock comes behind the setpw on the same socket and is answered as the
+      // founder's (relay.js: the door's founder knocking again before it took its seat).
+      // lockKnock: my knock as my `setpw` carries it
+      // (the room's key string every knock presents). With no key: no entry, I leave my seat for the door (a host's order sends
+      // everybody there). With the room's NEXT key (a lock that sends nobody out: an open room, a ban, a cleared lock): my entry
+      // sealed under it, so the door lists a keeper who reads the new key in the step that changes the lock; a seat past the
+      // first section gives it as a seat called to the door does (FHOP.8, `dc`). Null: I hold no seat to list.
+      async lockKnock(k) {
+        if (stopped || !raw) return null;
+        if (!k) return { gk: gkStr() };
+        const gblob = await myEntry(k), l = lockNow();
+        if (stopped || !iAmInsideTheRoom()) return null;   // asked once the entry is sealed: that takes a moment, and the seat can go meanwhile
+        if (l) l.nextKey = k;
+        return Object.assign({ gk: gkStr(), gblob }, entryWords());
+      },
+      lockKnocked() { return lockHold; },   // the relay took my knock with my lock: my seat owes its step through the door (lockDoor)
+      lockDoor() { lockHold = false; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; steps++; penv.doorListsGone(); raw.lockDoor(); },
+      // THE LOCK CALLS ITS SETTER TO THE DOOR (L8.56.3). My lock sent nobody out and the room has its new key: the first section's
+      // entries at the door are still sealed under the old one until each of its seats has the password. Past the first section I
+      // stand at the door as a seat called there does (FHOP.8: registered, socket kept, answering as a greeter, for that law's
+      // own hold; then off the list with every called seat). A first-section seat's own re-key lists it (setKey).
+      lockStand() {
+        if (stopped || !raw || !iAmInsideTheRoom() || seat.coord.pc === 0 || typeof raw.doorCall !== 'function') return;
+        const was = doorCalled(); raw.doorCall(raw.id, -1);   // not standing yet: the seat registers (under my key, the new one)
+        // Already standing (a second change inside the stand, a door call): the seat registers nothing again, so I do, under the key
+        // that has just moved. At a relay that took no knock with the lock my entry there is the first stand's, with its hold: off
+        // the list first, so this is a whole new stand (where the knock was taken, the frame before the lock did that).
+        if (was) { if (!(sock && sock.conn && sock.conn.knocks)) sendRaw({ t: 'unlist' }); lastRegAt = 0; reregister('lock-stand'); }
+      },
       doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now
       // (re-register as a door, or ask for the list), so a change made while
@@ -1911,7 +1972,7 @@
       // holding the new password can't decrypt any greeter blob (R6 reads as
       // "wrong password") until every greeter's E3 re-knock… which would also
       // have used the stale key, locking them out until a reload.
-      setKey(k) { if (k) { if (k !== roomKey) { oldKeys.unshift(roomKey); if (oldKeys.length > 4) oldKeys.length = 4; keySetAt = Date.now(); lockedFired = false; doorFired = false; /* a new key re-arms the door challenge: a seated page re-keys in place (no new node), and a later change it misses must still ask */ } roomKey = k; sealedSoloRuns = 0; /* the counter means "sealed replies under MY CURRENT key" — evidence gathered under the old key must not fire a challenge past a re-key */ try { if (sock && sock.rejected) sock.kick(); } catch (e) {} /* credential change: the ONE sanctioned re-arm of a policy-rejected socket */ try { if (seat && seat.hasCoord && seat.state === 3 && seat.coord.pc === 0) { lastRegAt = 0; /* the old key's blob is what the door serves until this lands: never wait out the throttle */ reregister('setkey'); } } catch (e) {} } },
+      setKey(k) { if (k) { if (lockKey && k === lockKey.k) lockKey = null;   /* my own key has moved to the lock's: the door's entry and the room's key are one again (doorKey) */ if (k !== roomKey) { oldKeys.unshift(roomKey); if (oldKeys.length > 4) oldKeys.length = 4; keySetAt = Date.now(); lockedFired = false; doorFired = false; /* a new key re-arms the door challenge: a seated page re-keys in place (no new node), and a later change it misses must still ask */ } roomKey = k; sealedSoloRuns = 0; /* the counter means "sealed replies under MY CURRENT key" — evidence gathered under the old key must not fire a challenge past a re-key */ try { if (sock && sock.rejected) sock.kick(); } catch (e) {} /* credential change: the ONE sanctioned re-arm of a policy-rejected socket */ try { if (seat && seat.hasCoord && seat.state === 3 && seat.coord.pc === 0) { lastRegAt = 0; /* the old key's blob is what the door serves until this lands: never wait out the throttle */ reregister('setkey'); } } catch (e) {} } },
       stats() { return { peer, state: seat ? seat.state : 0, coord: (seat && seat.hasCoord) ? { pc: seat.coord.pc, r: seat.coord.r, i: seat.coord.i } : null, stranded: !!(seat && seat.stranded), tick: env.TICK, relayRefused, relayUnsent, adapter: (penv && penv.stats) ? penv.stats() : null, closes: relayCloses.slice() }; },
       // Greeter-list forensics: ring of recent onGreeters outcomes (listLen /
       // open / founded / action). See greeterTrace push in onGreeters.

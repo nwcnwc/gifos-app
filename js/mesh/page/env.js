@@ -797,6 +797,9 @@
       return false;
     }
 
+    // L8.56: my room has ended and my seat goes through the door. A list of that room that waits for the next tick is not read:
+    // read by a newcomer, it is a list to join by, the seat dials pages that have left and the founder's word finds it asking.
+    function doorListsGone() { for (const [t, q] of bus) { const k = q.filter((m) => m.t !== 'GREETERS'); if (k.length) bus.set(t, k); else bus.delete(t); } }
     // a relay frame (mesh-wire opened any sealed part)
     const refPend = new Map();
     function relayFrame(m) {
@@ -891,7 +894,7 @@
       // transport loss reaches the Seat: pageClosed is the orderly close; a later frame dials afresh), then the Seat forgets what the closed channel proved
       // (C++: mesh_turn.inc turnTick: the Link closed as an agreed close, then Seat::sub13Freed at each end)
       sub13Freed: (peer) => { const x = learnPeer(peer); if (x < 0 || x === me) return false; if (pcw.pageClosed) guard('pageClosed', pcw.pageClosed)(x); const s = seat(); if (s && !s.dead && typeof s.sub13Freed === 'function') guard('sub13Freed', () => s.sub13Freed(x))(); return true; },
-      dialHeld: (peer) => { const x = learnPeer(peer); return x >= 0 && !!pcw.dialHeld && pcw.dialHeld(x); }, relayFrame, doorDialFrom, absence, leave, stats, links,
+      dialHeld: (peer) => { const x = learnPeer(peer); return x >= 0 && !!pcw.dialHeld && pcw.dialHeld(x); }, relayFrame, doorListsGone, doorDialFrom, absence, leave, stats, links,
       dirFor, learnDir, relayBusyList,
       crossed: (peer) => { const x = learnPeer(peer); if (x >= 0 && x !== me && pcw.crossed) guard('crossed', pcw.crossed)(x); },   // DIAL.ICE: the answer to my dial reached me over the relay (C++: mesh_link.inc sigAt)
       doorNote: (peer) => { const x = learnPeer(peer); if (x >= 0 && x !== me && pcw.doorNote) guard('doorNote', pcw.doorNote)(x); },   // FHOP.8: a door page's offer, or its answer to my offer, reached me over the relay (run.html onRelayPeer)

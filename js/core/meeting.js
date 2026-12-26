@@ -7150,7 +7150,8 @@
         // whose password frame was lost fails it and is dropped.
         if (!hasAdminRoom() || ty !== 'pwby' || s.sig == null || s.pub == null || s.ts == null || s.by == null) return null;
         pwParts.delete(from);
-        return { k: 'pwreset', by: rosterNames[s.by] || '', ep: s.ep, w: { sp: JSON.stringify({ act: 'pwreset', ts: s.ts, room: roomKey(), by: s.by, ep: s.ep }), sig: s.sig, pub: s.pub } };
+        const o = { act: 'pwreset', ts: s.ts, room: roomKey(), by: s.by, ep: s.ep }, w = (x) => ({ sp: JSON.stringify(Object.assign({}, o, x)), sig: s.sig, pub: s.pub });
+        return { k: 'pwreset', by: rosterNames[s.by] || '', ep: s.ep, w: w(), wMine: w({ no: [myId] }) };   // for everybody, or a ban of me alone: the signature says which (a ban that names more pages has no relay form: it fits neither)
       }
       if (!hasAdminRoom()) { pwParts.delete(from); return { k: 'pwinfo', pw: s.pw, by: rosterNames[from] || '', ep: s.ep }; }
       if (s.sig == null || s.pub == null || s.ts == null || s.by == null) return null;
@@ -12520,7 +12521,7 @@
     }
 
     let room = null;
-    let roomPw = '', pwBlocked = false, pwProvisional = false, pwBring = '', pwRekeyHeld = false; // provisional: admin-room stored pw awaiting the door's verdict (roster.locked); pwRekeyHeld: a re-key waits for the seat (pwRekeyWait)
+    let roomPw = '', pwBlocked = false, pwProvisional = false, pwBring = '', pwRekeyHeld = false, pwSince = 0; // pwSince: when this page took the password it holds (pwLockAgain); provisional: admin-room stored pw awaiting the door's verdict (roster.locked); pwRekeyHeld: a re-key waits for the seat (pwRekeyWait)
     // A REMEMBERED PASSWORD IS A CANDIDATE, NOT A CREDENTIAL (§LOCK, 2026-08-06).
     // sid/tok are password-FREE and the room key is password-BOUND, on purpose
     // (routing identity must not move when a room re-keys) — but that means two
@@ -12894,7 +12895,8 @@
     function pwNoOf(grant) {
       try { const o = JSON.parse(grant.w.sp); return Array.isArray(o.no) ? o.no.filter((x) => typeof x === 'string') : []; } catch (e) { return []; }
     }
-    // What a barred peer does get: the plain signed change order (no password), which sends a page to the door as any change does.
+    // What a barred peer does get: the signed change order (no password), which sends a page to the door as any change does. It names the
+    // pages it puts out (`no`, inside the statement): whoever brings it, no other page obeys it (onDc 'pwreset').
     function pwBootOf(grant) { return grant && grant.wb ? { k: 'pwreset', by: grant.by, w: grant.wb, ep: grant.ep } : null; }
     function pwSealTo(q, msg, key) {
       if (q.carry) { txm(() => net.seal(key, msg).then((env) => { if (env) q.carry.sendText(env); })); return; }   // the page I carry: on its link
@@ -13069,16 +13071,22 @@
       }
       return !others;
     }
+    // THE LOCK CARRIES ITS KEEPER (gifos docs/healing-laws.md L8.56): where the relay takes it (`knocks`), the lock carries this
+    // page's own knock, and the relay changes the lock and runs that knock in one step. A lock that sends everybody to the door
+    // (`ends`: a host's order) carries the bare knock: this page founds the emptied door. Every other lock (an open room, a ban,
+    // a cleared password) sends nobody out, and carries this page's door entry sealed under the room's NEXT key: the door lists
+    // one keeper who reads the new key from the step that changes the lock, while the first section's entries are still
+    // sealed under the old one (a newcomer who can open no entry is told its password is wrong).
     // This page leaves its door with a lock unanswered: the change ends here, and what was sent stays remembered.
     function pwLockDrop() { meshBooting = false; if (pwLock) pwLock.done(null); if (pwTell) pwTell.done(null); }
     function pwSayWait() { setStatus(__G.pure.uiText('stSettingPassword', 'Setting the password…'), Infinity, 'note', 'settingPassword'); }
-    async function pwDoorTakes(v, pr, sent) {
+    async function pwDoorTakes(v, pr, sent, ends) {
       const carried = typeof carryG !== 'undefined' && !!carryG;
       for (let told = ''; told !== 'told' && (meshNode || meshBooting || carried);) {   // booting: the lock waits for the connection that is coming
         pwSayWait();
         const took = await new Promise((done) => {
           pwLock = { pw: pr, conn: null, at: 0, quiet: 0, shown: false, done, ready: () => pwRoomHears(sent && sent.ban),
-            frame: async (after) => { const w = hasAdminRoom() ? (await admSigned('setpw', { pw: pr, ts: Math.max(Date.now(), (after || 0) + 1) })) || undefined : undefined; pwSentKeep(Object.assign({ pw: v }, sent)); return { t: 'setpw', pw: pr, w }; } };   // a captured room: signed by the captor (admKeys)
+            frame: async (after, knocks) => { const w = hasAdminRoom() ? (await admSigned('setpw', { pw: pr, ts: Math.max(Date.now(), (after || 0) + 1) })) || undefined : undefined; pwSentKeep(Object.assign({ pw: v }, sent)); const n = meshNode, kn = knocks && n && n.lockKnock ? await n.lockKnock(ends ? null : await net.deriveMeetKey(room, av, v)) : null; return Object.assign({ t: 'setpw', pw: pr, w }, kn ? { kn } : null); } };   // a captured room: signed by the captor (admKeys)   // kn: THE LOCK CARRIES ITS KEEPER (L8.56), see above
           const d = doorMine(); if (d) d.LOCK_THE_DOOR();
         });
         pwLock = null;
@@ -13096,16 +13104,35 @@
     }
     // What the room is told of a change: the signed order, with no password in it (an admin room's password set or changed), or the grant.
     async function pwWord(v, ep, vo) {
-      if (!!av && v) return { k: 'pwreset', by: myName(), w: await admSigned('pwreset', { ep }), ep };
+      if (!!av && v) return { k: 'pwreset', by: myName(), w: await admSigned('pwreset', { ep }), ep, all: 1 };   // all: for everybody, so a page it sends out hands it on (pwLeaveForDoor). (A host's page of 0.9.28.133 signs its ban's order without the names: only this word keeps a banned page from handing that one on)
       const g = { k: 'pwinfo', pw: v, by: myName(), w: hasAdminRoom() ? await admSigned('pwinfo', { pw: v, ep }) : undefined, ep };   // a captured room hands the password to everyone inside, signed
       if (Array.isArray(vo) && vo.length) g.vo = vo.slice(0, 16);
       return g;
     }
+    // pwLockAgain (below): THE LOCK IS SAID ON EVERY NEW LINE TO THE DOOR (gifos docs/healing-laws.md L8.56.4). A hosted room's lock is kept by the
+    // connections in it alone, so a line that drops can take it along, and then anybody walks in. A host's page that holds
+    // the password says the lock again at every `joined` that names none, with or without a seat, and a first-section seat's
+    // entry at the door goes in the same step. Nobody is sent out: who came in on this password stays, who did not is asked.
+    // The order is dated HOST_KNOCK_REFRESH_MS back, never before this page took the password: a newer order at the door (another
+    // host's page took the password off meanwhile) stands, and the relay drops this one as the older of the two.
+    // True: the lock is owed. A lock on its way (pwLock) is the newer word, and no password, or one not vouched for yet, says nothing.
     // One password change at a time, each a whole act (the door, the room, my key): the next one starts when it is done.
     let pwChain = Promise.resolve();
     let pwTell = null;      // a carried page's change its door has and its room has not (carryGuestTell)
     let pwSetting = null;   // the last change asked for, while it is under way
-    const pwNext = (act) => (pwChain = pwChain.then(act).catch((err) => { pwChainFailed(err, false); return false; }));
+    const pwNext = (act) => (pwChain = pwChain.then(act).catch((err) => { pwChainFailed(err, false); return false; })),
+      pwLockAgain = (knocks) => {
+      const proof = pwProof, d = doorMine();
+      if (!av || !amAdmin || !(roomPw || pwTell) || !proof || pwLock || !d) return false;
+      (async () => {
+        const w = await admSigned('setpw', { pw: proof, ts: Math.max(pwSince, Date.now() - __G.timings.HOST_KNOCK_REFRESH_MS) });
+        const at = meshCoord(), kn = knocks && meshNode && at && at.pc === 0 ? await meshNode.lockKnock(roomE2E) : null;
+        if (!w || pwLock || pwProof !== proof || doorMine() !== d) return;   // the password moved while I signed
+        (d.relaySend || d.send)(Object.assign({ t: 'setpw', pw: proof, w }, kn ? { kn } : {}));
+        pwLog('the door has no lock: said again');
+      })().catch(() => {});
+      return true;
+    };
     function pwBan(id, v) {   // v: the same ban made anew (pwSentSeated)
       if (typeof carryG !== 'undefined' && carryG) return;   // a ban's new key goes hop by hop past the banned: a page with no channel of its own cannot send it
       if (!amAdmin || !hasAdminRoom() || !id || id === myId) return pwChain;
@@ -13116,21 +13143,26 @@
     }
     async function pwBanNow(id, v) {
       const pr = await net.meetPwProof(room, av, v);
-      if (!admKeys || !(await pwDoorTakes(v, pr, { ban: id }))) return;
-      const ep = pwEpoch + 1, no = pwNoNext(id);   // read at the answer: the room may have moved on while the lock waited
-      const wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
-      if (!wPeers || !wb) return;
-      const key = roomE2E;
-      // Someone in the waiting room is not in the room: no grant. The lock would close their socket, so they get the door's
-      // proof (it opens the door, not one frame of the room) and keep their place; Admit sends them the password (pwAdmitGrant).
-      for (const wid of waitQueue.keys()) { if (!pwWaitKey.has(wid)) pwWaitKey.set(wid, key); relaySendSealed(wid, 'password', { k: 'password', pw: '', ep, pr }, pwWaitKey.get(wid)); }
-      const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep, wb, no };
-      pwGrantOut(grant, key, null);
-      storePwEpoch(ep); retainedGrant = grant;
-      pwNoStore(no);
-      pwBarOut(no);
-      pwLog('pwban-sent ep=' + ep + ' no=' + no.length);
-      await txm(() => Promise.resolve()).then(() => rekeyRoom());
+      if (!admKeys || !(await pwDoorTakes(v, pr, { ban: id }, false))) return;
+      try {
+        const ep = pwEpoch + 1, no = pwNoNext(id);   // read at the answer: the room may have moved on while the lock waited
+        const wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep, no });
+        if (!wPeers || !wb) return;
+        const key = roomE2E;
+        // Someone in the waiting room is not in the room: no grant. The lock would close their socket, so they get the door's
+        // proof (it opens the door, not one frame of the room) and keep their place; Admit sends them the password (pwAdmitGrant).
+        for (const wid of waitQueue.keys()) { if (!pwWaitKey.has(wid)) pwWaitKey.set(wid, key); relaySendSealed(wid, 'password', { k: 'password', pw: '', ep, pr }, pwWaitKey.get(wid)); }
+        const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep, wb, no };
+        pwGrantOut(grant, key, null);
+        storePwEpoch(ep); retainedGrant = grant;
+        pwNoStore(no);
+        pwBarOut(no);
+        pwLog('pwban-sent ep=' + ep + ' no=' + no.length);
+      } finally {
+        // the door has the ban's key whatever failed above: this page's key moves to it, and it stands at the door (L8.56.3, see pwSetRoom)
+        try { await txm(() => Promise.resolve()).then(() => rekeyRoom()); } catch (e) {}
+        if (meshNode && meshNode.lockStand) meshNode.lockStand();
+      }
       changed('renderFiles'); reactRoomState();
       pwAsking = false; changed('showPwModal', false, 'banned');
     }
@@ -13215,10 +13247,12 @@
       pwLog('pwreset-boot from=' + String((p && p.id) || '?').slice(0, 6) + ' ep=' + m.ep + ' myEp=' + pwEpoch);
       if (typeof clog === 'function') clog('pw-boot ep=' + m.ep + ' (admin changed the password)');
       storePwEpoch(m.ep);
-      pwLeaveForDoor(m.ep, p && p.id);
+      pwLeaveForDoor(m.ep, p && p.id, m);
     }
-    function pwLeaveForDoor(ep, from) {
+    function pwLeaveForDoor(ep, from, order) {   // order: the host's signed frame that sent me (a page passes it on before it leaves)
       if (DEBUG_ON && window.__pwHoldBoot) { pwLog('sent to the door, stays (test lever: a hostile page)'); return; }
+      if (pwLeaveForDoor.going) return;   // once: the order's copies and the door's own refusal can both arrive while the order is being passed on
+      pwLeaveForDoor.going = true;
       heldGrant = null; grantHoldUntil = 0; retainedGrant = null;
       if (roomPw) storePw('');   // held none (a hosted room before its host): what I saved is still a candidate for the door the host just locked
       pwBlocked = true;
@@ -13229,10 +13263,24 @@
       try { sessionStorage.setItem(PW_CHANGED_KEY, JSON.stringify({ room: roomKey(), seed: myIdentitySeed || '', at: Date.now(), ep: pwEpInt(ep) ? ep : undefined, out: pwBootOutList(from) })); } catch (e) {}
       // Left as a reload, not stopped: a stopped node sends no reload mark, so
       // the seat coming back waits out the crash path's reclaim wait (10 s).
-      sendMeshLeave({ type: 'pagehide', back: true });
-      sayState('passwordChanged');
-      doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
-      __G.host.reload('password-changed');
+      // THE ORDER IS PASSED ON BEFORE I LEAVE. Every page that got the order holds it signed by the host, and a page
+      // that gets it leaves at once. The host's own copies reach its direct channels first; the flood's copy comes a
+      // moment later (it waits for a signature) to pages that are already reloading, so in a room deeper than one hop
+      // the order stopped at the host's neighbours (7 pages: 2 of 6 told at once; 16 pages: 2 of 15; the rest left
+      // 4-12 s later, when the door cut them, and a page past the first section has no socket to be cut). So I hand
+      // the frame to every open channel of mine but the one it came by, and leave when it is out (the page's transmit
+      // chain and the node's queues, bounded by the farewell's drain). A copy somebody already holds is spent by its
+      // generation. About ten small frames a page, once a password change.
+      const go = () => {
+        sendMeshLeave({ type: 'pagehide', back: true });
+        sayState('passwordChanged');
+        doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
+        __G.host.reload('password-changed');
+      };
+      // Only an order for everybody (`all`, pwWord), never a ban's.
+      if (order && order.all && !sentFrames.includes(order)) { try { for (const q of pwEnds()) if (q.id !== from && q.dc && q.dc.readyState === 'open') dcSend(q, order); } catch (e) {} }   // (one I flooded myself a moment ago, for the page I carry, is with them already: carryHostPw)
+      const n = meshNode;
+      txm(() => (n && typeof n.flushed === 'function' ? n.flushed(FAREWELL_DRAIN_MS) : undefined)).then(go, go);
     }
     // Was this page sent back to the door by a password change? The note is
     // read once per page load and is good for this room only.
@@ -14327,7 +14375,7 @@
       try { const st = parseInt(localStorage.getItem(pwEpochKey()), 10); pwEpoch = Math.max(pwEpoch, pwEpInt(st) ? st : 0); myStatus.pwEp = pwEpoch; } catch (e) {} // a poisoned store reads as 0 (pwEpInt)
     }
     function storePw(v) {
-      roomPw = v || ''; pwProvisional = false; /* every explicit adoption (grant, admin set, typed challenge) ends provisionality */
+      roomPw = v || ''; pwSince = Date.now(); pwProvisional = false; /* every explicit adoption (grant, admin set, typed challenge) ends provisionality */
       pwRedo = null;   // the room's word since then is newer than the change this page sent before its reload
       pwFromStore = false; pwHeld = ''; // an EXPLICIT adoption is this room's own word — never a candidate
       try {
@@ -14402,7 +14450,11 @@
       if (!myIdentitySeed || ck < 0 || EMBED) return;   // an embed keeps no seat memory: two players of one room in a tab share sessionStorage
       // my share is held as long as my seat is: the same record, erased by the same Leave (appShareBack)
       const app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined;
-      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, at: Date.now(), app })); } catch (e) {}
+      // la: the room my cell is in, by its founding time (L3.10.9: a remembered cell is a cell of a room; the page that comes back asks
+      // for the cell only where the door lists an entry of that room, so after an update of everybody or a host's order it is a newcomer)
+      const la = meshNode && meshNode.raw && Number.isInteger(meshNode.raw.lineAt) ? meshNode.raw.lineAt : -1;
+      const sr = meshNode && meshNode.raw && Number.isInteger(meshNode.raw.sr) ? meshNode.raw.sr : 0;   // and the door that room is at
+      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, la, sr, at: Date.now(), app })); } catch (e) {}
     }
     function seatMemErase() { try { sessionStorage.removeItem(seatMemKey()); } catch (e) {} }
     function seatMemRead() {
@@ -14953,6 +15005,8 @@
         onUpdate: () => { try { seatStep(); } catch (e) {} try { renderFromOcc(); } catch (e) { rosterBuild.throws++; rosterBuild.err = String((e && e.message) || e).slice(0, 80); throw e; } saveTreeMem(); try { reportDarkDeaths(); } catch (e) {} try { meshVoteBeat(); } catch (e) {} try { if ((0, /*()*/__M.headSendsStale)()) (0, /*()*/__M.schedReconcile)(); } catch (e) {} },
         prevTree: readTreeMem(),
         oldCell: seatMemNow ? seatMemNow.ck : -1,
+        oldLineAt: seatMemNow && Number.isInteger(seatMemNow.la) ? seatMemNow.la : -1,   // L3.10.9: the room that cell is in
+        oldSr: seatMemNow && Number.isInteger(seatMemNow.sr) ? seatMemNow.sr : 0,
         onByeHold: (pid) => { try { sayGone(pid, 'bye'); confirmGone(pid, 'bye'); } catch (e) {} },   // a page gone: its tile leaves at once, a reload brings it back
       });
       updateStatus(); changed('applyAdminUi');
@@ -15030,15 +15084,13 @@
               const st = parseInt(localStorage.getItem(pwEpochKey()), 10);
               if (pwEpInt(st) && st > pwEpoch) { pwEpoch = st; myStatus.pwEp = pwEpoch; }
             } catch (e) {}
-            // Re-assert the DOOR LOCK once per socket (\u00a79-signed) \u2014 after an
-            // eviction the waiting room may have reopened lockless. A door that
-            // is LOCKED and let me in on my password holds that lock already: the
+            // THE LOCK IS SAID ON EVERY NEW LINE TO THE DOOR (pwLockAgain): a waiting room that emptied, or a relay that restarted, has
+            // reopened lockless. A door that is LOCKED and let me in on my password holds that lock already: the
             // room keeps the state the host who locked it left (a second host
             // minting an order from its own counter records a generation older
             // than the room holds, and the order of that host sends it to the door).
-            if (roomPw && pwProof && !pwReasserted && m.locked !== true && !pwLock && meshNode) {   // (pwLock: a new lock is on its way to this door; the old one must not land behind it)
-              const proof = pwProof;
-              admSigned('setpw', { pw: proof }).then((w) => { if (w) relaySendObj({ t: 'setpw', pw: proof, w }); });
+            const again = m.locked !== true && pwLockAgain(m.kn === 1);
+            if (again && !pwReasserted && meshNode) {
               // \u2026AND SEND THE OCCUPANTS TO THE DOOR. A room that emptied
               // re-seeds on the OPEN key (provisional-pw rule), so whoever came
               // early sits there on the open key. Re-locking is a password
@@ -15048,7 +15100,7 @@
               const ep = pwEpoch + 1;
               admSigned('pwreset', { ep }).then((wOrder) => {
                 if (!wOrder) return;
-                const grant = { k: 'pwreset', by: myName(), w: wOrder, ep };
+                const grant = { k: 'pwreset', by: myName(), w: wOrder, ep, all: 1 };
                 storePwEpoch(ep); retainedGrant = grant;
                 pwLog('pwreset-reassert ep=' + ep);
                 // The occupants' door entries are the only way to them: heal the writers this socket has read, and any it reads next (healBehindDoor).
@@ -15906,73 +15958,109 @@
       return (mine.done = pwNext(async () => {
         if (vo && pwEpoch > ep0) return false;   // the re-key after a vote-out waited behind another change: the room has a newer password already
         const pr = await net.meetPwProof(room, av, v);
-        if (!(await pwDoorTakes(v, pr, vo ? { vo } : null))) return false;
-        changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
-        reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
-        // Two messages, two audiences: the relay's door gate gets the PROOF
-        // (it only ever compares equality); the room's occupants get the
-        // plaintext SEALED ({k:'pwinfo'}), so each can store it and derive
-        // their own proof for reconnects. In an admin room both orders are
-        // SIGNED (§9): the relay verifies the setpw, peers verify the pwinfo.
-        const ep = pwEpoch + 1; // the signed epoch: replaying an older grant can never roll anyone backwards (read at the answer: the room may have moved on while the lock waited)
-        if (!!av && v) {
-          // ADMIN ROOM, A PASSWORD SET OR CHANGED: the door locks with the
-          // new proof, and the room gets the signed ORDER, never the
-          // password. Every other page leaves for the door's prompt
-          // (pwBootToDoor); this page keeps its seat and moves to the new
-          // key once the order has left under the old one. The order is
-          // retained: a page that missed it and still speaks the old key is
-          // sent it again (healStaleFrom, healBehindDoor).
-          const order = await pwWord(v, ep);
-          sendAll(order);
-          pwBootOut(Array.from(peers.keys()));   // every present page is out of the room until it types the new password: its seat is given its goodbye
-          storePwEpoch(ep); retainedGrant = order;
-          pwLog('pwreset-sent ep=' + ep);
-          await txm(() => Promise.resolve()).then(() => rekeyRoom());
-          // An admin who locks the room before she holds a seat (nobody
-          // inside would seat her) knocks again on the new lock: the door
-          // drops at once every socket that has not passed it, so her fresh
-          // knock founds the room instead of waiting out her join round.
-          if (!meshCoord()) {
-            const gen = meshBootGen;
-            pwLog('pwreset-sent unseated: knocking again on the new lock');
-            setTimeout(() => { if (gen !== meshBootGen || leaving || bannedOut || pwBlocked || meshCoord()) return; startMesh(); }, 1500);
-          }
-          return true;
-        }
-        const grant = await pwWord(v, ep, vo);
-        pwGrantAll(grant);   // never to a seat the room voted out (pwShut)
-        pwDoorOut(grant, roomE2E, null);   // and my door, still under the key the rotation below replaces
-        // RELAY-ENVELOPE COPY (same law as the follow-me link): the flood
-        // above rides DC pairs + gossip, and a member whose pair is
-        // down/rebuilding at THIS instant needs the grant more than anyone
-        // — grant healing covers them only once their stale beats flow,
-        // and a DC-less deep member's beats are occ-gated and may not.
-        // Each relay-reachable member without an open channel also gets a
-        // `password` frame over the relay (→ onRelayPeer), under the SAME
-        // old key as the flood; the epoch guard absorbs doubles.
+        // The page owes the rest from the door's answer on, whatever fails on the way: its key moves to the password the
+        // door holds (the door has changed either way), and where the relay took its knock with the lock (a host's order)
+        // its seat goes through the door. A relay that took no knock (it does not say `kn`) made nobody the founder: a
+        // seated host keeps its seat there, as before L8.56 (its own door entry, if it has one, is a claim its bare knock
+        // would wait behind); a host not seated yet knocks again on the new lock at once. (A newer node owns its own door.)
+        const gen = meshBootGen, ends = !!av && !!v, knocked = () => !!(meshNode && meshNode.lockKnocked && meshNode.lockKnocked());   // knocked: the relay took my knock with the lock, and my seat has not stepped yet
+        let took = false, keyed = false;
         try {
-          // Paced like the door re-grant: one copy per target is one relay
-          // frame, and a large room passes the relay's per-socket burst.
-        } catch (e) {}
-        storePwEpoch(ep); retainedGrant = grant; // the setter retains its own grant — it heals stale neighbours like anyone else
-        // KEY ROTATION (§8): the pwinfo above is sealed under the OLD key —
-        // that is exactly how current occupants learn the new password. Only
-        // after those seals have left the queue do I move to the new key
-        // (txm is a chain; a queued no-op resolves after every earlier seal).
-        // Whoever doesn't learn the new password falls out of the ciphertext
-        // — which upgrades vote-off to a hard exclusion in locked rooms.
-        // The old ONE-SHOT sharp edge (a present member whose DC was
-        // mid-rebuild at this instant was orphaned; a delayed rotation was
-        // tried and REVERTED — it broke the R6 stale-pw bounce) is closed
-        // by GRANT HEALING now: rotation stays PROMPT, and a member who
-        // missed the flood keeps sealing under the previous key, which any
-        // neighbour recognizes and answers by replaying the retained signed
-        // grant one hop over their pair — see the §LOCK GRANT HEALING note
-        // at the state block. Exclusion is untouched: the excluded are
-        // disconnected/tombstoned before the change and no one heals them.
-        await txm(() => Promise.resolve()).then(() => rekeyRoom());
-        return true;
+          took = await pwDoorTakes(v, pr, vo ? { vo } : null, ends);
+          if (!took) return false;
+          const kn = knocked();
+          changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
+          reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
+          // Two messages, two audiences: the relay's door gate gets the PROOF
+          // (it only ever compares equality); the room's occupants get the
+          // plaintext SEALED ({k:'pwinfo'}), so each can store it and derive
+          // their own proof for reconnects. In an admin room both orders are
+          // SIGNED (§9): the relay verifies the setpw, peers verify the pwinfo.
+          const ep = pwEpoch + 1; // the signed epoch: replaying an older grant can never roll anyone backwards (read at the answer: the room may have moved on while the lock waited)
+          if (!!av && v) {
+            // ADMIN ROOM, A PASSWORD SET OR CHANGED: the door locks with the
+            // new proof, and the room gets the signed ORDER, never the
+            // password. Every other page leaves for the door's prompt
+            // (pwBootToDoor). The order is retained: a page that missed it and
+            // still speaks the old key is sent it again (healStaleFrom,
+            // healBehindDoor).
+            // THE LOCK CARRIES ITS KEEPER (gifos docs/healing-laws.md L8.56).
+            // The order ends the room this page sits in: nobody is left in it,
+            // and every door entry of before was written for it. So the lock
+            // carries this page's own knock (`kn`): the relay changes the lock
+            // and takes the knock in one step, and this page is the founder of
+            // the emptied door before anybody can come back. Its seat then goes
+            // through the door in place (no reload, no new node, no new
+            // socket: camera, share, recording and chat are the page's, not
+            // the seat's), once the order has left under the old key and the
+            // key has moved. One path, seated in Section 1, seated deep or not
+            // seated yet. Before: this page kept its seat; a host outside
+            // Section 1 had no entry, the first guest back with the password
+            // founded a second room beside it (two rooms for up to 40 s in 20
+            // of 20 runs of 30 early guests), and a host not seated yet
+            // knocked again by a 1.5 s timer. A relay that does not say `kn`
+            // gets the lock without the knock: there a seated host keeps its
+            // seat as before, and one not seated yet knocks again at once.
+            const order = await pwWord(v, ep);
+            sendAll(order);
+            pwBootOut(Array.from(peers.keys()));   // every present page is out of the room until it types the new password: its seat is given its goodbye
+            storePwEpoch(ep); retainedGrant = order;
+            pwLog('pwreset-sent ep=' + ep + (kn ? ' (the lock carried my knock)' : ''));
+            // The order is out when the node's own flood is (the farewell's wait, meshNode.flushed), within the time the
+            // pairs stay to carry it. Only then the key moves and the seat steps: on the first pages the seat left
+            // before its flood, two of six guests got the order at once and the rest 15 s later.
+            await txm(() => (meshNode && typeof meshNode.flushed === 'function' ? meshNode.flushed(PW_BYE_MS) : undefined)).then(() => rekeyRoom()); keyed = true;
+            return true;
+          }
+          const grant = await pwWord(v, ep, vo);
+          pwGrantAll(grant);   // never to a seat the room voted out (pwShut)
+          pwDoorOut(grant, roomE2E, null);   // and my door, still under the key the rotation below replaces
+          // RELAY-ENVELOPE COPY (same law as the follow-me link): the flood
+          // above rides DC pairs + gossip, and a member whose pair is
+          // down/rebuilding at THIS instant needs the grant more than anyone
+          // — grant healing covers them only once their stale beats flow,
+          // and a DC-less deep member's beats are occ-gated and may not.
+          // Each relay-reachable member without an open channel also gets a
+          // `password` frame over the relay (→ onRelayPeer), under the SAME
+          // old key as the flood; the epoch guard absorbs doubles.
+          try {
+            // Paced like the door re-grant: one copy per target is one relay
+            // frame, and a large room passes the relay's per-socket burst.
+          } catch (e) {}
+          storePwEpoch(ep); retainedGrant = grant; // the setter retains its own grant — it heals stale neighbours like anyone else
+          // KEY ROTATION (§8): the pwinfo above is sealed under the OLD key —
+          // that is exactly how current occupants learn the new password. Only
+          // after those seals have left the queue do I move to the new key
+          // (txm is a chain; a queued no-op resolves after every earlier seal).
+          // Whoever doesn't learn the new password falls out of the ciphertext
+          // — which upgrades vote-off to a hard exclusion in locked rooms.
+          // The old ONE-SHOT sharp edge (a present member whose DC was
+          // mid-rebuild at this instant was orphaned; a delayed rotation was
+          // tried and REVERTED — it broke the R6 stale-pw bounce) is closed
+          // by GRANT HEALING now: rotation stays PROMPT, and a member who
+          // missed the flood keeps sealing under the previous key, which any
+          // neighbour recognizes and answers by replaying the retained signed
+          // grant one hop over their pair — see the §LOCK GRANT HEALING note
+          // at the state block. Exclusion is untouched: the excluded are
+          // disconnected/tombstoned before the change and no one heals them.
+          await txm(() => Promise.resolve()).then(() => rekeyRoom()); keyed = true;
+          // THE LOCK CALLS ITS SETTER TO THE DOOR (L8.56.3): nobody was sent out, and the first section's door entries stay
+          // sealed under the old key until each of its seats has this password. A setter past the first section stands at
+          // the door meanwhile as a seat called there does (FHOP.8, that law's own hold); its lock carried the entry.
+          // (The call is in the finally below: the stand is owed with the key.)
+          return true;
+        } finally {
+          const kn = knocked();
+          if (took || kn) {
+            if (roomPw !== v) { storePw(v); pwProof = pr; }   // the door answered and the page failed before it stored what the door holds
+            if (!keyed) { try { await rekeyRoom(); } catch (e) {} }
+            if (!ends && gen === meshBootGen && meshNode && meshNode.lockStand) meshNode.lockStand();
+            if (gen === meshBootGen && (kn || (ends && !meshCoord()))) {
+              if (meshNode && meshNode.lockDoor) { pwLog('pwreset-sent: my seat goes through the door'); meshNode.lockDoor(); }
+              else if (typeof carryG !== 'undefined' && carryG && !leaving) carryGuestAgain();   // a carried host holds no seat and founds nothing: its carrier has left with the order, so it looks for a seat at the new door at once, on the connection that carried the lock
+            }
+          }
+        }
       }).finally(() => { if (pwSetting === mine) pwSetting = null; }));
     }
     // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames under a
@@ -18246,9 +18334,13 @@
         // A captured room sends it only with a ban, to the banned.
         if (!hasAdminRoom()) return;
         if (admOk !== true) {
-          admVerify(m.w, 'pwreset').then((o) => { if (o && pwEpInt(o.ep) && o.ep === m.ep) onDc(p, null, m, true); });
+          admVerify(m.w, 'pwreset').then((o) => o || (m.wMine ? admVerify(m.w = m.wMine, 'pwreset') : null)).then((o) => { if (o && pwEpInt(o.ep) && o.ep === m.ep) onDc(p, null, m, true); });
           return;
         }
+        // WHOM IT IS FOR IS IN THE HOST'S SIGNATURE, and the page that gets it decides. An order that names pages (a ban's) is for them
+        // alone: any of them can hand it on, and one who has not heard the ban's grant yet would leave with no password to come back with.
+        const only = pwNoOf(m);
+        if (only.length && !only.includes(myId)) { pwLog('pwreset-refused (it names others) ep=' + m.ep); return; }
         // An order for generation g retires every password older than g. It acts
         // only when the password I HOLD is older than g; holding g or newer it is
         // a replay. The floor (any member's pulse) never decides it: a pulse at g
@@ -27999,7 +28091,7 @@
       carryGuestOut();
       const say = doorSay(carryBoot.identity), up = say.onRelayMsg;
       G.door = C.createDoor(Object.assign(say, { gk: carryBoot.gk, key: () => roomE2E, inside: carriedIn, net, log: turnNote,
-        next: () => (pwTell ? pwTell.key : null), onNext: () => { if (pwTell) pwTell.done('told'); },   // the door lists somebody at my change's key: the room has it
+        prev: () => prevRoomE2E, next: () => (pwTell ? pwTell.key : null), onNext: () => { if (pwTell) pwTell.done('told'); },   // the door lists somebody at my change's key: the room has it
         onList: (ids) => { G.listed = true; G.list = ids.filter((x) => x !== myId); if (!G.link) carryGuestNext(); },
         onRelayMsg: (m) => {
           if (m.t === 'tvouch') { if (G.link) G.link.onVouch(m); return; }
@@ -28011,6 +28103,16 @@
           }
           if (m.t !== 'nosock' && m.t !== 'greeter-gone') up(m);   // the rest is the door's word to me, read as a seat's page reads it
         } }));
+    }
+    // A carried host sent everybody to the door: it looks for its next seat on the connection it has. That connection is the
+    // only one left in there, and a hosted room's lock is kept by the connections in it alone: closed for a new one, the lock is
+    // gone, everybody comes back unasked, and the host is asked for the password it set.
+    function carryGuestAgain() {
+      const G = carryG; if (!G || G.left || !G.door) return;
+      G.list = []; G.tried.clear();   // whoever stood there left with the order
+      if (G.link) { try { G.link.close('left'); } catch (e) {} }
+      queueMicrotask(carryGuestNext);   // nobody listed: it knocks again by itself till somebody is
+      G.door.knock();
     }
     // It leaves its door and the seat that carries it, and asks nobody until it knocks again.
     function carryGuestOut() {
@@ -28131,7 +28233,7 @@
       else if (m.k !== 'pwinfo' || typeof m.pw !== 'string') return;
       const c = mine(); if (!c) return;
       if (m.ep <= at()) { say(at(), m.k === 'pwinfo' && m.ep === pwHeldEp && m.pw === roomPw); return; }   // the same change, said twice: taken
-      const g = m.k === 'pwreset' ? { k: 'pwreset', by: c.name, w: m.w, ep: m.ep } : { k: 'pwinfo', pw: m.pw, by: c.name, w: hosted ? m.w : undefined, ep: m.ep };
+      const g = m.k === 'pwreset' ? { k: 'pwreset', by: c.name, w: m.w, ep: m.ep, all: m.all } : { k: 'pwinfo', pw: m.pw, by: c.name, w: hosted ? m.w : undefined, ep: m.ep };
       if (g.k === 'pwreset') sendAll(g); else pwGrantAll(g);
       say(m.ep, true);
       await txm(() => Promise.resolve());   // sealed under the key it replaces, all of it, before mine moves
@@ -28339,7 +28441,7 @@
       }
       return dbgMeterKit;
     }
-    yield 3476;
+    yield 3477;
     if (DEBUG_ON) setTimeout(function dbgMeterBoot() { if (!dbgMeters()) setTimeout(dbgMeterBoot, 2000); }, 1000);
     window.__gifosVideo = {
       carryForTest: () => carryForTest(),
@@ -30315,7 +30417,7 @@
         return r.ok ? 'sent' : 'failed';
       } catch (e) { return 'failed'; }
     }
-    yield 3534;
+    yield 3535;
     // The document floating window this page opened is up (it plays the lens, so it follows the speaker live).
     function floatUp() { return floatOn; }
     // FOLLOW THE SPEAKER, the rule the floating window follows a voice by:
@@ -30731,7 +30833,7 @@
     })(),
       // the alarm the camera watch last asked about (model.care.alarm: the view shows it) and the person's answer (act.alarmAnswer)
       alarmAsk = null, alarmAnswer = (v) => (window.gifosWatch ? window.gifosWatch.answer(v) : null);
-    yield 3559;
+    yield 3560;
     // A QUIET SENDER, SEATED AGAIN: one path for every media plane (browser, Node), the recovery side of reconcileMain.
     // A glare rollback can leave a main sender negotiated sendrecv, its track still attached, and emitting nothing; a
     // viewer whose tile froze asks for it ({k:'vkick'}), and so does a rollback once the new answer lands
@@ -30904,7 +31006,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2071, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"lineVoice":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2072, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"lineVoice":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

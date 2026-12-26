@@ -522,6 +522,22 @@
       this.f.wake(id);
     },
 
+    // C++: mesh_seat.inc:Seat::l3109Room
+    // L3.10.9 A REMEMBERED CELL IS A CELL OF A ROOM: the memory names the room (its founding epoch); no entry of the door's list
+    // is of my room = the room my cell was in is not at this door any more: I am a newcomer and ask nobody for a cell that is gone.
+    l3109Room(m) {
+      if (!this.oldCell || this.oldLineAt < 0 || this.state !== 0 || this.hasCoord || !m.list.length || m.sr !== this.oldSr) return;   // only the list of the door my room was at says whether it is still there
+      for (let i = 0; i < m.list.length && i < m.listAt.length; i++) if (m.listAt[i] === this.oldLineAt) return;
+      this.trace('L3.10.9-NEW', this.id, null, 'room=%d entries=%zu', this.oldLineAt, m.list.length); this.oldCell = 0; this.oldLineAt = -1;
+    },
+    // C++: mesh_seat.inc:Seat::lockDoor
+    // L8.56 THE LOCK CARRIES ITS KEEPER: the host's order ended the room I sit in, and the relay took my knock with the lock.
+    // I go through the door in place, as a seat with a roster of ghosts does (E1): the knock meets the emptied door and founds.
+    lockDoor() {
+      this.trace('L8.56-LOCK', this.id, this.hasCoord ? this.coord : null, 'state=%d', this.state);
+      this.haveRoster = false; this.roster.length = 0; this.drainAt = 0;
+      if (this.state === 3 && this.hasCoord) this.requeue('L8.56-lock'); else this.join();
+    },
     // C++: mesh_seat.inc:Seat::drainOrReenter
     drainOrReenter() {
       const TICK = this.TICK, id = this.id, coord = this.coord;
