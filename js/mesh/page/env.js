@@ -693,14 +693,14 @@
     }
     // L29, the fabric's half (sim mesh_lguard.inc lguardFabTick): the duties my cell owes in load units, the budget my
     // device shows it can carry, the ladder, the inbound watch, and the leave when my receivers and my own reading agree.
-    let lgCap = -1, lgReadAt = 0, lgLeft = false; const lgStarved = new Set(), lgMuted = new Set();
+    let lgCap = -1, lgReadAt = 0, lgLeft = false; const lgStarved = new Set(), lgMuted = new Set(), lgOpen = new Set();   // lgOpen: the peers I read mute and have not heard since (L29.5.1)
     function lgFabric(s) {
       const K = C_.consts, full = s.tier === C_.enums.TIER_MOBILE ? K.L29_BUD_M : K.L29_BUD_D;
       if (s.lgQuit && !lgLeft) { lgLeft = true; if (measure.lgLeave) measure.lgLeave(); return; }
       if (!s.hasCoord || s.state !== 3) {   // no cell: no duty is owed me and I owe none; my readings end with my seat
         s.l295No = false;
         for (const pid of [...lgMuted]) { const m = msg.newMsg('LGSTARVE'); m.tag = 1; m.id = ID.nid(pid); m.to = me; m.from = -1; m.hold = 0; busAt(w.TICK + 1, m); }
-        lgMuted.clear(); s.lgLadder(); return;
+        lgMuted.clear(); lgOpen.clear(); s.lgLadder(); return;
       }
       const c = s.coord, held = (x) => { const v = s.occGet(topo.ckey(x)); return v >= 0 && v !== s.id; };
       let rx = 0;
@@ -735,8 +735,9 @@
       if (measure.lgNoMake) s.l295No = !!measure.lgNoMake();
       if (measure.lgDutyMute) {
         const mu = new Set(measure.lgDutyMute());
-        for (const pid of mu) if (!lgMuted.has(pid)) { lgMuted.add(pid); say(pid, true, 1); }
+        for (const pid of mu) if (!lgMuted.has(pid)) { lgMuted.add(pid); lgOpen.add(pid); say(pid, true, 1); }
         for (const pid of [...lgMuted]) if (!mu.has(pid)) { lgMuted.delete(pid); say(pid, false, 1); }
+        if (lgOpen.size && measure.lgDutyHeard) for (const pid of measure.lgDutyHeard()) if (lgOpen.delete(pid)) say(pid, false, 2);   // L29.5.1: it arrives again, in fact (a reading that lapsed with its link is no hearing)
       }
       if (!measure.lgStarve) return;
       const now = new Set(measure.lgStarve());
