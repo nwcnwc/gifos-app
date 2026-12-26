@@ -3424,7 +3424,7 @@
       "appId": "floppy-bird",
       "name": "Floppy Bird",
       "shortName": "Floppy",
-      "version": "1.4",
+      "version": "1.4.1",
       "tagline": "Floppy Bird, plus a race mode — a friend flies beside you from one link.",
       "author": {
         "name": "nebez",
@@ -3441,7 +3441,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -3458,7 +3458,7 @@
         202
       ],
       "cover": "/apps/floppy-bird/cover.jpg",
-      "bytes": 366660,
+      "bytes": 367248,
       "download": 0,
       "provides": null,
       "signature": {
@@ -3466,7 +3466,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "dfd6b175bbee8271772f87a03cdec7bd4d9d68a4e0ebd68874c63c0f1383acd3"
+      "sha256": "bcf4ecd4edfd626712805590991e14c40a9284a3cd89221d7d775053a20406be"
     },
     {
       "slug": "fluence",
@@ -6266,7 +6266,7 @@
       "appId": "nullboard",
       "name": "Nullboard",
       "shortName": "Nullboard",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "tagline": "The board is the file. One invite is the room — no Trello account.",
       "author": {
         "name": "Alexander Pankratov",
@@ -6283,7 +6283,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-12-24",
+      "updated": "2026-12-26",
       "categories": [
         "Productivity"
       ],
@@ -6301,15 +6301,15 @@
         219
       ],
       "cover": "/apps/nullboard/cover.jpg",
-      "bytes": 443380,
+      "bytes": 284319,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "6befdd84719b6396620f5b507829418821c1cf65743a537e2a8edc27280ce094"
+      "sha256": "041ae2db532bbd2e66d5de1c38a429ae98242003df87712fd51b3a8235708ef2"
     },
     {
       "slug": "nxn-cube",
@@ -8355,7 +8355,7 @@
       "appId": "radius-raid",
       "name": "Radius Raid",
       "shortName": "Raid",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "A tiny ship, a swarm of enemies, and a friend on the other stick.",
       "author": {
         "name": "jackrugile",
@@ -8372,7 +8372,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -8390,7 +8390,7 @@
         255
       ],
       "cover": "/apps/radius-raid/cover.jpg",
-      "bytes": 110824,
+      "bytes": 111469,
       "download": 0,
       "provides": null,
       "signature": {
@@ -8398,7 +8398,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "a3946180fb13b14e2531a55a6e7db99e1ce1cb3ad8ddfba97baff37a937552c3"
+      "sha256": "6d64ce7cbbe09650af6346b8599d8d20b041c3910955dfb24c1ade5fa9b1beec"
     },
     {
       "slug": "rawgraphs",
