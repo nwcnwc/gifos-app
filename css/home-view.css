@@ -62,7 +62,7 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 .hv .hv-quiet, .hv-pop .hv-quiet { color: var(--h-dim); font-size: .8rem; line-height: 1.45; margin: 0; text-align: left; }
 .hv-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin: 0 0 .6rem; }
 .hv .hv-sec-h h2, .hv-pop .hv-sec-h h2 { font-size: 1rem; letter-spacing: -.01em; }
-.hv .hv-link, .hv-pop .hv-link { color: var(--h-acc); font-size: .85rem; font-weight: 600; padding: .3rem .2rem; }
+.hv .hv-link, .hv-pop .hv-link { color: var(--h-acc); font-size: .85rem; font-weight: 600; padding: .3rem .2rem; text-decoration: none; }
 .hv .hv-pill, .hv-pop .hv-pill { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .95rem; border-radius: 99rem; font-size: .88rem; font-weight: 600;
   background: var(--h-card); border: 1px solid var(--h-line); white-space: nowrap; transition: transform .15s ease, background .15s ease; }
 .hv .hv-pill:active, .hv-pop .hv-pill:active { transform: scale(.95); }
