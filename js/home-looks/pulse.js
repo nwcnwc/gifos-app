@@ -22,8 +22,7 @@
         home: () => api.slot('top') + api.slot('hero') + api.slot('feed') + '<p class="hv-quiet">' + esc(W.honest) + '</p>',
         people: () => '<h1 class="p-title">' + esc(W.people) + '</h1>' + api.missedChip(d.ppl) + api.peopleRows(d.ppl) +
           '<div class="hv-rows">' + row('myroom', 'home', d.ppl.mine ? W.myRoom : W.makeMyRoom, d.ppl.mine ? d.ppl.mine.room : W.myRoomSub) + row('rooms', 'people', W.addSomeone, W.addSomeoneSub) + '</div>',
-        live: () => '<h1 class="p-title">' + esc(W.live) + '</h1>' + api.liveCard() + api.tvStrip(12) +
-          (d.casts.length ? '<div class="hv-sec-h"><h2>' + esc(W.watchedBefore) + '</h2></div><div class="hv-rows">' + d.casts.map((r, i) => api.roomRow(r, i, 'cast')).join('') + '</div>' : '') +
+        live: () => (!api.offers || api.offers('tv') ? '' : '<h1 class="p-title">' + esc(W.live) + '</h1>') + api.tvStrip(12, { casts: d.casts, before: 12, page: true }) +
           '<div class="hv-rows">' + row('golive', 'tv', W.goLive, W.goLiveSub, 'live') + '</div>',
         apps: () => '<h1 class="p-title">' + esc(W.apps) + '</h1><div class="hv-appgrid p-allapps"></div><div class="hv-sheet-foot">' + (!api.offers || api.offers('store') ? '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button>' : '') + '<button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button></div>',
       };
@@ -68,15 +67,9 @@ body[data-hv="pulse"] .menubar .brand { -webkit-text-fill-color: #fff; }
 .p-card b { font-size: 1.35rem; font-weight: 900; letter-spacing: -.03em; line-height: 1.08; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .p-card-s { font-size: .76rem; opacity: .85; }
 .p-card-go { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .8rem; border-radius: 99rem; background: rgba(0,0,0,.35); font-size: .8rem; font-weight: 700; }
-.hv-pulse .p-live { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .25rem; align-items: flex-start; width: 100%; padding: 1.1rem 1.2rem; border-radius: 1.6rem; text-align: left;
-  background: radial-gradient(120% 140% at 100% 0%, #ff9d2e 0%, #ff3d5e 35%, #2a0a18 80%); transition: transform .2s ease; }
-.p-live:active { transform: scale(.97); }
-.p-live b { font-size: 1.3rem; font-weight: 900; letter-spacing: -.03em; } .p-live > span:last-child { font-size: .8rem; opacity: .85; }
-.p-live-tag { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .6rem; border-radius: 99rem; background: rgba(0,0,0,.4); font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.p-live-tag .hv-dot { background: #fff; }
 .hv-pulse .w-apps .hv-approw { margin: 0 -1rem; padding: 0 1rem; }
 .hv-pulse .hv-app-pic { background: #16161a; border-radius: 1.1rem; }
-.hv-pulse .p-col > .hv-rows, .hv-pulse .p-people .hv-rows, .hv-pulse .p-live ~ .hv-rows { background: #16161a; border-radius: 1.4rem; padding: .35rem; }
+.hv-pulse .p-col > .hv-rows, .hv-pulse .p-people .hv-rows { background: #16161a; border-radius: 1.4rem; padding: .35rem; }
 /* edit mode (HOMEEDIT): the edit bar takes the bottom; the look's own bar steps aside */
 .hv-editing .p-tabs { display: none; }
 .p-tabs { position: absolute; left: 50%; bottom: .8rem; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: .1rem; padding: .35rem .5rem; border-radius: 99rem;
