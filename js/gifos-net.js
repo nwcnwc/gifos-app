@@ -1157,7 +1157,7 @@
   const RELAY_PUB_RE = /^[A-Za-z0-9+/]{43}=$/;           // an Ed25519 public key, base64
   const RELAY_ORDER = { sp: { str: 400 }, sig: { str: 88, re: RELAY_SIG_RE }, pub: { str: 44, re: RELAY_PUB_RE } }; // a signed admin order {sp, sig, pub}
   const RELAY_TICKET = { ticketJson: { str: 640, re: /^[\x20-\x7e]{1,640}$/ }, sig: { str: 88, re: RELAY_SIG_RE } }; // a meeting ticket (gifos-sub.js)
-  const RELAY_KNOCK = { gk: { str: 128, re: RELAY_GK_RE }, gblob: { sealedText: 1, opt: 1 }, dc: { one: ['1'], opt: 1 }, c: { one: ['0', '1', '2'], opt: 1 }, k: { str: 7, re: /^[0-9]{1,7}$/, opt: 1 }, ep: { str: 15, re: /^[0-9]{1,15}$/, opt: 1 } };   // dc: a deep seat called to the door (FHOP.8) registers for the call only; c: a row head on a capable device (a TURN pipe may end there); ep: its room's founding time
+  const RELAY_KNOCK = { gk: { str: 128, re: RELAY_GK_RE, opt: 1 }, gblob: { sealedText: 1, opt: 1 }, dc: { one: ['1'], opt: 1 }, c: { one: ['0', '1', '2'], opt: 1 }, k: { str: 7, re: /^[0-9]{1,7}$/, opt: 1 }, ep: { str: 15, re: /^[0-9]{1,15}$/, opt: 1 } };   // dc: a deep seat called to the door (FHOP.8) registers for the call only; c: a row head on a capable device (a TURN pipe may end there); ep: its room's founding time
   const RELAY_SHAPES = {
     peer: { to: { str: 64, re: RELAY_ID_RE }, ty: { one: RELAY_TYPES }, msg: { sealed: 1 } },
     knock: RELAY_KNOCK,

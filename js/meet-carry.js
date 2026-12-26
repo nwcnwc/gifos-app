@@ -317,17 +317,19 @@ registerProcessor('carry-play', CarryPlay);
   function createDoor(o) {
     let s = null, stopped = false, told = null, asked = null, shown = null, joined = false;   // shown: the key held when the last connection showed its proof; told: the socket whose final refusal was said; asked: the key the page was asked for another one instead of
     const log = (x) => { try { if (o.log) o.log('carry door ' + x); } catch (e) {} };
-    const pass = WIRE().createDoorPass(o, { peer: () => o.identity.peerId, identity: () => o.identity, gk: () => o.gk, words: () => '', sock: () => s, knock: open, stopped: () => stopped });
+    const pass = WIRE().createDoorPass(o, { peer: () => o.identity.peerId, identity: () => o.identity, gk: () => '', words: () => '', sock: () => s, knock: open, stopped: () => stopped });
     const up = () => !!(s && s.state === 'up');
     // The room's password is wanted: the door says so, or its list is sealed under a key I do not have. Said once per key, and only of the key I hold still
     // (k: the one that connection or list was tried with; it can move while the answer is on its way).
     function locked(door, k) { if (k !== o.key() || asked === k) return; asked = k; log('locked' + (door ? '' : ' (sealed list)')); try { o.onLocked(door); } catch (e) {} }
     function send(obj) { if (!up()) return false; s.send(obj); return true; }
-    function knock() { send({ t: 'knock', gk: o.gk }); }
+    // IT IS NO FOUNDER. The room's genesis key at an empty door founds the room and holds it for the page that showed it, and this page takes no
+    // seat. So it asks for the list without the key, and shows the key once per connection, when somebody stands at the door (named).
+    function knock() { send({ t: 'knock' }); }
     function open() {
       if (stopped) return;
       const me = s = o.net.steadySocket(() => { shown = o.key(); return pass.url(); }, pass.steady({ onClose: (code) => { joined = false; log('closed ' + code); pass.place.after(code); } }));
-      me.onopen = () => { log('open'); pass.place.opened(); try { if (o.onRelayOpen) o.onRelayOpen(); } catch (e) {} knock(); };
+      me.onopen = () => { log('open'); pass.place.opened(); try { if (o.onRelayOpen) o.onRelayOpen(); } catch (e) {} };   // its address was its knock
       me.onmessage = async (ev) => {
         let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (!m || typeof m !== 'object') return;
@@ -335,6 +337,8 @@ registerProcessor('carry-play', CarryPlay);
           const ids = [], list = m.list || [], k = o.key();
           for (const x of list) { try { const b = await o.net.open(k, JSON.parse(x)); if (b && b.p) ids.push(String(b.p)); } catch (e) {} }
           if (stopped || s !== me) return;
+          if (m.founded) { joined = false; me.close(); open(); return; }   // the last one listed left before my key came: I am no founder, and with this connection the claim goes
+          if (!list.length) me.named = false; else if (!me.named) { me.named = true; send({ t: 'knock', gk: o.gk }); }
           log('greeters ' + ids.length + (m.admitted === false ? ' (not admitted)' : ''));
           if (list.length && !ids.length && !o.inside()) { locked(false, k); return; }
           try { o.onList(ids, m); } catch (e) {}
