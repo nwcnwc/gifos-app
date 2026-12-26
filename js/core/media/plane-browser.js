@@ -7558,7 +7558,7 @@
       }
       if (id === 'fold') {
         const trs = wspFoldTracks(); if (!trs.length) return false;
-        try { const g = __C.ac.createGain(); for (const t of trs) __C.ac.createMediaStreamSource(new MediaStream([t])).connect(g); src = g; own = true; } catch (e) { return false; }
+        try { const g = __C.ac.createGain(); g.srcs = trs.map((t) => { const n = __C.ac.createMediaStreamSource(new MediaStream([t])); n.connect(g); return n; }); src = g; own = true; } catch (e) { return false; }
       }
       if (!src) src = (0, /*()*/__C.wspSource)(id);
       if (!src && id === 'me' && __C.localStream && __C.localStream.getAudioTracks()[0]) {
@@ -8348,7 +8348,7 @@
     function ccTrackRate() { return ccTrackBrand() === 'Microsoft Edge' ? CC_EDGE_TRACK_RATE : 0; }
     // mine / wrote: my own voice in the mix (ms) and the letters the engine wrote, since the last check (ccMixHears)
     // dest: the mix in the meeting's context; out: the track the engine gets (dest's own, or through ac16 at ccTrackRate)
-    const ccMix = { dest: null, ac16: null, out: null, ins: new Map(), talk: new Map(), tick: null, at: 0, last: null, lastAt: 0, mine: 0, wrote: 0 };
+    const ccMix = { dest: null, ac16: null, src16: null, out: null, ins: new Map(), talk: new Map(), tick: null, at: 0, last: null, lastAt: 0, mine: 0, wrote: 0 };
     const CC_TALK_RMS = 5 / 128; // the talking ring's threshold (meter loop), on float samples
     function ccMixVoices() { // id ('me' | pid) -> a source node in ac
       const out = new Map();
@@ -8422,7 +8422,8 @@
         try {
           ccMix.ac16 = (0, /*()*/__C.newMeetAudioContext)(false, rate);
           const dst = ccMix.ac16.createMediaStreamDestination();
-          ccMix.ac16.createMediaStreamSource(ccMix.dest.stream).connect(dst);
+          ccMix.src16 = ccMix.ac16.createMediaStreamSource(ccMix.dest.stream);   // kept: a browser throws away a source nobody holds while its context is suspended
+          ccMix.src16.connect(dst);
           ccMix.ac16.resume().catch(() => {});
           ccMix.out = dst.stream.getAudioTracks()[0] || null;
         } catch (e) { ccMix.out = null; }
@@ -8450,7 +8451,7 @@
       for (const id of Array.from(ccMix.ins.keys())) ccMixDrop(id);
       clearInterval(ccMix.tick); ccMix.tick = null;
       if (ccMix.ac16) { try { ccMix.ac16.close(); } catch (e) {} }
-      ccMix.dest = null; ccMix.ac16 = null; ccMix.out = null; ccMix.talk.clear(); ccMix.last = null;
+      ccMix.dest = null; ccMix.ac16 = null; ccMix.src16 = null; ccMix.out = null; ccMix.talk.clear(); ccMix.last = null;
       ccMix.mine = 0; ccMix.wrote = 0;
       (0, /*()*/__C.capPublish)();
     }
