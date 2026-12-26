@@ -2829,7 +2829,7 @@
       "appId": "emoji-minesweeper",
       "name": "Emoji Minesweeper",
       "shortName": "Minesweeper",
-      "version": "1.2",
+      "version": "1.3.0",
       "tagline": "Minesweeper with emoji. Race a friend on the same board.",
       "author": {
         "name": "muan",
@@ -2846,7 +2846,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -2864,15 +2864,15 @@
         48
       ],
       "cover": "/apps/emoji-minesweeper/cover.jpg",
-      "bytes": 239442,
+      "bytes": 84361,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "9a21724eb9235330aae01d361bf2208d0fe55bed191b5d81113fea009339f1ac"
+      "sha256": "149b5116d2aab154e82f7573b6ec293f09491ee429cb69bb00ab3d36e044e648"
     },
     {
       "slug": "epub-reader",
@@ -3951,7 +3951,7 @@
       "appId": "hangman",
       "name": "Hangman",
       "shortName": "Hangman",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "tagline": "Hangman for two: race a friend, or share the rope on one phone.",
       "author": {
         "name": "simonjsuh",
@@ -3968,7 +3968,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -3985,15 +3985,15 @@
         176
       ],
       "cover": "/apps/hangman/cover.jpg",
-      "bytes": 99509,
+      "bytes": 101214,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "ba4d52b165ce3514d427ccbdde790e624763d6a1c0cba0467ff65bccc1b21047"
+      "sha256": "1bed0400a2feb4d14c4e9e4099320d2ea728bc76e717e0936c0f0c3838ef043d"
     },
     {
       "slug": "hanzi-writer",
@@ -6175,7 +6175,7 @@
       "appId": "nonogram",
       "name": "Nonogram",
       "shortName": "Picross",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "Picross. Paint the squares from the numbers. Race a friend on the same puzzle.",
       "author": {
         "name": "HandsomeOne",
@@ -6192,7 +6192,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -6210,15 +6210,15 @@
         255
       ],
       "cover": "/apps/nonogram/cover.jpg",
-      "bytes": 86579,
+      "bytes": 88229,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "223133a9e7358396fd39d841d1acf5c8aa521e49fc9a8c77a853a169746d7c8a"
+      "sha256": "984758892958bd3202c861677a921b7592cb11f6df89b5e15a72021aea253e68"
     },
     {
       "slug": "notes",
@@ -9899,7 +9899,7 @@
       "appId": "super-sudoku",
       "name": "Super Sudoku",
       "shortName": "Sudoku",
-      "version": "1.3.1",
+      "version": "1.4.0",
       "tagline": "A full sudoku. Race a friend on the same puzzle.",
       "author": {
         "name": "TN1ck",
@@ -9916,7 +9916,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -9934,15 +9934,15 @@
         136
       ],
       "cover": "/apps/super-sudoku/cover.jpg",
-      "bytes": 188348,
+      "bytes": 189886,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "83b52831b28f1dd48297497a773bc9e246173410b59fb9e18132d1ca9da5794b"
+      "sha256": "3a21368bfd5b527cc54d2aaff6a594606b981c42dcefccd8a7515efa68c8d010"
     },
     {
       "slug": "survey",
@@ -11684,7 +11684,7 @@
       "appId": "word-master",
       "name": "Word Master",
       "shortName": "Words",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Six guesses, as many words as you like. Race a friend on the same secret.",
       "author": {
         "name": "octokatherine",
@@ -11701,7 +11701,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -11718,7 +11718,7 @@
         85
       ],
       "cover": "/apps/word-master/cover.jpg",
-      "bytes": 138973,
+      "bytes": 140898,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11726,7 +11726,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "64b0a8bbfa7854cee23d82dc3c539ed2ca577845623f6994d09c9a6a2377ab5d"
+      "sha256": "8ba3bdd8b799367e26436851e197bb4dc896acd1784f7c74f6be7b940ae45915"
     },
     {
       "slug": "worldview",

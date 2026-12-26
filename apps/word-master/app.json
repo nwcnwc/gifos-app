@@ -4,7 +4,7 @@
   "appId": "word-master",
   "name": "Word Master",
   "shortName": "Words",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "Six guesses, as many words as you like. Race a friend on the same secret.",
   "description": "You have six tries to find a five-letter word. After each guess the letters change colour: green if a letter is right and in the right place, yellow if it belongs in the word somewhere else, and gray if it does not belong at all. Guess any real word. When you finish, play another — there is no once-a-day limit.\n\nOn your own it is a quiet streak, saved on this device inside the app. Send the invite and two of you get the same secret word. You never see each other's letters — only how many guesses the other person has used. First to find it wins; if you both get there, fewer guesses wins.\n\nAn unofficial port of Word Master by octokatherine, MIT-licensed, with word lists from SCOWL. Play as many rounds as you want.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/octokatherine/word-master"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -39,10 +39,10 @@
   "cover": "/apps/word-master/cover.jpg",
   "screenshots": [],
   "gif": "/apps/word-master/word-master.gif",
-  "bytes": 138973,
+  "bytes": 140898,
   "download": 0,
   "provides": null,
-  "sha256": "64b0a8bbfa7854cee23d82dc3c539ed2ca577845623f6994d09c9a6a2377ab5d",
+  "sha256": "8ba3bdd8b799367e26436851e197bb4dc896acd1784f7c74f6be7b940ae45915",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
