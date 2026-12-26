@@ -1169,6 +1169,7 @@
       if (!sock) makeSock();
       const c = sock.conn;
       if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
+      if (!l.at && l.ready && !l.ready()) return;   // the page could not tell its room yet (pwRoomHears): the next tick asks again
       l.conn = c; l.at = Date.now();
       let f; try { f = await l.frame(l.after); } catch (e) { l.done(false); return; }   // signed anew for every connection: an order has a replay window, a line can be down longer
       if (stopped || lockNow() !== l || !sock || sock.conn !== c) return;
