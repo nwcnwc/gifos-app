@@ -277,7 +277,8 @@
   // socket rules of every page with a door socket, a seat's (createMeshNode) and a carried page's (js/meet-carry.js createDoor).
   // opts: the page's own (createMeshNode's): relayUrl, sid, tok, urlParams, prepareUrl, onRelayFail, onBusy, onFull
   // me = { peer(), identity(), gk() the genesis key, words() what only this kind of page says, sock() its door socket now or
-  //        null, knock() makes a fresh one, stopped() }
+  //        null, knock() makes a fresh one, renew() ends the one there is and makes a fresh one, moved(s) (optional) s stands at a
+  //        door that is mine no more, say(m) sends on it, stopped() }
   function createDoorPass(opts, me) {
     const relayBase = String(opts.relayUrl || '').replace(/\/+$/, '');
     // gk rides the URL so the CONNECT knock (and every reconnect) presents the
@@ -361,17 +362,69 @@
       onTokenRefused: (code, why) => { if (ticket) ticket.drop(why); },   // why: a raised room names the bits it wants
       onBusy: () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } },
     }, x);
-    // heard(m, locked): the door's words about me. locked(): it asks for the room's password.
-    function heard(m, locked) {
-      if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
-      if (m.t !== 'error') return;
-      if (/password/i.test(m.error || '')) locked();   // relay courtesy gate
+    // THE DOOR FIRST (healing-laws L8.57): the page's lock on its way to the door. The page holds it (opts.lock, null: none
+    // waits), so it outlives this socket and this node; done(true) is the relay's answer, done(false) its refusal. It goes
+    // out once on every connection the door has let in, until it is answered. A connection that says nothing (no
+    // `joined`, no answer) for the time a door ping may take is dead (each further one is given twice as long, up to eight times: a relay may be slow): the next one carries the lock. A relay that answers no lock (an older one) is
+    // sent the plain frame, and that is taken for its answer.
+    // A lock with `check` changes nothing: it asks the door whether that is its password now. One new connection shows
+    // its proof, and whether the door lets it in is the answer (a carried page: core/meeting.js carryGuestPw).
+    const lockNow = () => (opts.lock && opts.lock()) || null;
+    async function lock() {
+      const l = lockNow(); if (!l || me.stopped()) return;
+      let s = me.sock();
+      if (s && s.rejected === 4000) { if (l.cut !== s) { l.cut = s; l.cuts = 0; } if (++l.cuts < 3) return; }   // a newer tab of mine is at the door, or the place is just coming back to me (createDoorPlace): one whole tick tells
+      if (l.check && !l.at) { l.at = Date.now(); me.renew(); return; }
+      if (s && s.rejected) { l.done(false); return; }   // final for this page: the door's own words say why
+      const since = !s ? 0 : s.conn ? (l.conn === s.conn ? l.at : 0) : s.upAt;   // the door owes a word since: its answer, or its `joined`
+      const late = !!since && Date.now() - since >= (DOOR_PONG_WAIT_MS << Math.min(l.quiet | 0, 3));
+      if (!s || late || (me.moved && me.moved(s))) { if (since) l.quiet = (l.quiet | 0) + 1; me.renew(); s = me.sock(); }
+      const c = s.conn;
+      if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
+      if (!l.at && l.ready && !l.ready()) {   // the page could not tell its room yet (pwRoomHears): the next tick asks again, for as long as Save waits for a seat (pwRekeyWait) on a connection the door has let in; then the lock goes
+        if (l.held !== c) { l.held = c; l.heldAt = Date.now(); }
+        if (Date.now() - l.heldAt < TM.PW_REKEY_SEAT_MS) return;
+      }
+      l.conn = c; l.at = Date.now();
+      let f; try { f = await l.frame(l.after); } catch (e) { l.done(false); return; }   // signed anew for every connection: an order has a replay window, a line can be down longer
+      if (me.stopped() || lockNow() !== l || !me.sock() || me.sock().conn !== c) return;
+      if (c.answers) f.a = '1';
+      me.say(f);
+      if (!c.answers) l.done(true);
+    }
+    // heard(s, m, locked): the door's words about me on my socket s. locked(): it asks for the room's password. True: the frame is
+    // read to its end (a lock's answer), or this connection's word is spent (the door is shown another proof on a new one).
+    function heard(s, m, locked) {
+      const l = lockNow();
+      if (m.t === 'joined') {
+        s.conn = { answers: m.lk === 1 };   // the door let this connection in (its own word on its own socket: an old socket's close can come late); lk: this relay answers a lock
+        if (m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
+        if (l && l.check && l.at) l.done(true);
+        return false;
+      }
+      if (m.t === 'pwset') {
+        if (!l || l.check) return true;
+        if (m.pw === l.pw) l.done(true);   // the door has my lock
+        else if (m.pw === undefined && m.ts > (l.after || 0)) { l.after = m.ts; l.conn = null; lock(); }   // the door's last order carries a later time than mine (another host's clock is ahead): mine is signed again, past it, once per time told
+        return true;
+      }
+      if (m.t !== 'error') return false;
+      if (l && /admins only/.test(m.error || '')) { l.done(false); return false; }   // the door refused my lock, not me: the page says why
+      if (/password/i.test(m.error || '')) {   // relay courtesy gate
+        // My lock went out and its answer never came (the connection dropped between the two): a door that now refuses
+        // the old proof may hold my lock already. Shown the lock's own proof once, it lets me in, and the lock goes out
+        // again and is answered. A door that refuses that one too holds somebody else's lock.
+        if (l && l.conn && !l.shown) { l.shown = true; me.renew(); return true; }
+        if (l) l.done(false);
+        if (!(l && l.check)) locked();
+      }
       // THE ROOM ACL (docs/relay-lockdown.md "Meeting size: who decides"): the relay refused this upgrade because the
       // meeting is full, and names its limit. It closes 4020 straight after (final for this attempt, gifos-net.js),
       // so the page shows the answer and knocks again when a right arrives.
       if (Number.isInteger(m.full) && opts.onFull) { try { opts.onFull({ full: m.full }); } catch (e) {} }
+      return false;
     }
-    return { url, steady, heard, place, begin };
+    return { url, steady, heard, lock, lockNow, place, begin };
   }
 
   // createMeshNode(opts):
@@ -511,6 +564,7 @@
       words: () => (hadAtConnect() && !doorPlace.beside() ? '&had=1' : '') + doorParams()
         + '&dp=1',   // door keepers: I ping while I hold a registration (the relay then reads my silence: late, then gone)
       knock: () => { rejFired = false; makeSock(); },
+      renew: () => { if (sock) { try { sock.close(); } catch (e) {} sock = null; } makeSock(); }, moved: (s) => s.door !== doorNow(), say: (m) => sendRaw(m),
     });
     const doorPlace = door.place;
 
@@ -1064,13 +1118,7 @@
         lastRelayRx = Date.now();
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === 'pong') { doorPongDue = 0; return; }   // door keepers: the edge's answer to my ping
-        if (m.t === 'joined') me.conn = { answers: m.lk === 1 };   // the door let this connection in (its own word on its own socket: an old socket's close can come late); lk: this relay answers a lock (LOCK_THE_DOOR)
-        if (m.t === 'pwset') {
-          const l = lockNow(); if (!l) return;
-          if (m.pw === l.pw) l.done(true);   // the door has my lock
-          else if (m.pw === undefined && m.ts > (l.after || 0)) { l.after = m.ts; l.conn = null; LOCK_THE_DOOR(); }   // the door's last order carries a later time than mine (another host's clock is ahead): mine is signed again, past it, once per time told
-          return;
-        }
+        if (m.t !== 'greeters' && m.t !== 'peer' && door.heard(me, m, () => fireLocked(true))) return;
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
           if (lockedFired && !(seat && seat.state === 3)) return;   // a bad password is the lock prompt: an empty list here would mint a founder
@@ -1099,18 +1147,6 @@
         // an unrelated frame aborting an in-flight FIND descent thrashes the
         // dance. The seat's own 20/60-tick retries govern pre-seat pacing.)
         if (m.t === 'nosock' && penv) { try { penv.relayFrame(m); } catch (e) {} }   // L33.11: the seat hears the bounce as BUSY{nosock}
-        let again = false;   // the door is shown another proof on a new socket: this one's word is spent
-        if (m.t === 'error' && lockNow() && /admins only/.test(m.error || '')) lockNow().done(false);   // the door refused my lock, not me: the page says why
-        else door.heard(m, () => {
-          const l = lockNow();
-          // My lock went out and its answer never came (the connection dropped between the two): a door that now refuses
-          // the old proof may hold my lock already. Shown the lock's own proof once, it lets me in, and the lock goes out
-          // again and is answered. A door that refuses that one too holds somebody else's lock.
-          if (l && l.conn && !l.shown) { l.shown = true; try { sock.close(); } catch (e) {} sock = null; makeSock(); again = true; return; }
-          if (l) l.done(false);
-          fireLocked(true);
-        });
-        if (again) return;
         if (opts.onRelayMsg) opts.onRelayMsg(m);
         if (m.t === 'joined') LOCK_THE_DOOR();
       };
@@ -1185,33 +1221,8 @@
       if (raw && Number.isInteger(raw.lineAt) && raw.lineAt >= 0 && raw.lineAt < 1e15) w.ep = String(raw.lineAt);
       return w;
     }
-    // THE DOOR FIRST (healing-laws L8.57): the page's lock on its way to the door. The page holds it (opts.lock, null: none
-    // waits), so it outlives this socket and this node; done(true) is the relay's answer, done(false) its refusal. It goes
-    // out once on every connection the door has let in, until it is answered. A connection that says nothing (no
-    // `joined`, no answer) for the time a door ping may take is dead (each further one is given twice as long, up to eight times: a relay may be slow): the next one carries the lock. A relay that answers no lock (an older one) is
-    // sent the plain frame, and that is taken for its answer.
-    const lockNow = () => (opts.lock && opts.lock()) || null;
-    async function LOCK_THE_DOOR() {
-      const l = lockNow(); if (!l || stopped) return;
-      if (sock && sock.rejected === 4000) { if (l.cut !== sock) { l.cut = sock; l.cuts = 0; } if (++l.cuts < 3) return; }   // a newer tab of mine is at the door, or the place is just coming back to me (createDoorPlace): one whole tick tells
-      if (sock && sock.rejected) { l.done(false); return; }   // final for this page: the door's own words say why
-      const since = !sock ? 0 : sock.conn ? (l.conn === sock.conn ? l.at : 0) : sock.upAt;   // the door owes a word since: its answer, or its `joined`
-      if (sock && (sock.door !== doorNow() || (since && Date.now() - since >= (DOOR_PONG_WAIT_MS << Math.min(l.quiet | 0, 3))))) {
-        if (since) l.quiet = (l.quiet | 0) + 1; try { sock.close(); } catch (e) {} sock = null; }
-      if (!sock) makeSock();
-      const c = sock.conn;
-      if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
-      if (!l.at && l.ready && !l.ready()) {   // the page could not tell its room yet (pwRoomHears): the next tick asks again, for as long as Save waits for a seat (pwRekeyWait) on a connection the door has let in; then the lock goes
-        if (l.held !== c) { l.held = c; l.heldAt = Date.now(); }
-        if (Date.now() - l.heldAt < TM.PW_REKEY_SEAT_MS) return;
-      }
-      l.conn = c; l.at = Date.now();
-      let f; try { f = await l.frame(l.after); } catch (e) { l.done(false); return; }   // signed anew for every connection: an order has a replay window, a line can be down longer
-      if (stopped || lockNow() !== l || !sock || sock.conn !== c) return;
-      if (c.answers) f.a = '1';
-      sendRaw(f);
-      if (!c.answers) l.done(true);
-    }
+    // The lock's own clock work is the door pass's (createDoorPass lock): a carried page's door has the same.
+    const lockNow = door.lockNow, LOCK_THE_DOOR = door.lock;
     let lastKnockReg = false;   // my last knock carried my greeter blob: its answer says whether my registration stands
     function KNOCK_FOR_THE_GREETER_LIST(gk) { lastKnockReg = false; sendRaw({ t: 'knock', gk: gk || myKey }); }
 
