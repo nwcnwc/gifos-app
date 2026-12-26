@@ -12119,7 +12119,7 @@
     }
     function doorMine() { return meshNode || (typeof carryG !== 'undefined' && carryG && carryG.door) || null; }   // who holds my door socket: the mesh's node, or a carried page's own door
     function carriedIn() { return !!(typeof carryG !== 'undefined' && carryG && carryG.in); }   // a carried page that is in the meeting: what a cell is to a seat
-    function relaySaidNo() { const d = doorMine(); return relayRefusalOf(d && d.relayRejected ? d.relayRejected() : 0); }   // my door socket: the mesh's, or a carried page's own
+    function relaySaidNo() { const d = doorMine(); if (onePlace.away) return relayRefusalOf(4000); return relayRefusalOf(d && d.relayRejected ? d.relayRejected() : 0); }   // my door socket: the mesh's, or a carried page's own
     // joinVeilWords(o): what the join veil says this second. o = { w: progress words or null, waited, now, busyAt,
     // busyShowMs, unreachAt, relayUp, refusal: relaySaidNo(), offline: GifOS out of reach } -> { step, title, body, spin, offline }. The step and what it
     // waits for; the reason under it. Past the 210 s reap bound the reason says the wait has run long; a door that
@@ -14467,7 +14467,7 @@
       // for the cell only where the door lists an entry of that room, so after an update of everybody or a host's order it is a newcomer)
       const la = meshNode && meshNode.raw && Number.isInteger(meshNode.raw.lineAt) ? meshNode.raw.lineAt : -1;
       const sr = meshNode && meshNode.raw && Number.isInteger(meshNode.raw.sr) ? meshNode.raw.sr : 0;   // and the door that room is at
-      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, la, sr, at: Date.now(), app })); } catch (e) {}
+      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, la, sr, at: Date.now(), app, one: onePlace.mine() ? 1 : undefined })); } catch (e) {}
     }
     function seatMemErase() { try { sessionStorage.removeItem(seatMemKey()); } catch (e) {} }
     function seatMemRead() {
@@ -14514,6 +14514,104 @@
       if (!mem) seatKeyLock(seed, 0);   // mine from now on: a duplicate of this tab must not take it
       return __G.meshIdentity.mint(seed).then((id) => { myIdentitySeed = seed; return (myIdentity = id); });
     }
+    // ONE PERSON, ONE PLACE IN THE MEETING. Tabs of one browser are one person (one device tag). At the door the newer tab takes the
+    // connection (js/mesh-wire.js createDoorPlace); in the room it takes the place, a second Web Lock, once it is in: seated (or
+    // carried), and somebody else's own word has reached it. A tab whose place is taken leaves as a page that stands aside does
+    // (its goodbye, its pairs, its recording saved, its camera), and waits in line: when the newer one is gone it takes the
+    // place again and joins again by itself, its microphone as it was. Until the newer one is in, nothing changes here.
+    // Only this browser's own pages can take the lock: no seat, and no word from the room or the door, puts a tab out. No clock,
+    // and nothing asked of the relay. A tab nobody else is with leaves the place to the tab that has it: it may have made a
+    // meeting of its own. A browser without locks keeps both seats.
+    // WHAT GOES WITH THE PERSON is what a reload keeps: the Stage and the app they share (note(), in this browser's storage).
+    // A camera, a screen share and a recording do not: the newer tab says what became of them.
+    function onePlace() {   // once a mesh tick
+      const P = onePlace, s = meshSeat(), seated = carriedIn() || !!(s && s.hasCoord && s.state === 3);
+      if (!seated || P.asked || P.had || P.end || leaving) return;
+      if (onePlaceCompany()) P.ask({ steal: true });
+      else if (!P.looked) { P.looked = true; P.ask({ ifAvailable: true }); }
+    }
+    Object.assign(onePlace, {
+      away: false, had: false, looked: false, end: false, asked: null, askedAt: 0, place: null, drop: null,   // had: this page has held the place; away: another tab took it
+      key: () => 'gifos_in:' + myDevHash, mine: () => !!onePlace.place,
+      ask(how) {
+        const P = onePlace, locks = navigator.locks; if (!locks || !myDevHash || P.asked || P.end) return;
+        const me = P.asked = {}; P.askedAt = Date.now(); const done = () => { if (P.asked === me) { P.asked = null; P.place = null; } };
+        locks.request(P.key(), how, (l) => (!l || P.end || P.asked !== me ? null : new Promise((go) => {
+          P.had = true; P.place = () => { done(); go(); };
+          if (P.away) P.back(); else P.take();
+        }))).then(done, (e) => {   // AbortError: a newer tab took it. Anything else: no lock to be had, as in a browser without them
+          const was = P.asked === me; done();
+          if (!was || P.end) return;
+          if (!e || e.name !== 'AbortError') { P.end = true; return; }
+          P.aside(); P.ask({});
+        });
+      },
+      // What moves with the person, for the tab that has the place next: the Stage, the app, and what ended here. The tab that
+      // took the place reads the note of the one it took it from; a tab that comes back reads whichever is there. A tab that
+      // closed with no other in line leaves a note nobody reads.
+      note(ended) {
+        const app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined, stg = onStageNow() ? +myStatus.stg : 0;
+        try { if (app || stg || ended) localStorage.setItem(onePlace.key(), JSON.stringify({ at: Date.now(), app, stg, ended, took: onePlace.end ? undefined : 1 })); } catch (e) {}
+      },
+      take(back) {
+        const P = onePlace; if (!P.place || P.away) return;
+        let o = null; try { o = JSON.parse(localStorage.getItem(P.key()) || 'null'); } catch (e) {}
+        if (!o || !(back ? Date.now() - (+o.at || 0) < SEAT_MEM_MS : o.took && o.at >= P.askedAt)) return;
+        try { localStorage.removeItem(P.key()); } catch (e) {}
+        if (+o.stg > 0 && !myStatus.stg) { setStage(true); if (myStatus.stg) { myStatus.stg = +o.stg; stageResumeUntil = Date.now() + 20000; } }   // the order it had, as after a reload
+        if (o.app) appShareBack(o.app);
+        broadcastStatus();
+        if (o.ended === 'rec') setStatus(__G.pure.uiText('stMovedRec', 'You are in this tab now. The recording in your other tab ended and was saved there.'), 12000);
+        else if (o.ended === 'scr') setStatus(__G.pure.uiText('stMovedScreen', 'You are in this tab now. The screen share in your other tab ended. Tap Share to show your screen again.'), 12000);
+      },
+      aside() {
+        const P = onePlace; if (P.away || leaving && !leavingForAsk || bannedOut) return;
+        P.note(recOn() ? 'rec' : myStatus.scr ? 'scr' : undefined);
+        P.away = true; leaving = true;   // the mesh re-arms and reconnects stand down
+        clog('one-place aside');
+        try { if (rbNow) rbQuit(); } catch (e) {}
+        try { if (__G.bodycam && __G.bodycam.__core === bodycamCore) { __G.bodycam.__core = null; __G.bodycam.detach(); } } catch (e) {}   // its recordings close; it attaches again with the seat
+        try { if (__G.tvAir) __G.tvAir.stop(); } catch (e) {}   // the listing is the other tab's to keep: no off-air note
+        for (const c of Array.from(carryHosts.values())) { try { c.link.close('left'); } catch (e) {} carryHostEnd(c); }   // a page I carry asks another seat
+        stopLocalCapture();
+        try { __G.rights.leave(); } catch (e) {}
+        meshBootGen++; mediaJoined = false; pwLockDrop(); seatMemErase(); carryGuestOut();
+        myStatus.stg = 0; myStatus.hand = 0;
+        if (myStatus.app) { myStatus.app = null; appShareFid = ''; }
+        const cam = localStream && localStream.getVideoTracks()[0]; if (cam) cam.enabled = false;
+        myStatus.camOff = true; (0, /*()*/__M.refreshOutbound)();   // the camera closes, as after its button. The microphone stays as the person left it: nobody hears it here
+        farewell();
+        const mn = meshNode, tl = turnLinks;
+        P.drop = () => {
+          if (P.drop) P.drop = null; else return;
+          if (meshNode === mn) meshNode = null;
+          if (turnLinks === tl) turnLinks = null;
+          if (tl) { try { tl.stopAll('left'); } catch (e) {} }
+          for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} }
+          clearRosterTiles(); reconcileApp(); updateStatus();
+        };
+        afterFarewell(() => { if (P.drop) P.drop(); });
+        changed('paintControls'); updateStatus();
+      },
+      back() {
+        const P = onePlace; if (P.drop) P.drop();
+        P.away = false; if (leftScreenUp || bannedOut) return;
+        clog('one-place back');
+        leaving = false; statusHoldUntil = 0;
+        P.take(true); startMesh(); updateStatus();
+        try { (0, /*()*/__M.syncSpeech)(); (0, /*()*/__M.keepAwake)(); } catch (e) {}
+      },
+      // This page goes for good, or its person left: the next tab in line may come back.
+      stop() { const P = onePlace; if (P.end) return; P.end = true; if (P.place) P.note(); if (P.place) P.place(); },
+    });
+    // Has somebody else's own word reached me here? With only my own other tab in the room there is nobody else to wait for.
+    function onePlaceCompany() {
+      if (carriedIn()) { const i = carryG.link && carryG.link.info(); return !!(i && i.farDev && i.farDev !== myDevHash); }   // carried by my own other tab: it cannot go yet
+      const p = peopleNow(); let others = p.n - 1 > p.ids.length, heard = false, mine = false;
+      for (const id of p.ids) { const dv = devOf[id]; if (dv && dv === myDevHash) { mine = true; continue; } others = true; if (dv && freshSt(id)) heard = true; }
+      return others ? heard : mine;
+    }
+    window.addEventListener('storage', (e) => { if (e.key === onePlace.key()) onePlace.take(); });
     // FRAG-RESCUE (the 2-person fork heal — see onFragment's one-corpse
     // gate). Nathan's bound: reunion in SECONDS, so no reload — the ordinary
     // PAIRING is both the liveness probe and the heal in one move. The offer
@@ -14592,7 +14690,7 @@
     // LOAD COMPLETENESS: a page that missed one of its own scripts (a flaky network) must not seat: a seat without every unit throws "is not a function" in the middle of a room.
     // A missing script is loaded again (in page order, with backoff); if it still fails the page refuses to join, says so on screen and in the DEBUG trace.
     const UNITS_BACKOFF = [0, 400, 1200, 2400];
-    yield 1562;
+    yield 1566;
     function unitsGate() {
       const g = window.__gifosLoadGate;
       // A person's action that waits for the page's last scripts (GifOS.after: the after bundle, which a join never waits
@@ -14754,7 +14852,7 @@
       };
     }
     function startMesh() {
-      if (unitsGate()) return;
+      if (onePlace.away || unitsGate()) return;   // away: another tab of mine is in
       const relay = relayUrl();
       if (!relay) { setStatus(__G.pure.uiText('stNoConnectionServiceIsSet', 'No connection service is set up, so nobody can be invited in.')); return; }
       try { LIC.enter(); } catch (e) {}   // THE TICKET IS THE USE: the meeting is registered with the Rights layer; nothing is presented and no service is called
@@ -14783,6 +14881,7 @@
       if (bootGen !== meshBootGen) return;   // superseded while the identity was minting
       booted = true; meshBootRetry = 0; clearTimeout(bootWatch);
       myId = identity.peerId; // S4: peer id = H(pubkey), unforgeable
+      if (seatMemNow && seatMemNow.one && !onePlace.had) onePlace.ask({ steal: true });   // a reload of the tab that had the place: no other tab of mine comes in between
       appShareBack();   // before the first status goes out: the room hears its app with me
       if (myIdReadyResolve) { const resolveId = myIdReadyResolve; myIdReadyResolve = null; resolveId(); }
       try { tryBroadcastStage(); } catch (e) {}
@@ -15015,7 +15114,7 @@
             return { stage: stg, stadium: [...stad] };
           } catch (e) { return { stage: [], stadium: [] }; }
         },
-        onUpdate: () => { try { seatStep(); } catch (e) {} try { renderFromOcc(); } catch (e) { rosterBuild.throws++; rosterBuild.err = String((e && e.message) || e).slice(0, 80); throw e; } saveTreeMem(); try { reportDarkDeaths(); } catch (e) {} try { meshVoteBeat(); } catch (e) {} try { if ((0, /*()*/__M.headSendsStale)()) (0, /*()*/__M.schedReconcile)(); } catch (e) {} },
+        onUpdate: () => { try { seatStep(); } catch (e) {} try { onePlace(); } catch (e) {} try { renderFromOcc(); } catch (e) { rosterBuild.throws++; rosterBuild.err = String((e && e.message) || e).slice(0, 80); throw e; } saveTreeMem(); try { reportDarkDeaths(); } catch (e) {} try { meshVoteBeat(); } catch (e) {} try { if ((0, /*()*/__M.headSendsStale)()) (0, /*()*/__M.schedReconcile)(); } catch (e) {} },
         prevTree: readTreeMem(),
         oldCell: seatMemNow ? seatMemNow.ck : -1,
         oldLineAt: seatMemNow && Number.isInteger(seatMemNow.la) ? seatMemNow.la : -1,   // L3.10.9: the room that cell is in
@@ -15034,7 +15133,7 @@
     // so in its own words, held so the ambient line does not eat it between
     // tries; the join veil says it too (relayBusyAt). The core stamps it; the view says it.
     var relayBusyAt = 0, relayBusy = () => { relayBusyAt = Date.now(); changed('showRelayBusy'); };
-    yield 1567;
+    yield 1571;
     function onRelayFrame(m) {
       // THE LICENSE: the relay's reading of this room's permissions (joined.acl, and the answer to a License ask).
       // It is also the one source of this room's Stage clear right (clearNoPwMode): the relay's word, never a peer's.
@@ -15240,7 +15339,7 @@
         else if (!/password required|session is full/.test(m.error || '')) { setStatus('Connection trouble: ' + m.error); try { statusLine.why = 'trouble'; changed('paintStatusWhy', 'trouble'); changed('paintLiveBadge'); } catch (e) {} }
       }
     }
-    yield 1570;
+    yield 1574;
     // The sweeper heals what it can and buries what's really gone:
     //  - absent + link down past grace -> tile removed
     //  - present + link down -> the initiator side re-offers with an ICE restart
@@ -15434,7 +15533,7 @@
       try { (0, /*()*/__M.adapt)(); } catch (e) {}
     }
     __G.meshMedia.workerClock(1000, () => { try { lgLevelTick(); } catch (e) {} });
-    yield 1596;
+    yield 1600;
     // L8.3: a room that split says so. The seat's own word that islands exist here stays set after a merge, so the note
     // also wants a greeter of this room that my seat has no cell for: the door list the seat re-asks for (E3) is what ends it.
     // islandApart() → true while my seat knows islands exist here and the door still lists a greeter my seat has no
@@ -15832,7 +15931,7 @@
       changed('renderHandq');   // the room-wide hand queue, freshest fold wins
       updateStatus();
     });
-    yield 1609;
+    yield 1613;
     // A seat past this section never hears a rename on a direct pulse. The
     // fold already carries the current name (the hand queue shows it). Paint
     // that name onto the tile too. A fresh status of our own wins; a steady
@@ -15874,9 +15973,9 @@
       try { changed('paintBroadcastSeats'); } catch (e) {}
       try { changed('showWhoIfOpen'); } catch (e) {}
     }
-    yield 1615;
+    yield 1619;
     window.addEventListener('resize', ((...a) => changed('placeHandq', ...a)));
-    yield 1642;
+    yield 1646;
 
     // ---- mic mode: voice vs music ---------------------------------------------
     // The default capture pipeline is built for SPEECH: echo cancellation, noise
@@ -15888,14 +15987,14 @@
     // the senders that carry OUR old mic track (never the fold-mix aux tracks),
     // and mutate the SAME localStream so our announced stream id never changes.
     let micMode = 'voice';
-    yield 1681;
+    yield 1685;
     if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
       navigator.mediaDevices.addEventListener('devicechange', __M.onMeetDeviceChange);
     }
-    yield 1685;
+    yield 1689;
     // DEBUG/tests: inject a fork pick UI
     window.__gifosShowForkPick = ((...a) => changed('showForkPick', ...a));
-    yield 1693;
+    yield 1697;
     // LOBBY PASSWORDS (Start a public open-floor meeting, Join a link). Typed in
     // the lobby, they cross the reload enterMeeting does in THIS tab's
     // sessionStorage, and the very next load reads them into memory and removes
@@ -15959,7 +16058,7 @@
       Promise.resolve().then(() => joinWithPw(typed));
       return true;
     }
-    yield 1704;
+    yield 1708;
     // THE ROOM'S PASSWORD CHANGES (the Password button's Save, and the re-key after a vote-out): the relay's door gets the
     // proof, the people inside get the password (an open room) or the order (an admin room), then this page moves to the new key.
     // vo (the re-key after a vote-out): the voted-out ids it follows. A hint only: a page that reads it does not re-key
@@ -16088,7 +16187,7 @@
       setTimeout(again, __G.timings.PW_REKEY_POLL_MS);
       return true;
     }
-    yield 1717;
+    yield 1721;
     // HOST KEY AND ROOM PASSWORD, BELOW THE VIEW (the view reaches these through act.*). The view hands over what
     // the person typed and shows what comes back; the host key, and every password this device keeps, stay here.
     //   mintHostedRoom  A NEW HOSTED ROOM from its name and host password: K (the host key) and the room's verifier V from
@@ -16318,7 +16417,7 @@
       if (st.camOff && !st.scr) bits.push('Camera off');
       return bits.join(', ');
     }
-    yield 1737;
+    yield 1741;
     changed('applyRoomHelp');
     // The person chose another language (Settings in another tab): load the
     // meeting's catalog for it and repaint the fixed words.
@@ -16393,7 +16492,7 @@
       }
       return lines.join('\n') + '\n';
     }
-    yield 1750;
+    yield 1754;
 
     function joinRoom() {
       roomJoinedAt = Date.now();
@@ -16572,7 +16671,7 @@
       h.unshift({ url: url, name: name, av: avv || '', ts: Date.now() });
       saveList(MEET_HIST, h.slice(0, 30));
     }
-    yield 1763;
+    yield 1767;
     // The kind of a recent or saved meeting, from what the list already keeps:
     // the entry's verifier (or the one in its link) makes it private, and this
     // device's host key for it (gifos_vadm_<room>.<verifier>) makes it yours.
@@ -16585,7 +16684,7 @@
       try { host = !!(p && p.room && localStorage.getItem('gifos_vadm_' + p.room + '.' + v)); } catch (err) { host = false; }
       return host ? 'host' : 'private';
     }
-    yield 1766;
+    yield 1770;
     function toggleBookmark(url) {
       let marks = loadList(MEET_MARKS);
       if (marks.some((m) => m.url === url)) marks = marks.filter((m) => m.url !== url);
@@ -16623,7 +16722,7 @@
     // the camera. The preview shows the blur you picked. No blur is clear here,
     // and the line says a meeting may still keep the picture blurred.
     const joinAv = { cam: false, mic: false };
-    yield 1774;
+    yield 1778;
     // Handed to the call through sessionStorage: enterMeeting writes it, boot
     // takes it once (joinAvChoice). Nothing on means nothing written.
     const JOIN_AV_KEY = 'gifos_join_av';
@@ -16639,9 +16738,9 @@
     }
     // The lobby's camera / mic choice ({ cam } and/or { mic }), kept here for stashJoinAv.
     function setJoinAv(o) { if ('cam' in o) joinAv.cam = !!o.cam; if ('mic' in o) joinAv.mic = !!o.mic; }
-    yield 1784;
-    window.addEventListener('resize', () => { try { changed('placeDeskName'); changed('placeClearLine'); } catch (e) {} });
     yield 1788;
+    window.addEventListener('resize', () => { try { changed('placeDeskName'); changed('placeClearLine'); } catch (e) {} });
+    yield 1792;
     function bootIntoRoom() {
       // The mirror runs beside the socket. applyAdminBoot waits on
       // roomStateReady. The appearance card resolves before the knock,
@@ -16922,7 +17021,7 @@
       // slug + appId ride along for the Help's "Report a problem" link (apps/<slug>).
       return { installedAt: sm.installedAt || '', signedBy, slug: sm.slug || '', appId: sm.appId || rec.appId || '' };
     }
-    yield 1797;
+    yield 1801;
     // The store lookup is local and normally answers at once; past this, the
     // person is told it is still looking rather than left on a black page.
     const SOLO_LOOKUP_SLOW_MS = __G.timings.SOLO_LOOKUP_SLOW_MS;
@@ -17083,7 +17182,7 @@
         }).catch(() => true).then((ok) => { try { changed('paintInviteSlot'); } catch (e) {} return ok; });
       });
     }
-    yield 1806;
+    yield 1810;
     // STREAM IT: the third Invite choice from a solo app. Not an app room: a HOSTED meeting with this
     // app (#app=<fileId>&room=&v=, the app surface), this device its host (the host key is kept here; the host password is
     // made here and never shown), and the room password the streamer chose, so a face on the Stage can be clear. Answers the
@@ -17181,7 +17280,7 @@
         }, got.friend === true);
       }).catch((e) => setStatus('Could not share the app: ' + (e && e.message || e)));
     }
-    yield 1813;
+    yield 1817;
     function applyPageHeader() {
       if (window.__gifosHeaderApp) { changed('applyHeaderChoice', window.__gifosHeaderApp); return; }
       if (BC_SEAT) { changed('applyHeaderChoice', ''); return; }   // a broadcast, or an embed (a player: no header)
@@ -17218,7 +17317,7 @@
       for (const pid of roomConsentIds()) { const st = statusOf.get(pid); if (st && held(pid) && (!st.camOff || !st.muted)) live++; }
       changed('paintCallBanner', !callOn && live > 0 ? live : 0);
     };
-    yield 1823;
+    yield 1827;
 
     // ---- ONE RUNTIME entry dispatch (docs/one-runtime.md) -------------------
     // An app entry never runs the meeting boot: no lobby, no camera consent
@@ -17270,7 +17369,7 @@
     const CHAT_SLOW_MS = __G.timings.CHAT_SLOW_MS, CHAT_SLOW_LAG_MS = __G.timings.CHAT_SLOW_LAG_MS;
     let chatSlowLast = 0;
     const chatSlowSeen = new Map();
-    yield 1835;
+    yield 1839;
     let chatOptOverride = null; // chatOptForTest
     function modStarOn(field, ifAdminUnset) {
       if (chatOptOverride && Object.prototype.hasOwnProperty.call(chatOptOverride, field))
@@ -17443,7 +17542,7 @@
     const MAX_FILE = 25 * 1024 * 1024;
     const FILE_PART = 32768;
     let unread = 0;
-    yield 1873;
+    yield 1877;
     // Someone reacted to your line while chat was closed: the call says so.
     // It is not a new message, so the count stays as it was.
     // chatUnseen: a chat line landed. A newer line replaces the reaction alert; it is counted while the panel is shut.
@@ -17452,7 +17551,7 @@
     // A frame counts only from the person it names (like taking back a line).
     const REACTS = ['👍', '❤️', '😂', '🙏', '👏'];
     const chatReacts = new Map();
-    yield 1867;
+    yield 1871;
     // Who reacted, by name: a phone has no hover, so the open line says it.
     // Someone who left is still named by the name they had when they
     // reacted, or by a line they wrote.
@@ -17517,7 +17616,7 @@
       }
       return o;
     }
-    yield 1885;
+    yield 1889;
     const b64ofPart = (part) => __G.std.b64(part);
     const partOfB64 = (b) => __G.std.unb64(b);
     // A chunk is addressed by the FILE's size, never by the peer's seq or
@@ -18955,7 +19054,7 @@
       };
       pump();
     }
-    yield 1926;
+    yield 1930;
     function chatWhen(at) {
       const n = Number(at);
       if (!n) return '';
@@ -18978,7 +19077,7 @@
       names.sort((a, b) => a.localeCompare(b));
       return names;
     }
-    yield 1962;
+    yield 1966;
     // MY LINE GOES OUT ONE WAY: postChat. Slow mode paces the sender, and it
     // never throws a line away. A line said inside the wait is held, in order,
     // and goes out the moment its slot comes; it joins my chat log as it goes,
@@ -19020,7 +19119,7 @@
       chatGo(m);
       return 'sent';
     }
-    yield 1986;
+    yield 1990;
     window.__gifosChat = {
       note: function (o) {
         const msg = {
@@ -19062,7 +19161,7 @@
         return f.id;
       },
     };
-    yield 1989;
+    yield 1993;
     const qaShowOk = new Map(); // line id -> { qid, ts } once its admin signature checked out
     function qaList() {
       const qs = new Map();
@@ -19095,9 +19194,9 @@
       }
     }
     function qaChanged() { qaCheckShows(); changed('renderQa'); changed('paintQaBand'); }
-    yield 1996;
+    yield 2000;
     window.addEventListener('resize', () => { try { changed('placeQaBand'); } catch (e) {} });
-    yield 1999;
+    yield 2003;
     function qaSend(m) {
       // the host's own Show line: its signature is the one just made here, so it counts as checked at once
       if (m.qs != null && m.w && amAdmin) qaShowOk.set(m.id, { qid: m.qs, ts: JSON.parse(m.w.sp).ts });
@@ -19105,7 +19204,7 @@
       sendAll({ k: 'chat', m });
       qaChanged();
     }
-    yield 2006;
+    yield 2010;
 
     // ---- peer relay: a mutual friend forwards media between blocked pairs ----
     // When B and C can't reach each other but both reach A, B asks A (the
@@ -25610,7 +25709,7 @@
     // and no farewell goes out: its far ends hold the plain goodbye (mesh-wire
     // holdBye) and act on it if this tab does not come back.
     function sendMeshLeave(unloadEvent) {
-      if (leftMesh) return; leftMesh = true; leaving = true; pwLockDrop();
+      if (leftMesh) return; leftMesh = true; leaving = true; pwLockDrop(); onePlace.stop();
       if (unloadEvent) {
         try { seatMemSave(); } catch (e) {}
         try { if (carryG && carryG.door) carryG.door.stop(); } catch (e) {}   // a carried page's place at the door goes with it, as a seat's does (leave, below)
@@ -25627,6 +25726,9 @@
       // it across my section, belt-and-braces for the unload window), then the
       // seat's own LEAVE + socket close. Receivers confirmGone instantly:
       // tile/count/roster drop in one beat.
+      farewell();
+    }
+    function farewell() {
       try { for (const p of peers.values()) if (p.dc && p.dc.readyState === 'open') dcSend(p, { k: 'bye' }); } catch (e) {}
       try { meshNode && meshNode.gossip({ a: 1, msg: { k: 'bye' } }, byeScope()); } catch (e) {}
       try { meshNode && meshNode.leave(); } catch (e) {}
@@ -26056,9 +26158,9 @@
       // its own ad back before its first status, dated as it was, and boots the app under it: the same session, the same
       // owner key, so every copy in the room simply goes on. The old date is what keeps a stop: a stop said meanwhile still
       // outranks it, and so does an app somebody shared since.
-      appShareBack = () => {
-        if (appBackOnce) return; appBackOnce = true;
-        const b = seatMemNow && seatMemNow.seed === myIdentitySeed && seatMemNow.app;
+      appShareBack = (moved) => {   // moved: the share my other tab had (onePlace)
+        if (!moved) { if (appBackOnce) return; appBackOnce = true; }
+        const b = moved || (seatMemNow && seatMemNow.seed === myIdentitySeed && seatMemNow.app);
         if (!b || !b.fid || !b.ad || !b.ad.s || myStatus.app || BROADCAST) return;
         appShareFid = String(b.fid); myStatus.app = b.ad; appBooting = true;
         appEv('share-back', { s: String(b.ad.s).slice(0, 8) });
@@ -28198,6 +28300,7 @@
       const G = carryG; if (!G || G.left) return;
       if (G.door) G.door.look();
       if (!G.in && G.q && G.link && G.link.state === 'up') { if (seatHas()) carryGuestIn(); else carrySay(G.q, { k: 'skq' }); }
+      onePlace();
       if (!G.in || !G.voice || !G.voice.input) return;
       const t = (0, /*()*/__M.mainAudioTrack)();
       const on = !myStatus.muted && !!t && t.enabled !== false;   // my carrier's status speaks for both of us (carryStatusOut)
