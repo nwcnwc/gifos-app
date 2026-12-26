@@ -5229,6 +5229,7 @@
       throw new Error('This app is not part of GifOS Meet.');
     }
     policy = policy || makeNetPolicy(null, manifest); // client-run: session-only
+    if (GifOS.recent) GifOS.recent.app(mountFileId, manifest && manifest.appId);   // the Home Screen's Recent apps
     mountFileId = mountFileId || null; // set for host mounts — lets gifos.assets() serve the icon's asset cache
     // Calendar's bridge is the seeded system app only. A guest, a provider, and a store copy get none of it.
     const calendarOn = !!(root.GifOS && root.GifOS.calendarBridge && root.GifOS.calendarBridge.seededCalendar(calendarFile, manifest));
