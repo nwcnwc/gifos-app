@@ -690,7 +690,7 @@
       "appId": "battle-city",
       "name": "Eagle Defense",
       "shortName": "Eagle",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "tagline": "Tanks, bricks, and the eagle. A friend on the other pad.",
       "author": {
         "name": "feichao93",
@@ -707,7 +707,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -724,7 +724,7 @@
         33
       ],
       "cover": "/apps/battle-city/cover.jpg",
-      "bytes": 220158,
+      "bytes": 127319,
       "download": 0,
       "provides": null,
       "signature": {
@@ -732,7 +732,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "dd3a70b234a1c6886b0e1314ede6e589d87726694334de357665a8f86e085371"
+      "sha256": "c541024179c138f250ca591f5bec597795079f9c5c8fc99b223c5b7b76fd5b76"
     },
     {
       "slug": "battleboat",
@@ -2780,8 +2780,8 @@
       "appId": "duck-hunt",
       "name": "Pond Hunt",
       "shortName": "Pond Hunt",
-      "version": "1.4",
-      "tagline": "Click the ducks. The dog laughs.",
+      "version": "1.5.0",
+      "tagline": "Click the ducks. The otter laughs.",
       "author": {
         "name": "MattSurabian",
         "url": "https://github.com/MattSurabian/DuckHunt-JS"
@@ -2797,7 +2797,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -2814,15 +2814,15 @@
         255
       ],
       "cover": "/apps/duck-hunt/cover.jpg",
-      "bytes": 1585606,
+      "bytes": 921291,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "18480a79ac1e714b8e4cd4481443f9a1ff6e9a3e1dc39170fb443d96f7bd8611"
+      "sha256": "d41aa1e617b7584128919d5b585926dcf17483bf9b1c6566efb8210556e71544"
     },
     {
       "slug": "emoji-minesweeper",
