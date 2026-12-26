@@ -791,6 +791,7 @@
  "meet.stBlurOff": "Размытие выключено.",
  "meet.stStillLearningWhoThisIs": "Мы ещё выясняем, кто это: повторите через минуту.",
  "meet.stCreatingYourRoomTakesA": "🛡 Создаём вашу комнату… (несколько секунд)",
+ "meet.stSettingPassword": "🔒 Устанавливаем пароль…",
  "meet.stThisAppIsPasskeyLocked2": "Это приложение защищено ключом доступа. Другие участники встречи не могут его разблокировать, поэтому показать его вживую нельзя.",
  "meet.stYouStoppedTheSharedApp": "🧩 Вы остановили общее приложение для всех здесь.",
  "meet.stOnlyThisRoomSAdmins2": "🛡 Остановить общее приложение могут только ведущие комнаты.",

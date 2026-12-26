@@ -791,6 +791,7 @@
  "meet.stBlurOff": "已关闭模糊。",
  "meet.stStillLearningWhoThisIs": "仍在识别这是谁——请稍后再试。",
  "meet.stCreatingYourRoomTakesA": "🛡 正在创建你的房间…（需要几秒钟）",
+ "meet.stSettingPassword": "🔒 正在设置密码…",
  "meet.stThisAppIsPasskeyLocked2": "此应用已用通行密钥锁定。会议中的其他人无法解锁，所以无法实时共享。",
  "meet.stYouStoppedTheSharedApp": "🧩 你已为这里的所有人停止了共享应用。",
  "meet.stOnlyThisRoomSAdmins2": "🛡 只有本房间的主持人才能停止共享应用。",

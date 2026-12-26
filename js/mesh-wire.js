@@ -963,7 +963,8 @@
         if (stopped) return;
         lastRelayRx = Date.now();
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (m.t === 'pong') { doorPongDue = 0; return; }   // door keepers: the edge's answer to my ping
+        if (m.t === 'pong') { doorPongDue = 0; return; }
+        if (m.t === 'pwset') { lockHold = true; const r = lockRes; lockRes = null; if (r) r(); return; }   // L8.56: the relay's answer to my lock (it changed the lock and took my knock)   // door keepers: the edge's answer to my ping
         if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
@@ -1049,7 +1050,8 @@
     const iAmInsideTheRoom = () => !!(seat && seat.hasCoord && seat.state === 3);
     // FHOP.8: a deep seat called to the door (the seat's doorCallOn) is a greeter for DOORCALL_HOLD: it registers, keeps its socket, answers WHOHOME
     const doorCalled = () => !!(raw && raw.doorCallOn && raw.doorCallOn());
-    let lockHold = false;   // L8.56: my lock carried my knock and my seat has not gone through the door yet: the room I sit in has ended, so I register nothing for it (an entry of my old cell, sealed a moment later, would be a claim against my own founding and a door that seats nobody)
+    let lockRes = null;   // L8.56: who waits for the relay's answer to my lock (node.lockAnswer)
+    let lockHold = false;   // L8.56: the relay has answered my lock (it took my knock) and my seat has not gone through the door yet: the room I sit in has ended, so I register nothing for it (an entry of my old cell, sealed a moment later, would be a claim against my own founding and a door that seats nobody)
     const iAmAGreeter = () => !lockHold && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
     // Is this peer already IN the room? Occupancy is the membership roll, so a
     // peer holding no cell in it has not been seated: it is at the door.
@@ -1752,7 +1754,8 @@
       // (the room's key string every knock presents; no blob: I leave my seat for the door). lockDoor: my seat goes through
       // the door in place (Seat.lockDoor); its own knock comes behind the setpw on the same socket and is answered as the
       // founder's (relay.js: the door's founder knocking again before it took its seat).
-      lockKnock() { if (stopped || !raw) return null; lockHold = true; return { gk: gkStr() }; },
+      lockKnock() { return (stopped || !raw) ? null : { gk: gkStr() }; },
+      lockAnswer() { return new Promise((res) => { lockRes = res; }); },   // resolves when the relay has answered my lock; a socket that is down keeps the lock queued, so this waits with it
       lockDoor() { lockHold = false; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; raw.lockDoor(); },
       doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now

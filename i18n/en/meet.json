@@ -807,6 +807,7 @@
   "meet.stBlurOff": "Blur off.",
   "meet.stStillLearningWhoThisIs": "Still learning who this is — try again in a moment.",
   "meet.stCreatingYourRoomTakesA": "🛡 Creating your room… (takes a few seconds)",
+  "meet.stSettingPassword": "🔒 Setting the password…",
   "meet.stThisAppIsPasskeyLocked2": "This app is passkey-locked. Other people in the meeting cannot unlock it, so it cannot be shared live.",
   "meet.stYouStoppedTheSharedApp": "🧩 You stopped the shared app for everyone here.",
   "meet.stOnlyThisRoomSAdmins2": "🛡 Only this room’s hosts can stop the shared app.",

@@ -15818,6 +15818,11 @@
           const wOrder = await admSigned('pwreset', { ep });
           const kn = relayKn && meshNode && meshNode.lockKnock ? meshNode.lockKnock() : null;
           relaySendObj(kn ? { t: 'setpw', pw: pr, w: wRelay, kn } : { t: 'setpw', pw: pr, w: wRelay });
+          // ONE ACT: the order leaves for the room only when the relay has answered the lock. A page past the door has
+          // no relay socket and opens one for this frame; a socket that is down keeps the frame until it is back. Until
+          // the answer nothing has happened: this page keeps its seat, nobody is told of a lock no door has, and no guest
+          // can come back to a door that is still open. (A relay that takes no knock answers nothing: there as before.)
+          if (kn) { const node = meshNode; setStatus(__G.pure.uiText('stSettingPassword', '🔒 Setting the password…')); await node.lockAnswer(); if (node !== meshNode) return; setStatus(''); }
           const order = { k: 'pwreset', by: myName(), w: wOrder, ep };
           sendAll(order);
           pwBootOut(Array.from(peers.keys()));   // every present page is out of the room until it types the new password: its seat is given its goodbye
