@@ -1161,7 +1161,7 @@
     const lockNow = () => (opts.lock && opts.lock()) || null;
     async function LOCK_THE_DOOR() {
       const l = lockNow(); if (!l || stopped) return;
-      if (sock && sock.rejected === 4000 && l.cut !== sock) { l.cut = sock; return; }   // a newer tab of mine is at the door, or the place is just coming back to me (createDoorPlace): one tick tells
+      if (sock && sock.rejected === 4000) { if (l.cut !== sock) { l.cut = sock; l.cuts = 0; } if (++l.cuts < 3) return; }   // a newer tab of mine is at the door, or the place is just coming back to me (createDoorPlace): one whole tick tells
       if (sock && sock.rejected) { l.done(false); return; }   // final for this page: the door's own words say why
       const since = !sock ? 0 : sock.conn ? (l.conn === sock.conn ? l.at : 0) : sock.upAt;   // the door owes a word since: its answer, or its `joined`
       if (sock && (sock.door !== doorNow() || (since && Date.now() - since >= (DOOR_PONG_WAIT_MS << Math.min(l.quiet | 0, 3))))) {
