@@ -15,7 +15,8 @@
 //    (/meet: run.html with no room in its address) loads this with the page, and run.bundle.js right after the
 //    lobby has started; the bundle then skips the scripts the lobby bundle already ran. "Start a call" opens the
 //    meeting's address, which finds run.bundle.js already in the cache.
-//  - run.html's own inline scripts minified in place (unless --keep-inline).
+//  - run.html's own inline scripts minified in place, and the stylesheets the pages link without their comments and
+//    spacing (unless --keep-inline).
 // A page that also marks where the JOIN's scripts end (meet.html, cast.html) is cut in three instead: js/<name>.lobby.js
 // (the lobby's scripts), js/<name>.join.js (from there to the join's end mark: what joining a call and hearing it
 // needs) and js/<name>.after.js (the rest). A visit with a room loads the first two with the page; a bare visit loads
@@ -120,6 +121,22 @@ function build(name, list) {
   // the address carries the content's hash, so a changed bundle is never answered from an old cache entry
   return 'js/' + name + '?h=' + crypto.createHash('sha256').update(out).digest('hex').slice(0, 10);
 }
+// The page's stylesheets hold every reason beside its rule: about half of what they weigh compressed, and the page paints
+// nothing until they are here. The published copy ships the rules without the comments and the spacing. Only that: no rule,
+// value or order is rewritten (the browser reads the same rules), so the browser floor stays the files' own.
+const styled = new Set();
+function styles(html) {
+  for (const m of html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)) {
+    const f = (/\bhref="(css\/[A-Za-z0-9_\-/.]+\.css)"/.exec(m[0]) || [])[1];
+    if (!f || styled.has(f)) continue;
+    styled.add(f);
+    const p = path.join(SITE, f), src = fs.readFileSync(p, 'utf8');
+    const r = esbuild.transformSync(src, { loader: 'css', minifyWhitespace: true, legalComments: 'none', sourcefile: f });
+    if (r.warnings.length) throw new Error(f + ': ' + r.warnings[0].text + ' (line ' + (r.warnings[0].location || {}).line + ')');
+    fs.writeFileSync(p, r.code);
+    console.log(f + ': ' + src.length + ' -> ' + r.code.length + ' bytes');
+  }
+}
 const built = {};
 function bundlePage(PAGE, NAME) {
   const pagePath = path.join(SITE, PAGE);
@@ -140,6 +157,9 @@ function bundlePage(PAGE, NAME) {
   const JOIN = joinAt < 0 ? null : [...html.slice(markAt, joinAt).matchAll(TAG)].map((m) => m[1]).filter(own);
   const AFTER = joinAt < 0 ? null : [...html.slice(joinAt).matchAll(TAG)].map((m) => m[1]).filter(own);
   if (JOIN && !AFTER.length) throw new Error(PAGE + ': the join mark needs scripts below it');
+  // the loader (written where the first deferred script stands) hands the after bundle's promise to the load gate: a gate that
+  // comes below it never learns that scripts are still on their way, and GifOS.after answers 'nothing is coming'
+  if (JOIN && !(html.indexOf('id="gifos-load-gate"') >= 0 && html.indexOf('id="gifos-load-gate"') < html.search(TAG))) throw new Error(PAGE + ': the load gate must stand above the first deferred script');
   // the join mark right below the lobby mark: the page's lobby is its join (every visit carries its room): shell + after
   const SHELL = !!JOIN && !JOIN.length;
   const key = files.join(',') + '|' + LOBBY.join(',') + '|' + (JOIN ? JOIN.join(',') : '');
@@ -158,6 +178,7 @@ function bundlePage(PAGE, NAME) {
   const stem = PAGE.replace(/\.html$/, '');
   let page = html, n = 0, before = 0, after = 0;
   if (!args.includes('--keep-inline')) {
+    styles(html);
     page = html.replace(/<script(\s+id="[A-Za-z0-9_-]+")?>([\s\S]*?)<\/script>/g, (all, id, code, at) => {
       if (code.length < 1024) return all;
       const startLine = html.slice(0, at).split('\n').length - 1;
