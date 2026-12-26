@@ -690,7 +690,7 @@
       "appId": "battle-city",
       "name": "Eagle Defense",
       "shortName": "Eagle",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "tagline": "Tanks, bricks, and the eagle. A friend on the other pad.",
       "author": {
         "name": "feichao93",
@@ -724,7 +724,7 @@
         33
       ],
       "cover": "/apps/battle-city/cover.jpg",
-      "bytes": 127319,
+      "bytes": 129040,
       "download": 0,
       "provides": null,
       "signature": {
@@ -732,7 +732,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "c541024179c138f250ca591f5bec597795079f9c5c8fc99b223c5b7b76fd5b76"
+      "sha256": "4d24111264411acd78e212bf8a074eb17c7dc016c5f8a822c313bd39680f6a88"
     },
     {
       "slug": "battleboat",
@@ -2780,7 +2780,7 @@
       "appId": "duck-hunt",
       "name": "Pond Hunt",
       "shortName": "Pond Hunt",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "tagline": "Click the ducks. The otter laughs.",
       "author": {
         "name": "MattSurabian",
@@ -2814,7 +2814,7 @@
         255
       ],
       "cover": "/apps/duck-hunt/cover.jpg",
-      "bytes": 921291,
+      "bytes": 921243,
       "download": 0,
       "provides": null,
       "signature": {
@@ -2822,7 +2822,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "d41aa1e617b7584128919d5b585926dcf17483bf9b1c6566efb8210556e71544"
+      "sha256": "921a27ed253bfeca511064b592b52b720ddd5166929b27fd3b378c778bdd75e1"
     },
     {
       "slug": "emoji-minesweeper",
