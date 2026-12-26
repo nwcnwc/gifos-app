@@ -736,6 +736,7 @@
   "meet.stOpenInAnotherTab": "In einem anderen Tab geöffnet. Laden Sie hier neu, um diesen zu nutzen.",
   "meet.stMovedRec": "Sie sind jetzt in diesem Tab. Die Aufnahme in Ihrem anderen Tab wurde beendet und dort gespeichert.",
   "meet.stMovedScreen": "Sie sind jetzt in diesem Tab. Die Bildschirmfreigabe in Ihrem anderen Tab wurde beendet. Tippen Sie auf Teilen, um Ihren Bildschirm wieder zu zeigen.",
+  "meet.stPwLost": "Ihre Passwortänderung wurde nicht gespeichert: Die Seite wurde vorher neu geladen. Bitte speichern Sie sie noch einmal.",
   "meet.stThisMeetingNeedsTheCurrent": "⛔ Diese Besprechung benötigt die aktuelle GifOS-Version. Laden Sie die Seite neu, um zu aktualisieren.",
   "meet.stThePeopleInThisRoom": "⛔ Die Teilnehmenden dieses Raums haben dagegen gestimmt, dieses Gerät hereinzulassen.",
   "meet.stJoiningTheMeetingYouPicked": "Die gewählte Besprechung wird betreten …",

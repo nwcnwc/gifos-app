@@ -752,6 +752,7 @@
   "meet.stOpenInAnotherTab": "Open in another tab. Reload here to use this one.",
   "meet.stMovedRec": "You are in this tab now. The recording in your other tab ended and was saved there.",
   "meet.stMovedScreen": "You are in this tab now. The screen share in your other tab ended. Tap Share to show your screen again.",
+  "meet.stPwLost": "Your password change was not saved: the page reloaded first. Please save it again.",
   "meet.stThisMeetingNeedsTheCurrent": "⛔ This meeting needs the current GifOS. Reload the page to update.",
   "meet.stThePeopleInThisRoom": "⛔ The people in this room voted not to let this device in.",
   "meet.stJoiningTheMeetingYouPicked": "Joining the meeting you picked…",
