@@ -4,7 +4,7 @@
   "appId": "thumb-sprint",
   "name": "Thumb Sprint",
   "shortName": "Sprint",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "Mash your thumb to sprint. A friend races the next lane from one link.",
   "description": "Mash the pad on your phone. Your sticker sprints. First across the tape wins. A friend sits in the next lane from one invite.\n\nJump the countdown and everyone sees it: you lurch, you go back, you wait. The last second of the race loops so you can see whose nose broke the tape.\n\nOn your own, race a ghost of your best run, or a computer with a fair cadence — beatable if you mash, not asleep if you don't. Close the app: your best time is still there.\n\nThe pad is most of the lower half of the phone. On a laptop, hit space.",
@@ -13,7 +13,7 @@
     "url": "https://gifos.app"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -39,13 +39,13 @@
   "cover": "/apps/thumb-sprint/cover.jpg",
   "screenshots": [],
   "gif": "/apps/thumb-sprint/thumb-sprint.gif",
-  "bytes": 269841,
+  "bytes": 86555,
   "download": 0,
   "provides": null,
-  "sha256": "5c4775fa8da49f9b8de5476818b4abde09f17ae0cc5aa7f3b078e33b4fba3726",
+  "sha256": "ec70f1077442b405975d8874d1521167a5014ad2901decb6cf0abbeb48b9aef0",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   }
 }
