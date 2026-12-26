@@ -273,6 +273,107 @@
     };
   }
 
+  // WHAT A PAGE SHOWS AT THE DOOR, and what it takes from the door's answers: the one address, join ticket, place in line and
+  // socket rules of every page with a door socket, a seat's (createMeshNode) and a carried page's (js/meet-carry.js createDoor).
+  // opts: the page's own (createMeshNode's): relayUrl, sid, tok, urlParams, prepareUrl, onRelayFail, onBusy, onFull
+  // me = { peer(), identity(), gk() the genesis key, words() what only this kind of page says, sock() its door socket now or
+  //        null, knock() makes a fresh one, stopped() }
+  function createDoorPass(opts, me) {
+    const relayBase = String(opts.relayUrl || '').replace(/\/+$/, '');
+    // gk rides the URL so the CONNECT knock (and every reconnect) presents the
+    // freshest key: the genesis key once learned, the throwaway before that.
+    // opts.urlParams() (optional) appends app params — pw proof, device tag —
+    // re-evaluated per reconnect so rotated credentials ride the next attempt.
+    // The RECONNECT SECRET (relay.js `rs`): a per-device token, kept in this
+    // browser, hashed with the room so the relay cannot correlate a device
+    // across rooms. A socket holding my peer id or device tag may be replaced
+    // only by a socket that presents the same value — a reload or a second
+    // tab of mine can, a link holder who read my ids off the roster cannot.
+    // No storage (a private window, Node) → empty → the relay's older
+    // behaviour, replaceable by anyone naming the id.
+    // The DEVICE TAG the relay keys bans, vote-offs and one-slot-per-device
+    // on. run.html supplies its own room-salted tag through urlParams; every
+    // other caller (app rooms) gets one here from the same device secret,
+    // hashed with the room so the relay cannot correlate a device across
+    // rooms. With no storage at all it is ephemeral — one per page load —
+    // because the relay refuses a socket without one (4012).
+    let rs = '', devTag = '';
+    let rsP = null;   // once per page: the ticket and the upgrade must name the same device tag
+    const rsFor = () => rsP || (rsP = rsOnce());
+    const rsOnce = () => deviceWord(opts.sid).then((w) => { rs = w.rs; devTag = w.dev; });
+    // ADDRESS ATTESTATION (the relay's signed statement of my address):
+    // my S4 key signs {v:1, act:'ipatt', sid, peer}, proving to the relay that
+    // I hold the key behind my peer id, so its whoami can carry a signed
+    // statement of the address it sees me connect from. Signed once per
+    // identity, before the first connect; a relay that does not attest
+    // ignores the two params.
+    let ipp = '';
+    const ipProofFor = () => (me.identity() && net.edSign
+      ? net.edSign(me.identity().priv, JSON.stringify({ v: 1, act: 'ipatt', sid: opts.sid, peer: me.identity().peerId })).then((s) => { ipp = s || ''; }, () => {})
+      : Promise.resolve());
+    // pv: the page's wire version. 0.9.25 was a flag day: the relay refuses a page that does not name
+    // 0.9.25 or newer with 4010, which every older page shows as "reload to update" and stops knocking.
+    const url = () => {
+      const extra = params();
+      return relayBase + '/s/' + encodeURIComponent(opts.sid)   // a room name may hold spaces, ? # % and more: the path segment is percent-encoded, the relay decodes it
+        + '?role=mesh&pv=' + WIRE_VERSION + '&token=' + encodeURIComponent(opts.tok || '')
+        + '&peer=' + encodeURIComponent(me.peer())
+        + '&gk=' + encodeURIComponent(me.gk()) + me.words()
+        + (rs ? '&rs=' + rs : '')
+        + (/[&?]dev=/.test(extra) ? '' : '&dev=' + encodeURIComponent(devOf(extra)))
+        + (ipp && me.identity() ? '&pk=' + encodeURIComponent(me.identity().pubB64) + '&ipp=' + encodeURIComponent(ipp) : '')
+        + extra
+        + ticketParam(extra);
+    };
+    const params = () => (opts.urlParams ? String(opts.urlParams() || '') : '');
+    // THE JOIN TICKET (relay lockdown, gifos-net.js relayTicket): a join token
+    // minted at the relay's /t after a proof of work, then the room's rejoin
+    // token, for THIS room and THIS device tag. The upgrade carries it as &jt=.
+    // Minting starts as soon as the device tag is known (startTicket), so the
+    // work is usually done before the first knock.
+    const ticket = net.relayTicket && relayBase ? net.relayTicket({ relayBase, sid: opts.sid, onBusy: () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } } }) : null;
+    const devOf = (extra) => {
+      const m = /[&?]dev=([^&]*)/.exec(extra);
+      if (m) return decodeURIComponent(m[1]);
+      if (!devTag) devTag = net.randHex(8);   // one tag per page, so the ticket and the upgrade name the same device
+      return devTag;
+    };
+    const dev = () => devOf(params());
+    function ticketParam(extra) { const jt = ticket ? ticket.token(devOf(extra)) : ''; return jt ? '&jt=' + encodeURIComponent(jt) : ''; }
+    const makeTicket = () => (ticket ? ticket.prepare(dev()) : Promise.resolve('go'));
+    const startTicket = () => { if (ticket && !me.stopped()) makeTicket().catch(() => {}); };
+    // One device, one place at the door (createDoorPlace): the tab that has it connects.
+    const place = createDoorPlace({ sid: opts.sid, dev, sock: me.sock, knock: me.knock });
+    // begin(): what the first connect waits for: this browser's word for its device, whether another tab of it is at the door, and
+    // my identity's proof. The ticket's work starts beside it.
+    function begin(identityMade) {
+      rsFor().then(startTicket, startTicket);
+      return Promise.all([rsFor().then(place.askBeside).catch(() => {}), Promise.resolve(identityMade).then(ipProofFor)]);
+    }
+    // steady(x): the socket's rules (gifos-net.js steadySocket), with x's own beside them
+    const steady = (x) => Object.assign({
+      onConnectFail: () => { if (!me.stopped() && opts.onRelayFail) { try { opts.onRelayFail(); } catch (e) {} } },   // a connect that never opened (the page may leave a dead relay)
+      onDuty: () => !me.stopped(),
+      // opts.prepareUrl() (optional): the page brings what its URL presents up to date BEFORE every connect (a host's
+      // fresh host proof: the relay takes one only inside its replay window, and a relay restart can come hours after
+      // the last connect). A failure never holds the socket.
+      prepare: () => (opts.prepareUrl ? Promise.resolve().then(opts.prepareUrl).catch(() => {}) : Promise.resolve()).then(() => place.prepare(makeTicket)),
+      onTokenRefused: (code, why) => { if (ticket) ticket.drop(why); },   // why: a raised room names the bits it wants
+      onBusy: () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } },
+    }, x);
+    // heard(m, locked): the door's words about me. locked(): it asks for the room's password.
+    function heard(m, locked) {
+      if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
+      if (m.t !== 'error') return;
+      if (/password/i.test(m.error || '')) locked();   // relay courtesy gate
+      // THE ROOM ACL (docs/relay-lockdown.md "Meeting size: who decides"): the relay refused this upgrade because the
+      // meeting is full, and names its limit. It closes 4020 straight after (final for this attempt, gifos-net.js),
+      // so the page shows the answer and knocks again when a right arrives.
+      if (Number.isInteger(m.full) && opts.onFull) { try { opts.onFull({ full: m.full }); } catch (e) {} }
+    }
+    return { url, steady, heard, place, begin };
+  }
+
   // createMeshNode(opts):
   //   relayUrl        ws(s)://host:port of the relay (no path)
   //   sid, tok        relay session id + token (net.deriveMeet)
@@ -396,40 +497,6 @@
     let seat = null, raw = null, penv = null, layer = null, timer = null;   // seat: the page view (layer.view); raw: the ported Seat; penv: its world (env.js)
     let readyResolve; const ready = new Promise((r) => { readyResolve = r; });
 
-    const relayBase = String(opts.relayUrl || '').replace(/\/+$/, '');
-    // gk rides the URL so the CONNECT knock (and every reconnect) presents the
-    // freshest key: the genesis key once learned, the throwaway before that.
-    // opts.urlParams() (optional) appends app params — pw proof, device tag —
-    // re-evaluated per reconnect so rotated credentials ride the next attempt.
-    // The RECONNECT SECRET (relay.js `rs`): a per-device token, kept in this
-    // browser, hashed with the room so the relay cannot correlate a device
-    // across rooms. A socket holding my peer id or device tag may be replaced
-    // only by a socket that presents the same value — a reload or a second
-    // tab of mine can, a link holder who read my ids off the roster cannot.
-    // No storage (a private window, Node) → empty → the relay's older
-    // behaviour, replaceable by anyone naming the id.
-    // The DEVICE TAG the relay keys bans, vote-offs and one-slot-per-device
-    // on. run.html supplies its own room-salted tag through urlParams; every
-    // other caller (app rooms) gets one here from the same device secret,
-    // hashed with the room so the relay cannot correlate a device across
-    // rooms. With no storage at all it is ephemeral — one per page load —
-    // because the relay refuses a socket without one (4012).
-    let rs = '', devTag = '';
-    let rsP = null;   // once per node: the ticket and the upgrade must name the same device tag
-    const rsFor = () => rsP || (rsP = rsOnce());
-    const rsOnce = () => deviceWord(opts.sid).then((w) => { rs = w.rs; devTag = w.dev; });
-    // ADDRESS ATTESTATION (the relay's signed statement of my address):
-    // my S4 key signs {v:1, act:'ipatt', sid, peer}, proving to the relay that
-    // I hold the key behind my peer id, so its whoami can carry a signed
-    // statement of the address it sees me connect from. Signed once per
-    // identity, before the first connect; a relay that does not attest
-    // ignores the two params.
-    let ipp = '';
-    const ipProofFor = () => (identity && net.edSign
-      ? net.edSign(identity.priv, JSON.stringify({ v: 1, act: 'ipatt', sid: opts.sid, peer: identity.peerId })).then((s) => { ipp = s || ''; }, () => {})
-      : Promise.resolve());
-    // pv: the page's wire version. 0.9.25 was a flag day: the relay refuses a page that does not name
-    // 0.9.25 or newer with 4010, which every older page shows as "reload to update" and stops knocking.
     // SUBROOMS: the door this socket uses: my door's room number (the seat's sr; 0 is the first room) and the TURN
     // service's grant that founds it (any member of that room may hold one; the relay ignores it at a live door).
     const doorNow = () => (raw && raw.sr > 0 && raw.sr < 100 ? raw.sr : 0);
@@ -438,38 +505,14 @@
       if (!r) return '';
       return '&sr=' + r + (subGrant ? '&sg=' + encodeURIComponent(subGrant) : '');
     };
-    const makeUrl = () => {
-      const extra = opts.urlParams ? String(opts.urlParams() || '') : '';
-      return relayBase + '/s/' + encodeURIComponent(opts.sid)   // a room name may hold spaces, ? # % and more: the path segment is percent-encoded, the relay decodes it
-        + '?role=mesh&pv=' + WIRE_VERSION + '&token=' + encodeURIComponent(opts.tok || '')
-        + '&peer=' + encodeURIComponent(peer)
-        + '&gk=' + encodeURIComponent(gkStr()) + (hadAtConnect() && !doorPlace.beside() ? '&had=1' : '')
-        + doorParams()
-        + (rs ? '&rs=' + rs : '')
-        + '&dp=1'   // door keepers: I ping while I hold a registration (the relay then reads my silence: late, then gone)
-        + (/[&?]dev=/.test(extra) ? '' : '&dev=' + encodeURIComponent(devOf(extra)))
-        + (ipp && identity ? '&pk=' + encodeURIComponent(identity.pubB64) + '&ipp=' + encodeURIComponent(ipp) : '')
-        + extra
-        + ticketParam(extra);
-    };
-    // THE JOIN TICKET (relay lockdown, gifos-net.js relayTicket): a join token
-    // minted at the relay's /t after a proof of work, then the room's rejoin
-    // token, for THIS room and THIS device tag. The upgrade carries it as &jt=.
-    // Minting starts as soon as the device tag is known (startTicket), so the
-    // work is usually done before the first knock.
-    const ticket = net.relayTicket && relayBase ? net.relayTicket({ relayBase, sid: opts.sid, onBusy: () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } } }) : null;
-    const devOf = (extra) => {
-      const m = /[&?]dev=([^&]*)/.exec(extra);
-      if (m) return decodeURIComponent(m[1]);
-      if (!devTag) devTag = net.randHex(8);   // one tag per page, so the ticket and the upgrade name the same device
-      return devTag;
-    };
-    function ticketParam(extra) { const jt = ticket ? ticket.token(devOf(extra)) : ''; return jt ? '&jt=' + encodeURIComponent(jt) : ''; }
-    const makeTicket = () => (ticket ? ticket.prepare(devOf(opts.urlParams ? String(opts.urlParams() || '') : '')) : Promise.resolve('go'));
-    const startTicket = () => { if (ticket && !stopped) makeTicket().catch(() => {}); };
-    // One device, one place at the door (createDoorPlace): the tab that has it connects.
-    const doorPlace = createDoorPlace({ sid: opts.sid, dev: () => devOf(opts.urlParams ? String(opts.urlParams() || '') : ''), sock: () => sock, knock: () => { rejFired = false; makeSock(); } });
-    const prepareTicket = () => doorPlace.prepare(makeTicket);
+    // What I show at the door, and my place there (createDoorPass): the seat's own words are the hold it asks for and its room's number.
+    const door = createDoorPass(opts, {
+      peer: () => peer, identity: () => identity, gk: gkStr, sock: () => sock, stopped: () => stopped,
+      words: () => (hadAtConnect() && !doorPlace.beside() ? '&had=1' : '') + doorParams()
+        + '&dp=1',   // door keepers: I ping while I hold a registration (the relay then reads my silence: late, then gone)
+      knock: () => { rejFired = false; makeSock(); },
+    });
+    const doorPlace = door.place;
 
     // deliver(to, m): the raw transport step — DataChannel first, sealed relay
     // {t:'peer'} fallback. (Signing, when S4 is on, happens in env.send before
@@ -996,17 +1039,9 @@
       // hidden page that is not in a call. This socket exists only for the
       // call and stays on duty until the node stops.
       const atDoor = doorNow();
-      const me = sock = net.steadySocket(makeUrl, {
+      const me = sock = net.steadySocket(door.url, door.steady({
         onClose: (code) => { me.conn = null; me.upAt = 0; doorPlace.after(code); relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
-        onConnectFail: () => { if (!stopped && opts.onRelayFail) { try { opts.onRelayFail(); } catch (e) {} } },   // a connect that never opened (the page may leave a dead relay)
-        onDuty: () => !stopped,
-        // opts.prepareUrl() (optional): the page brings what its URL presents up to date BEFORE every connect (a host's
-        // fresh host proof: the relay takes one only inside its replay window, and a relay restart can come hours after
-        // the last connect). A failure never holds the socket.
-        prepare: () => (opts.prepareUrl ? Promise.resolve().then(opts.prepareUrl).catch(() => {}) : Promise.resolve()).then(prepareTicket),
-        onTokenRefused: (code, why) => { if (ticket) ticket.drop(why); },   // why: a raised room names the bits it wants
-        onBusy: () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } },
-      });
+      }));
       sock.door = atDoor;   // the room number this socket's URL names (sendRaw moves it when my door moves)
       lastRelayRx = Date.now(); // fresh socket starts its idle clock now
       // EVERY (re)connect: if I am a seated Section-1 greeter, my pool entry
@@ -1036,7 +1071,6 @@
           else if (m.pw === undefined && m.ts > (l.after || 0)) { l.after = m.ts; l.conn = null; LOCK_THE_DOOR(); }   // the door's last order carries a later time than mine (another host's clock is ahead): mine is signed again, past it, once per time told
           return;
         }
-        if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
           if (lockedFired && !(seat && seat.state === 3)) return;   // a bad password is the lock prompt: an empty list here would mint a founder
@@ -1065,20 +1099,18 @@
         // an unrelated frame aborting an in-flight FIND descent thrashes the
         // dance. The seat's own 20/60-tick retries govern pre-seat pacing.)
         if (m.t === 'nosock' && penv) { try { penv.relayFrame(m); } catch (e) {} }   // L33.11: the seat hears the bounce as BUSY{nosock}
+        let again = false;   // the door is shown another proof on a new socket: this one's word is spent
         if (m.t === 'error' && lockNow() && /admins only/.test(m.error || '')) lockNow().done(false);   // the door refused my lock, not me: the page says why
-        else if (m.t === 'error' && /password/i.test(m.error || '')) {
+        else door.heard(m, () => {
           const l = lockNow();
           // My lock went out and its answer never came (the connection dropped between the two): a door that now refuses
           // the old proof may hold my lock already. Shown the lock's own proof once, it lets me in, and the lock goes out
           // again and is answered. A door that refuses that one too holds somebody else's lock.
-          if (l && l.conn && !l.shown) { l.shown = true; try { sock.close(); } catch (e) {} sock = null; makeSock(); return; }
+          if (l && l.conn && !l.shown) { l.shown = true; try { sock.close(); } catch (e) {} sock = null; makeSock(); again = true; return; }
           if (l) l.done(false);
-          fireLocked(true); // relay courtesy gate
-        }
-        // THE ROOM ACL (docs/relay-lockdown.md "Meeting size: who decides"): the relay refused this upgrade because the
-        // meeting is full, and names its limit. It closes 4020 straight after (final for this attempt, gifos-net.js),
-        // so the page shows the answer and knocks again when a right arrives.
-        if (m.t === 'error' && Number.isInteger(m.full) && opts.onFull) { try { opts.onFull({ full: m.full }); } catch (e) {} }
+          fireLocked(true);
+        });
+        if (again) return;
         if (opts.onRelayMsg) opts.onRelayMsg(m);
         if (m.t === 'joined') LOCK_THE_DOOR();
       };
@@ -1923,15 +1955,9 @@
     };
 
     if (wantMint) {
-      rsFor().then(startTicket, startTicket);
-      Promise.all([ident.mint(), rsFor().then(doorPlace.askBeside).catch(() => {})]).then(([id]) => {
-        if (stopped) return;
-        identity = id; peer = id.peerId; node.peer = peer;
-        return ipProofFor().then(() => { if (!stopped) build(); });
-      }).catch(() => {});
+      door.begin(ident.mint().then((id) => { identity = id; peer = id.peerId; node.peer = peer; })).then(() => { if (!stopped) build(); }).catch(() => {});
     } else {
-      rsFor().then(startTicket, startTicket);
-      Promise.all([rsFor().then(doorPlace.askBeside).catch(() => {}), ipProofFor()]).then(() => { if (!stopped) build(); }, () => { if (!stopped) build(); });
+      door.begin().then(() => { if (!stopped) build(); }, () => { if (!stopped) build(); });
     }
     return node;
   }
@@ -1948,5 +1974,5 @@
     return { n, at: at + n * tickMs, absent: 0 };
   }
 
-  GifOS.meshWire = { WIRE_VERSION, createMeshNode, createDoorPlace, deviceWord, goodbyeLive, wallTicks, wire: { toWire, fromWire, ppOf }, claims: { CLAIMS, STAMPS, claimOf, coreOf, relayCoreOf, relayForm } };
+  GifOS.meshWire = { WIRE_VERSION, createMeshNode, createDoorPlace, createDoorPass, deviceWord, goodbyeLive, wallTicks, wire: { toWire, fromWire, ppOf }, claims: { CLAIMS, STAMPS, claimOf, coreOf, relayCoreOf, relayForm } };
 })(typeof window !== 'undefined' ? window : globalThis);
