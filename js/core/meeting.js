@@ -13005,14 +13005,13 @@
     // One path for every lock this page sets: the Password dialog, a host's order, a ban's new key. False: the relay
     // refused the lock or a newer node owns the door; nothing has changed then.
     async function pwDoorTakes(frame, v, pr) {
-      const node = meshNode, ask = relayKn && !!(node && node.lockAnswer);
-      relaySendObj(ask ? Object.assign(frame, { a: '1' }) : frame);
-      if (ask) {
-        setStatus(__G.pure.uiText('stSettingPassword', '🔒 Setting the password…'));
-        const took = await node.lockAnswer();
-        if (node !== meshNode) return false;
-        setStatus(took ? '' : PW_ADMIN_ONLY);
-        if (!took) return false;
+      const node = meshNode, ask = relayKn && !!(node && node.lockSend);
+      if (!ask) relaySendObj(frame);
+      else {
+        setStatus(__G.pure.uiText('stSettingPassword', '🔒 Setting the password…'), Infinity);   // stays until the relay has answered, however long the line is down
+        const took = await node.lockSend(Object.assign(frame, { a: '1' }));
+        setStatus(took && node === meshNode ? '' : node === meshNode ? PW_ADMIN_ONLY : '');
+        if (!took || node !== meshNode) return false;   // refused, or a newer node owns the door: nothing has changed
       }
       storePw(v); pwProof = pr;
       return true;
@@ -15821,7 +15820,7 @@
         // out for good). The relay answers a page that asks (`a`); until the answer nothing has happened: this page keeps
         // its password, its key and its seat, nobody in the room is told, and it shows a true word. A socket that is
         // down keeps the frame until it is back. A relay that does not say `kn` answers nothing: there as before.
-        const ask = relayKn && !!(meshNode && meshNode.lockAnswer), doorTakes = (frame) => pwDoorTakes(frame, v, pr);
+        const ask = relayKn && !!(meshNode && meshNode.lockSend), doorTakes = (frame) => pwDoorTakes(frame, v, pr);
         // Two messages, two audiences: the relay's door gate gets the PROOF
         // (it only ever compares equality); the room's occupants get the
         // plaintext SEALED ({k:'pwinfo'}), so each can store it and derive

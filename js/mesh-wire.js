@@ -957,6 +957,7 @@
         // A reopened socket has NO pool entry (the entry was the old socket's attachment). The 8 s throttle
         // exists to stop a reply chain looping, not to cover a reopen: a greeter that registered 3 s ago and
         // reconnected now sent nothing and was off the door until E3 (seen live 2026-11-09: the next knocker founded).
+        if (!stopped && lockRes && lockFrame && sock !== lockSock) { lockSock = sock; sendRaw(lockFrame); }   // L8.56: my lock still waits for its answer and the socket it was given to is gone: it goes out again on this one (a signed order the relay already took is a replay there and changes nothing)
         if (!stopped && iAmAGreeter()) { lastRegAt = 0; reregister('reconnect'); }
       };
       sock.onmessage = (ev) => {
@@ -964,8 +965,8 @@
         lastRelayRx = Date.now();
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === 'pong') { doorPongDue = 0; return; }
-        if (m.t === 'pwset') { const r = lockRes; lockRes = null; if (r) r(true); return; }
-        if (m.t === 'error' && lockRes) { const r = lockRes; lockRes = null; r(false); }   // the relay refused my lock (not the room's host): whoever waits for its answer is told   // L8.56: the relay's answer to my lock (it changed the lock and took my knock)   // door keepers: the edge's answer to my ping
+        if (m.t === 'pwset') { const r = lockRes; lockRes = null; lockFrame = null; if (r) r(true); return; }
+        if (m.t === 'error' && lockRes) { const r = lockRes; lockRes = null; lockFrame = null; r(false); }   // the relay refused my lock (not the room's host): whoever waits for its answer is told   // L8.56: the relay's answer to my lock (it changed the lock and took my knock)   // door keepers: the edge's answer to my ping
         if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
@@ -1052,9 +1053,9 @@
     const iAmInsideTheRoom = () => !!(seat && seat.hasCoord && seat.state === 3);
     // FHOP.8: a deep seat called to the door (the seat's doorCallOn) is a greeter for DOORCALL_HOLD: it registers, keeps its socket, answers WHOHOME
     const doorCalled = () => !!(raw && raw.doorCallOn && raw.doorCallOn());
-    let lockRes = null;   // L8.56: who waits for the relay's answer to my lock (node.lockAnswer)
+    let lockRes = null, lockFrame = null, lockSock = null;   // L8.56: who waits for the relay's answer to my lock (node.lockSend), the lock's frame, and the socket it was given to
     let lockHold = false;   // L8.56: the relay has answered my lock (it took my knock) and my seat has not gone through the door yet: the room I sit in has ended, so I register nothing for it (an entry of my old cell, sealed a moment later, would be a claim against my own founding and a door that seats nobody)
-    const iAmAGreeter = () => !lockHold && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
+    const iAmAGreeter = () => !lockHold && !lockRes && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());   // (!lockRes: my lock is on its way to the relay: a registration of my old cell written behind it, e.g. the reconnect's own, took the founder's place away from my seat's knock)
     // Is this peer already IN the room? Occupancy is the membership roll, so a
     // peer holding no cell in it has not been seated: it is at the door.
 
@@ -1394,7 +1395,7 @@
         } else lastTickAt = 0;
         if (seat.stranded && !strandedFired) { strandedFired = true; if (opts.onStranded) opts.onStranded(); }
         // Socket lifecycle, as the seat's socketed(): a joiner until seated, a greeter while it is one, a seat lost from the mesh that knocks. Anyone else is done with the relay: drop after a grace.
-        const needsRelay = !raw || (raw.socketed() && !(quietRelay && raw.hasCoord && raw.state === 3));
+        const needsRelay = !raw || !!lockRes || (raw.socketed() && !(quietRelay && raw.hasCoord && raw.state === 3));   // (lockRes: a lock that waits for the relay's answer keeps the socket, also at a seat past the door, however long the line is down)
         if (needsRelay) deepSince = -1;
         else if (deepSince < 0) deepSince = env.TICK;
         // FHOP.8: the call to the door is over and I sit deep: off the door list now (the relay also ends a door-call entry on its own clock)
@@ -1758,7 +1759,7 @@
       // founder's (relay.js: the door's founder knocking again before it took its seat).
       lockKnock() { return (stopped || !raw) ? null : { gk: gkStr() }; },
       lockTaken() { lockHold = true; },   // the relay took my knock with the lock: until my seat has gone through the door I register nothing for the room that ended
-      lockAnswer() { return new Promise((res) => { lockRes = res; }); },   // true when the relay has answered my lock (the door has it), false when it refused; a socket that is down keeps the lock queued, so this waits with it
+      lockSend(frame) { return new Promise((res) => { lockRes = res; lockFrame = frame; sendRaw(frame); lockSock = sock; }); },   // my lock to the relay: true when the relay has answered it (the door has it), false when it refused; the frame waits with a socket that is down and goes out again on the next one
       lockDoor() { lockHold = false; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; raw.lockDoor(); },
       doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now
