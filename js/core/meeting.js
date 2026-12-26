@@ -13142,7 +13142,7 @@
         __G.host.reload('password-changed');
       };
       const n = meshNode;
-      Promise.resolve(n && typeof n.flushed === 'function' ? n.flushed(FAREWELL_DRAIN_MS - 300) : undefined).then(go, go);
+      Promise.resolve(n && typeof n.flushed === 'function' ? n.flushed(FAREWELL_DRAIN_MS) : undefined).then(go, go);
     }
     // Was this page sent back to the door by a password change? The note is
     // read once per page load and is good for this room only.
