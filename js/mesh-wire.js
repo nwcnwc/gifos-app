@@ -1947,9 +1947,9 @@
       // SUB.2.9: the sealed door entries of seats at other doors (peer id -> entry, as the relay's door list hands them out). Each one my
       // room key opens gives that seat's network word, kept exactly as a word from my own door's list is.
       async doorWords(b) {
-        if (stopped || !penv || !penv.doorNote || !b) return;
+        if (stopped || !penv || !penv.headWord || !b) return;
         for (const p of Object.keys(b).slice(0, 32)) {
-          try { const o = await net.open(roomKey, JSON.parse(String(b[p]))); if (o && o.p === p && typeof o.nw === 'string' && /^[0-9a-f]{8}[012]?$/.test(o.nw) && penv && !stopped) penv.doorNote(p, o.nw.slice(0, 8) + ':' + o.nw.slice(8)); } catch (e) {}
+          try { const o = await net.open(roomKey, JSON.parse(String(b[p]))); if (o && o.p === p && typeof o.nw === 'string' && /^[0-9a-f]{8}[012]?$/.test(o.nw) && penv && !stopped) penv.headWord(p, o.nw.slice(0, 8) + ':' + o.nw.slice(8)); } catch (e) {}
         }
       },
       transport(pid, ev, arg) { if (stopped || !penv) return undefined; try { return penv.transport(String(pid), ev, arg); } catch (e) { return undefined; } },

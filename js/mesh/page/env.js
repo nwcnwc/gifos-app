@@ -494,6 +494,7 @@
     // connection (one of us blocked, or both strict); 2 another network mine can meet; -1 no tag (an older page, or my
     // own tag not known yet). A greeter that said no kind is read as open.
     const doorNt = new Map();
+    const headNt = new Map();   // SUB.2.9: the same word for seats at OTHER doors, from the door list's entries (my own door's list does not name them, and does not clear them)
     // L8.54.12 (C++: mesh_net.inc:fabricDoorVerdict): my connection to this page was answered and then found no path, and
     // none between us has opened since
     const fabricDoorVerdict = (a, g) => a === me && !!pcw.doorVerdict && pcw.doorVerdict(g);
@@ -512,7 +513,7 @@
       if (fabricSeatHolder(a) === g) return 2;   // SUB.13.2.1 (C++: mesh_net.inc:fabricDoorNet): my seat link to g is up: I hold a path to it, whatever my network's word
       if (measure.noCand && measure.noCand()) return 0;   // L8.54.10 (C++: mesh_net.inc:netNoCand): I gather no candidate: no greeter is one I can meet, whatever its word, my own network's too
       const mine = fh.myTag(); if (!mine) return -1;
-      const w = doorNt.get(g); if (!w) return -1; if (w.slice(0, 8) === mine) return fabricDoorVerdict(a, g) ? 0 : 1;   // L8.54.12: my own answered dial found no path to this page of my network
+      const w = doorNt.get(g) || headNt.get(g); if (!w) return -1; if (w.slice(0, 8) === mine) return fabricDoorVerdict(a, g) ? 0 : 1;   // L8.54.12: my own answered dial found no path to this page of my network
       if (measure.probed && !measure.probed()) return -1;   // L8.54.4: my own kind is not known before my probe's verdict
       const k = w.length > 9 ? +w.slice(9) : E.NAT_OPEN, n = (measure.nat ? measure.nat() : E.NAT_OPEN) | 0;
       if (n !== E.NAT_BLOCKED && k !== E.NAT_BLOCKED && !(n === E.NAT_STRICT && k === E.NAT_STRICT)) return 2;
@@ -886,7 +887,7 @@
     function stats() { return Object.assign({ tick: w.TICK, me, ids: ID.size(), woken, dead }, JSON.parse(JSON.stringify(st))); }
 
     const env = {
-      me, world: w, unwired, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorNote: (peer, nt) => { const x = learnPeer(peer); if (x >= 0 && x !== me && typeof nt === 'string' && nt) doorNt.set(x, nt); },   /* SUB.2.9: the network word of a seat at another door, from its own door entry */ doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); },
+      me, world: w, unwired, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), headWord: (peer, nt) => { const x = learnPeer(peer); if (x >= 0 && x !== me && typeof nt === 'string' && nt) { if (headNt.size > 64) headNt.clear(); headNt.set(x, nt); } },   /* SUB.2.9: the network word of a seat at another door, from its own door entry */ doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); },
       // SUB.13.14: my seat link to peer was let go for a free friend and its pc ends now: an AGREED close at my end (the Link reads closed/none at once, no
       // transport loss reaches the Seat: pageClosed is the orderly close; a later frame dials afresh), then the Seat forgets what the closed channel proved
       // (C++: mesh_turn.inc turnTick: the Link closed as an agreed close, then Seat::sub13Freed at each end)
