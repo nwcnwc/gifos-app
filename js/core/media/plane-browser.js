@@ -2458,17 +2458,21 @@
     // so those packers move onto the fresh context too. The meters, the stage ear and Whisper stay where they were.
     const MIX_STALL_MS = GifOS.timings.MIX_STALL_MS, MIX_REBUILD_GAP_MS = GifOS.timings.MIX_REBUILD_GAP_MS;
     let mixAc = null; // the fresh context the folds moved to after a stall (null: they run in the meeting context)
-    const mixClock = { ctx: null, t: -1, at: 0, stuckSince: 0, restarts: 0, rebuilds: 0, lastAt: 0, fails: 0 };
+    const mixClock = { ctx: null, t: -1, doubt: 0, stuckSince: 0, restarts: 0, rebuilds: 0, lastAt: 0, fails: 0 };
     function mixCtx() { if (mixAc && mixAc.state !== 'closed') return mixAc; (0, /*()*/__C.ensureAc)(); return __C.ac; }
     function acClockInfo() { return { mix: mixAc ? 'fresh' : 'meeting', mixSt: mixAc ? mixAc.state : null, stuckMs: mixClock.stuckSince ? Date.now() - mixClock.stuckSince : 0, restarts: mixClock.restarts, rebuilds: mixClock.rebuilds, fails: mixClock.fails, agoMs: mixClock.lastAt ? Date.now() - mixClock.lastAt : null }; }
     function mixClockCheck() {
       const folds = !!(downFolds.size || prodPack || l14Packs.size), c = folds ? mixCtx() : __C.ac;
-      if (!c || (!folds && c.state !== 'running')) { mixClock.ctx = null; mixClock.stuckSince = 0; return; }   // stopped and saying so: onMeetAudioState's
+      if (!c || (!folds && c.state !== 'running')) { mixClock.ctx = null; mixClock.doubt = mixClock.stuckSince = 0; return; }   // stopped and saying so: onMeetAudioState's
       const now = Date.now(), t = +c.currentTime || 0;
-      if (mixClock.ctx !== c || t > mixClock.t) { mixClock.ctx = c; mixClock.t = t; mixClock.at = now; mixClock.stuckSince = 0; return; }
-      if (!mixClock.stuckSince && now - mixClock.at < GifOS.timings.HEAR_WIN_MS) return;   // two looks in one moment say nothing
+      if (mixClock.ctx !== c || t > mixClock.t) { mixClock.ctx = c; mixClock.t = t; mixClock.doubt = mixClock.stuckSince = 0; return; }
+      // Awake and still for HEAR_WIN_MS: a page that slept (locked, frozen) wakes with an old reading, so one look proves nothing.
+      if (!mixClock.stuckSince && c.state === 'running') {
+        if (!mixClock.doubt) { mixClock.doubt = now; setTimeout(mixClockCheck, GifOS.timings.HEAR_WIN_MS); return; }
+        if (now - mixClock.doubt < GifOS.timings.HEAR_WIN_MS) return;
+      }
       const first = !mixClock.stuckSince;
-      if (first) mixClock.stuckSince = now;
+      if (first) mixClock.stuckSince = mixClock.doubt || now;
       if (c.state === 'running') {
         mixClock.restarts++;
         if (first && __C.clog) (0, /*()*/__C.clog)('ac-clock-stands', 't=' + t.toFixed(2), 'n=' + mixClock.restarts);
@@ -2486,7 +2490,7 @@
       for (const f of downFolds.values()) { try { f.clear(); } catch (e) {} }
       downFolds.clear(); downStreams.clear();
       if (old) { try { old.close(); } catch (e) {} }
-      mixClock.rebuilds++; mixClock.ctx = null; mixClock.stuckSince = 0;
+      mixClock.rebuilds++; mixClock.ctx = null; mixClock.doubt = mixClock.stuckSince = 0;
       if (__C.clog) (0, /*()*/__C.clog)('mix-ac-rebuild', 'n=' + mixClock.rebuilds, 'old=' + (old ? old.state : (__C.ac ? __C.ac.state : '-')), 'new=' + nc.state);
       schedReconcile();
     }
