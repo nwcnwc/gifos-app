@@ -4,7 +4,7 @@
   "appId": "reader",
   "name": "Reader",
   "shortName": "Reader",
-  "version": "1.0",
+  "version": "1.0.1",
   "minBuild": 9131,
   "tagline": "Paste or type text and hear it read aloud, sentence by sentence.",
   "description": "Put text in the box and tap Read aloud. Pause holds the current sentence and Stop cuts it off. The sentence being spoken is highlighted, and long passages start on the first sentence and carry on in chunks.\n\nIt uses the text-to-speech voice you set up in GifOS, and walks you through setting one up if you have none yet. Your text and voice choice are remembered, stay on this device, and are not read to anyone else when you Invite.\n\nEvery Home Screen has Reader in its Tools folder. If you removed it, install it again here.",
@@ -13,7 +13,7 @@
     "url": "https://gifos.app"
   },
   "releaseDate": "2026-12-23",
-  "updated": "2026-12-23",
+  "updated": "2026-12-26",
   "categories": [
     "Utilities",
     "Learning"
@@ -43,13 +43,13 @@
   "cover": "/apps/reader/cover.jpg",
   "screenshots": [],
   "gif": "/apps/reader/reader.gif",
-  "bytes": 77510,
+  "bytes": 77515,
   "download": 0,
   "provides": null,
-  "sha256": "2744ffbbbd0bdaf5297a8560fa7f144178a4261581c82e58d2fe9d16535d0e1a",
+  "sha256": "fb93f2ca9da195d3ba41a656745305778180a50bbd681abfb5ed93b6d7db1573",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   }
 }
