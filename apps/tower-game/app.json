@@ -4,7 +4,7 @@
   "appId": "tower-game",
   "name": "Tower Game",
   "shortName": "Tower",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "minBuild": 5861,
   "tagline": "Tap to drop each floor. Race a friend to the tallest tower.",
   "description": "Press Invite in the bar above the app and send the link. You each build your own tower. Live heights as you go, tallest when the hearts run out wins. Your best score is saved.\n\nOn your own it is the original game. A crane swings a floor out. Tap to drop it. Land it on the floor below and you climb. Miss three times and it is over. A perfect stack scores more, and a streak of perfects more still. The crane gets meaner the higher you go. A thumb on a phone works the same as a click.\n\nAn unofficial port of Tower Building Game by iamkun. This copy adds the race. Bugs go to GifOS, not upstream.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/iamkun/tower_game"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -39,10 +39,10 @@
   "cover": "/apps/tower-game/cover.jpg",
   "screenshots": [],
   "gif": "/apps/tower-game/tower-game.gif",
-  "bytes": 755740,
+  "bytes": 755933,
   "download": 0,
   "provides": null,
-  "sha256": "8b265ea86993f33e94349bb8337ea0e25bb1e260d6bb7ef50ae7721f633cac20",
+  "sha256": "3be9a0b170745ff73100977d4e6b5f7aa711f748b21372f3cc748a6c5c2f180c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
