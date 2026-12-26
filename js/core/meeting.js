@@ -13036,13 +13036,15 @@
     // (a ban, a vote-out) nobody could type. So this tab remembers the change it sent until the answer is in. A door that
     // then refuses the stored password is shown the sent one's proof, once (onLocked): the door's word only, for the room
     // still reads the old key. Seated again, the page makes the same change anew and the room hears of it (pwSentSeated).
+    // Let in with the stored password, the door never had the change (`wait`: it was not even sent): the person is told that it
+    // was not saved. It is not made anew by itself: the room may have moved on.
     const PW_SENT_KEY = 'gifos_pw_sent';
     let pwRedo = null, pwSentAny = true;   // pwRedo: the sent change whose proof this page has shown the door; pwSentAny: this tab may hold a note
     function pwSentKeep(o) { pwSentAny = !!o; try { if (o) sessionStorage.setItem(PW_SENT_KEY, JSON.stringify(Object.assign({ room: roomKey() }, o))); else sessionStorage.removeItem(PW_SENT_KEY); } catch (e) {} }
     function pwSentShow() {
       let o = null;
       try { o = JSON.parse(sessionStorage.getItem(PW_SENT_KEY) || 'null'); } catch (e) {}
-      if (pwRedo || !o || o.room !== roomKey() || typeof o.pw !== 'string') { pwRedo = null; pwSentKeep(null); return false; }   // none, or the door refused that one too
+      if (pwRedo || !o || o.wait || o.room !== roomKey() || typeof o.pw !== 'string') { pwRedo = null; pwSentKeep(null); return false; }   // none, or the door refused that one too
       pwRedo = o;
       pwLog('R6 after a change that was never answered → showing the door what this tab sent');
       net.meetPwProof(room, av, o.pw).then((pr) => { pwProof = pr; startMesh(); }).catch((err) => pwChainFailed(err, true));
@@ -13050,8 +13052,9 @@
     }
     function pwSentSeated() {
       if (pwLock || !(pwSentAny || pwRedo)) return;   // a change is under way: it keeps its own note
-      const o = pwRedo; pwRedo = null; pwSentKeep(null);
-      if (!o) return;
+      const o = pwRedo; let was = null; try { was = JSON.parse(sessionStorage.getItem(PW_SENT_KEY) || 'null'); } catch (e) {}
+      pwRedo = null; pwSentKeep(null);
+      if (!o) { if (was && was.room === roomKey() && !was.ban && !was.vo && was.pw !== roomPw) setStatus(__G.pure.uiText('stPwLost', 'Your password change was not saved: the page reloaded first. Please save it again.'), 12000); return; }
       if (o.ban) pwBan(o.ban, o.pw); else pwSetRoom(o.pw, o.vo);
     }
     // Can this page tell its room? A page whose line dropped can lose its links with it (the room lets a door keeper go whose
@@ -13082,6 +13085,7 @@
     function pwSayWait() { setStatus(__G.pure.uiText('stSettingPassword', 'Setting the password…'), Infinity, 'note', 'settingPassword'); }
     async function pwDoorTakes(v, pr, sent, ends) {
       const carried = typeof carryG !== 'undefined' && !!carryG;
+      pwSentKeep(Object.assign({ pw: v, wait: 1 }, sent));
       for (let told = ''; told !== 'told' && (meshNode || meshBooting || carried);) {   // booting: the lock waits for the connection that is coming
         pwSayWait();
         const took = await new Promise((done) => {
