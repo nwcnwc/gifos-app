@@ -7150,7 +7150,8 @@
         // whose password frame was lost fails it and is dropped.
         if (!hasAdminRoom() || ty !== 'pwby' || s.sig == null || s.pub == null || s.ts == null || s.by == null) return null;
         pwParts.delete(from);
-        return { k: 'pwreset', by: rosterNames[s.by] || '', ep: s.ep, w: { sp: JSON.stringify({ act: 'pwreset', ts: s.ts, room: roomKey(), by: s.by, ep: s.ep }), sig: s.sig, pub: s.pub } };
+        const o = { act: 'pwreset', ts: s.ts, room: roomKey(), by: s.by, ep: s.ep }, w = (x) => ({ sp: JSON.stringify(Object.assign({}, o, x)), sig: s.sig, pub: s.pub });
+        return { k: 'pwreset', by: rosterNames[s.by] || '', ep: s.ep, w: w(), wMine: w({ no: [myId] }) };   // for everybody, or a ban of me alone: the signature says which (a ban that names more pages has no relay form: it fits neither)
       }
       if (!hasAdminRoom()) { pwParts.delete(from); return { k: 'pwinfo', pw: s.pw, by: rosterNames[from] || '', ep: s.ep }; }
       if (s.sig == null || s.pub == null || s.ts == null || s.by == null) return null;
@@ -12892,7 +12893,8 @@
     function pwNoOf(grant) {
       try { const o = JSON.parse(grant.w.sp); return Array.isArray(o.no) ? o.no.filter((x) => typeof x === 'string') : []; } catch (e) { return []; }
     }
-    // What a barred peer does get: the plain signed change order (no password), which sends a page to the door as any change does.
+    // What a barred peer does get: the signed change order (no password), which sends a page to the door as any change does. It names the
+    // pages it puts out (`no`, inside the statement): whoever brings it, no other page obeys it (onDc 'pwreset').
     function pwBootOf(grant) { return grant && grant.wb ? { k: 'pwreset', by: grant.by, w: grant.wb, ep: grant.ep } : null; }
     function pwSealTo(q, msg, key) {
       if (q.carry) { txm(() => net.seal(key, msg).then((env) => { if (env) q.carry.sendText(env); })); return; }   // the page I carry: on its link
@@ -13100,7 +13102,7 @@
     }
     // What the room is told of a change: the signed order, with no password in it (an admin room's password set or changed), or the grant.
     async function pwWord(v, ep, vo) {
-      if (!!av && v) return { k: 'pwreset', by: myName(), w: await admSigned('pwreset', { ep }), ep, all: 1 };   // all: for everybody, so a page it sends out hands it on (pwLeaveForDoor). A ban's order (pwBootOf) is the same statement for the banned page alone, and says no such thing
+      if (!!av && v) return { k: 'pwreset', by: myName(), w: await admSigned('pwreset', { ep }), ep, all: 1 };   // all: for everybody, so a page it sends out hands it on (pwLeaveForDoor). (A host's page of 0.9.28.133 signs its ban's order without the names: only this word keeps a banned page from handing that one on)
       const g = { k: 'pwinfo', pw: v, by: myName(), w: hasAdminRoom() ? await admSigned('pwinfo', { pw: v, ep }) : undefined, ep };   // a captured room hands the password to everyone inside, signed
       if (Array.isArray(vo) && vo.length) g.vo = vo.slice(0, 16);
       return g;
@@ -13123,7 +13125,7 @@
       if (!admKeys || !(await pwDoorTakes(v, pr, { ban: id }, false))) return;
       try {
         const ep = pwEpoch + 1, no = pwNoNext(id);   // read at the answer: the room may have moved on while the lock waited
-        const wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
+        const wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep, no });
         if (!wPeers || !wb) return;
         const key = roomE2E;
         // Someone in the waiting room is not in the room: no grant. The lock would close their socket, so they get the door's
@@ -13254,8 +13256,7 @@
         doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
         __G.host.reload('password-changed');
       };
-      // Only an order for everybody (`all`, pwWord): a ban's order puts out the banned page alone, and a neighbour that has not heard the
-      // ban's grant yet would take it for its own, with no password to come back with.
+      // Only an order for everybody (`all`, pwWord), never a ban's.
       if (order && order.all && !sentFrames.includes(order)) { try { for (const q of pwEnds()) if (q.id !== from && q.dc && q.dc.readyState === 'open') dcSend(q, order); } catch (e) {} }   // (one I flooded myself a moment ago, for the page I carry, is with them already: carryHostPw)
       const n = meshNode;
       txm(() => (n && typeof n.flushed === 'function' ? n.flushed(FAREWELL_DRAIN_MS) : undefined)).then(go, go);
@@ -18314,9 +18315,13 @@
         // A captured room sends it only with a ban, to the banned.
         if (!hasAdminRoom()) return;
         if (admOk !== true) {
-          admVerify(m.w, 'pwreset').then((o) => { if (o && pwEpInt(o.ep) && o.ep === m.ep) onDc(p, null, m, true); });
+          admVerify(m.w, 'pwreset').then((o) => o || (m.wMine ? admVerify(m.w = m.wMine, 'pwreset') : null)).then((o) => { if (o && pwEpInt(o.ep) && o.ep === m.ep) onDc(p, null, m, true); });
           return;
         }
+        // WHOM IT IS FOR IS IN THE HOST'S SIGNATURE, and the page that gets it decides. An order that names pages (a ban's) is for them
+        // alone: any of them can hand it on, and one who has not heard the ban's grant yet would leave with no password to come back with.
+        const only = pwNoOf(m);
+        if (only.length && !only.includes(myId)) { pwLog('pwreset-refused (it names others) ep=' + m.ep); return; }
         // An order for generation g retires every password older than g. It acts
         // only when the password I HOLD is older than g; holding g or newer it is
         // a replay. The floor (any member's pulse) never decides it: a pulse at g
