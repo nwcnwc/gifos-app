@@ -734,6 +734,8 @@
   "meet.stNoConnectionServiceIsSet": "No hay un servicio de conexión configurado, así que no se puede invitar a nadie.",
   "meet.stThisRoomAlreadyHasYou": "⛔ Esta sala ya te tiene conectado desde otro dispositivo. Ciérrala allí o recarga aquí.",
   "meet.stOpenInAnotherTab": "Abierta en otra pestaña. Recarga aquí para usar esta.",
+  "meet.stMovedRec": "Ahora estás en esta pestaña. La grabación de tu otra pestaña terminó y se guardó allí.",
+  "meet.stMovedScreen": "Ahora estás en esta pestaña. La pantalla compartida de tu otra pestaña terminó. Toca Compartir para mostrarla de nuevo.",
   "meet.stThisMeetingNeedsTheCurrent": "⛔ Esta reunión necesita la versión actual de GifOS. Recarga la página para actualizar.",
   "meet.stThePeopleInThisRoom": "⛔ Las personas de esta sala votaron no dejar entrar a este dispositivo.",
   "meet.stJoiningTheMeetingYouPicked": "Entrando a la reunión que elegiste…",
