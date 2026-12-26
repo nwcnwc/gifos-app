@@ -52,7 +52,7 @@
   let snapRead = false;   // read once, on the first use (home-view.js, which holds the storage helpers, loads after this file)
   function snap() {
     if (snapRead) return; snapRead = true;
-    try { const a = JSON.parse(K().lsGet(SKEY) || '[]'); if (Array.isArray(a)) a.forEach((w) => { if (w && typeof w.key === 'string' && Array.isArray(w.sizes) && !cat.has(w.key)) cat.set(w.key, w); }); } catch (e) {}
+    try { const a = JSON.parse(K().lsGet(SKEY) || '[]'); if (Array.isArray(a)) a.forEach((w) => { if (w && typeof w.key === 'string' && Array.isArray(w.sizes) && (!w.system || SYSTEM[w.key]) && !cat.has(w.key)) cat.set(w.key, w); }); } catch (e) {}
     catSig = Array.from(cat.keys()).sort().join(',');
   }
   const itemsSigOf = (H) => H.items().map((it) => (it.arriving ? '' : it.fileId || '')).join(',');
@@ -95,6 +95,7 @@
       const d = it.arriving && GifOS.install && GifOS.install.defaults.find((x) => x.slug === it.arriving && x.system);
       if (d) Object.keys(SYS_DEF).filter((k) => k.indexOf(d.appId + '/') === 0 && !found.has(k)).forEach((k) => found.set(k, { key: k, appId: d.appId, id: k.slice(d.appId.length + 1), name: SYS_DEF[k].name, sizes: SYS_DEF[k].sizes, bare: false, entry: '', fileId: it.fileId, itemId: it.id, system: d.system, appName: d.name, i18n: false, locked: false }));
     }
+    Object.keys(OWN).forEach((k) => { if (k !== 'tv/live' || K().hasTv()) found.set(k, Object.assign(stand(k, SYS_DEF[k]), { appName: OWN[k] })); });
     const full = afterRender && scannedSig !== null;
     if (full) cat.clear();
     found.forEach((v, k) => cat.set(k, v));
@@ -112,7 +113,21 @@
   const wName = (w) => { const k = 'home.w.' + w.appId + '.' + w.id; return GifOS.i18n && GifOS.i18n.has(k) ? GifOS.i18n.t(k) : w.name; };
 
   // ---- the layout: which widgets are in which slot, per look ----------------------------------------------------------
-  function stored() { try { const o = JSON.parse(K().lsGet(LKEY) || 'null'); return o && o.v === 1 && o.looks && typeof o.looks === 'object' ? o : { v: 1, looks: {} }; } catch (e) { return { v: 1, looks: {} }; } }
+  function stored() {
+    try { const o = JSON.parse(K().lsGet(LKEY) || 'null'); if (o && o.v === 1 && o.looks && typeof o.looks === 'object') return o.split ? o : splitTv(o); } catch (e) {}
+    return { v: 1, split: 1, looks: {} };
+  }
+  // Once per saved layout (split marks it done): GifOS.tv's widget used to be 'broadcast/live'. It becomes 'tv/live' where
+  // it stood, and a look the person arranged keeps the places they had left as they were (WAS: the start lists of then).
+  const WAS = { glass: { main: ['meet/recent', 'tv/live', 'calendar/today', 'calendar/month'] }, orbit: { side: ['rooms/missed', 'calendar/today', 'tv/live'], side2: ['calendar/month', 'meet/recent'] },
+    pulse: { feed: ['meet/recent', 'tv/live', 'appstore/apps', 'calendar/today'] } };
+  function splitTv(o) {
+    const turn = (l) => { Object.keys(l).forEach((s) => { if (Array.isArray(l[s])) l[s] = l[s].map((e) => (typeof e === 'string' ? e.replace(/^broadcast\/live(?=@|$)/, 'tv/live') : e)); }); return l; };
+    Object.keys(o.looks).forEach((id) => { if (o.looks[id] && typeof o.looks[id] === 'object') o.looks[id] = Object.assign({}, WAS[id], turn(o.looks[id])); });
+    o.split = 1; K().lsSet(LKEY, JSON.stringify(o));
+    try { const u = JSON.parse(K().lsGet(UKEY) || 'null'); if (u && u.layout) { u.layout = Object.assign({}, WAS[u.look], turn(u.layout)); K().lsSet(UKEY, JSON.stringify(u)); } } catch (e) {}
+    return o;
+  }
   // A slot's list: the person's own for this look on this device, else the look's start list. A list the person emptied
   // stays empty (Reset to defaults brings the start list back); a kept list of which nothing can be drawn here (apps not
   // on this device, a layout from another build) draws the start list rather than a blank Home.
@@ -155,13 +170,16 @@
   const SYS_DEF = {
     'meet/join': { name: 'Join a meeting', sizes: ['medium', 'large', 'wide', 'small'] }, 'meet/recent': { name: 'Recent rooms', sizes: ['medium', 'wide', 'small', 'large'] },
     'rooms/people': { name: 'People', sizes: ['medium', 'wide', 'small', 'large'] }, 'rooms/missed': { name: 'Missed calls', sizes: ['small', 'medium', 'wide'] },
-    'broadcast/live': { name: 'GifOS.tv', sizes: ['medium', 'wide', 'small'] }, 'appstore/apps': { name: 'Apps', sizes: ['medium', 'wide', 'small'] },
+    'home/recent': { name: 'Recent apps', sizes: ['medium', 'wide', 'small', 'large'] }, 'broadcast/recent': { name: 'Broadcast', sizes: ['medium', 'wide', 'small'] }, 'appstore/apps': { name: 'Apps', sizes: ['medium', 'wide', 'small'] },
+    'tv/live': { name: 'GifOS.tv', sizes: ['medium', 'wide', 'small'] },
   };
+  // Two of them belong to no app icon: Recent apps is the Home Screen's own, and GifOS.tv is a site beside this one.
+  const OWN = { 'home/recent': 'GifOS', 'tv/live': 'GifOS.tv' };
   const SYSTEM = {
     'meet/join'(c) {
       const k = K(), a = k.api, W = k.W, d = c.data, small = c.size === 'small' || c.size === 'wide';
       const chips = '<div class="w-chips"><button type="button" class="hv-pill" data-act="myroom">' + k.svg('home') + k.esc(d.ppl.mine ? W.myRoom : W.makeMyRoom) + '</button>' +
-        '<button type="button" class="hv-pill" data-act="lobby">' + k.svg('key') + k.esc(W.host) + '</button><button type="button" class="hv-pill" data-act="golive">' + k.svg('tv') + k.esc(W.goLive) + '</button></div>';
+        '<button type="button" class="hv-pill" data-act="lobby">' + k.svg('key') + k.esc(W.host) + '</button><button type="button" class="hv-pill" data-act="golive">' + k.svg('cast') + k.esc(W.goLive) + '</button></div>';
       if (c.flavor === 'bold') return { bare: true, html: '<section class="p-hero"><h1>' + k.esc(d.me.name ? k.T('hey', { name: d.me.name }) : W.heyYou) + '<br>' + k.esc(W.whereMeet) + '</h1>' + a.joinForm('big') + (small ? '' : '<p class="hv-quiet">' + k.esc(W.joinShort) + '</p>') + '</section>' };
       return { html: '<div class="w-join">' + (small ? '' : '<h1>' + k.esc(W.meet) + '</h1>') + a.joinForm(small ? '' : 'big') + (c.size === 'small' ? '' : chips) + (small ? '' : '<p class="hv-quiet">' + k.esc(W.joinShort) + '</p>') + '</div>' };
     },
@@ -180,9 +198,14 @@
       return { html: head(W.people, d.ppl.list.length ? W.all : '', 'people') + '<div class="hv-strip w-people">' + a.peopleStrip(d.ppl, n) + '</div>' };
     },
     'rooms/missed'(c) { const h = K().api.missedChip(c.data.ppl); return { bare: true, hidden: !h, html: h }; },
-    'broadcast/live'(c) {
-      const small = c.size === 'small';
-      const html = K().api.tvStrip(small ? 3 : c.size === 'large' ? 8 : 4, { casts: c.data.casts, before: small ? 1 : 3 });
+    'home/recent'(c) {
+      const k = K(), a = k.api, W = k.W, list = (c.data.recent || []).slice(0, c.size === 'small' ? 3 : c.size === 'large' ? 8 : 4);
+      return { bare: c.flavor === 'bold', sig: list.map((r) => (r.it ? r.it.fileId : '')).join(), html: head(W.recentApps, list.length ? W.all : '', 'recents') + (list.length ? '<div class="hv-rows">' + list.map(a.recentRow).join('') + '</div>' : a.recentEmpty()),
+        after(el) { a.recentPics(el, list); } };
+    },
+    'broadcast/recent'(c) { const html = K().api.castStrip(c.size === 'small' ? 1 : 3, c.data.casts); return { bare: c.flavor === 'bold', hidden: !html, html }; },
+    'tv/live'(c) {
+      const html = K().api.tvStrip(c.size === 'small' ? 3 : 4);
       return { bare: c.flavor === 'bold', hidden: !html, html };
     },
     'appstore/apps'(c) {
