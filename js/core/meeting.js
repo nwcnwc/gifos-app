@@ -15783,7 +15783,12 @@
       if (hasAdminRoom() && !amAdmin) { setStatus(PW_ADMIN_ONLY); return; }   // THE one refusal: a room run by a host takes its password from nobody else, and a page never re-keys itself on an order it cannot sign
       storePw(v);
       net.meetPwProof(room, av, roomPw).then(async (pr) => {
-        pwProof = pr;
+        // THE DOOR PROOF MOVES WHEN THE DOOR HAS THE LOCK. A page past the first section holds no relay socket and opens
+        // one for the lock; that socket must show the proof the door still holds. (Shown the new one, it was refused
+        // "password required", the lock never arrived, and the room moved to a password its door did not have.) Where
+        // the relay answers the lock (`kn`, the hosted order below) the proof moves at that answer; elsewhere as before.
+        const proofAtAnswer = !!av && !!v && relayKn && !!(meshNode && meshNode.lockKnock);
+        if (!proofAtAnswer) pwProof = pr;
         // Two messages, two audiences: the relay's door gate gets the PROOF
         // (it only ever compares equality); the room's occupants get the
         // plaintext SEALED ({k:'pwinfo'}), so each can store it and derive
@@ -15823,13 +15828,17 @@
           // the answer nothing has happened: this page keeps its seat, nobody is told of a lock no door has, and no guest
           // can come back to a door that is still open. (A relay that takes no knock answers nothing: there as before.)
           if (kn) { const node = meshNode; setStatus(__G.pure.uiText('stSettingPassword', '🔒 Setting the password…')); await node.lockAnswer(); if (node !== meshNode) return; setStatus(''); }
+          pwProof = pr;   // the door has the lock (or an older relay took it unanswered): my proof for it from now on
           const order = { k: 'pwreset', by: myName(), w: wOrder, ep };
           sendAll(order);
           pwBootOut(Array.from(peers.keys()));   // every present page is out of the room until it types the new password: its seat is given its goodbye
           storePwEpoch(ep); retainedGrant = order;
           pwLog('pwreset-sent ep=' + ep + (kn ? ' (the lock carries my knock)' : ''));
           const gen = meshBootGen;
-          txm(() => Promise.resolve()).then(() => rekeyRoom()).then(() => {
+          // The order is out when the node's own flood is (the farewell's wait, meshNode.flushed), within the time the
+          // pairs stay to carry it. Only then the key moves and the seat steps: on the first pages the seat left
+          // before its flood, two of six guests got the order at once and the rest 15 s later.
+          txm(() => (meshNode && typeof meshNode.flushed === 'function' ? meshNode.flushed(PW_BYE_MS) : undefined)).then(() => rekeyRoom()).then(() => {
             if (gen !== meshBootGen || !meshNode || !meshNode.lockDoor) return;   // a newer node owns the door
             // A relay that took no knock with the lock (it does not say `kn`) made nobody the founder: a seated page keeps
             // its seat there, as before this law (its own door entry, if it has one, is a claim its bare knock would wait
