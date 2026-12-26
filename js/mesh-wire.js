@@ -1049,7 +1049,8 @@
     const iAmInsideTheRoom = () => !!(seat && seat.hasCoord && seat.state === 3);
     // FHOP.8: a deep seat called to the door (the seat's doorCallOn) is a greeter for DOORCALL_HOLD: it registers, keeps its socket, answers WHOHOME
     const doorCalled = () => !!(raw && raw.doorCallOn && raw.doorCallOn());
-    const iAmAGreeter = () => iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
+    let lockHold = false;   // L8.56: my lock carried my knock and my seat has not gone through the door yet: the room I sit in has ended, so I register nothing for it (an entry of my old cell, sealed a moment later, would be a claim against my own founding and a door that seats nobody)
+    const iAmAGreeter = () => !lockHold && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
     // Is this peer already IN the room? Occupancy is the membership roll, so a
     // peer holding no cell in it has not been seated: it is at the door.
 
@@ -1098,7 +1099,7 @@
       lastRegWord = netWord();
       net.sealFixed(roomKey, net.fitsFixed(blob1) ? blob1 : blob0)
         // a greeter's sealed address is one fixed-size sealed part, like every sealed thing on the relay
-        .then((b) => { const s = JSON.stringify(b); greeterTrace.push({ t: Date.now(), tick: env.TICK, state: seat.state, post: seat.state, listLen: -1, open: -1, founded: false, action: 'register-blob:' + blobFp(s) }); if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift(); lastKnockReg = true; sendRaw(Object.assign({ t: 'knock', gk: k, gblob: s }, seat.coord.pc !== 0 ? { dc: '1' } : {}, regWords())); })   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
+        .then((b) => { const s = JSON.stringify(b); greeterTrace.push({ t: Date.now(), tick: env.TICK, state: seat.state, post: seat.state, listLen: -1, open: -1, founded: false, action: 'register-blob:' + blobFp(s) }); if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift(); if (!iAmAGreeter()) return;   /* the seal took a moment: I may keep no door any more (my lock ended the room, L8.56; I left Section 1) */ lastKnockReg = true; sendRaw(Object.assign({ t: 'knock', gk: k, gblob: s }, seat.coord.pc !== 0 ? { dc: '1' } : {}, regWords())); })   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
         .catch(() => { lastKnockReg = false; sendRaw({ t: 'knock', gk: k }); });
     }
     // (2b) RE-REGISTER on a wire event — same door function as (2), fired when
@@ -1751,8 +1752,8 @@
       // (the room's key string every knock presents; no blob: I leave my seat for the door). lockDoor: my seat goes through
       // the door in place (Seat.lockDoor); its own knock comes behind the setpw on the same socket and is answered as the
       // founder's (relay.js: the door's founder knocking again before it took its seat).
-      lockKnock() { return (stopped || !raw) ? null : { gk: gkStr() }; },
-      lockDoor() { if (stopped || !raw || typeof raw.lockDoor !== 'function') return; raw.lockDoor(); },
+      lockKnock() { if (stopped || !raw) return null; lockHold = true; return { gk: gkStr() }; },
+      lockDoor() { lockHold = false; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; raw.lockDoor(); },
       doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now
       // (re-register as a door, or ask for the list), so a change made while

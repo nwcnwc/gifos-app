@@ -15813,8 +15813,8 @@
           // founded a second room beside it (two rooms for up to 40 s in 20
           // of 20 runs of 30 early guests), and a host not seated yet
           // knocked again by a 1.5 s timer. A relay that does not say `kn`
-          // gets the lock without the knock, and the seat's own knock
-          // follows it: two steps, the door still one queue.
+          // gets the lock without the knock: there a seated host keeps its
+          // seat as before, and one not seated yet knocks again at once.
           const wOrder = await admSigned('pwreset', { ep });
           const kn = relayKn && meshNode && meshNode.lockKnock ? meshNode.lockKnock() : null;
           relaySendObj(kn ? { t: 'setpw', pw: pr, w: wRelay, kn } : { t: 'setpw', pw: pr, w: wRelay });
@@ -15825,7 +15825,11 @@
           pwLog('pwreset-sent ep=' + ep + (kn ? ' (the lock carries my knock)' : ''));
           const gen = meshBootGen;
           txm(() => Promise.resolve()).then(() => rekeyRoom()).then(() => {
-            if (gen !== meshBootGen || leaving || bannedOut || pwBlocked || !meshNode || !meshNode.lockDoor) return;
+            if (gen !== meshBootGen || !meshNode || !meshNode.lockDoor) return;   // a newer node owns the door
+            // A relay that took no knock with the lock (it does not say `kn`) made nobody the founder: a seated page keeps
+            // its seat there, as before this law (its own door entry, if it has one, is a claim its bare knock would wait
+            // behind); a page not seated yet knocks again on the new lock at once.
+            if (!kn && meshCoord()) return;
             pwLog('pwreset-sent: my seat goes through the door');
             meshNode.lockDoor();
           });
