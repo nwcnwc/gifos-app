@@ -739,7 +739,7 @@
       "appId": "battleboat",
       "name": "Battleboat",
       "shortName": "Battleboat",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Hide a fleet on your phone, send the link, sink theirs.",
       "author": {
         "name": "billmei",
@@ -772,15 +772,15 @@
         0
       ],
       "cover": "/apps/battleboat/cover.jpg",
-      "bytes": 276291,
+      "bytes": 95825,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "088de40b288c1ffe8c9d49d1c6e4e1497ade2675531c363e4b8ac496d3b699a5"
+      "sha256": "f3d7cc96200395f7193458668571c870d68759c6d4ecee38dcbdc1a1c560b95b"
     },
     {
       "slug": "beepbox",
@@ -4000,7 +4000,7 @@
       "appId": "hanzi-writer",
       "name": "Hanzi Writer",
       "shortName": "Hanzi",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Trace the stroke order. Close it — your progress is still in the file. One invite, the same character.",
       "author": {
         "name": "David Chanin",
@@ -4036,15 +4036,15 @@
         58
       ],
       "cover": "/apps/hanzi-writer/cover.jpg",
-      "bytes": 1058198,
+      "bytes": 848742,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "1bd9ea1a6703baf44e87792fe06c91da6f67168f127fe7262ed79fd1775a5dc7"
+      "sha256": "1cc540433fe5a9983d8585f484e3290572a38c9e347efe26a5a876d82c26498a"
     },
     {
       "slug": "hat-sh",
@@ -5024,7 +5024,7 @@
       "appId": "kana-quiz",
       "name": "Kana Quiz",
       "shortName": "Kana",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Learn hiragana and katakana. Quiz yourself, or race a friend.",
       "author": {
         "name": "anzzstuff",
@@ -5060,15 +5060,15 @@
         88
       ],
       "cover": "/apps/kana-quiz/cover.jpg",
-      "bytes": 246957,
+      "bytes": 84974,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "7c3da01d9cd229c5420bb31594705757c0456ab703c355df21a13a0bae3ef30f"
+      "sha256": "93d36665be1e087e71ae61eaa4722def027841a782af585a5730320177fa7b85"
     },
     {
       "slug": "keeweb",
@@ -7921,7 +7921,7 @@
       "appId": "pool",
       "name": "Pool",
       "shortName": "Pool",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Pool across two phones. Red against yellow, then the black.",
       "author": {
         "name": "henshmi",
@@ -7955,15 +7955,15 @@
         78
       ],
       "cover": "/apps/pool/cover.jpg",
-      "bytes": 445932,
+      "bytes": 292502,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "edf25e866dc254f35b6d65c95087f94ad499c7246ea4a7056a48480bcbed52c7"
+      "sha256": "6281bb5ce6ee6bb90d608ddbf12f6161ae058d65f0b9d27cd40ff194fbbaad31"
     },
     {
       "slug": "primitive",
@@ -10886,7 +10886,7 @@
       "appId": "tower-defense",
       "name": "Tower Defense",
       "shortName": "TD",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Pick a tower, tap a square. Don't let them through.",
       "author": {
         "name": "oldj",
@@ -10920,15 +10920,15 @@
         186
       ],
       "cover": "/apps/tower-defense/cover.jpg",
-      "bytes": 276014,
+      "bytes": 120064,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "ee53a469b56f4c05f98e3620bfed10280a173658b14c423b25b9b22ad9f56d2e"
+      "sha256": "1a4778e78c8ce3496f0959376ed910f7cc3b2a2a024d08c1c5b058daccdefcd2"
     },
     {
       "slug": "tower-game",
@@ -11288,7 +11288,7 @@
       "appId": "vintage-poker",
       "name": "Vintage Poker",
       "shortName": "Poker",
-      "version": "1.3",
+      "version": "1.3.1",
       "tagline": "Texas Hold'em with friends. Everyone who opens your link takes a seat.",
       "author": {
         "name": "Patrick Obermeier",
@@ -11323,15 +11323,15 @@
         58
       ],
       "cover": "/apps/vintage-poker/cover.jpg",
-      "bytes": 245024,
+      "bytes": 87630,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "e22ab5ef059ebac6121d3e12305ea3efcc4f52e663f3fbe8f5d507f022258edb"
+      "sha256": "41258fd89542935f0ef1f57b22e8a15af60775f6699771dd3adcaa32c67a9409"
     },
     {
       "slug": "vocal-remover",
@@ -11790,7 +11790,7 @@
       "appId": "yahtzee",
       "name": "Yahtzee",
       "shortName": "Yahtzee",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Yahtzee over a meeting — everyone sees the same dice.",
       "author": {
         "name": "Alhissar",
@@ -11824,15 +11824,15 @@
         58
       ],
       "cover": "/apps/yahtzee/cover.jpg",
-      "bytes": 382504,
+      "bytes": 227993,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "a3a2f737edba0a84f18bcd9b35d9fbcd5ad5d4c11529efd808685f6c07f2d913"
+      "sha256": "766573c0b98a74fe01f4c53c3bd328758d09bba6c4d2a1297a6d48ce4094905f"
     },
     {
       "slug": "yoinks",
