@@ -28,7 +28,7 @@
   const { ins, eraseFirst } = req('./util.js', 'meshUtil');
   const sm = req('./seat.js', 'meshSeat');
   const { cellOk, coordStr } = req('./shared.js', 'meshShared');
-  const { Seat, FREE, roomTerm, signedBy, placeBefore, l165Earlier } = sm;
+  const { Seat, FREE, roomTerm, signedBy, placeBefore, l165Earlier, MW_BYE, MW_RELOAD } = sm;
 
   const K = C_.consts, E = C_.enums;
   const { ckey, ckPc, ckR, ckI, unckey, ownedLinks, rowMates, colMates, down, up, cc } = topo;
@@ -475,7 +475,10 @@
       const TICK = this.TICK, digs = [];
       if (this.state === 3) {
         digs.push({ k: ckey(this.coord), d: this.pubDig(this.myDig) });
-        for (const [ek, ed] of this.s1tab) if (ek !== ckey(this.coord) && this.LT() - ed.rx <= K.DIG_TTL) digs.push({ k: ek, d: this.wireDig(ed) });
+        // M.6.1: a report whose author said goodbye (its goodbye or its reload mark: its own word, never a silence verdict) is handed to nobody. I keep my copy (the cell is
+        // held for a reload, and my own count takes the author off by my member state); a seat new in the room holds no word of that author and would count it. When the
+        // author is back its word lifts and the report goes out again.
+        for (const [ek, ed] of this.s1tab) if (ek !== ckey(this.coord) && this.LT() - ed.rx <= K.DIG_TTL) { const w = this.mWhy.get(ed.by); if (w === MW_BYE || w === MW_RELOAD) continue; digs.push({ k: ek, d: this.wireDig(ed) }); }
         for (const [fk, fv] of Array.from(this.digForgot)) {   // a vacate (a mover left the cell): told on for a while, so a Section-1 seat that never heard it first-hand drops the old cell's report too
           if (this.LT() - fv[1] > 40) { this.digForgot.delete(fk); continue; }
           let have = this.digGone.has(fk); for (const d of digs) if (d.k === fk) have = true;

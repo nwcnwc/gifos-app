@@ -325,6 +325,7 @@
     rmRowMaybeLive() {
       if (this.TICK - this.rmHistAt <= K.LEASE_T + 16) return true;
       if (this.rowLedgerAt >= 0 && this.TICK - this.rowLedgerAt <= K.LEASE_T + 16) { const rc = this.rosterCells(); for (let c = 1; c < C; c++) if (this.occGet(ckey(rc[c])) >= 0) return true; }
+      { const rc = this.rosterCells(); for (let c = 1; c < C; c++) { const st = this.sitting.get(ckey(rc[c])); if (st !== undefined && st.assigner === this.id && this.TICK - st.at <= K.SIT_TTL) return true; } }   // L3.15.3: a seat I am seating in the row is a live seat of it that I do not hear: the head cell is its row's to fill, not the door's
       return false;
     },
     // C++: mesh_heal.inc:Seat::rmRival

@@ -115,6 +115,8 @@
           }
         }
       }
+      if (owner >= 0 && c.pc !== 0 && c.i !== 0) { const hk = ckey({ pc: c.pc, r: c.r, i: 0 }); const x = this.occGet(hk); if (x >= 0 && x !== id) { const rm = this.relMark.get(x); const bi = this.byeIds.get(x); const rel = rm !== undefined && TICK - rm <= K.RELOAD_MARK_T, bye = bi !== undefined && TICK - bi <= K.RELOAD_MARK_T; if (rel || bye) { this.trace('L3.15.3-READ', id, c, 'bye=%d by=%d sat=0', x, owner); if (rel) { this.relMark.delete(x); this.noteBye(x); } this.occDrop(hk, 'leave'); this.live.delete(hk); this.goodbyeHeal(hk, false); } } }   // L3.15.3 (c): my placer's pass overtook its PLACE: the head this PLACE names said goodbye and I hold its word: the cell is empty and its goodbye is mine
+      if (owner >= 0 && c.pc !== 0 && c.i !== 0) { for (const e of nbrsRow) { if (!cellOk(e.k) || e.v < 0 || e.v === id || e.k === ckey(c)) continue; const ec = unckey(e.k); if (ec.pc !== c.pc || ec.r !== c.r || ec.i === 0 || this.occ.has(e.k) || this.sitting.has(e.k)) continue; const s = state.newStruct('SoftSit'); s.joiner = e.v; s.assigner = owner; s.at = TICK; s.pingAt = -1; this.sitting.set(e.k, s); } }   // L3.15.3 (b): my placer's open vouches in my own row, as promises: I greet them (announce)
       if (owner >= 0 && c.pc === 0) {
         let nr = 0;
         for (const e of nbrsRow) {
@@ -231,6 +233,7 @@
         let nr = 0;
         for (const [ek, s] of this.sitting) { if (ckPc(ek) !== 0 || s.assigner !== id || ek === k || s.joiner === nc) continue; const e = msg.newEnt(); e.k = ek; e.v = s.joiner; e.age = -1; m.row.push(e); if (++nr >= C * C) break; }
       }
+      if (f.tag !== 1 && c.pc !== 0 && c.i !== 0 && this.hasCoord && ckey(down(this.coord)) === ckey({ pc: c.pc, r: c.r, i: 0 })) { for (const [ek, s] of this.sitting) { const ec = unckey(ek); if (ec.pc !== c.pc || ec.r !== c.r || ec.i === 0 || s.assigner !== id || ek === k || s.joiner === nc || TICK - s.at > K.SIT_TTL) continue; const e = msg.newEnt(); e.k = ek; e.v = s.joiner; e.age = -1; m.row.push(e); } }   // L3.15.3 (b): the seats I am seating in this row of mine, as promises: until the head has greeted them nobody else can name them to each other
       { const gk = ppKeyOf(k, nc); if (this.ppGiven.size >= 128) eraseFirst(this.ppGiven); this.ppGiven.set(gk, TICK); }   // ...so the confirm of its CLAIM grants no second one
       if (f.tag !== 1 && this.hasCoord && k === ckey(down(this.coord))) { this.childHeadAt = TICK; this.l33ChildVouch(f.nc); }   /* L33.12 */   // L7.5
       if (f.tag === 1) {
