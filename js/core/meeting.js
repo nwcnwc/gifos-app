@@ -8221,8 +8221,7 @@
     // goes as is (its signature is at most PRELEAVE_MS and a tick old, inside the window a goodbye is read in).
     const sealedAhead = new Map();   // peer id -> { ready: { j, say, mark, strs } | null, pend: { j, say, mark } | null }
     function presealByes(list) {
-      const keep = new Set(), mark = seatSealMark(); const own = list.length ? list[0][1] : null;
-      presealByes.bye = own && { t: own.t, f: Object.assign({}, own.f, { sigL: own.f.sigAt }), s4: own.s4 };   // my signed goodbye as it stands, stamped as a sent one is (onePlace.note)
+      const keep = new Set(), mark = seatSealMark();
       for (const [pid, fr, say] of list) {
         const p = peers.get(pid); if (!p || !p.dc || p.dc.readyState !== 'open' || standbyHolds(p, { k: 'mesh' }) || bridgeHolds(p, { k: 'mesh', m: fr })) continue;
         keep.add(pid);
@@ -14461,16 +14460,13 @@
     function onePlace() {   // once a mesh tick
       const P = onePlace, s = meshSeat(), seated = carriedIn() || !!(s && s.hasCoord && s.state === 3);
       if (!seated || leaving) return;
-      if (P.gone) {   // the room holds a closed tab's cell for its reload, and I know it closed: my seat hears the goodbye that tab had signed, and hands it on as any goodbye
-        const g = P.gone; P.gone = null; sayGone(g.id, 'bye');
-        if (g.bye && meshNode) { try { meshNode.recvCtl(g.bye, g.id, false); } catch (e) {} }
-      }
+      if (P.gone) { const g = P.gone; P.gone = ''; sayGone(g, 'bye'); confirmGone(g, 'bye'); }   // the room holds a closed tab's cell for its reload: I know it closed (its status leaves my table too, or a page that reloads gets it from me)
       if (P.asked || P.had || P.end) return;
       if (onePlaceCompany()) P.ask({ steal: true });
       else if (!P.looked) { P.looked = true; P.ask({ ifAvailable: true }); }
     }
     Object.assign(onePlace, {
-      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, place: null, drop: null, behind: false, came: false, gone: null,   // had: this page has held the place; away: another tab took it; behind: I took it from another tab; came: I came back after another tab; gone: that tab's seat and its signed goodbye
+      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, place: null, drop: null, behind: false, came: false, gone: '',   // had: this page has held the place; away: another tab took it; behind: I took it from another tab; came: I came back after another tab; gone: that tab's seat
       key: () => 'gifos_in:' + myDevHash, mine: () => !!onePlace.place,
       ask(how) {
         const P = onePlace, locks = navigator.locks; if (!locks || !myDevHash || P.asked || P.end) return;
@@ -14487,18 +14483,17 @@
       },
       // What moves with the person, for the tab that has the place next: the Stage, the app, and what ended here. The tab that
       // took the place reads the note of the one it took it from; a tab that comes back reads whichever is there, and learns
-      // from it which seat was its own other tab's (this browser's word: a device tag in the room proves nothing), with the
-      // goodbye that seat signed ahead. A reload of that tab takes the place back long before the older one is seated.
+      // from it which seat was its own other tab's (this browser's word: a device tag in the room proves nothing).
       note(ended) {
         const P = onePlace, app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined, stg = onStageNow() ? +myStatus.stg : 0;
-        try { if (app || stg || !P.end || P.behind) localStorage.setItem(P.key(), JSON.stringify({ at: Date.now(), app, stg, ended, took: P.end ? undefined : 1, id: P.end ? myId : undefined, bye: (P.end && presealByes.bye) || undefined })); } catch (e) {}
+        try { if (app || stg || !P.end || P.behind) localStorage.setItem(P.key(), JSON.stringify({ at: Date.now(), app, stg, ended, took: P.end ? undefined : 1, id: P.end ? myId : undefined })); } catch (e) {}
       },
       take() {
         const P = onePlace; if (!P.place || P.away) return;
         let o = null; try { o = JSON.parse(localStorage.getItem(P.key()) || 'null'); } catch (e) {}
         if (!o || !(o.took ? o.at >= P.askedAt : P.came && Date.now() - (+o.at || 0) < SEAT_MEM_MS)) return;   // a closing tab's note can come after its place did: another process wrote it (the storage event brings it)
         try { localStorage.removeItem(P.key()); } catch (e) {}
-        if (o.took) P.behind = true; else if (o.id) P.gone = { id: String(o.id), bye: o.bye };
+        if (o.took) P.behind = true; else P.gone = String(o.id || '');
         if (+o.stg > 0 && !myStatus.stg) { setStage(true); if (myStatus.stg) { myStatus.stg = +o.stg; stageResumeUntil = Date.now() + 20000; } }   // the order it had, as after a reload
         if (o.app) appShareBack(o.app);
         broadcastStatus();
