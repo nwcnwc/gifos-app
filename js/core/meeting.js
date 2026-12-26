@@ -12519,7 +12519,7 @@
     }
 
     let room = null;
-    let roomPw = '', pwBlocked = false, pwProvisional = false, pwBring = '', pwRekeyHeld = false; // provisional: admin-room stored pw awaiting the door's verdict (roster.locked); pwRekeyHeld: a re-key waits for the seat (pwRekeyWait)
+    let roomPw = '', pwBlocked = false, pwProvisional = false, pwBring = '', pwRekeyHeld = false, pwSince = 0; // pwSince: when this page took the password it holds (pwLockAgain); provisional: admin-room stored pw awaiting the door's verdict (roster.locked); pwRekeyHeld: a re-key waits for the seat (pwRekeyWait)
     // A REMEMBERED PASSWORD IS A CANDIDATE, NOT A CREDENTIAL (§LOCK, 2026-08-06).
     // sid/tok are password-FREE and the room key is password-BOUND, on purpose
     // (routing identity must not move when a room re-keys) — but that means two
@@ -13107,11 +13107,30 @@
       if (Array.isArray(vo) && vo.length) g.vo = vo.slice(0, 16);
       return g;
     }
+    // pwLockAgain (below): THE LOCK IS SAID ON EVERY NEW LINE TO THE DOOR (gifos docs/healing-laws.md L8.56.4). A hosted room's lock is kept by the
+    // connections in it alone, so a line that drops can take it along, and then anybody walks in. A host's page that holds
+    // the password says the lock again at every `joined` that names none, with or without a seat, and a first-section seat's
+    // entry at the door goes in the same step. Nobody is sent out: who came in on this password stays, who did not is asked.
+    // The order is dated HOST_KNOCK_REFRESH_MS back, never before this page took the password: a newer order at the door (another
+    // host's page took the password off meanwhile) stands, and the relay drops this one as the older of the two.
+    // True: the lock is owed. A lock on its way (pwLock) is the newer word, and no password, or one not vouched for yet, says nothing.
     // One password change at a time, each a whole act (the door, the room, my key): the next one starts when it is done.
     let pwChain = Promise.resolve();
     let pwTell = null;      // a carried page's change its door has and its room has not (carryGuestTell)
     let pwSetting = null;   // the last change asked for, while it is under way
-    const pwNext = (act) => (pwChain = pwChain.then(act).catch((err) => { pwChainFailed(err, false); return false; }));
+    const pwNext = (act) => (pwChain = pwChain.then(act).catch((err) => { pwChainFailed(err, false); return false; })),
+      pwLockAgain = (knocks) => {
+      const proof = pwProof, d = doorMine();
+      if (!av || !amAdmin || !(roomPw || pwTell) || !proof || pwLock || !d) return false;
+      (async () => {
+        const w = await admSigned('setpw', { pw: proof, ts: Math.max(pwSince, Date.now() - __G.timings.HOST_KNOCK_REFRESH_MS) });
+        const at = meshCoord(), kn = knocks && meshNode && at && at.pc === 0 ? await meshNode.lockKnock(roomE2E) : null;
+        if (!w || pwLock || pwProof !== proof || doorMine() !== d) return;   // the password moved while I signed
+        (d.relaySend || d.send)(Object.assign({ t: 'setpw', pw: proof, w }, kn ? { kn } : {}));
+        pwLog('the door has no lock: said again');
+      })().catch(() => {});
+      return true;
+    };
     function pwBan(id, v) {   // v: the same ban made anew (pwSentSeated)
       if (typeof carryG !== 'undefined' && carryG) return;   // a ban's new key goes hop by hop past the banned: a page with no channel of its own cannot send it
       if (!amAdmin || !hasAdminRoom() || !id || id === myId) return pwChain;
@@ -14354,7 +14373,7 @@
       try { const st = parseInt(localStorage.getItem(pwEpochKey()), 10); pwEpoch = Math.max(pwEpoch, pwEpInt(st) ? st : 0); myStatus.pwEp = pwEpoch; } catch (e) {} // a poisoned store reads as 0 (pwEpInt)
     }
     function storePw(v) {
-      roomPw = v || ''; pwProvisional = false; /* every explicit adoption (grant, admin set, typed challenge) ends provisionality */
+      roomPw = v || ''; pwSince = Date.now(); pwProvisional = false; /* every explicit adoption (grant, admin set, typed challenge) ends provisionality */
       pwRedo = null;   // the room's word since then is newer than the change this page sent before its reload
       pwFromStore = false; pwHeld = ''; // an EXPLICIT adoption is this room's own word — never a candidate
       try {
@@ -15063,15 +15082,13 @@
               const st = parseInt(localStorage.getItem(pwEpochKey()), 10);
               if (pwEpInt(st) && st > pwEpoch) { pwEpoch = st; myStatus.pwEp = pwEpoch; }
             } catch (e) {}
-            // Re-assert the DOOR LOCK once per socket (\u00a79-signed) \u2014 after an
-            // eviction the waiting room may have reopened lockless. A door that
-            // is LOCKED and let me in on my password holds that lock already: the
+            // THE LOCK IS SAID ON EVERY NEW LINE TO THE DOOR (pwLockAgain): a waiting room that emptied, or a relay that restarted, has
+            // reopened lockless. A door that is LOCKED and let me in on my password holds that lock already: the
             // room keeps the state the host who locked it left (a second host
             // minting an order from its own counter records a generation older
             // than the room holds, and the order of that host sends it to the door).
-            if (roomPw && pwProof && !pwReasserted && m.locked !== true && !pwLock && meshNode) {   // (pwLock: a new lock is on its way to this door; the old one must not land behind it)
-              const proof = pwProof;
-              admSigned('setpw', { pw: proof }).then((w) => { if (w) relaySendObj({ t: 'setpw', pw: proof, w }); });
+            const again = m.locked !== true && pwLockAgain(m.kn === 1);
+            if (again && !pwReasserted && meshNode) {
               // \u2026AND SEND THE OCCUPANTS TO THE DOOR. A room that emptied
               // re-seeds on the OPEN key (provisional-pw rule), so whoever came
               // early sits there on the open key. Re-locking is a password
