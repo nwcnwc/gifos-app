@@ -17,6 +17,7 @@
     // C++: mesh_farview.inc:Seat::farLearn
     farLearn(m) {
       if (m.aId >= 0 && m.aId !== this.id) { if (this.farCk.size > K.FARV_CAP) this.farCk.clear(); this.farCk.set(m.aId, { ck: m.aCk, at: this.TICK }); }
+      if (m.sgw < 0 && m.t === 'FIND' && m.fsig && m.nc >= 0 && m.nc !== this.id) { if (this.farGw.size > K.FARV_CAP) this.farGw.clear(); this.farGw.set(m.nc, { gw: -1, gck: 0, at: this.TICK }); }   // L45.5: a seeker's own (signed) FIND that names no gateway ends the one I remembered for THAT seeker: the record now says "outside, no gateway" (kept, not erased: the seeker's later word against a cell it stamped before, FARVIEW.1); the answer goes to the seeker itself
       if (m.sgw >= 0) {
         const sk = m.t === 'FIND' ? m.nc : m.aId;
         if (sk >= 0 && sk !== this.id) {

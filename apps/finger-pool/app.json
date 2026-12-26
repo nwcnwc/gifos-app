@@ -4,7 +4,7 @@
   "appId": "finger-pool",
   "name": "Finger Pool",
   "shortName": "Flick",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "Flick a ball with your finger. Colours fly into the pockets. Take turns.",
   "description": "A green table, fifteen coloured balls in a triangle, a white one waiting. Put your finger on a ball and flick — the faster you move, the harder it goes. Any ball. There is no stick and there are no rules: knock them in.\n\nOn your own it is that game, on this device. Two of you can pass the same screen. Or press Invite and a friend takes the next turn on their own phone or computer. Each person keeps the balls they pocket.\n\nAn unofficial port of fingerPool by victorqribeiro. This copy adds a friend on a second device, and a score for whose balls went in.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/victorqribeiro/fingerPool"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/finger-pool/cover.jpg",
   "screenshots": [],
   "gif": "/apps/finger-pool/finger-pool.gif",
-  "bytes": 263391,
+  "bytes": 87208,
   "download": 0,
   "provides": null,
-  "sha256": "c2c480643033d9503cd8038aa98156959ac26f090e28afc609bf44f993b3b596",
+  "sha256": "14a24b1aaac4f3d3321ea330f7b955c150a5b3559909558f1e689d88bac7f25e",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

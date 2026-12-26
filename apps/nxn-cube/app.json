@@ -4,7 +4,7 @@
   "appId": "nxn-cube",
   "name": "NxN Cube",
   "shortName": "NxN Cube",
-  "version": "1.2",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "A colourful cube. Drag a face to turn it. Race the same scramble.",
   "description": "Turn the faces of a cube until each side is one colour. Drag a face to twist it, or drag the empty space to spin the whole cube. Start at 3×3, or pick any size from a pocket 2×2 up to 10×10.\n\nScramble shuffles the cube. Restore puts it back to solved, if you would rather start over. Your move count sits in the corner while you work.\n\nSend the invite from the GifOS bar and everyone who opens it gets the same scramble. First to a solved cube wins. On your own it is still just the toy: scramble, turn, solve.\n\nAn unofficial port of rubiks-cube by pengfeiw, MIT-licensed. This copy adds the scramble, a shared-shuffle race, and drag that works with a finger.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/pengfeiw/rubiks-cube"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/nxn-cube/cover.jpg",
   "screenshots": [],
   "gif": "/apps/nxn-cube/nxn-cube.gif",
-  "bytes": 450846,
+  "bytes": 301171,
   "download": 0,
   "provides": null,
-  "sha256": "d59944bc394f77ad75a275065a709ed094dd6d081f8c8736d32a97e32f4b0878",
+  "sha256": "a3c52fec9378c51a1f106b1b0963ea6be0685158b1dd2e397989fc84dad922f4",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

@@ -17,7 +17,7 @@
       "appId": "2048",
       "name": "2048",
       "shortName": "2048",
-      "version": "1.4",
+      "version": "1.5.0",
       "tagline": "Race a friend to 2048 — and come back to the board you left.",
       "author": {
         "name": "Gabriele Cirulli",
@@ -34,7 +34,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -51,15 +51,15 @@
         46
       ],
       "cover": "/apps/2048/cover.jpg",
-      "bytes": 364446,
+      "bytes": 212088,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "5413b26c8e55ec47375d77f1ea7731e62e747e285f42ff53b12e356f78457747"
+      "sha256": "19380c8ca635d32722e59696966080131745369a010cf4dcbf8d46cf98dc08c9"
     },
     {
       "slug": "a-dark-room",
@@ -690,7 +690,7 @@
       "appId": "battle-city",
       "name": "Eagle Defense",
       "shortName": "Eagle",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "tagline": "Tanks, bricks, and the eagle. A friend on the other pad.",
       "author": {
         "name": "feichao93",
@@ -707,7 +707,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -724,7 +724,7 @@
         33
       ],
       "cover": "/apps/battle-city/cover.jpg",
-      "bytes": 220158,
+      "bytes": 127319,
       "download": 0,
       "provides": null,
       "signature": {
@@ -732,7 +732,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "dd3a70b234a1c6886b0e1314ede6e589d87726694334de357665a8f86e085371"
+      "sha256": "c541024179c138f250ca591f5bec597795079f9c5c8fc99b223c5b7b76fd5b76"
     },
     {
       "slug": "battleboat",
@@ -1268,7 +1268,7 @@
       "appId": "bowling",
       "name": "Bowling",
       "shortName": "Bowl",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "tagline": "Ten pins at the end of the lane. Aim, flick, take turns.",
       "author": {
         "name": "tincoats",
@@ -1285,7 +1285,7 @@
       "minBuild": 5995,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -1302,22 +1302,22 @@
         40
       ],
       "cover": "/apps/bowling/cover.jpg",
-      "bytes": 245636,
+      "bytes": 88158,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "41582eae7a92e6dfc60a3e3078db9be9d5e8ad166798967f522df9ecd6b6a61e"
+      "sha256": "b2ea7f2979cc16baa4c43ca70195eb6eed2117c996b9c0c4b69286feb05063b8"
     },
     {
       "slug": "breaklock",
       "appId": "breaklock",
       "name": "BreakLock",
       "shortName": "BreakLock",
-      "version": "1.2.2",
+      "version": "1.3.0",
       "tagline": "You draw the secret. They have to crack it. Your streak lives in the file.",
       "author": {
         "name": "maxwellito",
@@ -1334,7 +1334,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -1352,15 +1352,15 @@
         153
       ],
       "cover": "/apps/breaklock/cover.jpg",
-      "bytes": 91944,
+      "bytes": 92427,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "31d7b451c1e26932a0af87ef01a09bcad47ebd7a9837542321079c9fa78b35ac"
+      "sha256": "68aa90952c707abf98c56d3d37b248d0e30bf4eb24713013e5e6e9dfe83941ff"
     },
     {
       "slug": "breakout",
@@ -1695,7 +1695,7 @@
       "appId": "catch-the-cat",
       "name": "Catch the Cat",
       "shortName": "Cat",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "tagline": "Tap the dots. Wall the cat in — alone, against a friend, or together.",
       "author": {
         "name": "ganlvtech",
@@ -1712,7 +1712,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -1731,15 +1731,15 @@
         90
       ],
       "cover": "/apps/catch-the-cat/cover.jpg",
-      "bytes": 661897,
+      "bytes": 513634,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "f08ceee9c2e6fd4ec3a1962f8b001c1198e0e7e43546ab1a00d53f2a64bb340b"
+      "sha256": "34fe42eef1618195dda55aeefc68f000717a5787e41e873b938cfc86a829c2a3"
     },
     {
       "slug": "chat",
@@ -2431,7 +2431,7 @@
       "appId": "cube-composer",
       "name": "Cube Composer",
       "shortName": "Cubes",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "tagline": "Stack and transform the cubes. Race a friend on the same puzzles.",
       "author": {
         "name": "sharkdp",
@@ -2448,7 +2448,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games",
         "Learning"
@@ -2466,15 +2466,15 @@
         65
       ],
       "cover": "/apps/cube-composer/cover.jpg",
-      "bytes": 78295,
+      "bytes": 80250,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "2f04c3896ef72b0255c5683050a53f02a84692da7e8e77b5208e852b6f294f8d"
+      "sha256": "4d949ec7631c7a9166227fb4b8bb9e8071acb6b41448b81366f10c77fa5f0a3f"
     },
     {
       "slug": "cyberchef",
@@ -2780,8 +2780,8 @@
       "appId": "duck-hunt",
       "name": "Pond Hunt",
       "shortName": "Pond Hunt",
-      "version": "1.4",
-      "tagline": "Click the ducks. The dog laughs.",
+      "version": "1.5.0",
+      "tagline": "Click the ducks. The otter laughs.",
       "author": {
         "name": "MattSurabian",
         "url": "https://github.com/MattSurabian/DuckHunt-JS"
@@ -2797,7 +2797,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -2814,15 +2814,15 @@
         255
       ],
       "cover": "/apps/duck-hunt/cover.jpg",
-      "bytes": 1585606,
+      "bytes": 921291,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "18480a79ac1e714b8e4cd4481443f9a1ff6e9a3e1dc39170fb443d96f7bd8611"
+      "sha256": "d41aa1e617b7584128919d5b585926dcf17483bf9b1c6566efb8210556e71544"
     },
     {
       "slug": "emoji-minesweeper",
@@ -3073,7 +3073,7 @@
       "appId": "falling-blocks",
       "name": "Falling Blocks",
       "shortName": "Blocks",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Race a friend: same falling shapes, two boards, first to top out loses.",
       "author": {
         "name": "dionyziz",
@@ -3090,7 +3090,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -3108,15 +3108,15 @@
         204
       ],
       "cover": "/apps/falling-blocks/cover.jpg",
-      "bytes": 300113,
+      "bytes": 94134,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "58891d5fcc480c55ddfb252dd071d480118a1254192b3b420add36f6547fa44b"
+      "sha256": "3c65125c68c8018b22720514853c42d3178bccfcd79243055f1f583cad2f0202"
     },
     {
       "slug": "fend",
@@ -3322,7 +3322,7 @@
       "appId": "finger-pool",
       "name": "Finger Pool",
       "shortName": "Flick",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Flick a ball with your finger. Colours fly into the pockets. Take turns.",
       "author": {
         "name": "victorqribeiro",
@@ -3339,7 +3339,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -3357,15 +3357,15 @@
         54
       ],
       "cover": "/apps/finger-pool/cover.jpg",
-      "bytes": 263391,
+      "bytes": 87208,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "c2c480643033d9503cd8038aa98156959ac26f090e28afc609bf44f993b3b596"
+      "sha256": "14a24b1aaac4f3d3321ea330f7b955c150a5b3559909558f1e689d88bac7f25e"
     },
     {
       "slug": "flexbox-froggy",
@@ -4240,7 +4240,7 @@
       "appId": "hextris",
       "name": "Hextris",
       "shortName": "Hextris",
-      "version": "1.2",
+      "version": "1.3.1",
       "tagline": "Race a friend from the same falling hexes — your high score lives in the GIF.",
       "author": {
         "name": "Logan Engstrom, Garrett Finucane, Noah Moroze, Michael Yang",
@@ -4257,7 +4257,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -4275,15 +4275,15 @@
         60
       ],
       "cover": "/apps/hextris/cover.jpg",
-      "bytes": 356802,
+      "bytes": 156164,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "0c312d85c2fe7ccf63f996db6cb5d9029da3149a3a7a8d7b48fce5dff29b4e85"
+      "sha256": "6e37e208c3a31e46060b94943d3e51fc5af5ac9a71dd8afe06f10502b718df4c"
     },
     {
       "slug": "hydra",
@@ -6316,7 +6316,7 @@
       "appId": "nxn-cube",
       "name": "NxN Cube",
       "shortName": "NxN Cube",
-      "version": "1.2",
+      "version": "1.3.0",
       "tagline": "A colourful cube. Drag a face to turn it. Race the same scramble.",
       "author": {
         "name": "pengfeiw",
@@ -6333,7 +6333,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -6351,15 +6351,15 @@
         54
       ],
       "cover": "/apps/nxn-cube/cover.jpg",
-      "bytes": 450846,
+      "bytes": 301171,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "d59944bc394f77ad75a275065a709ed094dd6d081f8c8736d32a97e32f4b0878"
+      "sha256": "a3c52fec9378c51a1f106b1b0963ea6be0685158b1dd2e397989fc84dad922f4"
     },
     {
       "slug": "offline-bible-study",
@@ -9366,7 +9366,7 @@
       "appId": "sokoban",
       "name": "Sokoban",
       "shortName": "Sokoban",
-      "version": "1.3.1",
+      "version": "1.4.0",
       "tagline": "Push the boxes onto the spots. Race a friend on the same warehouse.",
       "author": {
         "name": "klevze",
@@ -9383,7 +9383,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -9401,7 +9401,7 @@
         58
       ],
       "cover": "/apps/sokoban/cover.jpg",
-      "bytes": 83759,
+      "bytes": 85522,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9409,7 +9409,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "76786f02050ce1d9160484ab64d1ebc6db89082e27ac53c547339d755111169a"
+      "sha256": "f0e835d9840e22509c80e3de6da217d82da7ac7dd0e8d2c10030c4dd4f569871"
     },
     {
       "slug": "solitaire",

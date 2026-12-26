@@ -4,7 +4,7 @@
   "appId": "bowling",
   "name": "Bowling",
   "shortName": "Bowl",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "minBuild": 5995,
   "tagline": "Ten pins at the end of the lane. Aim, flick, take turns.",
   "description": "A bowling alley. Ten pins stand in a triangle, a red ball at your end. Slide the ball left or right to line it up, then flick up the lane to throw. Knock them all on the first ball and that is a strike. Leave a few and pick them up for a spare. Ten frames, and the score adds itself.\n\nOn your own you bowl a full game. Two of you can pass the same screen. Or press Invite and a friend takes the next turn on their own phone or computer. Each person keeps their own score.\n\nAn unofficial port of bowling by tincoats. This copy adds a score sheet, and a friend on a second device.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/tincoats/bowling"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -39,14 +39,14 @@
   "cover": "/apps/bowling/cover.jpg",
   "screenshots": [],
   "gif": "/apps/bowling/bowling.gif",
-  "bytes": 245636,
+  "bytes": 88158,
   "download": 0,
   "provides": null,
-  "sha256": "41582eae7a92e6dfc60a3e3078db9be9d5e8ad166798967f522df9ecd6b6a61e",
+  "sha256": "b2ea7f2979cc16baa4c43ca70195eb6eed2117c996b9c0c4b69286feb05063b8",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

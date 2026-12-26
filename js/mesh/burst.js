@@ -90,8 +90,10 @@
       if (this.roster.some(e => e.v === x)) { was = true; this.roster = this.roster.filter(e => e.v !== x); }
       if (!was) return;
       this.noteBye(x); this.dials.holdGone(x, this.TICK + K.GONE_DIAL); this.trace('L45-RELEASE', this.id, null, 'door=%d state=%d left=%d', x, this.state, this.lastGreeters.length);
+      const gw = x === this.gateway; if (gw) this.gateway = -1;   // L45.5: the door that said goodbye is no gateway: my frames name none from now on (an answer sent to its cell is lost there)
       if (this.state === 2) {
-        if (this.lastAsked !== x) return;   // my FIND lives on past the door that handed it
+        if (gw && this.f.fabricDoors()) { this.l16GwClosed = true; this.trace('L45.5-DIRECT', this.id, null, 'door=%d', x); }   // L45.5 with L16.3: a goodbye is a closed door: my FINDs ask for a direct answer
+        if (this.lastAsked !== x && !gw) return;   // my FIND lives on past the door that handed it, while its answer has a gateway to come back through
         if (this.haveRoster && this.roster.length) { const t = this.pickRoster(); if (t >= 0) { this.askSeat(t); return; } }
         this.join(); return;
       }
