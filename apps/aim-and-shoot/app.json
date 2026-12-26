@@ -4,7 +4,7 @@
   "appId": "aim-and-shoot",
   "name": "Aim and Shoot",
   "shortName": "Aim",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "minBuild": 5861,
   "tagline": "You aim. The robots learn. One arena, with your friends.",
   "description": "You are the black one with the blue ring. Move, aim, shoot the robots before they shoot you. Each wave the survivors breed: they get better at dodging, better at hitting, better at not walking into the walls — which hurt you too. Your best generation is saved.\n\nPress Invite in the bar above and whoever opens the link stands in the SAME arena: one wave, one set of robots, everyone on the same side. Your shots pass through your friends, the robots shoot at all of you, and going down puts you on the floor for a few seconds rather than ending the run — that only happens when the whole team is down at once.\n\nOn a computer, WASD or arrows to move, the mouse to aim, click to fire. On a phone a stick on the left moves you, a drag on the right aims, and FIRE sits under the right thumb. Tap the title art to start.\n\nAn unofficial port of Aim and Shoot by Victor Ribeiro, a neuroevolution experiment. The bots, the gun, and the joke about Nole Ksum are his.",
@@ -38,14 +38,14 @@
   "cover": "/apps/aim-and-shoot/cover.jpg",
   "screenshots": [],
   "gif": "/apps/aim-and-shoot/aim-and-shoot.gif",
-  "bytes": 302813,
+  "bytes": 166080,
   "download": 0,
   "provides": null,
-  "sha256": "7aea3d0275853a48ad3b209bd55932a53e34c24958ad9d9861842d4bb31f7df4",
+  "sha256": "d4de82cbf27c1804caf5a6644884599054d7b43147881b3005e646cd449cde3a",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

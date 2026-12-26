@@ -4,7 +4,7 @@
   "appId": "asteroids",
   "name": "Asteroids",
   "shortName": "Asteroids",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "Asteroids with friends — everyone who opens your invite flies another ship.",
   "description": "Send the Invite in the bar above. Extra ships appear in the same field — everyone flies their own, everyone shoots the same rocks. Your high score is saved.\n\nOn your own it is the original: a triangle against rocks. Turn, thrust, shoot. A big one breaks into medium ones, those into pebbles, and a saucer will wander through if you linger. Three lives, a score in the corner, the next wave one rock heavier.\n\nOn a phone the buttons sit under your thumbs — turn, thrust, fire. On a computer it is the arrows and the space bar, the way it always was. Friendly fire stays off unless the host turns it on.\n\nAn unofficial port of HTML5 Asteroids by Doug McInnes, MIT-licensed. This copy adds the extra ships.",
@@ -40,14 +40,14 @@
   "cover": "/apps/asteroids/cover.jpg",
   "screenshots": [],
   "gif": "/apps/asteroids/asteroids.gif",
-  "bytes": 306917,
+  "bytes": 97154,
   "download": 0,
   "provides": null,
-  "sha256": "f7d1a55182bca14194f96daecac80cb22f053a70d3a177bf571d389e1f38dbe8",
+  "sha256": "3f2464fbc86fa06251a3164f933a4841a3987925d22d438426c3831fde298528",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
