@@ -4,7 +4,7 @@
   "appId": "emoji-minesweeper",
   "name": "Emoji Minesweeper",
   "shortName": "Minesweeper",
-  "version": "1.2",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "Minesweeper with emoji. Race a friend on the same board.",
   "description": "A minesweeper board made of emoji — chicks, cake, flowers, storms, whichever set you pick. Tap a square to step on it. Hold (or right-click) to plant a flag. Double-tap a number to open the squares around it. Change the size and how many mines before you start.\n\nOn your own it is the original game. Send the invite and you both get the same board: first to clear it wins, and you can see each other's times as you go.\n\nYour last board size is remembered.\n\nAn unofficial port of emoji-minesweeper by muan. This copy adds the race, and a long-press so a phone can plant a flag.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/muan/emoji-minesweeper"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/emoji-minesweeper/cover.jpg",
   "screenshots": [],
   "gif": "/apps/emoji-minesweeper/emoji-minesweeper.gif",
-  "bytes": 239442,
+  "bytes": 84361,
   "download": 0,
   "provides": null,
-  "sha256": "9a21724eb9235330aae01d361bf2208d0fe55bed191b5d81113fea009339f1ac",
+  "sha256": "149b5116d2aab154e82f7573b6ec293f09491ee429cb69bb00ab3d36e044e648",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
