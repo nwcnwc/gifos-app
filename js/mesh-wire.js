@@ -934,7 +934,7 @@
       // call and stays on duty until the node stops.
       const atDoor = doorNow();
       const me = sock = net.steadySocket(makeUrl, {
-        onClose: (code) => { me.conn = null; relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
+        onClose: (code) => { me.conn = null; me.upAt = 0; relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
         onConnectFail: () => { if (!stopped && opts.onRelayFail) { try { opts.onRelayFail(); } catch (e) {} } },   // a connect that never opened (the page may leave a dead relay)
         onDuty: () => !stopped,
         // opts.prepareUrl() (optional): the page brings what its URL presents up to date BEFORE every connect (a host's
@@ -952,6 +952,7 @@
       // address, so without this the pool stays empty until E3 (100-200s):
       // exactly the window the tear drill founds a second meeting in.
       sock.onopen = () => {
+        me.upAt = Date.now();
         doorPongDue = 0;   // door keepers: a pong owed on the old socket never comes on this one
         if (opts.onRelayOpen) { try { opts.onRelayOpen(); } catch (e) {} }
         // A reopened socket has NO pool entry (the entry was the old socket's attachment). The 8 s throttle
@@ -1090,14 +1091,15 @@
     }
     // THE DOOR FIRST (healing-laws L8.57): the page's lock on its way to the door. The page holds it (opts.lock, null: none
     // waits), so it outlives this socket and this node; done(true) is the relay's answer, done(false) its refusal. It goes
-    // out once on every connection the door has let in, until it is answered. A connection that gives no answer for the
-    // time a door ping may take is dead: the next one carries the lock. A relay that answers no lock (an older one) is
+    // out once on every connection the door has let in, until it is answered. A connection that says nothing (no
+    // `joined`, no answer) for the time a door ping may take is dead: the next one carries the lock. A relay that answers no lock (an older one) is
     // sent the plain frame, and that is taken for its answer.
     const lockNow = () => (opts.lock && opts.lock()) || null;
     async function LOCK_THE_DOOR() {
       const l = lockNow(); if (!l || stopped) return;
       if (sock && sock.rejected) { l.done(false); return; }   // final for this page: the door's own words say why
-      if (sock && (sock.door !== doorNow() || (sock.conn && l.conn === sock.conn && Date.now() - l.at >= DOOR_PONG_WAIT_MS))) { try { sock.close(); } catch (e) {} sock = null; }
+      const since = !sock ? 0 : sock.conn ? (l.conn === sock.conn ? l.at : 0) : sock.upAt;   // the door owes a word since: its answer, or its `joined`
+      if (sock && (sock.door !== doorNow() || (since && Date.now() - since >= DOOR_PONG_WAIT_MS))) { try { sock.close(); } catch (e) {} sock = null; }
       if (!sock) makeSock();
       const c = sock.conn;
       if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
