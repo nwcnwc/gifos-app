@@ -383,7 +383,7 @@
       return relayBase + '/s/' + encodeURIComponent(opts.sid)   // a room name may hold spaces, ? # % and more: the path segment is percent-encoded, the relay decodes it
         + '?role=mesh&pv=' + WIRE_VERSION + '&token=' + encodeURIComponent(opts.tok || '')
         + '&peer=' + encodeURIComponent(peer)
-        + '&gk=' + encodeURIComponent(gkStr()) + (hadAtConnect() ? '&had=1' : '')
+        + '&gk=' + encodeURIComponent(gkStr()) + (hadAtConnect() && !beside ? '&had=1' : '')
         + doorParams()
         + (rs ? '&rs=' + rs : '')
         + '&dp=1'   // door keepers: I ping while I hold a registration (the relay then reads my silence: late, then gone)
@@ -405,8 +405,10 @@
       return devTag;
     };
     function ticketParam(extra) { const jt = ticket ? ticket.token(devOf(extra)) : ''; return jt ? '&jt=' + encodeURIComponent(jt) : ''; }
-    const prepareTicket = () => (ticket ? ticket.prepare(devOf(opts.urlParams ? String(opts.urlParams() || '') : '')) : Promise.resolve('go'));
-    const startTicket = () => { if (ticket && !stopped) prepareTicket().catch(() => {}); };
+    const makeTicket = () => (ticket ? ticket.prepare(devOf(opts.urlParams ? String(opts.urlParams() || '') : '')) : Promise.resolve('go'));
+    const startTicket = () => { if (ticket && !stopped) makeTicket().catch(() => {}); };
+    // The last step before each connect. Only the tab that has the place at the door goes on (takePlace below).
+    const prepareTicket = () => (lost ? Promise.resolve('wait') : makeTicket()).then((v) => { if (lost) { standAside(); return 'wait'; } if (v === 'go') takePlace({ steal: true }); return v; });
 
     // deliver(to, m): the raw transport step — DataChannel first, sealed relay
     // {t:'peer'} fallback. (Signing, when S4 is on, happens in env.send before
@@ -927,6 +929,46 @@
     // a page can tell a socket the relay CUT from one the network dropped.
     const relayCloses = [];
     const RELAY_CLOSES_KEPT = 64;
+    // ONE DEVICE, ONE PLACE AT THE DOOR. The relay keeps one connection per device in a room, so a newer tab of this browser takes
+    // the older one's (4000, final: two tabs that both knocked again would take it from each other for ever). The tabs of a browser
+    // hold the place as a Web Lock, and only the tab that has the place connects. A page takes the place as it knocks, from whoever
+    // has it. A tab that lost it keeps the connection it has until the relay replaces it (the door never stands empty, whatever
+    // becomes of the newer one), makes no new one, and waits in line. It knocks again when every tab before it is gone, has left, or
+    // was refused. No clock, and nothing asked of the relay or of the other tab; a page that opens or reloads waits for nobody.
+    const locks = root.navigator && root.navigator.locks, placeName = () => 'gifos_door:' + opts.sid + ':' + devOf(opts.urlParams ? String(opts.urlParams() || '') : '');
+    const refused = () => !!(sock && sock.rejected && sock.rejected !== 4000);   // for another reason than a newer tab
+    // Did another tab of mine have the place as this page began? Then the relay did not restart: its empty list is my own doing (it
+    // replaces that tab's connection), and my first knock does not ask to be held for the greeters of a restart (had=1). Asked while
+    // the keys are made; a browser that does not answer is not waited for longer than the seat's lock is.
+    const askBeside = () => { if (!locks) return Promise.resolve(); const n = placeName(); return Promise.race([locks.query().then((q) => { beside = ((q && q.held) || []).some((l) => l.name === n); }, () => {}), new Promise((res) => setTimeout(res, TM.SEAT_LOCK_MAX_MS))]); };
+    let beside = false, place = null, asked = null, lost = false, again = false;   // place: held, and called to let it go; lost: another tab has it; again: this holding may still knock once more
+    function takePlace(how) {
+      if (!locks || stopped || asked) return;
+      const me = asked = {};
+      const done = () => { if (asked === me) { asked = null; place = null; } };
+      locks.request(placeName(), how, () => (stopped || asked !== me || (lost = false, refused()) ? null : new Promise((go) => {
+        place = () => { done(); go(); }; again = true; backToDoor();
+      }))).then(done, (e) => {   // AbortError: a newer tab took it, or the browser cleared the line
+        const mine = asked === me; done();
+        if (!mine || stopped) return;
+        lost = !!e && e.name === 'AbortError';   // any other error: no lock to be had, as in a browser without them
+        if (lost) { standAside(); takePlace({}); }
+      });
+    }
+    function standAside() {
+      if (!sock || sock.state === 'up' || refused()) return;
+      try { sock.close(); } catch (e) {}   // a knock on its way
+      sock.rejected = 4000;
+    }
+    function backToDoor() { if (place && again && sock && sock.rejected === 4000) { again = false; rejFired = false; try { sock.close(); } catch (e) {} makeSock(); } }
+    // My connection was closed. Cut by the relay (4000) while the place is mine: a tab that lost it knocked late, or a copy of this
+    // browser elsewhere has a lock of its own: once more, then never (no war). The browser is asked first (query): the relay's word
+    // that a newer tab connected can come before the browser's word that I lost the place. Refused for good: the next tab may try.
+    function placeAfter(code) {
+      if (!place) return;
+      if (code === 4000) locks.query().then(backToDoor, () => {});
+      else Promise.resolve().then(() => { if (place && refused()) place(); });
+    }
     function makeSock() {
       // A live meeting has to stay reachable while the page is hidden, so a
       // dropped relay retries on the short cap. The patient cap is for a
@@ -934,7 +976,7 @@
       // call and stays on duty until the node stops.
       const atDoor = doorNow();
       const me = sock = net.steadySocket(makeUrl, {
-        onClose: (code) => { me.conn = null; me.upAt = 0; relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
+        onClose: (code) => { me.conn = null; me.upAt = 0; placeAfter(code); relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
         onConnectFail: () => { if (!stopped && opts.onRelayFail) { try { opts.onRelayFail(); } catch (e) {} } },   // a connect that never opened (the page may leave a dead relay)
         onDuty: () => !stopped,
         // opts.prepareUrl() (optional): the page brings what its URL presents up to date BEFORE every connect (a host's
@@ -953,6 +995,7 @@
       // exactly the window the tear drill founds a second meeting in.
       sock.onopen = () => {
         me.upAt = Date.now();
+        beside = false;
         doorPongDue = 0;   // door keepers: a pong owed on the old socket never comes on this one
         if (opts.onRelayOpen) { try { opts.onRelayOpen(); } catch (e) {} }
         // A reopened socket has NO pool entry (the entry was the old socket's attachment). The 8 s throttle
@@ -1437,7 +1480,7 @@
         // Off the door's list before the socket goes. A seat that a room merge moved from Section 1 to a deep cell keeps its listing while it
         // sees the merge (L16.4 stands down there, L16.12), and a listed socket that closes with no unlist is the relay's death word for a
         // live seat: every greeter closed its connection to it as a lost one, and the seat left its cell as cut off (D6c) a lease later.
-        if (dropDeep && !needsRelay && sock && deepSince >= 0 && env.TICK - deepSince > 20) { try { sendRaw({ t: 'unlist' }); } catch (e) {} try { sock.close(); } catch (e) {} sock = null; }
+        if (dropDeep && !needsRelay && sock && deepSince >= 0 && env.TICK - deepSince > 20) { try { sendRaw({ t: 'unlist' }); } catch (e) {} try { sock.close(); } catch (e) {} sock = null; if (place) place(); }   // no connection, no place: another tab of mine may need the door
         if (needsRelay && !sock) makeSock(); // re-arm reachability (a policy-REJECTED socket stays down — see sendRaw)
         if (lockNow()) LOCK_THE_DOOR();
         // DOOR KEEPERS: while I hold a door registration I ping the relay every DOOR_PING_MS from this tick. The edge answers
@@ -1853,19 +1896,19 @@
       // signed and delivered, or after `ms` (the farewell's channels close
       // behind it: run.html afterFarewell).
       flushed(ms) { const all = Promise.all(Array.from(gflight).concat(Array.from(outq.values()))); return Promise.race([all, GifOS.std.sleep(Math.max(0, +ms || 0))]).then(() => undefined); },
-      stop() { stopped = true; if (timer && timer.worker) { try { timer.worker.terminate(); } catch (e) {} } else if (timer) clearInterval(timer); timer = null; if (sock) { try { sock.close(); } catch (e) {} sock = null; } },
+      stop() { stopped = true; if (place) place(); if (timer && timer.worker) { try { timer.worker.terminate(); } catch (e) {} } else if (timer) clearInterval(timer); timer = null; if (sock) { try { sock.close(); } catch (e) {} sock = null; } },
     };
 
     if (wantMint) {
       rsFor().then(startTicket, startTicket);
-      Promise.all([ident.mint(), rsFor()]).then(([id]) => {
+      Promise.all([ident.mint(), rsFor().then(askBeside).catch(() => {})]).then(([id]) => {
         if (stopped) return;
         identity = id; peer = id.peerId; node.peer = peer;
         return ipProofFor().then(() => { if (!stopped) build(); });
       }).catch(() => {});
     } else {
       rsFor().then(startTicket, startTicket);
-      Promise.all([rsFor(), ipProofFor()]).then(() => { if (!stopped) build(); }, () => { if (!stopped) build(); });
+      Promise.all([rsFor().then(askBeside).catch(() => {}), ipProofFor()]).then(() => { if (!stopped) build(); }, () => { if (!stopped) build(); });
     }
     return node;
   }
