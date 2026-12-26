@@ -28013,7 +28013,7 @@
       carryGuestOut();
       const say = doorSay(carryBoot.identity), up = say.onRelayMsg;
       G.door = C.createDoor(Object.assign(say, { gk: carryBoot.gk, key: () => roomE2E, inside: carriedIn, net, log: turnNote,
-        next: () => (pwTell ? pwTell.key : null), onNext: () => { if (pwTell) pwTell.done('told'); },   // the door lists somebody at my change's key: the room has it
+        prev: () => prevRoomE2E, next: () => (pwTell ? pwTell.key : null), onNext: () => { if (pwTell) pwTell.done('told'); },   // the door lists somebody at my change's key: the room has it
         onList: (ids) => { G.listed = true; G.list = ids.filter((x) => x !== myId); if (!G.link) carryGuestNext(); },
         onRelayMsg: (m) => {
           if (m.t === 'tvouch') { if (G.link) G.link.onVouch(m); return; }

@@ -313,7 +313,7 @@ registerProcessor('carry-play', CarryPlay);
   // (js/gifos-net.js steadySocket, js/mesh-wire.js createDoorPass), and so are the page's answers: o is what a mesh node takes
   // (relayUrl, sid, tok, identity, tickMs, urlParams, prepareUrl, onRelayOpen, onRelayFail, onBusy, onFull, onLocked, onRejected,
   // onRelayMsg), and
-  //     { gk, key() the room key the list is sealed under, inside() the page is in the meeting, net (gifos-net), onList(ids), log }
+  //     { gk, key() the room key the list is sealed under, prev() (optional) the room key that one replaced, inside() the page is in the meeting, net (gifos-net), onList(ids), log }
   function createDoor(o) {
     let s = null, stopped = false, told = null, asked = null, shown = null;   // shown: the key held when the last connection showed its proof; told: the socket whose final refusal was said; asked: the key the page was asked for another one instead of
     const log = (x) => { try { if (o.log) o.log('carry door ' + x); } catch (e) {} };
@@ -335,14 +335,14 @@ registerProcessor('carry-play', CarryPlay);
         let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (!m || typeof m !== 'object') return;
         if (m.t === 'greeters') {
-          const ids = [], list = m.list || [], k = o.key(), next = o.next ? o.next() : null; let moved = false;   // next: the key of a change my door has and I have not told a seat of; an entry it opens says the room has it
-          for (const x of list) { try { const e = JSON.parse(x), b = await o.net.open(k, e); if (b && b.p) ids.push(String(b.p)); else if (next && (await o.net.open(next, e))) moved = true; } catch (e) {} }
+          const ids = [], list = m.list || [], k = o.key(), next = o.next ? o.next() : null, prev = o.prev ? o.prev() : null; let moved = false, behind = false;   // next: the key of a change my door has and I have not told a seat of; an entry it opens says the room has it; prev: the key it replaced; an entry that one opens is of the room before the change (a host's order: its seats are on their way out), and says nothing against my password
+          for (const x of list) { try { const e = JSON.parse(x), b = await o.net.open(k, e); if (b && b.p) ids.push(String(b.p)); else if (next && (await o.net.open(next, e))) moved = true; else if (prev && (await o.net.open(prev, e))) behind = true; } catch (e) {} }
           if (stopped || s !== me) return;
           if (m.founded) { renew(); return; }   // the last one listed left before my key came: I am no founder, and with this connection the claim goes
           if (!list.length) me.named = false; else if (!me.named) { me.named = true; send({ t: 'knock', gk: o.gk }); }
           log('greeters ' + ids.length + (m.admitted === false ? ' (not admitted)' : ''));
           if (moved) { try { o.onNext(); } catch (e) {} }   // the page moves to that key, and knocks again under it (onList)
-          if (!moved && list.length && !ids.length && !o.inside()) { locked(false, k); return; }
+          if (!moved && !behind && list.length && !ids.length && !o.inside()) { locked(false, k); return; }
           try { o.onList(ids, m); } catch (e) {}
           return;
         }

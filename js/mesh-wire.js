@@ -1131,6 +1131,7 @@
         if (m.t !== 'greeters' && m.t !== 'peer' && door.heard(me, m, () => fireLocked(true))) return;
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
+          if (lockEnds()) return;   // L8.56: from my lock's leaving to my seat's step through the door, the door's words are about the room that ends ("your door is empty" at a door past the first one, tag 3, has the page ask the service for a grant for it; an entry under the new key reads as a wrong password). My seat's own knock is answered after the step
           if (lockedFired && !(seat && seat.state === 3)) return;   // a bad password is the lock prompt: an empty list here would mint a founder
           m.atDoor = atDoor;   // SUB.1.1: the answer names the door this socket knocked
           onGreeters(m);
