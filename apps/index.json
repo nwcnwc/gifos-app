@@ -1501,7 +1501,7 @@
       "appId": "calendar",
       "name": "Calendar",
       "shortName": "Calendar",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "tagline": "Your own calendar, kept on this device. Today and Month widgets on the Home Screen.",
       "author": {
         "name": "GifOS",
@@ -1510,7 +1510,7 @@
       "minBuild": 9131,
       "offline": true,
       "releaseDate": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-26",
       "categories": [
         "Productivity"
       ],
@@ -1528,7 +1528,7 @@
         120
       ],
       "cover": "/apps/calendar/cover.jpg",
-      "bytes": 220975,
+      "bytes": 221114,
       "download": 0,
       "provides": {
         "data": [
@@ -1539,9 +1539,9 @@
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "d131509518260a4087bfca90b880ff1b6a9b4db51dd0165ea7c187a29b344364"
+      "sha256": "641faeff272b13cce46638bda1ef3b7517b0aec9179f80e46be4586e21550518"
     },
     {
       "slug": "camera",
@@ -3031,7 +3031,7 @@
       "appId": "fakefacts",
       "name": "Fake Facts",
       "shortName": "Fake Facts",
-      "version": "1.0",
+      "version": "1.0.1",
       "tagline": "Everyone invents a lie, the truth hides among them, and you vote for the real one.",
       "author": {
         "name": "GifOS",
@@ -3040,7 +3040,7 @@
       "minBuild": 9131,
       "offline": true,
       "releaseDate": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-26",
       "categories": [
         "Games",
         "Social"
@@ -3058,15 +3058,15 @@
         61
       ],
       "cover": "/apps/fakefacts/cover.jpg",
-      "bytes": 91101,
+      "bytes": 91105,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "fd64ccb556a872d86d4fbdaf6a994c091fd9e0b25d2aac3fa391ab1355d379db"
+      "sha256": "2e8919d15814d3c578820281865437cf1c799e9ec9b40eaf1d2d4aedc9b4d277"
     },
     {
       "slug": "falling-blocks",
@@ -5175,7 +5175,7 @@
       "appId": "lander",
       "name": "Rocket Lander",
       "shortName": "Rocket Lander",
-      "version": "1.0",
+      "version": "1.0.1",
       "tagline": "Land the rocket softly on the pad before the fuel runs out.",
       "author": {
         "name": "GifOS",
@@ -5184,7 +5184,7 @@
       "minBuild": 9131,
       "offline": true,
       "releaseDate": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -5200,15 +5200,15 @@
         60
       ],
       "cover": "/apps/lander/cover.jpg",
-      "bytes": 59680,
+      "bytes": 59693,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "c5702a176bd64e0748dc0b5f6e3a605db5be2d9ae9d28917d2d1c95ed53d887b"
+      "sha256": "d18d9277a56a09100e8fc17ef4b30a1dbfd68311749241e0fe91e07787d7ca1f"
     },
     {
       "slug": "learn-git-branching",
@@ -8456,7 +8456,7 @@
       "appId": "reader",
       "name": "Reader",
       "shortName": "Reader",
-      "version": "1.0",
+      "version": "1.0.1",
       "tagline": "Paste or type text and hear it read aloud, sentence by sentence.",
       "author": {
         "name": "GifOS",
@@ -8465,7 +8465,7 @@
       "minBuild": 9131,
       "offline": true,
       "releaseDate": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-26",
       "categories": [
         "Utilities",
         "Learning"
@@ -8483,15 +8483,15 @@
         90
       ],
       "cover": "/apps/reader/cover.jpg",
-      "bytes": 77510,
+      "bytes": 77515,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "2744ffbbbd0bdaf5297a8560fa7f144178a4261581c82e58d2fe9d16535d0e1a"
+      "sha256": "fb93f2ca9da195d3ba41a656745305778180a50bbd681abfb5ed93b6d7db1573"
     },
     {
       "slug": "regexper",
@@ -8642,7 +8642,7 @@
       "appId": "restfox",
       "name": "Restfox",
       "shortName": "Restfox",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "An HTTP client. Collections stay here. Requests leave when you send them.",
       "author": {
         "name": "Flawid D'Souza",
@@ -8659,7 +8659,7 @@
       "minBuild": 947,
       "offline": false,
       "releaseDate": "2026-08-22",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Developer",
         "Utilities"
@@ -8680,15 +8680,15 @@
         213
       ],
       "cover": "/apps/restfox/cover.jpg",
-      "bytes": 244414,
+      "bytes": 82432,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "f5c161a1c1c10bc06821f42c13ed668d622b3339b089c6b75d582fa73547af17"
+      "sha256": "16997f4f50e3a03178ca7edd1e613888b41432ba5569852b9941cf0db859bc30"
     },
     {
       "slug": "retirement",
@@ -11642,7 +11642,7 @@
       "appId": "wolves",
       "name": "One Night Wolves",
       "shortName": "One Night Wolves",
-      "version": "1.0",
+      "version": "1.0.1",
       "tagline": "A one-night werewolf game with no moderator: secret roles, night actions, then a vote.",
       "author": {
         "name": "GifOS",
@@ -11651,7 +11651,7 @@
       "minBuild": 9131,
       "offline": true,
       "releaseDate": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-26",
       "categories": [
         "Games",
         "Social"
@@ -11669,15 +11669,15 @@
         138
       ],
       "cover": "/apps/wolves/cover.jpg",
-      "bytes": 87201,
+      "bytes": 87223,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "af642a236e4c3049ed92054e9571c0233a05aeaa8084066f68fa357ae5d57117"
+      "sha256": "18f5a85cf295d9393d101b0efd7322adc52daf18b296356b219c5ab1fa39b8f5"
     },
     {
       "slug": "word-master",
