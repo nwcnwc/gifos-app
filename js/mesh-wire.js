@@ -968,7 +968,7 @@
         if (m.t === 'pwset') {
           const l = lockNow(); if (!l) return;
           if (m.pw === l.pw) l.done(true);   // the door has my lock
-          else if (m.pw === undefined && m.ts > 0) { l.after = m.ts; l.conn = null; LOCK_THE_DOOR(); }   // the door's last order carries a later time than mine (another host's clock is ahead): mine is signed again, past it
+          else if (m.pw === undefined && m.ts > (l.after || 0)) { l.after = m.ts; l.conn = null; LOCK_THE_DOOR(); }   // the door's last order carries a later time than mine (another host's clock is ahead): mine is signed again, past it, once per time told
           return;
         }
         if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
@@ -1102,7 +1102,7 @@
       const c = sock.conn;
       if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
       l.conn = c; l.at = Date.now();
-      const f = await l.frame(l.after);   // signed anew for every connection: an order has a replay window, a line can be down longer
+      let f; try { f = await l.frame(l.after); } catch (e) { l.done(false); return; }   // signed anew for every connection: an order has a replay window, a line can be down longer
       if (stopped || lockNow() !== l || !sock || sock.conn !== c) return;
       if (c.answers) f.a = '1';
       sendRaw(f);

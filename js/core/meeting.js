@@ -12174,7 +12174,7 @@
       // closes that gap (without it, a newcomer's status arrived at ~4.4 s
       // instead of within 3 s).
       if (s.hasCoord && s.state === 3 && !seatedBeatSent) { seatedBeatSent = true; try { broadcastStatus(); } catch (e) {} }
-      if (s.hasCoord && s.state === 3) { try { lobbyPwOpenRoom(); } catch (e) {} try { pwBringRoom(); } catch (e) {} }   // a lobby room password for this open floor, once; a hosted room's host brings its saved one, once
+      if (s.hasCoord && s.state === 3) { try { lobbyPwOpenRoom(); } catch (e) {} try { pwBringRoom(); } catch (e) {} try { pwSentSeated(); } catch (e) {} }   // a lobby room password for this open floor, once; a hosted room's host brings its saved one, once
       // A SEAT MY WAITING ROOM HOLDS IS HELD LIKE A KNOCK (docs/meet-security.md §SEAT). A seat in my view with no host's
       // Admit while I hold the door (it founded the room before my seat landed: a card caller who reached the room made
       // for the call first) reads nothing and is handed no key. It is on my waiting list and told it waits, as a knocker
@@ -13002,20 +13002,36 @@
     // (js/mesh-wire.js LOCK_THE_DOOR). False: the door refused it. A page with no meeting running has no door to tell.
     let pwLock = null;
     // A page that reloads between the lock and its answer does not know which password the door has, and a fresh random one
-    // (a ban, a vote-out) nobody could type. So this tab remembers the one it sent until the answer is in; a door that then
-    // refuses the stored password is shown it once (onLocked).
+    // (a ban, a vote-out) nobody could type. So this tab remembers the change it sent until the answer is in. A door that
+    // then refuses the stored password is shown the sent one's proof, once (onLocked): the door's word only, for the room
+    // still reads the old key. Seated again, the page makes the same change anew and the room hears of it (pwSentSeated).
     const PW_SENT_KEY = 'gifos_pw_sent';
-    function pwSentKeep(v) { try { if (v === null) sessionStorage.removeItem(PW_SENT_KEY); else sessionStorage.setItem(PW_SENT_KEY, JSON.stringify({ room: roomKey(), pw: v })); } catch (e) {} }
-    function pwSentTake() { try { const o = JSON.parse(sessionStorage.getItem(PW_SENT_KEY) || 'null'); pwSentKeep(null); return o && o.room === roomKey() && typeof o.pw === 'string' ? o.pw : null; } catch (e) { return null; } }
+    let pwRedo = null, pwSentAny = true;   // pwRedo: the sent change whose proof this page has shown the door; pwSentAny: this tab may hold a note
+    function pwSentKeep(o) { pwSentAny = !!o; try { if (o) sessionStorage.setItem(PW_SENT_KEY, JSON.stringify(Object.assign({ room: roomKey() }, o))); else sessionStorage.removeItem(PW_SENT_KEY); } catch (e) {} }
+    function pwSentShow() {
+      let o = null;
+      try { o = JSON.parse(sessionStorage.getItem(PW_SENT_KEY) || 'null'); } catch (e) {}
+      if (pwRedo || !o || o.room !== roomKey() || typeof o.pw !== 'string') { pwRedo = null; pwSentKeep(null); return false; }   // none, or the door refused that one too
+      pwRedo = o;
+      pwLog('R6 after a change that was never answered → showing the door what this tab sent');
+      net.meetPwProof(room, av, o.pw).then((pr) => { pwProof = pr; startMesh(); }).catch((err) => pwChainFailed(err, true));
+      return true;
+    }
+    function pwSentSeated() {
+      if (pwLock || !(pwSentAny || pwRedo)) return;   // a change is under way: it keeps its own note
+      const o = pwRedo; pwRedo = null; pwSentKeep(null);
+      if (!o) return;
+      if (o.ban) pwBan(o.ban, o.pw); else pwSetRoom(o.pw, o.vo);
+    }
     // This page leaves its door with a lock unanswered: the change ends here, and what was sent stays remembered.
-    function pwLockDrop() { if (pwLock) pwLock.done(null); }
-    async function pwDoorTakes(v, pr) {
-      if (meshNode) {
+    function pwLockDrop() { meshBooting = false; if (pwLock) pwLock.done(null); }
+    async function pwDoorTakes(v, pr, sent) {
+      if (meshNode || meshBooting) {   // booting: the lock waits for the connection that is coming
         setStatus(__G.pure.uiText('stSettingPassword', 'Setting the password…'), Infinity, 'note', 'settingPassword');
         const took = await new Promise((done) => {
           pwLock = { pw: pr, conn: null, at: 0, shown: false, done,
-            frame: async (after) => { const w = hasAdminRoom() ? (await admSigned('setpw', { pw: pr, ts: Math.max(Date.now(), (after || 0) + 1) })) || undefined : undefined; pwSentKeep(v); return { t: 'setpw', pw: pr, w }; } };   // a captured room: signed by the captor (admKeys)
-          meshNode.LOCK_THE_DOOR();
+            frame: async (after) => { const w = hasAdminRoom() ? (await admSigned('setpw', { pw: pr, ts: Math.max(Date.now(), (after || 0) + 1) })) || undefined : undefined; pwSentKeep(Object.assign({ pw: v }, sent)); return { t: 'setpw', pw: pr, w }; } };   // a captured room: signed by the captor (admKeys)
+          if (meshNode) meshNode.LOCK_THE_DOOR();
         });
         pwLock = null; if (took !== null) pwSentKeep(null);
         if (statusLine.state === 'settingPassword') { statusHoldUntil = 0; updateStatus(); }
@@ -13029,15 +13045,16 @@
     let pwChain = Promise.resolve();
     let pwSetting = null;   // the last change asked for, while it is under way
     const pwNext = (act) => (pwChain = pwChain.then(act).catch((err) => { pwChainFailed(err, false); return false; }));
-    function pwBan(id) {
+    function pwBan(id, v) {   // v: the same ban made anew (pwSentSeated)
       if (!amAdmin || !hasAdminRoom() || !id || id === myId) return pwChain;
       // Banning the seat that holds this page's recording order withdraws the order: nothing wakes that bot again.
       try { if (hostBotKeep.orderSeat() === id) hostBotStop(); } catch (e) {}
-      return pwNext(() => pwBanNow(id));
+      pwSetting = null;   // a password saved after this is a new change, whatever was asked before
+      return pwNext(() => pwBanNow(id, v || pwRandom()));
     }
-    async function pwBanNow(id) {
-      const v = pwRandom(), pr = await net.meetPwProof(room, av, v);
-      if (!admKeys || !(await pwDoorTakes(v, pr))) return;
+    async function pwBanNow(id, v) {
+      const pr = await net.meetPwProof(room, av, v);
+      if (!admKeys || !(await pwDoorTakes(v, pr, { ban: id }))) return;
       const ep = pwEpoch + 1, no = pwNoNext(id);   // read at the answer: the room may have moved on while the lock waited
       const wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
       if (!wPeers || !wb) return;
@@ -13088,7 +13105,7 @@
     // relay session per stadium (the greeter pool), one tree, coords from
     // docs/healing-laws.md. meet.html consumes its occ map (renderFromOcc),
     // its link set (linkTo), and its gossip lane (fanOut).
-    let meshNode = null;
+    let meshNode = null, meshBooting = false;   // meshBooting: startMesh is on its way to a node
     const relayUp = () => !!(meshNode && meshNode.relayUp());
     const relaySendObj = (o) => { if (meshNode) meshNode.relaySend(o); };
     // A targeted relay copy is only for a socket the relay can deliver to,
@@ -14514,7 +14531,7 @@
       if (!relay) { setStatus(__G.pure.uiText('stNoConnectionServiceIsSet', 'No connection service is set up, so nobody can be invited in.')); return; }
       try { LIC.enter(); } catch (e) {}   // THE TICKET IS THE USE: the meeting is registered with the Rights layer; nothing is presented and no service is called
       if (meshNode) { try { meshNode.stop(); } catch (e) {} meshNode = null; } joinEverSat = false;
-      meshBootGen++;
+      meshBootGen++; meshBooting = true;
       if (directPath === 'pending' ? !directPathRun : (directPath === 'blocked' && !reprobeAt)) startDirectPathProbe(); // this network's verdict, once per page (re-run when the network comes back); a 'blocked' found before the mesh stood starts its re-checks here
       if (!myId && !myIdReadyResolve) myIdReady = new Promise((res) => { myIdReadyResolve = res; });   // a re-arm keeps the promise the waiters already hold
       // Why a retry: one rejected or hung identity/open-key step used to leave meshNode null for good (the page loaded, never opened its relay socket).
@@ -14544,6 +14561,7 @@
       pwReasserted = false;  // a fresh socket re-asserts the admin's door lock once
       carryBoot = { relay: relay.replace(/\/$/, ''), gk: 'g' + ((parseInt(String(urlKeyHex).slice(0, 8), 16) | 1) >>> 0).toString(16), mk: String(urlKeyHex || '') };   // where a carried join knocks (carryInstead); mk: the meeting key, for gifos.room (__gifosRoom)
       if (typeof RTCPeerConnection !== 'function') { carryInstead('no RTCPeerConnection'); return; }   // no connection at all: carried by a seat (docs/turn-carry.md)
+      meshBooting = false;
       meshNode = __G.meshWire.createMeshNode({
         relayUrl: relay.replace(/\/$/, ''),
         onRelayFail: () => relayConnectFailed(), onRelayOpen: () => { relayConnectOpened(); try { if (turnLinks) turnLinks.relayBack(); } catch (e) {} },   /* TURN.10.1: an ask refused because my connection was away goes again */   // a relay that never answers is left (relayUrl)
@@ -14732,6 +14750,7 @@
           if (seated && !door) { pwLog('R6 from door blobs, seated: stays seated'); pwBlocked = true; askPw(pwChangedWhy()); return; }
           // An admin room's change that never reached me, and the door now refuses me: leave and re-enter. Entry asks for the password.
           if (seated && !!av && !(admKey || amAdmin)) { pwLog('door refused a seated guest: leaving for the door'); pwLeaveForDoor(); return; }
+          if (door && !seated && pwSentShow()) return;
           if (pwProbe === 'probing' && pwHeld) {
             pwLog('open-key probe refused at the door → the room IS locked; restoring the remembered password');
             pwProbe = 'restored'; roomPw = pwHeld; pwHeld = ''; pwFromStore = false; touchPw();
@@ -14752,14 +14771,6 @@
           if (!!av && pwProbe === '' && pwFromStore && !roomPw && pwBring) {
             pwLog('R6 after an open-door verdict → presenting the remembered password');
             pwProbe = 'restored'; roomPw = pwBring; pwBring = ''; pwFromStore = false; touchPw();
-            net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; return rekeyRoom(true); }).then(() => startMesh()).catch((err) => pwChainFailed(err, true));
-            reactRoomState();
-            return;
-          }
-          const sent = door && !seated ? pwSentTake() : null;
-          if (sent !== null && sent !== roomPw) {
-            pwLog('R6 after a change that was never answered → presenting the password this tab sent');
-            storePw(sent);
             net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; return rekeyRoom(true); }).then(() => startMesh()).catch((err) => pwChainFailed(err, true));
             reactRoomState();
             return;
@@ -15825,7 +15836,7 @@
       return (mine.done = pwNext(async () => {
         if (vo && pwEpoch > ep0) return false;   // the re-key after a vote-out waited behind another change: the room has a newer password already
         const pr = await net.meetPwProof(room, av, v);
-        if (!(await pwDoorTakes(v, pr))) return false;
+        if (!(await pwDoorTakes(v, pr, vo ? { vo } : null))) return false;
         changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
         reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
         // Two messages, two audiences: the relay's door gate gets the PROOF
