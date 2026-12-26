@@ -4,7 +4,7 @@
   "appId": "radius-raid",
   "name": "Radius Raid",
   "shortName": "Raid",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 5861,
   "tagline": "A tiny ship, a swarm of enemies, and a friend on the other stick.",
   "description": "You are a small white ship in a dark arena, and the arena does not stay empty. Thirteen kinds of enemy come in from the edges — splitters, growers, stealth, towers, things that circle you — and you shoot them before they chew through the hull. Power-ups drop as you go: more health, a slower swarm, a faster shot, three shots at once, a shot that keeps going. The longer you last, the denser it gets.\n\nAlone it is the original game. Send the link and extra ships drop into the same arena, firing on the same swarm, adding to one score.\n\nOn a phone it is a twin-stick: left thumb to move, right thumb to aim and fire. On a computer it is WASD and the mouse, the way it always was. F toggles autofire, P pauses, M mutes.\n\nAn unofficial port of Radius Raid by jackrugile, the 2013 js13kGames entry. This copy adds the sticks a phone needs, and the extra ships.",
@@ -40,14 +40,14 @@
   "cover": "/apps/radius-raid/cover.jpg",
   "screenshots": [],
   "gif": "/apps/radius-raid/radius-raid.gif",
-  "bytes": 269216,
+  "bytes": 110824,
   "download": 0,
   "provides": null,
-  "sha256": "c31c7aa443a1599015c96169f210ba88bca34ecca050fb51952ba301cae37c17",
+  "sha256": "a3946180fb13b14e2531a55a6e7db99e1ce1cb3ad8ddfba97baff37a937552c3",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
