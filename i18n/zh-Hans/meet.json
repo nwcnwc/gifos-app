@@ -734,6 +734,7 @@
  "meet.stNoConnectionServiceIsSet": "尚未设置连接服务，所以无法邀请任何人进来。",
  "meet.stThisRoomAlreadyHasYou": "⛔ 此房间已有你从另一台设备连接。请在那边关闭，或在这里刷新。",
  "meet.stOpenInAnotherTab": "已在另一个标签页中打开。在这里刷新即可改用此页。",
+ "meet.stPwLost": "密码更改未保存：页面先重新加载了。请再保存一次。",
  "meet.stThisMeetingNeedsTheCurrent": "⛔ 这场会议需要最新版 GifOS。请刷新页面更新。",
  "meet.stThePeopleInThisRoom": "⛔ 此房间的成员投票决定不让这台设备进入。",
  "meet.stJoiningTheMeetingYouPicked": "正在加入你选择的会议…",
