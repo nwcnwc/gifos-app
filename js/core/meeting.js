@@ -16017,7 +16017,7 @@
             if (!ends && gen === meshBootGen && meshNode && meshNode.lockStand) meshNode.lockStand();
             if (gen === meshBootGen && (kn || (ends && !meshCoord()))) {
               if (meshNode && meshNode.lockDoor) { pwLog('pwreset-sent: my seat goes through the door'); meshNode.lockDoor(); }
-              else if (typeof carryG !== 'undefined' && carryG) startMesh();   // a carried host holds no seat and founds nothing: its carrier has left with the order, so it looks for a seat at the new door at once
+              else if (typeof carryG !== 'undefined' && carryG && !leaving) startMesh();   // a carried host holds no seat and founds nothing: its carrier has left with the order, so it looks for a seat at the new door at once
             }
           }
         }
