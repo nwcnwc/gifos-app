@@ -4,7 +4,7 @@
   "appId": "nonogram",
   "name": "Nonogram",
   "shortName": "Picross",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "minBuild": 5861,
   "tagline": "Picross. Paint the squares from the numbers. Race a friend on the same puzzle.",
   "description": "Numbers along the edge tell you how the filled squares run in each row and column. Paint a square, or mark it empty with a cross, until the picture appears. Drag to paint a whole line. Start small and work up to a fifteen-by-fifteen.\n\nOn your own it is that game, saved on this device inside the app. Close it and pick up where you left off. Send the invite and you both get the same puzzle: first to finish wins, and you can see each other's times as you go.\n\nAn unofficial port of Nonogram by HandsomeOne. This copy adds the race, and a finger can paint.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/HandsomeOne/Nonogram"
   },
   "releaseDate": "2026-08-23",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/nonogram/cover.jpg",
   "screenshots": [],
   "gif": "/apps/nonogram/nonogram.gif",
-  "bytes": 86579,
+  "bytes": 88229,
   "download": 0,
   "provides": null,
-  "sha256": "223133a9e7358396fd39d841d1acf5c8aa521e49fc9a8c77a853a169746d7c8a",
+  "sha256": "984758892958bd3202c861677a921b7592cb11f6df89b5e15a72021aea253e68",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

@@ -116,7 +116,7 @@
       "appId": "aim-and-shoot",
       "name": "Aim and Shoot",
       "shortName": "Aim",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "tagline": "You aim. The robots learn. One arena, with your friends.",
       "author": {
         "name": "Victor Ribeiro",
@@ -149,22 +149,22 @@
         40
       ],
       "cover": "/apps/aim-and-shoot/cover.jpg",
-      "bytes": 302813,
+      "bytes": 166080,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "7aea3d0275853a48ad3b209bd55932a53e34c24958ad9d9861842d4bb31f7df4"
+      "sha256": "d4de82cbf27c1804caf5a6644884599054d7b43147881b3005e646cd449cde3a"
     },
     {
       "slug": "air-hockey",
       "appId": "air-hockey",
       "name": "Air Hockey",
       "shortName": "Air Hockey",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Two paddles on the ice. Drag yours. A friend takes the other end.",
       "author": {
         "name": "MortimerGoro",
@@ -198,15 +198,15 @@
         196
       ],
       "cover": "/apps/air-hockey/cover.jpg",
-      "bytes": 1509519,
+      "bytes": 1357913,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "c9ff4591eadd7bc6c1d42bfa1995625d2f3d150aac01358bde3497e4ee722426"
+      "sha256": "62630baf20a6070b0fad10f8eb74368f2cdca451258d8e024aca03ba49b61224"
     },
     {
       "slug": "algorithm-visualizer",
@@ -486,7 +486,7 @@
       "appId": "asteroids",
       "name": "Asteroids",
       "shortName": "Asteroids",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Asteroids with friends — everyone who opens your invite flies another ship.",
       "author": {
         "name": "dmcinnes",
@@ -521,15 +521,15 @@
         255
       ],
       "cover": "/apps/asteroids/cover.jpg",
-      "bytes": 306917,
+      "bytes": 97154,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "f7d1a55182bca14194f96daecac80cb22f053a70d3a177bf571d389e1f38dbe8"
+      "sha256": "3f2464fbc86fa06251a3164f933a4841a3987925d22d438426c3831fde298528"
     },
     {
       "slug": "backdooms",
@@ -690,7 +690,7 @@
       "appId": "battle-city",
       "name": "Eagle Defense",
       "shortName": "Eagle",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "tagline": "Tanks, bricks, and the eagle. A friend on the other pad.",
       "author": {
         "name": "feichao93",
@@ -724,15 +724,15 @@
         33
       ],
       "cover": "/apps/battle-city/cover.jpg",
-      "bytes": 326983,
+      "bytes": 220158,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "11c9c83a3de31d85dfdb40528126d4ac1a88c692a18f8222b3ff70971ad1db24"
+      "sha256": "dd3a70b234a1c6886b0e1314ede6e589d87726694334de357665a8f86e085371"
     },
     {
       "slug": "battleboat",
@@ -1367,7 +1367,7 @@
       "appId": "breakout",
       "name": "Breakout",
       "shortName": "Breakout",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "High score lives in the file. Invite a friend: two paddles, one wall.",
       "author": {
         "name": "Jake Gordon",
@@ -1402,15 +1402,15 @@
         37
       ],
       "cover": "/apps/breakout/cover.jpg",
-      "bytes": 316526,
+      "bytes": 112091,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "abf2e7cb509d3740a0c4a613ca408ecbec2fc2d88dd99a6655e6b0b59ca4539d"
+      "sha256": "47c7fea8647819e5b564ca90e04b905dc294852f8670eeaf072c881cd888632c"
     },
     {
       "slug": "broadcast",
@@ -2829,7 +2829,7 @@
       "appId": "emoji-minesweeper",
       "name": "Emoji Minesweeper",
       "shortName": "Minesweeper",
-      "version": "1.2",
+      "version": "1.3.0",
       "tagline": "Minesweeper with emoji. Race a friend on the same board.",
       "author": {
         "name": "muan",
@@ -2846,7 +2846,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -2864,15 +2864,15 @@
         48
       ],
       "cover": "/apps/emoji-minesweeper/cover.jpg",
-      "bytes": 239442,
+      "bytes": 84361,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "9a21724eb9235330aae01d361bf2208d0fe55bed191b5d81113fea009339f1ac"
+      "sha256": "149b5116d2aab154e82f7573b6ec293f09491ee429cb69bb00ab3d36e044e648"
     },
     {
       "slug": "epub-reader",
@@ -3951,7 +3951,7 @@
       "appId": "hangman",
       "name": "Hangman",
       "shortName": "Hangman",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "tagline": "Hangman for two: race a friend, or share the rope on one phone.",
       "author": {
         "name": "simonjsuh",
@@ -3968,7 +3968,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -3985,15 +3985,15 @@
         176
       ],
       "cover": "/apps/hangman/cover.jpg",
-      "bytes": 99509,
+      "bytes": 101214,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "ba4d52b165ce3514d427ccbdde790e624763d6a1c0cba0467ff65bccc1b21047"
+      "sha256": "1bed0400a2feb4d14c4e9e4099320d2ea728bc76e717e0936c0f0c3838ef043d"
     },
     {
       "slug": "hanzi-writer",
@@ -4383,7 +4383,7 @@
       "appId": "invaderz",
       "name": "InvaderZ",
       "shortName": "InvaderZ",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Space Invaders where every friend who joins gets another cannon.",
       "author": {
         "name": "victorqribeiro",
@@ -4417,15 +4417,15 @@
         186
       ],
       "cover": "/apps/invaderz/cover.jpg",
-      "bytes": 239955,
+      "bytes": 78192,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "0d537b2c1d71f5557089c435b5260ecdff96ba91b71b6558de3afb02384b86e0"
+      "sha256": "b6da1a7d54d2a1830ef6013f34bb0f1a98bd41d45a37ece452772eb1231d7914"
     },
     {
       "slug": "io-808",
@@ -6175,7 +6175,7 @@
       "appId": "nonogram",
       "name": "Nonogram",
       "shortName": "Picross",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "Picross. Paint the squares from the numbers. Race a friend on the same puzzle.",
       "author": {
         "name": "HandsomeOne",
@@ -6192,7 +6192,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -6210,15 +6210,15 @@
         255
       ],
       "cover": "/apps/nonogram/cover.jpg",
-      "bytes": 86579,
+      "bytes": 88229,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "223133a9e7358396fd39d841d1acf5c8aa521e49fc9a8c77a853a169746d7c8a"
+      "sha256": "984758892958bd3202c861677a921b7592cb11f6df89b5e15a72021aea253e68"
     },
     {
       "slug": "notes",
@@ -7872,7 +7872,7 @@
       "appId": "pong",
       "name": "Pong",
       "shortName": "Pong",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "tagline": "Pong across two phones. Send the link, first to nine.",
       "author": {
         "name": "Jake Gordon",
@@ -7906,15 +7906,15 @@
         110
       ],
       "cover": "/apps/pong/cover.jpg",
-      "bytes": 305665,
+      "bytes": 88036,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "0ca4f87acf5c5f154d1c91baeb2d6fe56076d6a7d3c992c62fd3ba1cc8a7e1c0"
+      "sha256": "04f1b4f08773c059abb7735872ea40db8fd53d6948ca480a244490b048050cc2"
     },
     {
       "slug": "pool",
@@ -8355,7 +8355,7 @@
       "appId": "radius-raid",
       "name": "Radius Raid",
       "shortName": "Raid",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "A tiny ship, a swarm of enemies, and a friend on the other stick.",
       "author": {
         "name": "jackrugile",
@@ -8390,15 +8390,15 @@
         255
       ],
       "cover": "/apps/radius-raid/cover.jpg",
-      "bytes": 269216,
+      "bytes": 110824,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "c31c7aa443a1599015c96169f210ba88bca34ecca050fb51952ba301cae37c17"
+      "sha256": "a3946180fb13b14e2531a55a6e7db99e1ce1cb3ad8ddfba97baff37a937552c3"
     },
     {
       "slug": "rawgraphs",
@@ -8789,7 +8789,7 @@
       "appId": "rockets",
       "name": "Rockets",
       "shortName": "Rockets",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Catch stars in a dark sky. One link puts a friend in it with you.",
       "author": {
         "name": "lauthieb",
@@ -8806,7 +8806,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -8822,15 +8822,15 @@
         64
       ],
       "cover": "/apps/rockets/cover.jpg",
-      "bytes": 248647,
+      "bytes": 88285,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "d1b238067abd6f9be582fa491de539c0de85483ce1bfdafadf6d3028449ba52c"
+      "sha256": "a060557f895a4e947e42251cd1ff16b51a45012f13d98426d61bd8b19e570793"
     },
     {
       "slug": "rooms",
@@ -9366,7 +9366,7 @@
       "appId": "sokoban",
       "name": "Sokoban",
       "shortName": "Sokoban",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "tagline": "Push the boxes onto the spots. Race a friend on the same warehouse.",
       "author": {
         "name": "klevze",
@@ -9401,7 +9401,7 @@
         58
       ],
       "cover": "/apps/sokoban/cover.jpg",
-      "bytes": 83721,
+      "bytes": 83759,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9409,7 +9409,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "078b5a9e63c698ee2d52584a2d5b3785290137b762d888eb7c3ee8df43d42b1b"
+      "sha256": "76786f02050ce1d9160484ab64d1ebc6db89082e27ac53c547339d755111169a"
     },
     {
       "slug": "solitaire",
@@ -9799,7 +9799,7 @@
       "appId": "star-battle",
       "name": "Star Battle",
       "shortName": "Star Battle",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "tagline": "Friends who open your link fly extra ships in the same sky.",
       "author": {
         "name": "gd4Ark",
@@ -9833,7 +9833,7 @@
         48
       ],
       "cover": "/apps/star-battle/cover.jpg",
-      "bytes": 797049,
+      "bytes": 798070,
       "download": 0,
       "provides": null,
       "signature": {
@@ -9841,7 +9841,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "9108cd79067243e890493bc95392ea8adf49032ca596dae4bc161eca43f27d62"
+      "sha256": "73814439174f956483866951ed220fb1d7ad2fc514686cb26291076ad66cd6ef"
     },
     {
       "slug": "stolen-sword",
@@ -9899,7 +9899,7 @@
       "appId": "super-sudoku",
       "name": "Super Sudoku",
       "shortName": "Sudoku",
-      "version": "1.3.1",
+      "version": "1.4.0",
       "tagline": "A full sudoku. Race a friend on the same puzzle.",
       "author": {
         "name": "TN1ck",
@@ -9916,7 +9916,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -9934,15 +9934,15 @@
         136
       ],
       "cover": "/apps/super-sudoku/cover.jpg",
-      "bytes": 188348,
+      "bytes": 189886,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "83b52831b28f1dd48297497a773bc9e246173410b59fb9e18132d1ca9da5794b"
+      "sha256": "3a21368bfd5b527cc54d2aaff6a594606b981c42dcefccd8a7515efa68c8d010"
     },
     {
       "slug": "survey",
@@ -11187,7 +11187,7 @@
       "appId": "underrun",
       "name": "Underrun",
       "shortName": "Underrun",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "tagline": "Underrun: the corridor shooter, complete in one GIF.",
       "author": {
         "name": "phoboslab",
@@ -11222,15 +11222,15 @@
         0
       ],
       "cover": "/apps/underrun/cover.jpg",
-      "bytes": 259849,
+      "bytes": 109687,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "d5ff0b9b38522976098f5d118b6bf8a27ee7848c209c3b55e379fd6c878d3a01"
+      "sha256": "19f5700ca780afe4b219915056e33d344ddb255cc95153fe8421930c7de4c34c"
     },
     {
       "slug": "v86",
@@ -11684,7 +11684,7 @@
       "appId": "word-master",
       "name": "Word Master",
       "shortName": "Words",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Six guesses, as many words as you like. Race a friend on the same secret.",
       "author": {
         "name": "octokatherine",
@@ -11701,7 +11701,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -11718,7 +11718,7 @@
         85
       ],
       "cover": "/apps/word-master/cover.jpg",
-      "bytes": 138973,
+      "bytes": 140898,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11726,7 +11726,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "64b0a8bbfa7854cee23d82dc3c539ed2ca577845623f6994d09c9a6a2377ab5d"
+      "sha256": "8ba3bdd8b799367e26436851e197bb4dc896acd1784f7c74f6be7b940ae45915"
     },
     {
       "slug": "worldview",

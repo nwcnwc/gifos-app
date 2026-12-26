@@ -5123,11 +5123,12 @@
     yield 625;
 
     // ---- what is shared now ----
-    // the app the content area lists: the app pane is up (appPaneOn, a screen fact), whose it is, and the name it shows
+    // the app the content area lists: the app pane is up (appPaneOn, a screen fact), whose it is, and the name it shows.
+    // My own app is listed from the start of its boot (appMode 'host', no session key yet), so its pane has its place before its code runs.
     function ctAppInfo() {
-      if (!appPaneOn || !appKey) return null;
-      const mine = !!(myStatus.app && appKey === myStatus.app.s);
-      let by = mine ? myId : null;
+      if (!appPaneOn || !(appKey || appMode === 'host')) return null;
+      const mine = appMode === 'host' || !!(myStatus.app && appKey === myStatus.app.s);
+      let by = mine && appKey ? myId : null;   // nobody is brought to an app that has not been shared yet
       if (!by) for (const [pid, st] of statusOf) if (st && st.app && st.app.s === appKey) { by = pid; break; }
       return { on: true, name: appPaneName || '', by: by, mine: mine };
     }
@@ -12081,7 +12082,7 @@
       if (code === 4000) return { code, words: plain(__G.pure.uiText('stOpenInAnotherTab', 'Open in another tab. Reload here to use this one.')) };
       return null;
     }
-    function relaySaidNo() { return relayRefusalOf(meshNode && meshNode.relayRejected ? meshNode.relayRejected() : 0); }
+    function relaySaidNo() { const d = meshNode || (typeof carryG !== 'undefined' && carryG && carryG.door); return relayRefusalOf(d && d.relayRejected ? d.relayRejected() : 0); }   // my door socket: the mesh's, or a carried page's own
     // joinVeilWords(o): what the join veil says this second. o = { w: progress words or null, waited, now, busyAt,
     // busyShowMs, unreachAt, relayUp, refusal: relaySaidNo(), offline: GifOS out of reach } -> { step, title, body, spin, offline }. The step and what it
     // waits for; the reason under it. Past the 210 s reap bound the reason says the wait has run long; a door that
@@ -25406,6 +25407,7 @@
       if (leftMesh) return; leftMesh = true; leaving = true; pwLockDrop();
       if (unloadEvent) {
         try { seatMemSave(); } catch (e) {}
+        try { if (carryG && carryG.door) carryG.door.stop(); } catch (e) {}   // a carried page's place at the door goes with it, as a seat's does (leave, below)
         // An embed keeps no seat memory, so a closed or reloaded embed never comes back as this seat: its goodbye is final (the
         // Leave button's own words), and nobody holds its cell for it. An update reload or a password boot does come back
         // with this identity: those keep the reload mark.
@@ -27854,7 +27856,7 @@
     // ---- THE CARRIED SEAT (docs/turn-carry.md, js/meet-carry.js) ---------------------------------------------------
     // A page with no RTCPeerConnection is carried by one seat as a second person at that seat's device. carryG: this page
     // is carried (the guest end); carryHosts: the pages I carry (the carrier end, at most meetCarry.CARRY_MAX).
-    let carryG = null;
+    var carryG = null;   // var: the status line asks (relaySaidNo) before this line's block may have run
     const carryHosts = new Map();      // carried page's peer id -> { link, voice, name, far, mix }
     const carryOwnLines = new Set();
     // NO USABLE PC, ONE PATH: no RTCPeerConnection at all (the boot), or one that gathers no candidate, neither its own nor a
@@ -27889,10 +27891,13 @@
       // the line names why I am carried: no RTCPeerConnection at all, or one whose connection gathers no candidate (a policy, the network)
       G.said = /no candidate/.test(G.why) ? __G.pure.uiText('stCarryLookingNoPath', 'Joining through another person’s device, because your network blocks this browser’s calls…') : __G.pure.uiText('stCarryLooking', 'Joining through another person’s device, because this browser can’t make calls itself…');
       setStatus(G.said, 0, 'note');
-      const url = () => (ticket ? ticket.prepare(myDevHash).catch(() => null) : Promise.resolve()).then(() => relayBase + '/s/' + encodeURIComponent(sessId) + '?role=mesh&pv=' + encodeURIComponent(__G.meshWire.WIRE_VERSION) + '&token=' + encodeURIComponent(sessTok || '')
-        + '&peer=' + encodeURIComponent(myId) + '&gk=' + encodeURIComponent(gk) + '&dev=' + encodeURIComponent(myDevHash) + '&pw=' + encodeURIComponent(pwProof)
+      const devWord = __G.meshWire.deviceWord(sessId);   // once: this page's device word does not change while it is open
+      const url = () => Promise.all([devWord, ticket ? ticket.prepare(myDevHash).catch(() => null) : null]).then(([word]) => relayBase + '/s/' + encodeURIComponent(sessId) + '?role=mesh&pv=' + encodeURIComponent(__G.meshWire.WIRE_VERSION) + '&token=' + encodeURIComponent(sessTok || '')
+        + '&peer=' + encodeURIComponent(myId) + '&gk=' + encodeURIComponent(gk) + '&dev=' + encodeURIComponent(myDevHash) + '&pw=' + encodeURIComponent(pwProof) + (word.rs ? '&rs=' + word.rs : '')   // rs: this browser's word for its device, as every door socket gives it (deviceWord)
         + (ticket && ticket.token(myDevHash) ? '&jt=' + encodeURIComponent(ticket.token(myDevHash)) : ''));
-      G.door = C.createDoor({ url, gk, key: roomE2E, net, log: turnNote,
+      G.door = C.createDoor({ sid: sessId, dev: () => myDevHash, url, gk, key: roomE2E, net, log: turnNote,
+        onReplaced: () => setStatus(relayRefusalOf(4000).words, 0, 'stop', 'door-no'),   // as a tab with a seat says it (onRejected)
+        onOpen: () => { if (statusLine.state === 'door-no') { statusHoldUntil = 0; setStatus(G.said, 0, 'note'); } },   // the other tab is gone: its no is over
         onList: (ids) => { G.list = ids.filter((x) => x !== myId); if (!G.link) carryGuestNext(); },
         onFrame: (m) => {
           if (m.t === 'tvouch') { if (G.link) G.link.onVouch(m); return; }

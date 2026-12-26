@@ -33,7 +33,7 @@
   const JB_START = 3, JB_MAX = 15, JB_SLACK = 2;   // the jitter buffer, in frames: start, most, held over the target before skipping
   const TM = () => GifOS.timings || {};   // every wait: js/timings.js (CARRY_ASK_MS, CARRY_LOOK_MS, TUNNEL_RETRY_*)
   const LINK_RE = /^c[0-9]$/, DEV_RE = /^[A-Za-z0-9_.-]{1,16}$/, NONCE_RE = /^[0-9a-f]{18}$/, MAC_RE = /^[A-Za-z0-9_-]{43}$/, E36_RE = /^[0-9a-z]{1,11}$/;
-  const MT = () => GifOS.meetTurn, TUN = () => GifOS.meetTunnel;
+  const MT = () => GifOS.meetTurn, TUN = () => GifOS.meetTunnel, WIRE = () => GifOS.meshWire;
 
   function fnv(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
   // linkName(guestId) → the carried page's link name: c<k>, k from its own id (two carried pages of a room rarely share one;
@@ -308,25 +308,40 @@ registerProcessor('carry-play', CarryPlay);
   // createDoor(o) → the carried page's one relay socket: it knocks without a blob (admitted, never a greeter), reads the
   // sealed greeter list, and passes the relay's frames on. It is the door client the mesh's own socket is, minus the
   // seat: no registration, no mesh frame.
-  // o = { url() → the socket URL, gk, key (the room key the list is sealed under), net (gifos-net), onList(ids),
-  //       onFrame(m), onOpen(), onClose(code), log }
+  // o = { sid, dev() my device tag, url() → the socket URL, gk, key (the room key the list is sealed under), net (gifos-net),
+  //       onList(ids), onFrame(m), onOpen(), onClose(code), onReplaced() a newer tab of this browser has my place, log }
+  // The place at the door is the one every tab of this browser stands in line for (js/mesh-wire.js createDoorPlace): a tab whose
+  // connection a newer one replaced (4000) makes no new one until the place is its own again.
   function createDoor(o) {
-    let ws = null, stopped = false, tries = 0, knockT = null;
-    const log = (s) => { try { if (o.log) o.log('carry door ' + s); } catch (e) {} };
-    function knock() { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'knock', gk: o.gk })); }
+    let s = null, stopped = false, tries = 0, retryT = null;
+    const log = (x) => { try { if (o.log) o.log('carry door ' + x); } catch (e) {} };
+    const place = WIRE().createDoorPlace({ sid: o.sid, dev: o.dev, sock: () => s, knock: open });
+    const up = () => !!(s && s.ws && s.ws.readyState === 1);
+    function knock() { if (up()) s.ws.send(JSON.stringify({ t: 'knock', gk: o.gk })); }
     function open() {
+      clearTimeout(retryT);
       if (stopped) return;
-      Promise.resolve(o.url()).then((url) => {
-        if (stopped) return;
-        try { ws = new WebSocket(url); } catch (e) { retry(); return; }
-        ws.onopen = () => { tries = 0; log('open'); try { o.onOpen && o.onOpen(); } catch (e) {} knock(); };
-        ws.onclose = (c) => { log('closed ' + c.code); try { o.onClose && o.onClose(c.code); } catch (e) {} retry(); };
+      let no = 0;   // the final close code; said once, whether the relay cut me off or the browser gave my place away before I was in
+      const me = s = { ws: null, state: 'down', shut: false, get rejected() { return no; }, set rejected(v) { if (no) return; no = v; clearTimeout(retryT); try { o.onReplaced && o.onReplaced(); } catch (e) {} }, close() { me.shut = true; try { if (me.ws) me.ws.close(); } catch (e) {} } };
+      let url = '';
+      place.prepare(() => Promise.resolve(o.url()).then((u) => { url = u; return 'go'; })).then((v) => {
+        if (stopped || me.shut || v !== 'go') return;
+        let ws; try { ws = me.ws = new WebSocket(url); } catch (e) { retry(); return; }
+        ws.onopen = () => { if (me.shut) return; me.state = 'up'; tries = 0; log('open'); try { o.onOpen && o.onOpen(); } catch (e) {} knock(); };
+        ws.onclose = (c) => {
+          me.state = 'down'; log('closed ' + c.code);
+          if (me.shut) return;
+          place.after(c.code);
+          try { o.onClose && o.onClose(c.code); } catch (e) {}
+          if (c.code !== 4000) { retry(); return; }
+          me.rejected = 4000;
+        };
         ws.onmessage = async (ev) => {
           let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
           if (!m || typeof m !== 'object') return;
           if (m.t === 'greeters') {
             const ids = [];
-            for (const s of (m.list || [])) { try { const b = await o.net.open(o.key, JSON.parse(s)); if (b && b.p) ids.push(String(b.p)); } catch (e) {} }
+            for (const x of (m.list || [])) { try { const b = await o.net.open(o.key, JSON.parse(x)); if (b && b.p) ids.push(String(b.p)); } catch (e) {} }
             log('greeters ' + ids.length + (m.admitted === false ? ' (not admitted)' : ''));
             try { o.onList(ids, m); } catch (e) {}
             return;
@@ -335,13 +350,13 @@ registerProcessor('carry-play', CarryPlay);
         };
       });
     }
-    function retry() { ws = null; if (stopped) return; const wait = Math.min(TM().TUNNEL_RETRY_MAX_MS, TM().TUNNEL_RETRY_BASE_MS * Math.pow(2, tries++)); setTimeout(open, wait); }
+    function retry() { if (stopped) return; const wait = Math.min(TM().TUNNEL_RETRY_MAX_MS, TM().TUNNEL_RETRY_BASE_MS * Math.pow(2, tries++)); retryT = setTimeout(open, wait); }
     open();
     return {
-      send(obj) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; } return false; },
-      knock,
-      up: () => !!(ws && ws.readyState === 1),
-      stop() { stopped = true; clearTimeout(knockT); try { if (ws) ws.close(); } catch (e) {} },
+      send(obj) { if (up()) { s.ws.send(JSON.stringify(obj)); return true; } return false; },
+      knock, up,
+      relayRejected: () => (s && s.rejected) || 0,   // as a mesh node's: the final close code, 0 while the relay may still let me in
+      stop() { stopped = true; clearTimeout(retryT); place.stop(); if (s) s.close(); },
     };
   }
 

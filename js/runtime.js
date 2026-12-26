@@ -5749,7 +5749,7 @@
     grantFrame();
     // While the seeded Calendar is open its page keeps listening doors, so messages from contacts arrive.
     if (calendarOn) { try { root.GifOS.calendarBridge.setActive(true); } catch (e) {} }
-    iframe.srcdoc = buildAppHtml(files, manifest, gen, nonce, undefined, calendarOn);
+    startFrame(iframe, buildAppHtml(files, manifest, gen, nonce, undefined, calendarOn));
     return release;
   }
 
@@ -5784,6 +5784,13 @@
     iframe.setAttribute('sandbox', FRAME_SANDBOX); // isolated: null origin
     iframe.style.cssText = 'width:100%;height:100%;border:0;background:#fff';
     return iframe;
+  }
+
+  // An app may read its window's size once, at its first line. A frame just added to the page has no size until the page
+  // is laid out, and its code can run before that: lay it out first, so the app starts with its real window.
+  function startFrame(iframe, doc) {
+    iframe.getBoundingClientRect();
+    iframe.srcdoc = doc;
   }
 
   // ---- connection resilience -------------------------------------------------
