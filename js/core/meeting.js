@@ -14512,7 +14512,7 @@
       if (typeof RTCPeerConnection !== 'function') { carryInstead('no RTCPeerConnection'); return; }   // no connection at all: carried by a seat (docs/turn-carry.md)
       meshNode = __G.meshWire.createMeshNode({
         relayUrl: relay.replace(/\/$/, ''),
-        onRelayFail: () => relayConnectFailed(), onRelayOpen: () => { relayConnectOpened(); try { if (turnLinks) turnLinks.relayBack(); } catch (e) {} },   /* TURN.10.1: an ask refused because my connection was away goes again */   // a relay that never answers is left (relayUrl)
+        onRelayFail: () => relayConnectFailed(), onRelayOpen: () => { relayConnectOpened(); if (statusLine.state === 'door-no') { statusHoldUntil = 0; updateStatus(); } /* the door let me in after all (the other tab closed): its no is over */ try { if (turnLinks) turnLinks.relayBack(); } catch (e) {} },   /* TURN.10.1: an ask refused because my connection was away goes again */   // a relay that never answers is left (relayUrl)
         sid: sessId, tok: sessTok, key: roomE2E, identity, tickMs: 500,
         levers: { ISLAND_MODE: 1, URL_KEY: (parseInt(String(urlKeyHex).slice(0, 8), 16) | 1) >>> 0 },   // islands found under the meeting key (above)
         oldKeys: [prevRoomE2E, openKey].filter((k, i, all) => k && k !== roomE2E && all.indexOf(k) === i),   // a door blob one of these opens is behind me, not ahead (mesh-wire R6)
@@ -14730,7 +14730,7 @@
         onRejected: (code) => {
           const no = relayRefusalOf(code);   // 4010/4013/4014: this page is older than the relay admits; 4011: this room has me on another device
           if (no) {
-            setStatus(no.words, 0, 'stop');   // the line and the veil keep saying it (relaySaidNo): no wait is on
+            setStatus(no.words, 0, 'stop', 'door-no');   // the line and the veil keep saying it (relaySaidNo): no wait is on
             // TOO OLD (4010/4013/4014): a page asks its person to tap Update GifOS. A host with no page has no person to
             // ask: it takes the tap (the Node host fetches the signed live core and comes back in this meeting).
             if (__G.host.page === false && __G.update && __G.update.refusedTooOld(no)) __G.host.reload('too-old');
