@@ -16017,7 +16017,7 @@
             if (!ends && gen === meshBootGen && meshNode && meshNode.lockStand) meshNode.lockStand();
             if (gen === meshBootGen && (kn || (ends && !meshCoord()))) {
               if (meshNode && meshNode.lockDoor) { pwLog('pwreset-sent: my seat goes through the door'); meshNode.lockDoor(); }
-              else if (typeof carryG !== 'undefined' && carryG && !leaving) startMesh();   // a carried host holds no seat and founds nothing: its carrier has left with the order, so it looks for a seat at the new door at once
+              else if (typeof carryG !== 'undefined' && carryG && !leaving) carryGuestAgain();   // a carried host holds no seat and founds nothing: its carrier has left with the order, so it looks for a seat at the new door at once, on the connection that carried the lock
             }
           }
         }
@@ -28025,6 +28025,16 @@
           }
           if (m.t !== 'nosock' && m.t !== 'greeter-gone') up(m);   // the rest is the door's word to me, read as a seat's page reads it
         } }));
+    }
+    // A carried host sent everybody to the door: it looks for its next seat on the connection it has. That connection is the
+    // only one left in there, and a hosted room's lock is kept by the connections in it alone: closed for a new one, the lock is
+    // gone, everybody comes back unasked, and the host is asked for the password it set.
+    function carryGuestAgain() {
+      const G = carryG; if (!G || G.left || !G.door) return;
+      G.list = []; G.tried.clear();   // whoever stood there left with the order
+      if (G.link) { try { G.link.close('left'); } catch (e) {} }
+      queueMicrotask(carryGuestNext);   // nobody listed: it knocks again by itself till somebody is
+      G.door.knock();
     }
     // It leaves its door and the seat that carries it, and asks nobody until it knocks again.
     function carryGuestOut() {
