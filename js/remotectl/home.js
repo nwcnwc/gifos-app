@@ -712,4 +712,5 @@
     // test reads (this page's own state only)
     debug: function () { var tr = R && peerId ? R.tracks(peerId) : { audio: [], video: [] }; return { lastStart: lastStart, locked: !!sess.locked, said: { mic: said.mic, cam: said.cam }, rx: { audio: tr.audio.length, video: tr.video.length }, counts: counts, bumpAgo: bumpAt ? Date.now() - bumpAt : -1, armFail: armFail, live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn, mode: mode, pairing: !!pairRec, frameAdopted: !!frameWin, devAsks: devAsks }; },
   };
+  if (!GifOS.rcEnd) GifOS.rcEnd = GifOS.rcHome;   // not the phone's visit (js/remotectl/phone.js wants)
 })(typeof window !== 'undefined' ? window : globalThis);

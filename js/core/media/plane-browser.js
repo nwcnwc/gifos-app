@@ -457,6 +457,9 @@
       const cam = source || (__C.localStream && __C.localStream.getVideoTracks()[0]);
       if (!cam) return null;
       const tcOn = !!(source && text && GifOS.textClear);
+      // The filter comes with a published page's last scripts (GifOS.after): until it has run my share goes out blurred whole, the
+      // stricter picture, and it is asked for at once; then this pipe is made again with it.
+      if (source && text && !tcOn && GifOS.after) GifOS.after(refreshOutbound, 'text', true);
       if (blurPipeCanReuse(blurPipe, cam.id) && !!blurPipe.text === tcOn) {
         const tune = blurPipeTune(level);
         blurPipe.level = tune.level;
@@ -10750,7 +10753,9 @@
       const had = faceShown(el);
       const own = kind !== 'pic' && kind !== 'box';   // the kinds that carry the text overlay
       if (had === bl && (!own || el.classList.contains('tcx') === tc) && (kind || el.disablePictureInPicture === !!bl)) return bl;
-      if (own) { try { if (GifOS.textClear) GifOS.textClear.view(el, tc); } catch (e) {} }
+      // a share I watch before this page's last scripts (GifOS.after) brought the filter: blurred whole, and painted again once they have
+      // run. It asks for nothing early: the call's first sound goes first.
+      if (own) { try { if (GifOS.textClear) GifOS.textClear.view(el, tc); else if (tc && GifOS.after) GifOS.after(__C.reactRoomState); } catch (e) {} }
       if (had !== bl) { el.classList.remove('blur1', 'blur2'); if (bl) el.classList.add('blur' + bl); }
       if (kind === 'box' && bl) { try { blurSized(el); } catch (e) {} }
       if (kind) return bl;
