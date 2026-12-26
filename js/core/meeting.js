@@ -30643,6 +30643,7 @@
         if (part || !(isCamera() || watch)) return part;
         if (bellT) { clearInterval(bellT); bellT = null; }   // the camera watch's own tick keeps the enrolment from now on
         if (!(__G.camWatch && __G.timings)) {
+          if (__G.after && __G.after(start, 'camera watch', true)) return null;   // it comes with the page's last scripts: fetched now (a camera's looks must not wait for the call's first sound)
           if (!wait) wait = setTimeout(() => { wait = null; start(); }, __G.timings.AGENT_TICK_MS);   // a deferred module still arriving: look again (as the agent does)
           return null;
         }
@@ -30652,15 +30653,24 @@
         part.start();
         return part;
       }
+      // A watcher asks for stills ONCE, with its park, and it may ask before this page's last scripts (GifOS.after) have brought
+      // the camera watch: the ask is kept on the peer (the newest counts), those scripts are fetched now, and it is answered
+      // the moment they have run. An ask dropped here is a black tile on the wall for as long as the pair lives.
+      function askedEarly() { for (const [, p] of peers) if (p && p.stillAsk) onParkAsk(p, p.stillAsk); }
+      function onParkAsk(p, m) {
+        const th = !!(m && m.park && m.th), early = th && !__G.camWatch;
+        if (p) p.stillAsk = early ? m : null;
+        if (early) { if (__G.after) __G.after(askedEarly, 'still', true); return; }
+        const t = part || (th ? stills() : stillsPart); if (t) t.onParkAsk(p, m);
+      }
       return {
-        get camera() { return isCamera(); }, watch, start, watched: () => watchedNames.slice(),
+        get camera() { return isCamera(); }, watch, start, onParkAsk, watched: () => watchedNames.slice(),
         peerStatus: (from, cur, st) => {
           if (part) part.peerStatus(from, cur, st);
           if (st && (st.mon === 1) !== !!(cur && cur.mon === 1)) watchedCheck();   // a watcher came (or stopped saying so)
         },
         parks: (pid, recording) => !!part && part.parks(pid, { recording, cell: meshCoord(), beyondRow: roomBeyondRow() }),
         thumbEvery: () => (part ? part.thumbEvery() : 0),
-        onParkAsk: (p, m) => { const t = part || (m && m.park && m.th ? stills() : stillsPart); if (t) t.onParkAsk(p, m); },
         onFrame: (p, m) => { if (part) part.onFrame(p, m); },
         onBell: (p, m) => { if (!bell) startBell(); if (bell && p) { try { bell.onFrame(p.id, m); } catch (e) {} } },
       };
