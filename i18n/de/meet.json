@@ -743,6 +743,7 @@
   "meet.stCancelledThisAppIsPasskey": "Abgebrochen – diese App ist per Passkey gesperrt.",
   "meet.stThisAppIsPasskeyLocked": "Diese App ist per Passkey gesperrt. Andere Geräte haben Ihren Passkey nicht, daher kann sie nicht live geteilt werden.",
   "meet.stTheHostHasTurnedChat": "Die Leitung hat den Chat ausgeschaltet.",
+  "meet.stSettingPassword": "Passwort wird gesetzt …",
   "meet.stSlowModeWaitAFew": "Langsammodus: Warten Sie ein paar Sekunden, bevor Sie erneut schreiben.",
   "meet.stSlowModeHeld": "Langsammodus: Ihre Nachricht wird in ein paar Sekunden gesendet.",
   "meet.stFilesAreNotAllowedHere": "Dateien sind hier nicht erlaubt.",

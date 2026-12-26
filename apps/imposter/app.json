@@ -4,7 +4,7 @@
   "appId": "imposter",
   "name": "Odd Word Out",
   "shortName": "Odd Word Out",
-  "version": "1.0",
+  "version": "1.1",
   "minBuild": 9131,
   "tagline": "Everyone gets the same secret word except one imposter, who gets a near-miss.",
   "description": "Give one clue each, out loud, then point at the faker. The imposter gets a close but different word, such as coffee against tea. If the imposter is not caught, or guesses the group word, they score. If caught and they miss, everyone else scores.\n\nOn one phone, add at least three names, deal the words and pass the phone, with each person holding to peek. On their own phones, tap Invite in the bar above the app, then Deal to every phone with 3 or more players.\n\nEvery Home Screen has Odd Word Out in its IRL Games folder. If you removed it, install it again here.",
@@ -13,7 +13,7 @@
     "url": "https://gifos.app"
   },
   "releaseDate": "2026-12-23",
-  "updated": "2026-12-23",
+  "updated": "2026-12-25",
   "categories": [
     "Games",
     "Social"
@@ -41,13 +41,13 @@
   "cover": "/apps/imposter/cover.jpg",
   "screenshots": [],
   "gif": "/apps/imposter/imposter.gif",
-  "bytes": 88309,
+  "bytes": 113332,
   "download": 0,
   "provides": null,
-  "sha256": "f2e8b45eacf90b71997e0ed7b2f02c6d46c62bdb34bf1dd1dd519123e1855e34",
+  "sha256": "2238813f71fc7db356d1dbd8c323c5a226685db4940fda6c65466a180c9d497a",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   }
 }

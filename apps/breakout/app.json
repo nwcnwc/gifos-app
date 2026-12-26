@@ -4,7 +4,7 @@
   "appId": "breakout",
   "name": "Breakout",
   "shortName": "Breakout",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minBuild": 5861,
   "tagline": "High score lives in the file. Invite a friend: two paddles, one wall.",
   "description": "Send the Invite in the bar above. A second paddle appears on the same brick wall — you both keep the ball up, you both clear the same bricks. Your high score is saved in this file, so close it and come back still on the same run of luck.\n\nOn your own it is the original: an orange paddle, a wall of colourful bricks, three lives. Drag the paddle or use the arrows. Space launches the ball. Up and down pick a level from the menu before you start.\n\nOn a phone the paddle follows your finger. There is no account and nothing to install. A third person who opens the link can watch; they do not get a paddle.\n\nAn unofficial port of Jake Gordon's JavaScript Breakout, MIT-licensed. This copy adds the extra paddle, and keeps the score in the file.",
@@ -40,14 +40,14 @@
   "cover": "/apps/breakout/cover.jpg",
   "screenshots": [],
   "gif": "/apps/breakout/breakout.gif",
-  "bytes": 316526,
+  "bytes": 112091,
   "download": 0,
   "provides": null,
-  "sha256": "abf2e7cb509d3740a0c4a613ca408ecbec2fc2d88dd99a6655e6b0b59ca4539d",
+  "sha256": "47c7fea8647819e5b564ca90e04b905dc294852f8670eeaf072c881cd888632c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

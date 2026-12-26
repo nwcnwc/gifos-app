@@ -20,6 +20,7 @@
     AGENT_WORDS_CUT_MS: 15000,   // ms
     AGE_GATE_MS: 120000,   // ms
     ALARM_ACK_RING_MS: 30000,   // ms
+    APP_MEM_SAVE_MS: 250,   // ms
     APP_PEOPLE_READ_MS: 2000,   // ms
     APP_ROOM_AWAY_MS: 15000,   // ms
     APP_ROOM_BEAT_MS: 1000,   // ms

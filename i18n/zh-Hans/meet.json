@@ -743,6 +743,7 @@
  "meet.stCancelledThisAppIsPasskey": "已取消——此应用已用通行密钥锁定。",
  "meet.stThisAppIsPasskeyLocked": "此应用已用通行密钥锁定。其他设备没有你的通行密钥，所以无法实时共享。",
  "meet.stTheHostHasTurnedChat": "主持人已关闭聊天。",
+ "meet.stSettingPassword": "正在设置密码…",
  "meet.stSlowModeWaitAFew": "慢速模式：请等几秒再发消息。",
  "meet.stSlowModeHeld": "慢速模式：你的消息将在几秒后发出。",
  "meet.stFilesAreNotAllowedHere": "这里不允许发送文件。",

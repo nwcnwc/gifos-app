@@ -3772,7 +3772,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   .ct-appbox { background: none; pointer-events: none; }
   /* The app's own pane stays where it is (moving an iframe reloads it): it
      hides while another tab is shown, and keeps running. */
-  body.comfy.has-app.ct-app-off:not(.app-full) #apppane { visibility: hidden; pointer-events: none; }
+  body.comfy.has-app.ct-app-off:not(.app-full) #apppane { visibility: hidden; pointer-events: none; width: var(--seat-w, 100vw); height: var(--seat-h, 100vh); }
   body.ct-present.has-app:not(.ct-app-off):not(.app-full) #apppane { z-index: 34; }
   /* Presentation view: the area holds the whole screen; the meeting's chrome waits under it. */
   body.ct-present .ctarea { border-radius: 0; }

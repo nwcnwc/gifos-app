@@ -4,7 +4,7 @@
   "appId": "underrun",
   "name": "Underrun",
   "shortName": "Underrun",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minBuild": 5861,
   "tagline": "Underrun: the corridor shooter, complete in one GIF.",
   "description": "This is Underrun in a GIF you keep. Close it and your best floor is still there. Send the invite and extra soldiers drop into the same halls.\n\nThe year is 2718. The facility went dark. Spiders in the corridors, turrets around the corners, and every computer that runs the place is offline. Walk the halls, shoot what comes for you, and reboot each machine. When the last one on a floor comes back, you hop to the next.\n\nThree floors. Health packs on the ground. The things in the dark do not wait.\n\nOn a phone it is a twin-stick: left thumb walks, right thumb aims and fires. On a computer it is WASD or the arrows, and the mouse to shoot.\n\nAn unofficial port of Underrun by phoboslab, the 2018 js13kGames entry. Music by Andreas Lösch. This copy adds the sticks a phone needs, the extra soldiers, and a save.",
@@ -40,14 +40,14 @@
   "cover": "/apps/underrun/cover.jpg",
   "screenshots": [],
   "gif": "/apps/underrun/underrun.gif",
-  "bytes": 259849,
+  "bytes": 109687,
   "download": 0,
   "provides": null,
-  "sha256": "d5ff0b9b38522976098f5d118b6bf8a27ee7848c209c3b55e379fd6c878d3a01",
+  "sha256": "19f5700ca780afe4b219915056e33d344ddb255cc95153fe8421930c7de4c34c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

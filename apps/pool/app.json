@@ -4,7 +4,7 @@
   "appId": "pool",
   "name": "Pool",
   "shortName": "Pool",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "minBuild": 5861,
   "tagline": "Pool across two phones. Red against yellow, then the black.",
   "description": "Press Invite and a friend takes the other turn on their own phone or computer.\n\nFifteen coloured balls, the black in the triangle, the white on its spot. Pot your colours, then the black. A foul and you place the white yourself.\n\nOn your own you play a computer that tries a handful of shots and picks the best. Two of you can pass the same screen. On a phone, pull back with your finger to aim and let go to shoot — the table turns to fill the screen.\n\nAn unofficial port of Classic Pool Game by henshmi. This copy adds a friend on a second device, and touch.",
@@ -39,14 +39,14 @@
   "cover": "/apps/pool/cover.jpg",
   "screenshots": [],
   "gif": "/apps/pool/pool.gif",
-  "bytes": 445932,
+  "bytes": 292502,
   "download": 0,
   "provides": null,
-  "sha256": "edf25e866dc254f35b6d65c95087f94ad499c7246ea4a7056a48480bcbed52c7",
+  "sha256": "6281bb5ce6ee6bb90d608ddbf12f6161ae058d65f0b9d27cd40ff194fbbaad31",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

@@ -4,7 +4,7 @@
   "appId": "pong",
   "name": "Pong",
   "shortName": "Pong",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "minBuild": 5861,
   "tagline": "Pong across two phones. Send the link, first to nine.",
   "description": "Send a friend the invite. They take the other paddle on their phone or their computer.\n\nOn your own you play a computer that gets sharper when it is behind and sloppier when it is winning. Drag your paddle with a finger, or use Q and A on the left and P and L on the right. First to nine. Close it, come back: your wins are remembered.\n\nAn unofficial port of Jake Gordon's JavaScript Pong. This copy adds a friend on a second device, and a paddle you can drag.",
@@ -39,14 +39,14 @@
   "cover": "/apps/pong/cover.jpg",
   "screenshots": [],
   "gif": "/apps/pong/pong.gif",
-  "bytes": 305665,
+  "bytes": 88036,
   "download": 0,
   "provides": null,
-  "sha256": "0ca4f87acf5c5f154d1c91baeb2d6fe56076d6a7d3c992c62fd3ba1cc8a7e1c0",
+  "sha256": "04f1b4f08773c059abb7735872ea40db8fd53d6948ca480a244490b048050cc2",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
