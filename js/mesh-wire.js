@@ -1904,9 +1904,10 @@
       lockStand() {
         if (stopped || !raw || !iAmInsideTheRoom() || seat.coord.pc === 0 || typeof raw.doorCall !== 'function') return;
         const was = doorCalled(); raw.doorCall(raw.id, -1);   // not standing yet: the seat registers (under my key, the new one)
-        // A second change inside the stand, at a relay that took no knock with the lock: my entry there is still sealed under the key
-        // before, and its hold is the first stand's. Off the list and on again: the new key, a whole hold.
-        if (was && !(sock && sock.conn && sock.conn.knocks)) { sendRaw({ t: 'unlist' }); lastRegAt = 0; reregister('lock-stand'); }
+        // Already standing (a second change inside the stand, a door call): the seat registers nothing again, so I do, under the key
+        // that has just moved. At a relay that took no knock with the lock my entry there is the first stand's, with its hold: off
+        // the list first, so this is a whole new stand (where the knock was taken, the frame before the lock did that).
+        if (was) { if (!(sock && sock.conn && sock.conn.knocks)) sendRaw({ t: 'unlist' }); lastRegAt = 0; reregister('lock-stand'); }
       },
       doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now
@@ -1919,7 +1920,7 @@
       // holding the new password can't decrypt any greeter blob (R6 reads as
       // "wrong password") until every greeter's E3 re-knock… which would also
       // have used the stale key, locking them out until a reload.
-      setKey(k) { if (k) { lockKey = null;   /* my own key moves: the door's entry and the room's key are one again (doorKey) */ if (k !== roomKey) { oldKeys.unshift(roomKey); if (oldKeys.length > 4) oldKeys.length = 4; keySetAt = Date.now(); lockedFired = false; doorFired = false; /* a new key re-arms the door challenge: a seated page re-keys in place (no new node), and a later change it misses must still ask */ } roomKey = k; sealedSoloRuns = 0; /* the counter means "sealed replies under MY CURRENT key" — evidence gathered under the old key must not fire a challenge past a re-key */ try { if (sock && sock.rejected) sock.kick(); } catch (e) {} /* credential change: the ONE sanctioned re-arm of a policy-rejected socket */ try { if (seat && seat.hasCoord && seat.state === 3 && seat.coord.pc === 0) { lastRegAt = 0; /* the old key's blob is what the door serves until this lands: never wait out the throttle */ reregister('setkey'); } } catch (e) {} } },
+      setKey(k) { if (k) { if (lockKey && k === lockKey.k) lockKey = null;   /* my own key has moved to the lock's: the door's entry and the room's key are one again (doorKey) */ if (k !== roomKey) { oldKeys.unshift(roomKey); if (oldKeys.length > 4) oldKeys.length = 4; keySetAt = Date.now(); lockedFired = false; doorFired = false; /* a new key re-arms the door challenge: a seated page re-keys in place (no new node), and a later change it misses must still ask */ } roomKey = k; sealedSoloRuns = 0; /* the counter means "sealed replies under MY CURRENT key" — evidence gathered under the old key must not fire a challenge past a re-key */ try { if (sock && sock.rejected) sock.kick(); } catch (e) {} /* credential change: the ONE sanctioned re-arm of a policy-rejected socket */ try { if (seat && seat.hasCoord && seat.state === 3 && seat.coord.pc === 0) { lastRegAt = 0; /* the old key's blob is what the door serves until this lands: never wait out the throttle */ reregister('setkey'); } } catch (e) {} } },
       stats() { return { peer, state: seat ? seat.state : 0, coord: (seat && seat.hasCoord) ? { pc: seat.coord.pc, r: seat.coord.r, i: seat.coord.i } : null, stranded: !!(seat && seat.stranded), tick: env.TICK, relayRefused, relayUnsent, adapter: (penv && penv.stats) ? penv.stats() : null, closes: relayCloses.slice() }; },
       // Greeter-list forensics: ring of recent onGreeters outcomes (listLen /
       // open / founded / action). See greeterTrace push in onGreeters.

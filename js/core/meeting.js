@@ -13079,21 +13079,25 @@
     async function pwBanNow(id, v) {
       const pr = await net.meetPwProof(room, av, v);
       if (!admKeys || !(await pwDoorTakes(v, pr, { ban: id }, false))) return;
-      const ep = pwEpoch + 1, no = pwNoNext(id);   // read at the answer: the room may have moved on while the lock waited
-      const wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
-      if (!wPeers || !wb) return;
-      const key = roomE2E;
-      // Someone in the waiting room is not in the room: no grant. The lock would close their socket, so they get the door's
-      // proof (it opens the door, not one frame of the room) and keep their place; Admit sends them the password (pwAdmitGrant).
-      for (const wid of waitQueue.keys()) { if (!pwWaitKey.has(wid)) pwWaitKey.set(wid, key); relaySendSealed(wid, 'password', { k: 'password', pw: '', ep, pr }, pwWaitKey.get(wid)); }
-      const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep, wb, no };
-      pwGrantOut(grant, key, null);
-      storePwEpoch(ep); retainedGrant = grant;
-      pwNoStore(no);
-      pwBarOut(no);
-      pwLog('pwban-sent ep=' + ep + ' no=' + no.length);
-      await txm(() => Promise.resolve()).then(() => rekeyRoom());
-      if (meshNode && meshNode.lockStand) meshNode.lockStand();   // L8.56.3 (see pwSetRoom)
+      try {
+        const ep = pwEpoch + 1, no = pwNoNext(id);   // read at the answer: the room may have moved on while the lock waited
+        const wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
+        if (!wPeers || !wb) return;
+        const key = roomE2E;
+        // Someone in the waiting room is not in the room: no grant. The lock would close their socket, so they get the door's
+        // proof (it opens the door, not one frame of the room) and keep their place; Admit sends them the password (pwAdmitGrant).
+        for (const wid of waitQueue.keys()) { if (!pwWaitKey.has(wid)) pwWaitKey.set(wid, key); relaySendSealed(wid, 'password', { k: 'password', pw: '', ep, pr }, pwWaitKey.get(wid)); }
+        const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep, wb, no };
+        pwGrantOut(grant, key, null);
+        storePwEpoch(ep); retainedGrant = grant;
+        pwNoStore(no);
+        pwBarOut(no);
+        pwLog('pwban-sent ep=' + ep + ' no=' + no.length);
+      } finally {
+        // the door has the ban's key whatever failed above: this page's key moves to it, and it stands at the door (L8.56.3, see pwSetRoom)
+        try { await txm(() => Promise.resolve()).then(() => rekeyRoom()); } catch (e) {}
+        if (meshNode && meshNode.lockStand) meshNode.lockStand();
+      }
       changed('renderFiles'); reactRoomState();
       pwAsking = false; changed('showPwModal', false, 'banned');
     }
@@ -15883,15 +15887,17 @@
       return (mine.done = pwNext(async () => {
         if (vo && pwEpoch > ep0) return false;   // the re-key after a vote-out waited behind another change: the room has a newer password already
         const pr = await net.meetPwProof(room, av, v);
-        if (!(await pwDoorTakes(v, pr, vo ? { vo } : null, !!av && !!v))) return false;
-        // The door has the lock. From here the page owes the rest whatever fails on the way: its key moves to the password
-        // the door holds, and where the relay took its knock with the lock (a host's order) its seat goes through the door.
-        // A relay that took no knock (it does not say `kn`) made nobody the founder: a seated host keeps its seat there, as
-        // before L8.56 (its own door entry, if it has one, is a claim its bare knock would wait behind); a host not seated
-        // yet knocks again on the new lock at once. (A newer node owns its own door.)
-        const gen = meshBootGen, kn = !!(meshNode && meshNode.lockKnocked && meshNode.lockKnocked());   // kn: the relay took my knock with the lock
-        let keyed = false, ends = false;
+        // The page owes the rest from the door's answer on, whatever fails on the way: its key moves to the password the
+        // door holds (the door has changed either way), and where the relay took its knock with the lock (a host's order)
+        // its seat goes through the door. A relay that took no knock (it does not say `kn`) made nobody the founder: a
+        // seated host keeps its seat there, as before L8.56 (its own door entry, if it has one, is a claim its bare knock
+        // would wait behind); a host not seated yet knocks again on the new lock at once. (A newer node owns its own door.)
+        const gen = meshBootGen, ends = !!av && !!v, knocked = () => !!(meshNode && meshNode.lockKnocked && meshNode.lockKnocked());   // knocked: the relay took my knock with the lock, and my seat has not stepped yet
+        let took = false, keyed = false;
         try {
+          took = await pwDoorTakes(v, pr, vo ? { vo } : null, ends);
+          if (!took) return false;
+          const kn = knocked();
           changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
           reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
           // Two messages, two audiences: the relay's door gate gets the PROOF
@@ -15924,7 +15930,6 @@
             // knocked again by a 1.5 s timer. A relay that does not say `kn`
             // gets the lock without the knock: there a seated host keeps its
             // seat as before, and one not seated yet knocks again at once.
-            ends = true;
             const wOrder = await admSigned('pwreset', { ep });
             const order = { k: 'pwreset', by: myName(), w: wOrder, ep };
             sendAll(order);
@@ -15974,11 +15979,16 @@
           // THE LOCK CALLS ITS SETTER TO THE DOOR (L8.56.3): nobody was sent out, and the first section's door entries stay
           // sealed under the old key until each of its seats has this password. A setter past the first section stands at
           // the door meanwhile as a seat called there does (FHOP.8, that law's own hold); its lock carried the entry.
-          if (meshNode && meshNode.lockStand) meshNode.lockStand();
+          // (The call is in the finally below: the stand is owed with the key.)
           return true;
         } finally {
-          if (!keyed && (ends || kn)) { try { await rekeyRoom(); } catch (e) {} }   // the room this page sat in has ended at the door: its key is the new password's, whatever failed
-          if (gen === meshBootGen && meshNode && meshNode.lockDoor && (kn || (ends && !meshCoord()))) { pwLog('pwreset-sent: my seat goes through the door'); meshNode.lockDoor(); }
+          const kn = knocked();
+          if (took || kn) {
+            if (roomPw !== v) { storePw(v); pwProof = pr; }   // the door answered and the page failed before it stored what the door holds
+            if (!keyed) { try { await rekeyRoom(); } catch (e) {} }
+            if (!ends && gen === meshBootGen && meshNode && meshNode.lockStand) meshNode.lockStand();
+            if (gen === meshBootGen && meshNode && meshNode.lockDoor && (kn || (ends && !meshCoord()))) { pwLog('pwreset-sent: my seat goes through the door'); meshNode.lockDoor(); }
+          }
         }
       }).finally(() => { if (pwSetting === mine) pwSetting = null; }));
     }
