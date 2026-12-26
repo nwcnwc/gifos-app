@@ -4,8 +4,8 @@
   "appId": "crossword",
   "name": "Crossword",
   "shortName": "Crossword",
-  "version": "1.2.0",
-  "minBuild": 947,
+  "version": "1.2.1",
+  "minBuild": 5861,
   "tagline": "A crossword that saves itself. Close it mid-puzzle — the letters stay.",
   "description": "Three original grids in one GIF: a 5×5 word square, a 7×7 of palindromes, and the little 4×4 that shipped first. Close the app and come back: every letter is still there.\n\nTap a square and type — the phone keyboard opens, and a pad sits under the grid. Check a word when you are stuck, or reveal one letter. Press Invite in the bar above and everyone fills the same grid.\n\nAn unofficial port of crosswords-js by Dave Kerr. The player is his. The puzzles were written for this copy.",
   "author": {
@@ -38,14 +38,14 @@
   "cover": "/apps/crossword/cover.jpg",
   "screenshots": [],
   "gif": "/apps/crossword/crossword.gif",
-  "bytes": 209292,
+  "bytes": 106022,
   "download": 0,
   "provides": null,
-  "sha256": "bd5441701ef58304e610afb8025964f2ebf468a1eb736597e75ab6261d1f6bfe",
+  "sha256": "77ba7b8adc99d2593bea48b3be5e49848e4bbd4b8bd9fb0f44baf777b1d4a89c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

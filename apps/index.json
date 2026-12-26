@@ -2331,7 +2331,7 @@
       "appId": "crossword",
       "name": "Crossword",
       "shortName": "Crossword",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "A crossword that saves itself. Close it mid-puzzle — the letters stay.",
       "author": {
         "name": "Dave Kerr",
@@ -2345,7 +2345,7 @@
         "name": "crosswords-js",
         "blessed": false
       },
-      "minBuild": 947,
+      "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
       "updated": "2026-12-25",
@@ -2364,15 +2364,15 @@
         160
       ],
       "cover": "/apps/crossword/cover.jpg",
-      "bytes": 209292,
+      "bytes": 106022,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "bd5441701ef58304e610afb8025964f2ebf468a1eb736597e75ab6261d1f6bfe"
+      "sha256": "77ba7b8adc99d2593bea48b3be5e49848e4bbd4b8bd9fb0f44baf777b1d4a89c"
     },
     {
       "slug": "css-doodle",
@@ -3657,7 +3657,7 @@
       "appId": "fps-simple",
       "name": "FPS Simple",
       "shortName": "FPS",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "tagline": "A sunlit market street, a rifle, and whoever you send the link to.",
       "author": {
         "name": "mshumer",
@@ -3671,7 +3671,7 @@
         "name": "Claude of Duty",
         "blessed": false
       },
-      "minBuild": 1314,
+      "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-15",
       "updated": "2026-12-25",
@@ -3692,15 +3692,15 @@
         78
       ],
       "cover": "/apps/fps-simple/cover.jpg",
-      "bytes": 1154491,
+      "bytes": 1007887,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "a59526ac7365211644ebdab9d3ae8c671126f1953188348815df3f0527fbc9cf"
+      "sha256": "4a9525a37971f3bd0b699225db2873b0566a3351ccd4de9805533ad02d2379dd"
     },
     {
       "slug": "gltf-viewer",
@@ -4880,7 +4880,7 @@
       "appId": "jspaint",
       "name": "JS Paint",
       "shortName": "Paint",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Classic MS Paint, faithfully remade.",
       "author": {
         "name": "Isaiah Odhner",
@@ -4916,15 +4916,15 @@
         128
       ],
       "cover": "/apps/jspaint/cover.jpg",
-      "bytes": 1254612,
+      "bytes": 1094382,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "ccb5750bdedfa228f0d85ffee77d90191f8c01d0b1739d597c3bb1fddf1d6a0b"
+      "sha256": "bd48cb4ccdb82d828aa0c99e2821e52237d7aeca432b349df0ced2833176724f"
     },
     {
       "slug": "jungle",
@@ -5463,7 +5463,7 @@
       "appId": "matter-sandbox",
       "name": "Matter Sandbox",
       "shortName": "Matter",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "A 2D physics toy box. The pile lives in the GIF; one invite is the same room.",
       "author": {
         "name": "Liam Brummitt",
@@ -5501,15 +5501,15 @@
         72
       ],
       "cover": "/apps/matter-sandbox/cover.jpg",
-      "bytes": 314371,
+      "bytes": 129815,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "b222fee5bf6de6e844225541bfccd0d238037cac630c2168f1e8b92252de28fc"
+      "sha256": "97e719ab84087bdd312bb721e7fd26d54509bac4420125c77919da3c32df7e54"
     },
     {
       "slug": "meet",
@@ -9064,7 +9064,7 @@
       "appId": "shapez",
       "name": "shapez.io",
       "shortName": "shapez",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "tagline": "The factory lives in the GIF. One invite, and a friend is on the same belts.",
       "author": {
         "name": "tobspr Games",
@@ -9101,15 +9101,15 @@
         255
       ],
       "cover": "/apps/shapez/cover.jpg",
-      "bytes": 119378,
+      "bytes": 119709,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "3d22e83e4856d6c34c5fa3f4a3eb6de8839f60597fb4388c6360161ba7ec6744"
+      "sha256": "5bafdb94c3584743bf31fd612e9b42468c8a72d8d59ac067a9a48211845baf91"
     },
     {
       "slug": "signature-pad",
@@ -9693,7 +9693,7 @@
       "appId": "sql-playground",
       "name": "SQL Playground",
       "shortName": "SQL",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "tagline": "A SQLite database that lives in this file. Invite shares it.",
       "author": {
         "name": "sql.js authors",
@@ -9728,15 +9728,15 @@
         160
       ],
       "cover": "/apps/sql-playground/cover.jpg",
-      "bytes": 640474,
+      "bytes": 640846,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "2361082661790636afd4b6e508006df620d339c3d85ada92e751e3cf00a55645"
+      "sha256": "73bd8e91163376d06b59f4103eb45b77f956be0158b8c3e1415d96d9fa5998a1"
     },
     {
       "slug": "squoosh",
@@ -10567,7 +10567,7 @@
       "appId": "tiddlywiki",
       "name": "TiddlyWiki",
       "shortName": "Wiki",
-      "version": "5.4.1.3",
+      "version": "5.4.1.4",
       "tagline": "The wiki is the GIF — close it, hand it over, or invite someone in.",
       "author": {
         "name": "Jeremy Ruston & UnaMesa Association",
@@ -10603,15 +10603,15 @@
         72
       ],
       "cover": "/apps/tiddlywiki/cover.jpg",
-      "bytes": 922096,
+      "bytes": 922289,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "fab6f6f6bf0dd911681fc11dedec889ceb4bde104b11ae538149737251b6c21f"
+      "sha256": "d86a684e6ce06349630008b32cb36ca65d475893e5db84f87570aa6da21963da"
     },
     {
       "slug": "tilt",
