@@ -2152,12 +2152,17 @@
           if (v === true) { log('turn-sub join ' + r); subIdle(now, { join: r }, now + RESEND_MS); return; }   // the page moves its door there; no new ask meanwhile
           if (v !== false) pending = true;
         }
+        if (pending) sub.dialled = true;   // SUB.2.9: this look waits on a dial of its own
         if (!pending) {
+          const dialled = !!sub.dialled; sub.dialled = false;
           // a miss ends the dials the probe made (io.probeEnd: never a connected pair, a seat link or a TURN link's pc);
           // left open, each was re-offered off the relay through the pipe for a minute, again every door round
           for (const r of sub.probe) for (const p of (sub.heads && sub.heads.get(r)) || []) { try { if (io.probeEnd) io.probeEnd(p); } catch (e) {} }
           if (asker === 'probe') { log('turn-sub probe: no listed door reached'); subIdle(now, null, sub.retryAt); return; }   // JOIN.2: a miss asks for nothing
-          if (asker === 'joiner' && !sub.token && sub.retryAt > now) { log('turn-sub no listed door reached: the ask waits its turn'); subIdle(now, busyOut, sub.retryAt); return; }   // SUB.2.8 (4): the look while a door was opening
+          // SUB.2.8 (4): the look while a door was opening keeps the ask's pace. SUB.2.9: unless the door's word settled every seat this look
+          // named with no dial: the room that was opening is listed (these are new seats: the same ones are never looked at twice), so the
+          // service's answer has changed and the ask goes now, the same one call, sooner.
+          if (asker === 'joiner' && !sub.token && sub.retryAt > now && dialled) { log('turn-sub no listed door reached: the ask waits its turn'); subIdle(now, busyOut, sub.retryAt); return; }
           log('turn-sub no listed door reached'); subDoors(true);
         }
       }
