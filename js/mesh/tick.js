@@ -135,7 +135,7 @@
       }
       if (this.state !== 3 && this.rcPendAt >= 0 && this.oldCell && TICK - this.rcPendAt >= this.rcPendWait) {
         if (this.rcPendWait > K.RC_WAIT && !this.rcRound2) { this.rcPendAt = -1; this.rcRound2 = true; this.rcRound2At = TICK; this.rcPendWait = K.RC_WAIT; this.rcTries = 1; this.trace('RECLAIM-ROUND2', id, null, 'old=%s', coordStr(unck(this.oldCell - 1))); if (!this.resumeAsk()) this.join(); this.f.wake(id); return true; }   // L3.10.6
-        const m = msg.clone(this.rcPend); this.rcPendAt = -1; this.oldCell = 0; this.rcTakeAt = this.TICK; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); this.f.wake(id); return true;   // L3.10: my old cell, handed back with its neighbours; no new seat, no requeue
+        const m = msg.clone(this.rcPend); this.rcPendAt = -1; this.oldCell = 0; this.rcTakeAt = this.TICK; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d', m.owner); if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'reclaim'); if (m.lineF) this.lineFork = true; } this.l850Seated = true;   /* L3.11.11: the room's lineage with the cell; a cell a neighbour hands back is no ring of one (L8.50) */ this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); this.f.wake(id); return true;   // L3.10: my old cell, handed back with its neighbours; no new seat, no requeue
       }
       if (this.rcPendAt >= 0 && (!this.oldCell || this.state === 3)) this.rcPendAt = -1; else if (this.state !== 3 && this.rcPendAt >= 0) this.f.wake(id);
       if (this.rcRtAt >= 0) this.l3112Resend();   // L3.11.2

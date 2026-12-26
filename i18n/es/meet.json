@@ -743,6 +743,7 @@
   "meet.stCancelledThisAppIsPasskey": "Cancelado: esta app está bloqueada con passkey.",
   "meet.stThisAppIsPasskeyLocked": "Esta app está bloqueada con passkey. Los demás dispositivos no tienen tu passkey, así que no se puede compartir en vivo.",
   "meet.stTheHostHasTurnedChat": "El anfitrión desactivó el chat.",
+  "meet.stSettingPassword": "Estableciendo la contraseña…",
   "meet.stSlowModeWaitAFew": "Modo lento: espera unos segundos antes de volver a escribir.",
   "meet.stSlowModeHeld": "Modo lento: tu mensaje se enviará en unos segundos.",
   "meet.stFilesAreNotAllowedHere": "Aquí no se permiten archivos.",
