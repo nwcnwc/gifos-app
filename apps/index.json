@@ -17,7 +17,7 @@
       "appId": "2048",
       "name": "2048",
       "shortName": "2048",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "tagline": "Race a friend to 2048 — and come back to the board you left.",
       "author": {
         "name": "Gabriele Cirulli",
@@ -51,7 +51,7 @@
         46
       ],
       "cover": "/apps/2048/cover.jpg",
-      "bytes": 212088,
+      "bytes": 212194,
       "download": 0,
       "provides": null,
       "signature": {
@@ -59,7 +59,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "19380c8ca635d32722e59696966080131745369a010cf4dcbf8d46cf98dc08c9"
+      "sha256": "7cfd0f23e158f64c002d51834c38b9596c9d4207492a9a3ae149ef46056bb568"
     },
     {
       "slug": "a-dark-room",
@@ -2282,7 +2282,7 @@
       "appId": "cron-speak",
       "name": "Cron Speak",
       "shortName": "Cron",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Paste a cron expression, read it back in plain English.",
       "author": {
         "name": "bradymholt",
@@ -2299,7 +2299,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Developer",
         "Utilities"
@@ -2316,15 +2316,15 @@
         220
       ],
       "cover": "/apps/cron-speak/cover.jpg",
-      "bytes": 250779,
+      "bytes": 90136,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "a19d9c24d1f65f1c3972fca4faaff89ede2cedea1336457670f611bbb72ef319"
+      "sha256": "995f1e81b82efc5a0dcade28aed89693583f8df8ba9ee34dc436be8930a06a90"
     },
     {
       "slug": "crossword",
@@ -2626,7 +2626,7 @@
       "appId": "digitaljs",
       "name": "DigitalJS",
       "shortName": "DigitalJS",
-      "version": "0.14.3.1",
+      "version": "0.14.3.2",
       "tagline": "The circuit lives in the GIF. Invite shares the bench. It works on a plane.",
       "author": {
         "name": "Marek Materzok",
@@ -2643,7 +2643,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Learning",
         "Developer"
@@ -2663,15 +2663,15 @@
         138
       ],
       "cover": "/apps/digitaljs/cover.jpg",
-      "bytes": 668551,
+      "bytes": 460878,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "31cd23ee3c132a5b82984a4dbd3ee94d7125b7228b6b81d1367d53e11339354f"
+      "sha256": "c2ae8ad081e0cc360865f5820af8a2f477b25d884d125a3d48f53cbc4329e8bf"
     },
     {
       "slug": "drawnix",
@@ -4781,7 +4781,7 @@
       "appId": "json-diff",
       "name": "JSON Diff",
       "shortName": "Diff",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Paste two JSON documents, see exactly what changed.",
       "author": {
         "name": "benjamine",
@@ -4798,7 +4798,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Developer"
       ],
@@ -4815,22 +4815,22 @@
         90
       ],
       "cover": "/apps/json-diff/cover.jpg",
-      "bytes": 288362,
+      "bytes": 127363,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "d2d0fd42ee9d66b878fcabb2dbf11690520dc2373f4a92f929df6db57296d9f0"
+      "sha256": "d75970bac1b8d5a770f91459dcccd0cc50a52792860cc4a3931390e797711e6e"
     },
     {
       "slug": "json-editor",
       "appId": "json-editor",
       "name": "JSON Editor",
       "shortName": "JSON",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Edit JSON as a tree or as code, side by side.",
       "author": {
         "name": "Jos de Jong",
@@ -4847,7 +4847,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Developer",
         "Utilities"
@@ -4865,15 +4865,15 @@
         0
       ],
       "cover": "/apps/json-editor/cover.jpg",
-      "bytes": 845203,
+      "bytes": 680203,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "f1e7f9d007f3bac8ddfd1f912c4f02be0b1497e2d527fd5f5b6d2bf9dc0016d5"
+      "sha256": "74dc1a76f89e639e217ae8b7cb25854946e46cd051fb670523dc3fd4056deb74"
     },
     {
       "slug": "jspaint",
@@ -7668,7 +7668,7 @@
       "appId": "pivot",
       "name": "Pivot",
       "shortName": "Pivot",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Drop in a CSV, drag fields, get a pivot table.",
       "author": {
         "name": "Nicolas Kruchten",
@@ -7685,7 +7685,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Productivity",
         "Utilities"
@@ -7704,15 +7704,15 @@
         232
       ],
       "cover": "/apps/pivot/cover.jpg",
-      "bytes": 426338,
+      "bytes": 262507,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "019e1c61bbcb7a2888ff4ed23e0a1bb84dd2ac58c00939492fec5ac2aafa1d87"
+      "sha256": "0fde09d9c7f8f35a1525a201b03662c59ef2cd0b5a8f664f9d49bcc6003419a1"
     },
     {
       "slug": "pixel-paint",
@@ -8110,7 +8110,7 @@
       "appId": "qr-code",
       "name": "QR Code",
       "shortName": "QR",
-      "version": "1.2",
+      "version": "1.2.1",
       "tagline": "Type a link or any text. A QR code appears.",
       "author": {
         "name": "davidshimjs",
@@ -8127,7 +8127,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Utilities"
       ],
@@ -8146,15 +8146,15 @@
         32
       ],
       "cover": "/apps/qr-code/cover.jpg",
-      "bytes": 254135,
+      "bytes": 92468,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "c352acb69496ac34cdffe5c068af19ccf499be514d9416a5f712e662fa835b49"
+      "sha256": "256a6ab18c44008419e46a884276a22416cc81d6bb305338bf3b56d76f72fd57"
     },
     {
       "slug": "qr-scan",
@@ -8405,7 +8405,7 @@
       "appId": "rawgraphs",
       "name": "RAWGraphs",
       "shortName": "RAWGraphs",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "tagline": "Paste a CSV, map columns onto a chart — the dataset lives in the GIF.",
       "author": {
         "name": "DensityDesign Lab, Calibro, INMAGIK",
@@ -8422,7 +8422,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-12-24",
+      "updated": "2026-12-26",
       "categories": [
         "Productivity",
         "Utilities"
@@ -8441,15 +8441,15 @@
         0
       ],
       "cover": "/apps/rawgraphs/cover.jpg",
-      "bytes": 259923,
+      "bytes": 101099,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "7af2dfcc073904bf60a638964436226fd3460913abe7b2553d0dd02e512726c8"
+      "sha256": "97d73bd64b2ea686a96f8e73e12a6da0cebe6f098ee871286462b1d06522c4be"
     },
     {
       "slug": "reader",
@@ -10748,7 +10748,7 @@
       "appId": "tiny-yurts",
       "name": "Tiny Yurts",
       "shortName": "Yurts",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "tagline": "Drag a path from the yurt to the farm. The file keeps your best.",
       "author": {
         "name": "burntcustard",
@@ -10765,7 +10765,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -10781,7 +10781,7 @@
         70
       ],
       "cover": "/apps/tiny-yurts/cover.jpg",
-      "bytes": 120323,
+      "bytes": 120494,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10789,7 +10789,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "e4c7f23e339b3baec140378d85ffb5fb79f882f817217a9b27b5d67f85d21a97"
+      "sha256": "091c1b014eff9614300da0aaa7c99266dad828d9fae494a6fc614c8cefdbe70f"
     },
     {
       "slug": "tip-creators",
@@ -10935,7 +10935,7 @@
       "appId": "tower-game",
       "name": "Tower Game",
       "shortName": "Tower",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "Tap to drop each floor. Race a friend to the tallest tower.",
       "author": {
         "name": "iamkun",
@@ -10952,7 +10952,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Games"
       ],
@@ -10969,7 +10969,7 @@
         64
       ],
       "cover": "/apps/tower-game/cover.jpg",
-      "bytes": 755740,
+      "bytes": 755933,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10977,7 +10977,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "8b265ea86993f33e94349bb8337ea0e25bb1e260d6bb7ef50ae7721f633cac20"
+      "sha256": "3be9a0b170745ff73100977d4e6b5f7aa711f748b21372f3cc748a6c5c2f180c"
     },
     {
       "slug": "trianglify-studio",
