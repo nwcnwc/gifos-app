@@ -315,9 +315,9 @@ registerProcessor('carry-play', CarryPlay);
   // onRelayMsg), and
   //     { gk, key() the room key the list is sealed under, inside() the page is in the meeting, net (gifos-net), onList(ids), log }
   function createDoor(o) {
-    let s = null, stopped = false, told = null, asked = null, shown = null, joined = false;   // shown: the key held when the last connection showed its proof; told: the socket whose final refusal was said; asked: the key the page was asked for another one instead of
+    let s = null, stopped = false, told = null, asked = null, shown = null;   // shown: the key held when the last connection showed its proof; told: the socket whose final refusal was said; asked: the key the page was asked for another one instead of
     const log = (x) => { try { if (o.log) o.log('carry door ' + x); } catch (e) {} };
-    const pass = WIRE().createDoorPass(o, { peer: () => o.identity.peerId, identity: () => o.identity, gk: () => '', words: () => '', sock: () => s, knock: open, stopped: () => stopped });
+    const pass = WIRE().createDoorPass(o, { peer: () => o.identity.peerId, identity: () => o.identity, gk: () => '', words: () => '', sock: () => s, knock: open, renew, say: send, stopped: () => stopped });
     const up = () => !!(s && s.state === 'up');
     // The room's password is wanted: the door says so, or its list is sealed under a key I do not have. Said once per key, and only of the key I hold still
     // (k: the one that connection or list was tried with; it can move while the answer is on its way).
@@ -326,35 +326,36 @@ registerProcessor('carry-play', CarryPlay);
     // IT IS NO FOUNDER. The room's genesis key at an empty door founds the room and holds it for the page that showed it, and this page takes no
     // seat. So it asks for the list without the key, and shows the key once per connection, when somebody stands at the door (named).
     function knock() { send({ t: 'knock' }); }
+    function renew() { if (s) s.close(); open(); }
     function open() {
       if (stopped) return;
-      const me = s = o.net.steadySocket(() => { shown = o.key(); return pass.url(); }, pass.steady({ onClose: (code) => { joined = false; log('closed ' + code); pass.place.after(code); } }));
-      me.onopen = () => { log('open'); pass.place.opened(); try { if (o.onRelayOpen) o.onRelayOpen(); } catch (e) {} };   // its address was its knock
+      const me = s = o.net.steadySocket(() => { shown = o.key(); return pass.url(); }, pass.steady({ onClose: (code) => { me.conn = null; me.upAt = 0; log('closed ' + code); pass.place.after(code); } }));
+      me.onopen = () => { me.upAt = Date.now(); log('open'); pass.place.opened(); try { if (o.onRelayOpen) o.onRelayOpen(); } catch (e) {} };   // its address was its knock
       me.onmessage = async (ev) => {
         let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (!m || typeof m !== 'object') return;
         if (m.t === 'greeters') {
-          const ids = [], list = m.list || [], k = o.key();
-          for (const x of list) { try { const b = await o.net.open(k, JSON.parse(x)); if (b && b.p) ids.push(String(b.p)); } catch (e) {} }
+          const ids = [], list = m.list || [], k = o.key(), next = o.next ? o.next() : null; let moved = false;   // next: the key of a change my door has and I have not told a seat of; an entry it opens says the room has it
+          for (const x of list) { try { const e = JSON.parse(x), b = await o.net.open(k, e); if (b && b.p) ids.push(String(b.p)); else if (next && (await o.net.open(next, e))) moved = true; } catch (e) {} }
           if (stopped || s !== me) return;
-          if (m.founded) { joined = false; me.close(); open(); return; }   // the last one listed left before my key came: I am no founder, and with this connection the claim goes
+          if (m.founded) { renew(); return; }   // the last one listed left before my key came: I am no founder, and with this connection the claim goes
           if (!list.length) me.named = false; else if (!me.named) { me.named = true; send({ t: 'knock', gk: o.gk }); }
           log('greeters ' + ids.length + (m.admitted === false ? ' (not admitted)' : ''));
-          if (list.length && !ids.length && !o.inside()) { locked(false, k); return; }
+          if (moved) { try { o.onNext(); } catch (e) {} }   // the page moves to that key, and knocks again under it (onList)
+          if (!moved && list.length && !ids.length && !o.inside()) { locked(false, k); return; }
           try { o.onList(ids, m); } catch (e) {}
           return;
         }
-        if (m.t === 'joined') joined = true;
-        pass.heard(m, () => locked(true, shown));
+        if (pass.heard(me, m, () => locked(true, shown))) return;
         try { o.onRelayMsg(m); } catch (e) {}
       };
     }
     pass.begin().then(open, open);
     return {
-      send, knock, up, relayUp: up, tickMs: () => o.tickMs,
-      joined: () => joined && up(),   // the door let me in, and holds my connection
+      send, knock, renew, LOCK_THE_DOOR: pass.lock, up, relayUp: up, tickMs: () => o.tickMs,
+      joined: () => !!(s && s.conn) && up(),   // the door let me in, and holds my connection
       relayRejected: () => (s && s.rejected) || 0,   // as a mesh node's: the final close code, 0 while the relay may still let me in
-      look() { if (stopped || !s || !s.rejected || told === s) return; told = s; if (s.rejected === 4003) locked(true, shown); try { o.onRejected(s.rejected); } catch (e) {} },   // a final refusal is said once, at the page's next look
+      look() { if (pass.lockNow()) pass.lock(); if (stopped || !s || !s.rejected || told === s) return; told = s; if (s.rejected === 4003) locked(true, shown); try { o.onRejected(s.rejected); } catch (e) {} },   // a final refusal is said once, at the page's next look
       stop() { stopped = true; pass.place.stop(); if (s) s.close(); },
     };
   }
