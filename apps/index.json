@@ -4532,7 +4532,7 @@
       "appId": "isocity",
       "name": "IsoCity",
       "shortName": "IsoCity",
-      "version": "1.9.1",
+      "version": "1.9.2",
       "tagline": "Build an isometric city, and invite a friend to build on the same map.",
       "author": {
         "name": "victorqribeiro",
@@ -4567,15 +4567,15 @@
         85
       ],
       "cover": "/apps/isocity/cover.jpg",
-      "bytes": 546623,
+      "bytes": 548732,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "cdf09e5664e7444d821ccf45a53f5ce20455828a2ed629dce0dc6552a1888dbf"
+      "sha256": "5ca19cbf74431f79ad4eea9a6cd267d762ef009fc646b2e9d09dedf0d19997aa"
     },
     {
       "slug": "jpg-glitch",
@@ -10748,7 +10748,7 @@
       "appId": "tiny-yurts",
       "name": "Tiny Yurts",
       "shortName": "Yurts",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Drag a path from the yurt to the farm. The file keeps your best.",
       "author": {
         "name": "burntcustard",
@@ -10781,15 +10781,15 @@
         70
       ],
       "cover": "/apps/tiny-yurts/cover.jpg",
-      "bytes": 249858,
+      "bytes": 120323,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "8e5c72e165d716bf96624230e5988a7004343c01f6c5c9246b07be2da986dcd0"
+      "sha256": "e4c7f23e339b3baec140378d85ffb5fb79f882f817217a9b27b5d67f85d21a97"
     },
     {
       "slug": "tip-creators",
@@ -11288,7 +11288,7 @@
       "appId": "vintage-poker",
       "name": "Vintage Poker",
       "shortName": "Poker",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "tagline": "Texas Hold'em with friends. Everyone who opens your link takes a seat.",
       "author": {
         "name": "Patrick Obermeier",
@@ -11323,7 +11323,7 @@
         58
       ],
       "cover": "/apps/vintage-poker/cover.jpg",
-      "bytes": 87630,
+      "bytes": 87915,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11331,7 +11331,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "41258fd89542935f0ef1f57b22e8a15af60775f6699771dd3adcaa32c67a9409"
+      "sha256": "2bc62994d2da79b3e82fee9e6dddf999d1a98c37cdc88d3ed7aa8cd0076b25cd"
     },
     {
       "slug": "vocal-remover",
