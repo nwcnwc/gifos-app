@@ -964,7 +964,8 @@
         lastRelayRx = Date.now();
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === 'pong') { doorPongDue = 0; return; }
-        if (m.t === 'pwset') { lockHold = true; const r = lockRes; lockRes = null; if (r) r(); return; }   // L8.56: the relay's answer to my lock (it changed the lock and took my knock)   // door keepers: the edge's answer to my ping
+        if (m.t === 'pwset') { const r = lockRes; lockRes = null; if (r) r(true); return; }
+        if (m.t === 'error' && lockRes) { const r = lockRes; lockRes = null; r(false); }   // the relay refused my lock (not the room's host): whoever waits for its answer is told   // L8.56: the relay's answer to my lock (it changed the lock and took my knock)   // door keepers: the edge's answer to my ping
         if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
@@ -1755,7 +1756,8 @@
       // the door in place (Seat.lockDoor); its own knock comes behind the setpw on the same socket and is answered as the
       // founder's (relay.js: the door's founder knocking again before it took its seat).
       lockKnock() { return (stopped || !raw) ? null : { gk: gkStr() }; },
-      lockAnswer() { return new Promise((res) => { lockRes = res; }); },   // resolves when the relay has answered my lock; a socket that is down keeps the lock queued, so this waits with it
+      lockTaken() { lockHold = true; },   // the relay took my knock with the lock: until my seat has gone through the door I register nothing for the room that ended
+      lockAnswer() { return new Promise((res) => { lockRes = res; }); },   // true when the relay has answered my lock (the door has it), false when it refused; a socket that is down keeps the lock queued, so this waits with it
       lockDoor() { lockHold = false; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; raw.lockDoor(); },
       doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now

@@ -13000,16 +13000,32 @@
       pwBanChain = pwBanChain.then(() => pwBanNow(id)).catch((err) => pwChainFailed(err, false));
       return pwBanChain;
     }
+    // THE DOOR FIRST (see pwSetRoom): the lock goes to the relay under the proof the door still holds; where the relay
+    // answers (`kn` in its joined frame) this page's password and door proof move at the answer, elsewhere as before.
+    // One path for every lock this page sets: the Password dialog, a host's order, a ban's new key. False: the relay
+    // refused the lock or a newer node owns the door; nothing has changed then.
+    async function pwDoorTakes(frame, v, pr) {
+      const node = meshNode, ask = relayKn && !!(node && node.lockAnswer);
+      relaySendObj(ask ? Object.assign(frame, { a: '1' }) : frame);
+      if (ask) {
+        setStatus(__G.pure.uiText('stSettingPassword', '🔒 Setting the password…'));
+        const took = await node.lockAnswer();
+        if (node !== meshNode) return false;
+        setStatus(took ? '' : PW_ADMIN_ONLY);
+        if (!took) return false;
+      }
+      storePw(v); pwProof = pr;
+      return true;
+    }
     async function pwBanNow(id) {
       const v = pwRandom(), pr = await net.meetPwProof(room, av, v), ep = pwEpoch + 1, no = pwNoNext(id);
       const wRelay = await admSigned('setpw', { pw: pr }), wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
       if (!wRelay || !wPeers || !wb) return;
       const key = roomE2E;
-      storePw(v); pwProof = pr;
+      if (!(await pwDoorTakes({ t: 'setpw', pw: pr, w: wRelay }, v, pr))) return;   // the door first: a host past the first section opens its socket for this lock under the proof the door still holds
       // Someone in the waiting room is not in the room: no grant. The lock would close their socket, so they get the door's
       // proof (it opens the door, not one frame of the room) and keep their place; Admit sends them the password (pwAdmitGrant).
       for (const wid of waitQueue.keys()) { if (!pwWaitKey.has(wid)) pwWaitKey.set(wid, key); relaySendSealed(wid, 'password', { k: 'password', pw: '', ep, pr }, pwWaitKey.get(wid)); }
-      relaySendObj({ t: 'setpw', pw: pr, w: wRelay });
       const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep, wb, no };
       pwGrantOut(grant, key, null);
       storePwEpoch(ep); retainedGrant = grant;
@@ -15781,14 +15797,16 @@
     // the room again for them (voteRekey); it gives nobody anything.
     function pwSetRoom(v, vo) {
       if (hasAdminRoom() && !amAdmin) { setStatus(PW_ADMIN_ONLY); return; }   // THE one refusal: a room run by a host takes its password from nobody else, and a page never re-keys itself on an order it cannot sign
-      storePw(v);
-      net.meetPwProof(room, av, roomPw).then(async (pr) => {
-        // THE DOOR PROOF MOVES WHEN THE DOOR HAS THE LOCK. A page past the first section holds no relay socket and opens
-        // one for the lock; that socket must show the proof the door still holds. (Shown the new one, it was refused
-        // "password required", the lock never arrived, and the room moved to a password its door did not have.) Where
-        // the relay answers the lock (`kn`, the hosted order below) the proof moves at that answer; elsewhere as before.
-        const proofAtAnswer = !!av && !!v && relayKn && !!(meshNode && meshNode.lockKnock);
-        if (!proofAtAnswer) pwProof = pr;
+      net.meetPwProof(room, av, v || '').then(async (pr) => {
+        // THE DOOR FIRST: A LOCK CHANGE IS ONE ACT (gifos docs/healing-laws.md L8.56). This page's door proof and stored
+        // password are statements about the door, so they change when the door has changed and never before. The lock goes
+        // to the relay under the proof the door still holds (a page past the first section holds no relay socket and
+        // opens one for this frame; shown the NEW proof there it was refused "password required", the lock never
+        // arrived, and the room moved to a password its door did not have: newcomers with the right password locked
+        // out for good). The relay answers a page that asks (`a`); until the answer nothing has happened: this page keeps
+        // its password, its key and its seat, nobody in the room is told, and it shows a true word. A socket that is
+        // down keeps the frame until it is back. A relay that does not say `kn` answers nothing: there as before.
+        const ask = relayKn && !!(meshNode && meshNode.lockAnswer), doorTakes = (frame) => pwDoorTakes(frame, v, pr);
         // Two messages, two audiences: the relay's door gate gets the PROOF
         // (it only ever compares equality); the room's occupants get the
         // plaintext SEALED ({k:'pwinfo'}), so each can store it and derive
@@ -15821,14 +15839,9 @@
           // gets the lock without the knock: there a seated host keeps its
           // seat as before, and one not seated yet knocks again at once.
           const wOrder = await admSigned('pwreset', { ep });
-          const kn = relayKn && meshNode && meshNode.lockKnock ? meshNode.lockKnock() : null;
-          relaySendObj(kn ? { t: 'setpw', pw: pr, w: wRelay, kn } : { t: 'setpw', pw: pr, w: wRelay });
-          // ONE ACT: the order leaves for the room only when the relay has answered the lock. A page past the door has
-          // no relay socket and opens one for this frame; a socket that is down keeps the frame until it is back. Until
-          // the answer nothing has happened: this page keeps its seat, nobody is told of a lock no door has, and no guest
-          // can come back to a door that is still open. (A relay that takes no knock answers nothing: there as before.)
-          if (kn) { const node = meshNode; setStatus(__G.pure.uiText('stSettingPassword', '🔒 Setting the password…')); await node.lockAnswer(); if (node !== meshNode) return; setStatus(''); }
-          pwProof = pr;   // the door has the lock (or an older relay took it unanswered): my proof for it from now on
+          const kn = ask && meshNode.lockKnock ? meshNode.lockKnock() : null;
+          if (!(await doorTakes(kn ? { t: 'setpw', pw: pr, w: wRelay, kn } : { t: 'setpw', pw: pr, w: wRelay }))) return;
+          if (kn && meshNode && meshNode.lockTaken) meshNode.lockTaken();
           const order = { k: 'pwreset', by: myName(), w: wOrder, ep };
           sendAll(order);
           pwBootOut(Array.from(peers.keys()));   // every present page is out of the room until it types the new password: its seat is given its goodbye
@@ -15850,7 +15863,7 @@
           return;
         }
         const wPeers = hasAdminRoom() ? await admSigned('pwinfo', { pw: v, ep }) : undefined;   // a captured room hands the password to everyone inside, signed
-        relaySendObj({ t: 'setpw', pw: pr, w: wRelay });
+        if (!(await doorTakes({ t: 'setpw', pw: pr, w: wRelay }))) return;   // the members get the password only when the door has it
         const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep };
         if (Array.isArray(vo) && vo.length) grant.vo = vo.slice(0, 16);
         pwGrantAll(grant);   // never to a seat the room voted out (pwShut)
