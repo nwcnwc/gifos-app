@@ -14466,7 +14466,7 @@
       else if (!P.looked) { P.looked = true; P.ask({ ifAvailable: true }); }
     }
     Object.assign(onePlace, {
-      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, place: null, drop: null, behind: false, gone: '',   // had: this page has held the place; away: another tab took it; behind: I took it from another tab; gone: the seat of the tab I came back after
+      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, place: null, drop: null, behind: false, came: false, gone: '',   // had: this page has held the place; away: another tab took it; behind: I took it from another tab; came: I came back after another tab; gone: that tab's seat
       key: () => 'gifos_in:' + myDevHash, mine: () => !!onePlace.place,
       ask(how) {
         const P = onePlace, locks = navigator.locks; if (!locks || !myDevHash || P.asked || P.end) return;
@@ -14488,12 +14488,12 @@
         const P = onePlace, app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined, stg = onStageNow() ? +myStatus.stg : 0;
         try { if (app || stg || !P.end || P.behind) localStorage.setItem(P.key(), JSON.stringify({ at: Date.now(), app, stg, ended, took: P.end ? undefined : 1, id: P.end ? myId : undefined })); } catch (e) {}
       },
-      take(back) {
+      take() {
         const P = onePlace; if (!P.place || P.away) return;
         let o = null; try { o = JSON.parse(localStorage.getItem(P.key()) || 'null'); } catch (e) {}
-        if (!o || !(back ? Date.now() - (+o.at || 0) < SEAT_MEM_MS : o.took && o.at >= P.askedAt)) return;
+        if (!o || !(o.took ? o.at >= P.askedAt : P.came && Date.now() - (+o.at || 0) < SEAT_MEM_MS)) return;   // a closing tab's note can come after its place did: another process wrote it (the storage event brings it)
         try { localStorage.removeItem(P.key()); } catch (e) {}
-        if (back) P.gone = String(o.id || ''); else P.behind = true;
+        if (o.took) P.behind = true; else P.gone = String(o.id || '');
         if (+o.stg > 0 && !myStatus.stg) { setStage(true); if (myStatus.stg) { myStatus.stg = +o.stg; stageResumeUntil = Date.now() + 20000; } }   // the order it had, as after a reload
         if (o.app) appShareBack(o.app);
         broadcastStatus();
@@ -14534,7 +14534,7 @@
         P.away = false; if (leftScreenUp || bannedOut) return;
         clog('one-place back');
         leaving = false; statusHoldUntil = 0;
-        P.take(true); startMesh(); updateStatus();
+        P.came = true; P.take(); startMesh(); updateStatus();
         try { (0, /*()*/__M.syncSpeech)(); (0, /*()*/__M.keepAwake)(); } catch (e) {}
       },
       // This page goes for good, or its person left: the next tab in line may come back.
