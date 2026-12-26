@@ -9190,7 +9190,7 @@
     const turnWeb = new Map();   // far peer id -> the web path end of that link (js/meet-tunnel.js)
     // The relay says it carries TURN handshakes (`tv` frames, the tvouch verb) on its joined frame. An older relay closes a
     // socket that sends an unlisted type, so without its word this page asks for no link and answers none.
-    let relayTv = false, relayHl = false;   // relayHl: this relay takes a host proof on {t:'acl'} (joined.hl; HOSTLATE)
+    let relayTv = false, relayHl = false, relayKn = false;   // relayHl: this relay takes a host proof on {t:'acl'} (joined.hl; HOSTLATE)
     const turnFacts = new Map();   // link id → { id, a, b, up, v, s, c, g, va, vb, at }
     const turnSubs = new Map();    // subscriber pid → { tier (display), links (signed turnVideoLinks), exp, ticket, at }
     // THE TURN TRACE IN THE DEBUG EXPORT (HOTELFIX, the 'turn' ring, debug on only): every line the TURN links say (turn-look, turn-direct in
@@ -13116,6 +13116,7 @@
       // Left as a reload, not stopped: a stopped node sends no reload mark, so
       // the seat coming back waits out the crash path's reclaim wait (10 s).
       sendMeshLeave({ type: 'pagehide', back: true });
+      seatMemSave(true);   // L8.56.1: the room I sat in ended with the order: I remember no cell and knock as a newcomer under my own identity (asking after a cell of a room that is gone cost each page rounds of 10 s)
       sayState('passwordChanged');
       doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
       __G.host.reload('password-changed');
@@ -14282,9 +14283,9 @@
     const SEAT_MEM_MS = __G.timings.SEAT_MEM_MS;   // LEASE_T: past it no neighbour holds the cell
     let seatMemNow = null;
     function seatMemKey() { return 'gifos_seat:' + String(room || ''); }
-    function seatMemSave() {
-      const ck = meshNode && meshNode.myCell ? meshNode.myCell() : -1;
-      if (!myIdentitySeed || ck < 0 || EMBED) return;   // an embed keeps no seat memory: two players of one room in a tab share sessionStorage
+    function seatMemSave(noCell) {   // noCell: sent to the door by the host's order (pwLeaveForDoor)
+      const ck = noCell ? -1 : meshNode && meshNode.myCell ? meshNode.myCell() : -1;
+      if (!myIdentitySeed || (ck < 0 && !noCell) || EMBED) return;   // an embed keeps no seat memory: two players of one room in a tab share sessionStorage
       // my share is held as long as my seat is: the same record, erased by the same Leave (appShareBack)
       const app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined;
       try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, at: Date.now(), app })); } catch (e) {}
@@ -14858,6 +14859,7 @@
       }
       if (m.t === 'tvcnt' && __G.tvAir) { try { __G.tvAir.heardCount(m); } catch (e) {} }   // THE DOOR'S COUNT: carried to gifos.tv by js/meet-tvair.js
       if (m.t === 'joined') relayTv = m.tv === 1;   // this relay vouches for TURN links (see relayTv)
+      if (m.t === 'joined') relayKn = m.kn === 1;   // L8.56: this relay reads the setter's knock in a setpw (an older relay's frame law drops a frame with a field it does not know)
       if (m.t === 'joined') relayHl = m.hl === 1;   // HOSTLATE: an older relay's frame law closes a socket whose {t:'acl'} carries hp
       if (m.t === 'joined' && !av) capServerKey = m.cap && m.cap.ck ? m.cap.ck : null;   // the server's word on the capture at this join
       if (m.t === 'joined' && !av) capAclHear(m.cap);   // the captor's Stage flags, the server's word (none: no capture)
@@ -15790,27 +15792,40 @@
           // ADMIN ROOM, A PASSWORD SET OR CHANGED: the door locks with the
           // new proof, and the room gets the signed ORDER, never the
           // password. Every other page leaves for the door's prompt
-          // (pwBootToDoor); this page keeps its seat and moves to the new
-          // key once the order has left under the old one. The order is
-          // retained: a page that missed it and still speaks the old key is
-          // sent it again (healStaleFrom, healBehindDoor).
+          // (pwBootToDoor). The order is retained: a page that missed it and
+          // still speaks the old key is sent it again (healStaleFrom,
+          // healBehindDoor).
+          // THE LOCK CARRIES ITS KEEPER (gifos docs/healing-laws.md L8.56).
+          // The order ends the room this page sits in: nobody is left in it,
+          // and every door entry of before was written for it. So the lock
+          // carries this page's own knock (`kn`): the relay changes the lock
+          // and takes the knock in one step, and this page is the founder of
+          // the emptied door before anybody can come back. Its seat then goes
+          // through the door in place (no reload, no new node, no new
+          // socket: camera, share, recording and chat are the page's, not
+          // the seat's), once the order has left under the old key and the
+          // key has moved. One path, seated in Section 1, seated deep or not
+          // seated yet. Before: this page kept its seat; a host outside
+          // Section 1 had no entry, the first guest back with the password
+          // founded a second room beside it (two rooms for up to 40 s in 20
+          // of 20 runs of 30 early guests), and a host not seated yet
+          // knocked again by a 1.5 s timer. A relay that does not say `kn`
+          // gets the lock without the knock, and the seat's own knock
+          // follows it: two steps, the door still one queue.
           const wOrder = await admSigned('pwreset', { ep });
-          relaySendObj({ t: 'setpw', pw: pr, w: wRelay });
+          const kn = relayKn && meshNode && meshNode.lockKnock ? meshNode.lockKnock() : null;
+          relaySendObj(kn ? { t: 'setpw', pw: pr, w: wRelay, kn } : { t: 'setpw', pw: pr, w: wRelay });
           const order = { k: 'pwreset', by: myName(), w: wOrder, ep };
           sendAll(order);
           pwBootOut(Array.from(peers.keys()));   // every present page is out of the room until it types the new password: its seat is given its goodbye
           storePwEpoch(ep); retainedGrant = order;
-          pwLog('pwreset-sent ep=' + ep);
-          txm(() => Promise.resolve()).then(() => rekeyRoom());
-          // An admin who locks the room before she holds a seat (nobody
-          // inside would seat her) knocks again on the new lock: the door
-          // drops at once every socket that has not passed it, so her fresh
-          // knock founds the room instead of waiting out her join round.
-          if (!meshCoord()) {
-            const gen = meshBootGen;
-            pwLog('pwreset-sent unseated: knocking again on the new lock');
-            setTimeout(() => { if (gen !== meshBootGen || leaving || bannedOut || pwBlocked || meshCoord()) return; startMesh(); }, 1500);
-          }
+          pwLog('pwreset-sent ep=' + ep + (kn ? ' (the lock carries my knock)' : ''));
+          const gen = meshBootGen;
+          txm(() => Promise.resolve()).then(() => rekeyRoom()).then(() => {
+            if (gen !== meshBootGen || leaving || bannedOut || pwBlocked || !meshNode || !meshNode.lockDoor) return;
+            pwLog('pwreset-sent: my seat goes through the door');
+            meshNode.lockDoor();
+          });
           return;
         }
         const wPeers = hasAdminRoom() ? await admSigned('pwinfo', { pw: v, ep }) : undefined;   // a captured room hands the password to everyone inside, signed

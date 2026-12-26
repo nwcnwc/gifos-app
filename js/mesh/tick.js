@@ -522,6 +522,14 @@
       this.f.wake(id);
     },
 
+    // C++: mesh_seat.inc:Seat::lockDoor
+    // L8.56 THE LOCK CARRIES ITS KEEPER: the host's order ended the room I sit in, and the relay took my knock with the lock.
+    // I go through the door in place, as a seat with a roster of ghosts does (E1): the knock meets the emptied door and founds.
+    lockDoor() {
+      this.trace('L8.56-LOCK', this.id, this.hasCoord ? this.coord : null, 'state=%d', this.state);
+      this.haveRoster = false; this.roster.length = 0; this.drainAt = 0;
+      if (this.state === 3 && this.hasCoord) this.requeue('L8.56-lock'); else this.join();
+    },
     // C++: mesh_seat.inc:Seat::drainOrReenter
     drainOrReenter() {
       const TICK = this.TICK, id = this.id, coord = this.coord;

@@ -1746,6 +1746,12 @@
       // The §LOCK door-side heal's own listing (PWSPLIT): a writer was behind me on my last list, so I read the door again
       // at the grant's pace (DOOR_GRANT_PACE_MS) to hand it the grant again while it stays behind. Since DOORE3 nothing
       // else lists the door on a clock: the audit runs only for E3.A's work, and a writer behind me is none of it.
+      // L8.56 THE LOCK CARRIES ITS KEEPER (gifos docs/healing-laws.md). lockKnock: my knock as the host's `setpw` carries it
+      // (the room's key string every knock presents; no blob: I leave my seat for the door). lockDoor: my seat goes through
+      // the door in place (Seat.lockDoor); its own knock comes behind the setpw on the same socket and is answered as the
+      // founder's (relay.js: the door's founder knocking again before it took its seat).
+      lockKnock() { return (stopped || !raw) ? null : { gk: gkStr() }; },
+      lockDoor() { if (stopped || !raw || typeof raw.lockDoor !== 'function') return; raw.lockDoor(); },
       doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now
       // (re-register as a door, or ask for the list), so a change made while
