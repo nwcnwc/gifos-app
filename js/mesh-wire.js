@@ -1201,7 +1201,10 @@
       if (!sock) makeSock();
       const c = sock.conn;
       if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
-      if (!l.at && l.ready && !l.ready()) return;   // the page could not tell its room yet (pwRoomHears): the next tick asks again
+      if (!l.at && l.ready && !l.ready()) {   // the page could not tell its room yet (pwRoomHears): the next tick asks again, for as long as Save waits for a seat (pwRekeyWait) on a connection the door has let in; then the lock goes
+        if (l.held !== c) { l.held = c; l.heldAt = Date.now(); }
+        if (Date.now() - l.heldAt < TM.PW_REKEY_SEAT_MS) return;
+      }
       l.conn = c; l.at = Date.now();
       let f; try { f = await l.frame(l.after); } catch (e) { l.done(false); return; }   // signed anew for every connection: an order has a replay window, a line can be down longer
       if (stopped || lockNow() !== l || !sock || sock.conn !== c) return;
