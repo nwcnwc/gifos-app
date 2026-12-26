@@ -4,7 +4,7 @@
   "appId": "hextris",
   "name": "Hextris",
   "shortName": "Hextris",
-  "version": "1.2",
+  "version": "1.3",
   "minBuild": 5861,
   "tagline": "Race a friend from the same falling hexes — your high score lives in the GIF.",
   "description": "On your own it is Hextris, fully offline: rotate the hex, match three of a colour, keep the stacks inside the grey ring. Close it, come back, your top three scores are still in this file.\n\nSend the Invite in the bar above and it becomes a race. You both get the same sequence of falling blocks, each on your own hex. Last one still stacking wins. There is no account and no server — the link is the room.\n\nOn a phone, tap the left and right sides, or use LEFT / RIGHT / FAST under your thumbs. On a computer it is the arrows (or A/D) and down to hurry a block in.\n\nAn unofficial port of Hextris by Logan Engstrom, Garrett Finucane, Noah Moroze and Michael Yang, GPL-3.0. This copy keeps the high score in the file and adds the race.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/Hextris/hextris"
   },
   "releaseDate": "2026-08-30",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -40,14 +40,14 @@
   "cover": "/apps/hextris/cover.jpg",
   "screenshots": [],
   "gif": "/apps/hextris/hextris.gif",
-  "bytes": 356802,
+  "bytes": 155832,
   "download": 0,
   "provides": null,
-  "sha256": "0c312d85c2fe7ccf63f996db6cb5d9029da3149a3a7a8d7b48fce5dff29b4e85",
+  "sha256": "3ae3d790bfe467b9f2c447de39917f8890d66ccd24a0da4f1d00e1864d656e1f",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
