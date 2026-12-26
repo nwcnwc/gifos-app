@@ -13029,10 +13029,11 @@
     // connection ends), and the door closes on members who never heard the new password. So the lock waits for one open link
     // to a member too (the word goes on from hop to hop); with nobody else in the room there is nobody to tell. The status line
     // says "Setting the password…" for as long as that takes: the page never calls a password set that its door does not know.
+    // The wait is bounded (LOCK_THE_DOOR: PW_REKEY_SEAT_MS on one connection): no change and no ban hangs on what others do.
     function pwRoomHears(out) {
       const s = meshSeat(); let others = 0;
       if (!s || !s.occ) return true;
-      if (!meshCoord()) return false;   // between two seats: it sits first (alone, it founds the room)
+      if (!meshCoord()) return !!(s.raw && !s.raw.wasSeated);   // between two seats it sits first (alone, it founds the room); a page that never had a seat here has no members to tell, and its lock may be its way in
       for (const v of s.occ.values()) {
         const id = String(v || ''); if (!id || id === String(myId) || id === String(out || '') || pwShut(id)) continue;
         const q = peers.get(id); others++;
