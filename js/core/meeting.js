@@ -14464,18 +14464,18 @@
       else if (!P.looked) { P.looked = true; P.ask({ ifAvailable: true }); }
     }
     Object.assign(onePlace, {
-      away: false, had: false, looked: false, end: false, asked: null, askedAt: 0, place: null, drop: null,   // had: this page has held the place; away: another tab took it
+      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, place: null, drop: null,   // had: this page has held the place; away: another tab took it
       key: () => 'gifos_in:' + myDevHash, mine: () => !!onePlace.place,
       ask(how) {
         const P = onePlace, locks = navigator.locks; if (!locks || !myDevHash || P.asked || P.end) return;
         const me = P.asked = {}; P.askedAt = Date.now(); const done = () => { if (P.asked === me) { P.asked = null; P.place = null; } };
         locks.request(P.key(), how, (l) => (!l || P.end || P.asked !== me ? null : new Promise((go) => {
-          P.had = true; P.place = () => { done(); go(); };
+          P.had = true; P.refused = false; P.place = () => { done(); go(); };
           if (P.away) P.back(); else P.take();
-        }))).then(done, (e) => {   // AbortError: a newer tab took it. Anything else: no lock to be had, as in a browser without them
+        }))).then(done, (e) => {   // AbortError: a newer tab took it. Anything else: the browser dropped the grant (Chrome does while a page opens a tab): asked once more. Twice: a browser without locks
           const was = P.asked === me; done();
           if (!was || P.end) return;
-          if (!e || e.name !== 'AbortError') { P.end = true; return; }
+          if (!e || e.name !== 'AbortError') { if (P.refused) { P.end = true; return; } P.refused = true; P.ask(how); return; }
           P.aside(); P.ask({});
         });
       },
