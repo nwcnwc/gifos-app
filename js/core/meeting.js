@@ -13117,9 +13117,9 @@
       pwLog('pwreset-boot from=' + String((p && p.id) || '?').slice(0, 6) + ' ep=' + m.ep + ' myEp=' + pwEpoch);
       if (typeof clog === 'function') clog('pw-boot ep=' + m.ep + ' (admin changed the password)');
       storePwEpoch(m.ep);
-      pwLeaveForDoor(m.ep, p && p.id);
+      pwLeaveForDoor(m.ep, p && p.id, m);
     }
-    function pwLeaveForDoor(ep, from) {
+    function pwLeaveForDoor(ep, from, order) {   // order: the host's signed frame that sent me (a page passes it on before it leaves)
       if (DEBUG_ON && window.__pwHoldBoot) { pwLog('sent to the door, stays (test lever: a hostile page)'); return; }
       heldGrant = null; grantHoldUntil = 0; retainedGrant = null;
       if (roomPw) storePw('');   // held none (a hosted room before its host): what I saved is still a candidate for the door the host just locked
@@ -13131,18 +13131,23 @@
       try { sessionStorage.setItem(PW_CHANGED_KEY, JSON.stringify({ room: roomKey(), seed: myIdentitySeed || '', at: Date.now(), ep: pwEpInt(ep) ? ep : undefined, out: pwBootOutList(from) })); } catch (e) {}
       // Left as a reload, not stopped: a stopped node sends no reload mark, so
       // the seat coming back waits out the crash path's reclaim wait (10 s).
-      // THE ORDER IS PASSED ON BEFORE I LEAVE. The node hands a flooded frame to the page first and to its other links
-      // right after; this page used to reload in between, so in a room deeper than one hop the order stopped at the
-      // host's own neighbours (16 pages: 2 of 15 got it, the rest were told by the door's cut 4-20 s later). The wait
-      // is the farewell's own: the node's out queues, bounded.
+      // THE ORDER IS PASSED ON BEFORE I LEAVE. Every page that got the order holds it signed by the host, and a page
+      // that gets it leaves at once. The host's own copies reach its direct channels first; the flood's copy comes a
+      // moment later (it waits for a signature) to pages that are already reloading, so in a room deeper than one hop
+      // the order stopped at the host's neighbours (7 pages: 2 of 6 told at once; 16 pages: 2 of 15; the rest left
+      // 4-12 s later, when the door cut them, and a page past the first section has no socket to be cut). So I hand
+      // the frame to every open channel of mine but the one it came by, and leave when it is out (the page's transmit
+      // chain and the node's queues, bounded by the farewell's drain). A copy somebody already holds is spent by its
+      // generation. About ten small frames a page, once a password change.
       const go = () => {
         sendMeshLeave({ type: 'pagehide', back: true });
         sayState('passwordChanged');
         doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
         __G.host.reload('password-changed');
       };
+      if (order) { try { for (const q of Array.from(peers.values())) if (q.id !== from && q.dc && q.dc.readyState === 'open') dcSend(q, order); } catch (e) {} }
       const n = meshNode;
-      Promise.resolve(n && typeof n.flushed === 'function' ? n.flushed(FAREWELL_DRAIN_MS) : undefined).then(go, go);
+      txm(() => (n && typeof n.flushed === 'function' ? n.flushed(FAREWELL_DRAIN_MS) : undefined)).then(go, go);
     }
     // Was this page sent back to the door by a password change? The note is
     // read once per page load and is good for this room only.
