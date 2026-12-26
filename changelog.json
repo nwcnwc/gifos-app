@@ -12,6 +12,7 @@
       ],
       "fixes": [
         "Opening the same meeting in a second tab and closing it again no longer splits the meeting.",
+        "People in an office behind a firewall get into the meeting again after the host reloads.",
         "An app shared in a meeting fits its window from the start.",
         "Changing the password works in large meetings and on a connection that drops out for a moment.",
         "A browser without direct calls no longer asks for a place again and again when two of its tabs are in one meeting.",
