@@ -13100,7 +13100,7 @@
     }
     // What the room is told of a change: the signed order, with no password in it (an admin room's password set or changed), or the grant.
     async function pwWord(v, ep, vo) {
-      if (!!av && v) return { k: 'pwreset', by: myName(), w: await admSigned('pwreset', { ep }), ep };
+      if (!!av && v) return { k: 'pwreset', by: myName(), w: await admSigned('pwreset', { ep }), ep, all: 1 };   // all: for everybody, so a page it sends out hands it on (pwLeaveForDoor). A ban's order (pwBootOf) is the same statement for the banned page alone, and says no such thing
       const g = { k: 'pwinfo', pw: v, by: myName(), w: hasAdminRoom() ? await admSigned('pwinfo', { pw: v, ep }) : undefined, ep };   // a captured room hands the password to everyone inside, signed
       if (Array.isArray(vo) && vo.length) g.vo = vo.slice(0, 16);
       return g;
@@ -13254,7 +13254,9 @@
         doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
         __G.host.reload('password-changed');
       };
-      if (order && !sentFrames.includes(order)) { try { for (const q of pwEnds()) if (q.id !== from && q.dc && q.dc.readyState === 'open') dcSend(q, order); } catch (e) {} }   // (one I flooded myself a moment ago, for the page I carry, is with them already: carryHostPw)
+      // Only an order for everybody (`all`, pwWord): a ban's order puts out the banned page alone, and a neighbour that has not heard the
+      // ban's grant yet would take it for its own, with no password to come back with.
+      if (order && order.all && !sentFrames.includes(order)) { try { for (const q of pwEnds()) if (q.id !== from && q.dc && q.dc.readyState === 'open') dcSend(q, order); } catch (e) {} }   // (one I flooded myself a moment ago, for the page I carry, is with them already: carryHostPw)
       const n = meshNode;
       txm(() => (n && typeof n.flushed === 'function' ? n.flushed(FAREWELL_DRAIN_MS) : undefined)).then(go, go);
     }
@@ -15078,7 +15080,7 @@
               const ep = pwEpoch + 1;
               admSigned('pwreset', { ep }).then((wOrder) => {
                 if (!wOrder) return;
-                const grant = { k: 'pwreset', by: myName(), w: wOrder, ep };
+                const grant = { k: 'pwreset', by: myName(), w: wOrder, ep, all: 1 };
                 storePwEpoch(ep); retainedGrant = grant;
                 pwLog('pwreset-reassert ep=' + ep);
                 // The occupants' door entries are the only way to them: heal the writers this socket has read, and any it reads next (healBehindDoor).
@@ -28173,7 +28175,7 @@
       else if (m.k !== 'pwinfo' || typeof m.pw !== 'string') return;
       const c = mine(); if (!c) return;
       if (m.ep <= at()) { say(at(), m.k === 'pwinfo' && m.ep === pwHeldEp && m.pw === roomPw); return; }   // the same change, said twice: taken
-      const g = m.k === 'pwreset' ? { k: 'pwreset', by: c.name, w: m.w, ep: m.ep } : { k: 'pwinfo', pw: m.pw, by: c.name, w: hosted ? m.w : undefined, ep: m.ep };
+      const g = m.k === 'pwreset' ? { k: 'pwreset', by: c.name, w: m.w, ep: m.ep, all: m.all } : { k: 'pwinfo', pw: m.pw, by: c.name, w: hosted ? m.w : undefined, ep: m.ep };
       if (g.k === 'pwreset') sendAll(g); else pwGrantAll(g);
       say(m.ep, true);
       await txm(() => Promise.resolve());   // sealed under the key it replaces, all of it, before mine moves
