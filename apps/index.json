@@ -6366,7 +6366,7 @@
       "appId": "offline-bible-study",
       "name": "Bible Study",
       "shortName": "Study",
-      "version": "0.9.4",
+      "version": "0.9.5",
       "tagline": "Read Henry, Calvin and the fathers, with scripture open beside them.",
       "author": {
         "name": "Crowd Concepts, Inc.",
@@ -6375,7 +6375,7 @@
       "minBuild": 2304,
       "offline": true,
       "releaseDate": "2026-10-03",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "categories": [
         "Learning"
       ],
@@ -6393,17 +6393,17 @@
         39
       ],
       "cover": "/apps/offline-bible-study/cover.jpg",
-      "bytes": 133931357,
+      "bytes": 133932744,
       "download": 0,
-      "optionalCount": 5930,
-      "optionalDownload": 4635761502,
+      "optionalCount": 5932,
+      "optionalDownload": 4635941984,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "crowdconceptsinc.com",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "14079bb6ea99f024b456952db53f5bb6cf0bcecfb99be94b3d3c35bb4bf8cf31"
+      "sha256": "ebd667f051fd88dcb8a3b7c1b84a36da0693bffeafd7596d08ed4c3690e62448"
     },
     {
       "slug": "offline-llm-bitnet",
