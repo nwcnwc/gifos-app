@@ -19407,8 +19407,10 @@
     // nothing raced it, and what this page has added can never cross on that pc. The first refusal is offered again at once
     // (offerRefused says so), the second takes the fresh pc. Before this the page offered every few seconds into the same
     // refusal and a person heard only what had crossed earlier.
+    // An offer that ran into the far end's own offer (the browser: wrong state) is no refusal, also when the pc has settled
+    // again by the time I look: that offer is owed as ever.
     function offerRefused(p, e) {   // counts a refusal; true: offer once more now
-      if (!p || !p.pc || p.pc.signalingState !== 'stable' || (e && e.name === 'GlareRace')) return false;
+      if (!p || !p.pc || p.pc.signalingState !== 'stable' || (e && (e.name === 'GlareRace' || e.name === 'InvalidStateError'))) return false;
       p.neg.refused = (p.neg.refused || 0) + 1;
       return p.neg.refused === 1;
     }
