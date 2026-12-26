@@ -543,7 +543,7 @@
       // child row says turn and I am not its holder, no ledger and no beat of it ever reaches me: I go on filling the row I opened.
       const th0 = this.occGet(ckey(rc[0])); const turnHead = this.childHeadAt >= 0 && th0 >= 0 && th0 !== this.id && this.l4NatOf(th0) === E.NAT_TURN;
       const ledger = this.rowLedgerAt >= 0 || turnHead;
-      const rmHeadLive = turnHead || (this.occGet(ckey(rc[0])) >= 0 && this.firstHandLive(ckey(rc[0])) && !this.translost.has(ckey(rc[0]))); const rmMaybe = this.rmRowMaybeLive();
+      const rmHeadLive = turnHead || (this.occGet(ckey(rc[0])) >= 0 && this.firstHandLive(ckey(rc[0])) && !this.translost.has(ckey(rc[0])) && !this.awayCell(ckey(rc[0])));   /* L3.15.3: a head away from the table is no head I hear: nobody is seated beside it */ const rmMaybe = this.rmRowMaybeLive();
       for (let c = 0; c < C; c++) {
         const k = ckey(rc[c]); if (c > 0 && !ledger) continue; if (this.cellReserved(k)) continue; if (this.courtHeld(k)) break;
         if (c > 0 && this.l20Held(k)) continue;

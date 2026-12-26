@@ -307,6 +307,16 @@
       // FRAME AUTHORITY: a goodbye frees the LEAVER'S OWN cell
       if (m.id < 0 || !cellOk(m.ck) || (m.mvd && !cellOk(m.mvd)) || !this.provenEv(m, m.id)) return;
       if (this.l40Handed(m)) return;   // L40.3: a yield's goodbye names the cell's holder (gaps4.js)
+      // L3.15.3 THE OWNER SPEAKS FOR ITS CHILD ROW'S HEAD WHILE THAT HEAD IS AWAY. A row's seats learn their row from its head, and a head's goodbye goes to
+      // the seats it names: a seat I placed in my child row that its head has not taken into the row yet is named by nobody but me, and the goodbye went
+      // past it. (b) I pass the head's own signed goodbye to the seats I vouch in that row. A marked one (L3.11) only when the row holds no seat the head had
+      // taken in: such a row has no backup path, nothing carries its seats, and the mark holds no cell over them (healing wins, L3.10.4): I read it as a
+      // goodbye myself. (c) A seat reads its head's marked goodbye that its owner passed on as a goodbye: the lowest mate fills the head cell at once (L9.3).
+      if (m.bye && !m.mvd && !m.rl && this.hasCoord && this.state === 3 && this.occGet(m.ck) === m.id) {
+        if (m.from === m.id && m.ck === ckey(down(this.coord))) { const rc = this.rosterCells(); let est = false; const mine = [];
+          for (let q = 1; q < C; q++) { const rk = ckey(rc[q]); const x = this.occGet(rk); if (x >= 0 && x !== m.id && x !== id) { est = true; continue; } const st = this.sitting.get(rk); if (st === undefined || st.assigner !== id || st.joiner === m.id || st.joiner === id || TICK - st.at > K.SIT_TTL) continue; mine.push(st.joiner); }
+          if (!(m.rel && est)) { for (const x of mine) { const f = msg.clone(m); this.emit(x, f); this.trace('L3.15.3-PASS', id, this.coord, 'bye=%d to=%d rel=%d', m.id, x, m.rel ? 1 : 0); } if (m.rel && mine.length) m.rel = false; } }
+        else if (m.rel && m.from !== m.id && this.coord.pc !== 0 && this.coord.i !== 0 && m.ck === ckey({ pc: this.coord.pc, r: this.coord.r, i: 0 })) { const oc = roles.ownerOf({ pc: this.coord.pc, r: this.coord.r, i: 0 }); if (oc && m.from >= 0 && this.occGet(ckey(oc)) === m.from) { this.trace('L3.15.3-READ', id, this.coord, 'bye=%d by=%d', m.id, m.from); m.rel = false; } } }
       if (m.mv && m.mvd && this.hasCoord && this.state === 3 && this.coord.pc !== 0 && unckey(m.mvd).pc === 0) this.l9DrainNote();   /* L9.12.24: a neighbour's MOVED into Section 1 */
       if (m.mv && m.mvd && this.hasCoord && this.state === 3 /* L9.12.7.2: a deep head too */) { const vd = []; for (const [ek, ev] of this.l9AsgHk) if (ev[0] === m.id && ek !== m.mvd) vd.push(ek); for (const k of vd) { const hc = unckey(k); this.trace('L9.12.7.1-VOID', id, hc, 'dealt=%d', m.id); this.l9AsgHk.delete(k); } }   /* L9.12.7.1: a deal to a seat that then says MOVED elsewhere is void */
       if (m.bye && !m.mvd && !m.rel && this.hasCoord && this.state === 3 && this.coord.pc === 0) { const lc = unck(m.ck); if (lc.pc !== 0 && lc.i === 0) { const row = { pc: lc.pc, r: lc.r, i: 0 }; const oc = roles.ownerOf(row);   // L1.9.1
