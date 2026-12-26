@@ -14459,12 +14459,14 @@
     // A camera, a screen share and a recording do not: the newer tab says what became of them.
     function onePlace() {   // once a mesh tick
       const P = onePlace, s = meshSeat(), seated = carriedIn() || !!(s && s.hasCoord && s.state === 3);
-      if (!seated || P.asked || P.had || P.end || leaving) return;
+      if (!seated || leaving) return;
+      if (P.gone) { sayGone(P.gone, 'bye'); P.gone = ''; }   // the room holds a closed tab's cell for its reload: I know it closed
+      if (P.asked || P.had || P.end) return;
       if (onePlaceCompany()) P.ask({ steal: true });
       else if (!P.looked) { P.looked = true; P.ask({ ifAvailable: true }); }
     }
     Object.assign(onePlace, {
-      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, place: null, drop: null,   // had: this page has held the place; away: another tab took it
+      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, place: null, drop: null, behind: false, gone: '',   // had: this page has held the place; away: another tab took it; behind: I took it from another tab; gone: the seat of the tab I came back after
       key: () => 'gifos_in:' + myDevHash, mine: () => !!onePlace.place,
       ask(how) {
         const P = onePlace, locks = navigator.locks; if (!locks || !myDevHash || P.asked || P.end) return;
@@ -14480,17 +14482,18 @@
         });
       },
       // What moves with the person, for the tab that has the place next: the Stage, the app, and what ended here. The tab that
-      // took the place reads the note of the one it took it from; a tab that comes back reads whichever is there. A tab that
-      // closed with no other in line leaves a note nobody reads.
+      // took the place reads the note of the one it took it from; a tab that comes back reads whichever is there, and learns
+      // from it which seat was its own other tab's (this browser's word: a device tag in the room proves nothing).
       note(ended) {
-        const app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined, stg = onStageNow() ? +myStatus.stg : 0;
-        try { if (app || stg || ended) localStorage.setItem(onePlace.key(), JSON.stringify({ at: Date.now(), app, stg, ended, took: onePlace.end ? undefined : 1 })); } catch (e) {}
+        const P = onePlace, app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined, stg = onStageNow() ? +myStatus.stg : 0;
+        try { if (app || stg || !P.end || P.behind) localStorage.setItem(P.key(), JSON.stringify({ at: Date.now(), app, stg, ended, took: P.end ? undefined : 1, id: P.end ? myId : undefined })); } catch (e) {}
       },
       take(back) {
         const P = onePlace; if (!P.place || P.away) return;
         let o = null; try { o = JSON.parse(localStorage.getItem(P.key()) || 'null'); } catch (e) {}
         if (!o || !(back ? Date.now() - (+o.at || 0) < SEAT_MEM_MS : o.took && o.at >= P.askedAt)) return;
         try { localStorage.removeItem(P.key()); } catch (e) {}
+        if (back) P.gone = String(o.id || ''); else P.behind = true;
         if (+o.stg > 0 && !myStatus.stg) { setStage(true); if (myStatus.stg) { myStatus.stg = +o.stg; stageResumeUntil = Date.now() + 20000; } }   // the order it had, as after a reload
         if (o.app) appShareBack(o.app);
         broadcastStatus();
