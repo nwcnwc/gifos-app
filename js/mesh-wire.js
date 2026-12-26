@@ -969,6 +969,7 @@
         if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
+          if (lockRes || lockHold) return;   // L8.56: my lock is at the relay (or taken) and my seat has not gone through the door yet: what the door says now is about the room that is ending (a page past the first section opens its socket for the lock, and that socket's own first knock is answered with the old list: taken, it sent the seat to the old greeters after its step and the founding was ignored). My seat's own knock behind the lock is answered again
           if (lockedFired && !(seat && seat.state === 3)) return;   // a bad password is the lock prompt: an empty list here would mint a founder
           m.atDoor = atDoor;   // SUB.1.1: the answer names the door this socket knocked
           onGreeters(m);

@@ -13131,10 +13131,18 @@
       try { sessionStorage.setItem(PW_CHANGED_KEY, JSON.stringify({ room: roomKey(), seed: myIdentitySeed || '', at: Date.now(), ep: pwEpInt(ep) ? ep : undefined, out: pwBootOutList(from) })); } catch (e) {}
       // Left as a reload, not stopped: a stopped node sends no reload mark, so
       // the seat coming back waits out the crash path's reclaim wait (10 s).
-      sendMeshLeave({ type: 'pagehide', back: true });
-      sayState('passwordChanged');
-      doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
-      __G.host.reload('password-changed');
+      // THE ORDER IS PASSED ON BEFORE I LEAVE. The node hands a flooded frame to the page first and to its other links
+      // right after; this page used to reload in between, so in a room deeper than one hop the order stopped at the
+      // host's own neighbours (16 pages: 2 of 15 got it, the rest were told by the door's cut 4-20 s later). The wait
+      // is the farewell's own: the node's out queues, bounded.
+      const go = () => {
+        sendMeshLeave({ type: 'pagehide', back: true });
+        sayState('passwordChanged');
+        doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
+        __G.host.reload('password-changed');
+      };
+      const n = meshNode;
+      Promise.resolve(n && typeof n.flushed === 'function' ? n.flushed(FAREWELL_DRAIN_MS - 300) : undefined).then(go, go);
     }
     // Was this page sent back to the door by a password change? The note is
     // read once per page load and is good for this room only.
