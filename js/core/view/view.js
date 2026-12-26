@@ -13224,7 +13224,7 @@
     yield 3430; // var: the debug log's ring reader (above) may ask for it before this line runs
     // the panel and its once-a-second paint of the core's kit
     let dbgMeterPanel = null, dbgMeterPaint = 0;
-    yield 3469;
+    yield 3470;
     function dbgMeterShow(on) {
       if (!on) { if (dbgMeterPanel) dbgMeterPanel.remove(); dbgMeterPanel = null; return false; }
       if (!dbgMeterPanel) {
@@ -13235,7 +13235,7 @@
       if (!dbgMeterPaint) dbgMeterPaint = setInterval(() => { const k = __C.model.net.meterKit(); if (dbgMeterPanel && k) GifOS.meetMeters.paint(dbgMeterPanel, k.read()); }, 1000);
       return true;
     }
-    yield 3516;
+    yield 3517;
     function viewTestHooks(v) {
       // the content area's test door (the core's window.__meetContentDo) gets the view's half: present, the agenda, the faces
       if (window.__meetContentDo) Object.assign(window.__meetContentDo, { present: (on) => ctPresent(!!on, 'test'), agendaOpen: () => ctAgendaOpen(), faces: (hidden) => ctFaces(hidden) });

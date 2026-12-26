@@ -1214,7 +1214,7 @@
     // my seat has gone through the door (lockHold, from the relay's answer to lockDoor()) I register nothing for the room that
     // ended: an entry of my old cell written behind the lock (a reconnect's own, a seal that took a
     // moment) is a claim against my own founding and a door that seats nobody.
-    let lockHold = false;
+    let lockHold = false, steps = 0;   // steps: how often my seat went through the door with a lock (a list asked before the last one is the ended room's)
     const lockEnds = () => { const l = lockNow(); return lockHold || !!(l && l.door); };
     const iAmAGreeter = () => !lockEnds() && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
     // Is this peer already IN the room? Occupancy is the membership roll, so a
@@ -1311,7 +1311,7 @@
       // ROOMS JOINED BY RELAYED CONNECTIONS: tag 3, my own door is empty (the relay forgot it; the seat asks for a fresh
       // grant); tag 4, door 0 is empty while other doors of the meeting live (the seat asks before founding). The seat decides.
       if ((m.tag === 3 || m.tag === 4) && penv) { regPendingAt = 0; if (m.tag === 3) doorEmptyAt = Date.now(); /* the relay answered: this socket is alive (unanswered, the watchdog rebuilt it 12 s later) */ if (!stopped && seat) penv.relayFrame({ t: 'greeters', list: [], tag: m.tag, sr: m.atDoor }); return; }
-      const list = m.list || [];
+      const list = m.list || [], step = steps;
       const ids = [], sealedFps = [], fa = [], behind = [];
       const ep = new Map(), atOf = (l) => l.map((p) => (ep.has(p) ? ep.get(p) : -1));   // each greeter's word of when its room was founded (-1: not said)
       const ntm = new Map(), ntOf = (l) => l.map((p) => ntm.get(p) || '');   // each greeter's network word: its tag and, after a colon, its kind ('': not said)
@@ -1330,7 +1330,7 @@
           }
         } catch (e) { sealedFps.push('E' + blobFp(s)); }
       }
-      if (stopped || !seat) return;
+      if (stopped || !seat || step !== steps) return;   // step: my room ended while I opened its list (L8.56)
       lastListN = list.length;   // the door named others (sealed ones I cannot open count too): read by the solo probe
       // THE DOOR'S ANSWER IS THE ANSWER (D6c.9): a door that names nobody holds no half of my room, so a cut-off seat has
       // nothing left to ask it. The cut-off probe below ends here and a new link arms it again. Before, everLinked was never
@@ -1947,7 +1947,7 @@
         return Object.assign({ gk: gkStr(), gblob }, entryWords());
       },
       lockKnocked() { return lockHold; },   // the relay took my knock with my lock: my seat owes its step through the door (lockDoor)
-      lockDoor() { lockHold = false; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; raw.lockDoor(); },
+      lockDoor() { lockHold = false; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; steps++; penv.doorListsGone(); raw.lockDoor(); },
       // THE LOCK CALLS ITS SETTER TO THE DOOR (L8.56.3). My lock sent nobody out and the room has its new key: the first section's
       // entries at the door are still sealed under the old one until each of its seats has the password. Past the first section I
       // stand at the door as a seat called there does (FHOP.8: registered, socket kept, answering as a greeter, for that law's
