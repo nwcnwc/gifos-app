@@ -14319,7 +14319,8 @@
       // la: the room my cell is in, by its founding time (L3.10.9: a remembered cell is a cell of a room; the page that comes back asks
       // for the cell only where the door lists an entry of that room, so after an update of everybody or a host's order it is a newcomer)
       const la = meshNode && meshNode.raw && Number.isInteger(meshNode.raw.lineAt) ? meshNode.raw.lineAt : -1;
-      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, la, at: Date.now(), app })); } catch (e) {}
+      const sr = meshNode && meshNode.raw && Number.isInteger(meshNode.raw.sr) ? meshNode.raw.sr : 0;   // and the door that room is at
+      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, la, sr, at: Date.now(), app })); } catch (e) {}
     }
     function seatMemErase() { try { sessionStorage.removeItem(seatMemKey()); } catch (e) {} }
     function seatMemRead() {
@@ -14861,6 +14862,7 @@
         prevTree: readTreeMem(),
         oldCell: seatMemNow ? seatMemNow.ck : -1,
         oldLineAt: seatMemNow && Number.isInteger(seatMemNow.la) ? seatMemNow.la : -1,   // L3.10.9: the room that cell is in
+        oldSr: seatMemNow && Number.isInteger(seatMemNow.sr) ? seatMemNow.sr : 0,
         onByeHold: (pid) => { try { sayGone(pid, 'bye'); confirmGone(pid, 'bye'); } catch (e) {} },   // a page gone: its tile leaves at once, a reload brings it back
       });
       updateStatus(); changed('applyAdminUi');

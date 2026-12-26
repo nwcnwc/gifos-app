@@ -526,7 +526,7 @@
     // L3.10.9 A REMEMBERED CELL IS A CELL OF A ROOM: the memory names the room (its founding epoch); no entry of the door's list
     // is of my room = the room my cell was in is not at this door any more: I am a newcomer and ask nobody for a cell that is gone.
     l3109Room(m) {
-      if (!this.oldCell || this.oldLineAt < 0 || this.state !== 0 || this.hasCoord || !m.list.length) return;
+      if (!this.oldCell || this.oldLineAt < 0 || this.state !== 0 || this.hasCoord || !m.list.length || m.sr !== this.oldSr) return;   // only the list of the door my room was at says whether it is still there
       for (let i = 0; i < m.list.length && i < m.listAt.length; i++) if (m.listAt[i] === this.oldLineAt) return;
       this.trace('L3.10.9-NEW', this.id, null, 'room=%d entries=%zu', this.oldLineAt, m.list.length); this.oldCell = 0; this.oldLineAt = -1;
     },

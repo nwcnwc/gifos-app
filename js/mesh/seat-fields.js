@@ -1104,6 +1104,7 @@
     ["l828At", "i32"],   // int = -1  (line 2083)
     ["l829Bye", "{i32:i32}"],   // OMap<int,int>  (line 2084)
     ["oldLineAt", "i32"],   // int = -1  (line 2085)
+    ["oldSr", "i32"],   // int = 0  (line 2085)
     ["lineAt", "i32"],   // int = -1  (line 2086)
     ["lineAtSeen", "{i32:i32}"],   // OMap<int,int>  (line 2086)
     ["c7VouchEp", "{i32:(i32,i32)}"],   // OMap<int,pair<int,int>>  (line 2086)
@@ -1719,6 +1720,7 @@
     l295CellK: 0,
     l828At: -1,
     oldLineAt: -1,
+    oldSr: 0,
     lineAt: -1,
     l851Ep: -1,
     c7TowardEp: -1,
