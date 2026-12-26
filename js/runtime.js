@@ -2386,7 +2386,8 @@
   // localCols) and in this tab's sessionStorage, so a reload is not the end of it; it ends when the friend leaves the
   // meeting, when the shared app is ended, and with the tab (js/core/meeting.js appMemDrop).
   //   mem   the meeting's word for WHICH share this is (js/core/meeting.js appMemFor): its key maker, the head
-  //         [meeting, share, may be handed on, the owner's key], the share this one took over from, and whether it still runs
+  //         [meeting, share, the owner's key], whether the owner lets a friend go on with it, the shares it took over from,
+  //         and whether it still runs
   //   code  what the app is, in a way it cannot fake (appCodeId): other code under the same share reads nothing
   // One entry a record. The app is not trusted, so what it may take is bounded (MEM_APP of its own, MEM_TAB for every
   // shared app of this tab) and leaves the page's own entries their room. A record that does not fit, or that JSON cannot
@@ -2395,11 +2396,12 @@
   const MEM_APP = 2 * 1024 * 1024, MEM_TAB = 3 * 1024 * 1024;   // bytes; a browser gives a page about 5 MB
   const memCost = (k, v) => (k.length + v.length) * (/[^\u0000-\u00ff]/.test(k + v) ? 2 : 1);   // as the strictest browser counts
   // A record as text: plain JSON, with bytes (Uint8Array) as { $bin: base64 }. Throws when it would not come back the same.
-  function memText(n, rec) {
+  function memText(n, keep, rec) {
     let left = MEM_APP;
     const spend = (x) => { left -= x; if (left < 0) throw new Error('too big'); };
-    return JSON.stringify([n, rec], function (k) {
+    return JSON.stringify([n, keep, rec], function (k) {
       const v = this[k];
+      spend(Array.isArray(this) ? 2 : k.length + 4);   // the least a value takes, so a huge list is refused early
       if (typeof v === 'string') { spend(v.length); return v; }
       if (v === undefined ? Array.isArray(this) : typeof v === 'number' && !Number.isFinite(v)) throw new Error('not JSON');
       if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
@@ -2424,7 +2426,7 @@
         used -= row.size; row.size = 0;
         let ok = false;
         if (rec) {
-          try { const t = memText(row.n, rec), size = memCost(k, t); if (used + size <= room) { ss.setItem(k, t); row.size = size; used += size; ok = true; } } catch (e) { /* in memory only */ }
+          try { const t = memText(row.n, mem.keep ? 1 : 0, rec), size = memCost(k, t); if (used + size <= room) { ss.setItem(k, t); row.size = size; used += size; ok = true; } } catch (e) { /* in memory only */ }
         } else rows.delete(k);
         if (!ok) drop(k);
       }
@@ -2445,11 +2447,12 @@
       const parts = (k) => JSON.parse(k.slice(k.indexOf('[')));
       let mine = all.filter((k) => k.startsWith(mem.key(head, true)));
       // a friend went on with the app: what I had under the share it took over from comes along, for the same code only
-      const moved = !mine.length && mem.from ? all.filter((k) => k.startsWith(mem.key([mem.head[0], mem.from, 1], true)) && parts(k)[4] === code) : [];
+      const moved = mine.length ? [] : all.filter((k) => { const p = parts(k); return p[0] === mem.head[0] && mem.from.includes(p[1]) && p[3] === code; });
       const found = [];
       for (const k of mine.concat(moved)) {
         try {
-          const [c, id] = parts(k).slice(5), text = ss.getItem(k), [n, saved] = JSON.parse(text, (x, v) => (v && typeof v === 'object' && typeof v.$bin === 'string' ? gif.b64decode(v.$bin) : v));
+          const [c, id] = parts(k).slice(4), text = ss.getItem(k), [n, may, saved] = JSON.parse(text, (x, v) => (v && typeof v === 'object' && typeof v.$bin === 'string' ? gif.b64decode(v.$bin) : v));
+          if (moved.length && !may) continue;   // its owner kept it to themselves
           const rec = safeRecord(saved);
           if (typeof c === 'string' && rec.id === id && Number.isFinite(n)) found.push({ k, c, id, n, rec, size: memCost(k, text) }); else drop(k);
         } catch (e) { drop(k); }

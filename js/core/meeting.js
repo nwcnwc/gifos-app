@@ -25737,9 +25737,9 @@
       // The meeting says which share it belongs to and when it ends. A share is one sid and one owner key, both the same
       // after the owner's reload and never minted twice; a friend who goes on with the app names the share they took over
       // (from), and that is believed only where its owner let friends do so and shows it no more. It ends with Leave (every
-      // share of the tab), when the app is stopped, and when another app takes its place; a duplicated tab is another person
-      // and starts empty (seatMemTake).
-      appMem = null,   // the mounted copy's: { key, head: [meeting, sid, may be handed on, owner key], from, on }
+      // share of the tab), when the app is stopped, and when another app opens in its place; a duplicated tab is another
+      // person and starts empty (seatMemTake). An owner lost without a word may come back with the same share: that keeps it.
+      appMem = null,   // the mounted copy's: { key, head: [meeting, sid, owner key], keep, from: [sid], on }
       appMemKey = (parts, open) => { const s = JSON.stringify(parts); return 'gifos_app_mem:' + (!open ? s : s.slice(0, -1) + (parts.length ? ',' : '')); },
       appMemDrop = (ended) => {   // ended([meeting, sid, ...]): this one is over; what was kept under it goes, and nothing more is written there
         if (appMem && ended(appMem.head)) appMem.on = false;
@@ -25751,12 +25751,13 @@
       appMemEnd = (sid) => appMemDrop((p) => p[0] === roomKey() && p[1] === sid),
       appMemFor = (ad) => {
         if (EMBED || !ad.pk) return appMem = null;   // embeds of one page share its storage (seatMemSave)
-        appMemDrop((p) => p[0] !== roomKey());   // this tab was in another meeting before: left
-        let from = String(ad.from || '');
-        const dg = digLists();
-        if (from) for (const [pid, st] of statusOf) if (st && st.app && st.app.s === from && appStSpeaks(pid, dg)) from = '';
-        if (from && appMem && appMem.from === from && appMem.head[1] !== ad.s) from = appMem.head[1];   // two went on with it for a moment: mine is under the other one
-        return appMem = { key: appMemKey, head: [roomKey(), String(ad.s), appKept(ad) ? 1 : 0, String(ad.pk)], from, on: true };
+        const s = String(ad.s), was = appMem, dg = digLists();
+        let from = ad.from ? [String(ad.from)] : [];
+        for (const [pid, st] of statusOf) if (st && st.app && st.app.s === from[0] && appStSpeaks(pid, dg)) from = [];
+        // two went on with it for a moment, or one after the other: mine may be under either, or still where it was
+        if (from.length && was && [was.head[1]].concat(was.from).includes(from[0])) from = from.concat(was.head[1], was.from).filter((x) => x !== s);
+        appMemDrop((p) => p[0] !== roomKey() || (p[1] !== s && !from.includes(p[1])));   // another meeting, or an app that had the stage before
+        return appMem = { key: appMemKey, head: [roomKey(), s, String(ad.pk)], keep: appKept(ad), from, on: true };
       };
     let appHostCtl = null;    // the host boot's control: save/steal (one-runtime chrome)
     // APP-MOUNT FORENSICS (__appRemounts) — the app lane's __mosReship. Every
@@ -26087,9 +26088,8 @@
       }
       if (want && want.s !== appKey) {
         if (myStatus.app && myStatus.app.s === want.s) { changed('updateAppButtons', want); return; } // I'm the host; already mounted
-        const was = appKey || appHiddenSid; appClear('switch-to-' + String(want.s).slice(0, 8));
+        appClear('switch-to-' + String(want.s).slice(0, 8));
         mountClientApp(want);
-        if (was && !(appMem && appMem.head[1] === want.s && appMem.from === was)) appMemEnd(was);   // another app took its place, not a friend who goes on with it
         recWarnApp(); // someone shared an app — a tiles recording won't capture it
       } else if (!want && appKey && appMode === 'watch') {
         // Watch mode never covered the meeting, so there is no pane to clear.
@@ -26168,7 +26168,12 @@
     function ownerAway() {
       const pinned = !!ROOM.appPinned, now = Date.now();
       let at = ownerWhere();
-      if (at === 'ended') { if (!pinned) { const s = appKey; appThaw(); appClear('ad-gone'); appMemEnd(s); return; } at = memberGone(appOwnerPid) ? 'gone' : 'here'; }
+      if (at === 'ended') { if (!pinned) {
+        // what I kept in it goes on their word only (a stop, a removal, their own status without the app): a host whose proof
+        // lapsed while this device slept, or a sharer the fold let go of, comes back with the same share
+        const s = appKey, r = memberRows.get(appOwnerPid), st = statusOf.get(appOwnerPid);
+        const over = (appOwnerAd && appStopped(appOwnerAd)) || (r && r.state === 'gone' ? r.why === 'kick' || r.why === 'refused' : !!(st && !st.app && (!digLists() || freshSt(appOwnerPid))));
+        appThaw(); appClear('ad-gone'); if (over) appMemEnd(s); return; } at = memberGone(appOwnerPid) ? 'gone' : 'here'; }
       if (!appFrozen) {
         appEv('owner-away-freeze', { at });
         appFrozen = true; appAwayAt = now;
