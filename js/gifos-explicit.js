@@ -885,6 +885,7 @@
     // to show clear video") until the hold is kept or lifted. A trip, a strong first look, a confirming look that keeps it, or
     // any suspicion after the picture was once shown clear is not a first proof ("Blurred for safety").
     function emit(id, r, why) {
+      if (recs.get(id) !== r) return;   // a look at a picture that has gone says nothing about the one that now has its name
       const kind = (r.tripped || r.sus) ? 'unsafe' : r.pend ? 'checking' : '';
       const proving = kind === 'unsafe' && r.sus && !r.tripped && !r.shown && !r.kept && r.vTop < T.XV_STRONG;
       if (!kind) { r.shown = true; r.vTop = 0; r.kept = false; }
@@ -1077,7 +1078,7 @@
       return !!m && m.e === eng && m.tier === tierNow && now() < m.until && v0 < T.XV_STRONG && Math.abs(v0 - m.m) <= T.XV_SAME_EPS && lumaSame(r.el ? luma(r.el) : null, m.l);
     }
     // The sense: runs on its own short clock. A picture new to the page, or whose picture changed a lot, asks for a burst
-    // of first-model looks now; a new one is held back (pend) until the burst passes, at most XV_PEND_MAX_MS.
+    // of first-model looks now; a new one is held back (pend) until its burst passes; unlooked for XV_PEND_MAX_MS, it asks again.
     function sense() {
       senseTimer = null;
       if (stopped) return;
@@ -1116,7 +1117,9 @@
           if (r.still && !lumaSame(l, r.still.l)) r.still = null;   // the held picture moved: not the still picture its hold began on
           if (r.sus && !r.tripped && !r.softRun && r.ret && l) retSeen(src.id, r, l, jump);   // THE PICTURE BACK: the sense watches the hold's top picture (see retLook)
           if (r.same && !lumaSame(l, r.same.l)) { r.same = null; log('xv same ' + String(src.id).slice(0, 8) + ' forgot (moved)'); }   // the picture moved off the remembered one: forgotten for good
-          if (r.pend && eng && !busy && t - Math.max(r.pendAt, engAt, lookEnd) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // never while a look is out: a slow device (a Pi's first look takes 3.3 s) would let a new picture go before its look returns (fail open)   // the cap counts from when the check could first look
+          // A NEW PICTURE WAITS FOR ITS OWN LOOK: only a finished look at it lets it go, never a clock. One that has waited
+          // XV_PEND_MAX_MS with the check here and nothing out asks for its look now (a device that cannot look: THE BOUND below).
+          if (r.pend && eng && !busy && t - Math.max(r.pendAt, engAt, lookEnd) >= T.XV_PEND_MAX_MS) { r.changed = true; kick = true; }
         }
         // THE BOUND: a job in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that does
         // not report in time: the device cannot check now and every picture it must check is HELD (a hidden page's clocks are
@@ -1145,7 +1148,7 @@
       let lkMax = null, vMax = -1, lkWas = null;
       r.changed = false; bursts++;
       // NO LONGER THAN THE HOLD IT SERVES, NO LOOK AT A PICTURE ALREADY SCORED (NATUREPI2): the burst is a few looks a moment apart
-      // at a picture that moves. It ends once it has run XV_PEND_MAX_MS, the longest a new picture is held for it: a device whose
+      // at a picture that moves. It ends once it has run XV_PEND_MAX_MS (a first look asked again after as long): a device whose
       // one look takes that long gives one look (a Pi 4 held every new picture for four, 14 s). And a look at the very picture
       // the look before it scored says nothing new (a film waiting paused on its opening picture, a still slide): the burst ends
       // there. Every picture still gets its first look before it is let go, and its regular looks after.

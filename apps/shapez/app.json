@@ -4,7 +4,7 @@
   "appId": "shapez",
   "name": "shapez.io",
   "shortName": "shapez",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "minBuild": 5861,
   "tagline": "The factory lives in the GIF. One invite, and a friend is on the same belts.",
   "description": "shapez.io on the web is a tab that forgets you. This copy keeps the factory inside the file — close it, come back, every belt and machine is where you left it. Send Invite and a friend builds on that same floor with you. No account, no install, it works on a plane.\n\nExtract circles and rectangles, belt them in, cut them in half, rotate the pieces, paint them red or blue. The hub asks for a new shape each level and unlocks the next machine. This is the opening of shapez — extractor, belt, cutter, rotator, painter — not the 26-level wires-and-stackers campaign.\n\nAn unofficial port of shapez by tobspr Games, GPL-3.0. Bugs go to GifOS, not upstream.",
@@ -42,14 +42,14 @@
   "cover": "/apps/shapez/cover.jpg",
   "screenshots": [],
   "gif": "/apps/shapez/shapez.gif",
-  "bytes": 119378,
+  "bytes": 119709,
   "download": 0,
   "provides": null,
-  "sha256": "3d22e83e4856d6c34c5fa3f4a3eb6de8839f60597fb4388c6360161ba7ec6744",
+  "sha256": "5bafdb94c3584743bf31fd612e9b42468c8a72d8d59ac067a9a48211845baf91",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",
