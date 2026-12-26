@@ -38,6 +38,7 @@
     '#care-setup .cs-box{width:min(520px,calc(100vw - 32px));background:#0b0f14;color:#eef2f6}#care-setup h2{margin:.2rem 0 .8rem;font-size:1.4rem}' +
     '#care-setup ol{padding-left:1.2rem}#care-setup li{margin:.6rem 0}#care-setup li.done{color:#8fd19e}' +
     '#care-setup button{font:inherit;padding:.6rem 1rem;border-radius:10px;border:0;background:#2f6fde;color:#fff;cursor:pointer;margin:.3rem .3rem 0 0}' +
+    '#care-setup button:disabled{opacity:.5;cursor:default}' +
     '#care-setup input{font:inherit;padding:.5rem;border-radius:8px;border:1px solid #445;background:#141b24;color:#fff;width:100%;box-sizing:border-box}' +
     '#care-setup video{width:100%;max-height:40vh;background:#000;border-radius:10px;margin-top:.5rem}' +
     '#care-setup .cs-code{background:#fff;border-radius:10px;padding:.5rem;width:220px;max-width:70%;margin:.5rem 0}#care-setup .cs-code svg{display:block;width:100%;height:auto}' +
@@ -122,7 +123,7 @@
     const said = el('p', { class: 'cs-note', 'data-setup': 'ring-status', role: 'status' });
     // The one switch (Ring me on this device): the notification ask, the push subscription and the Doorbell record. A
     // permission alone left the Doorbell off, so a camera's alarm rang nobody here. Done only when it rings with GifOS closed.
-    button(li1, 'notify', 'Allow notifications', async () => {
+    const nb = button(li1, 'notify', 'Allow notifications', async () => {
       const H = GifOS.ringHere;
       let w = '';
       try { if (H) w = await H.set(true); else if (GifOS.bell) await GifOS.bell.enable(); } catch (e) { w = String((e && e.message) || e); }
@@ -132,6 +133,10 @@
       said.textContent = [w, st.text, st.more].filter(Boolean).join(' ');
     });
     li1.appendChild(said);
+    // The Doorbell comes with a published page's last scripts (GifOS.after): asked for now, and the button waits for it. A tap
+    // before it did nothing and said nothing; and the browser's own question may only be asked inside the tap, never after a wait.
+    const late = !GifOS.ringHere && GifOS.after ? GifOS.after(null, 'doorbell', true) : null;
+    if (late) { const here = () => { nb.disabled = false; }; nb.disabled = true; late.then(here, here); }
     ol.appendChild(li1);
     if (staff) ol.appendChild(el('li', {}, 'Set how you unlock this device: it locks itself when you step away.'));
     const li3 = el('li', {}, 'Add a camera: scan its code, or paste its link here.');
