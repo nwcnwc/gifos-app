@@ -4,7 +4,7 @@
   "appId": "floppy-bird",
   "name": "Floppy Bird",
   "shortName": "Floppy",
-  "version": "1.3",
+  "version": "1.4",
   "minBuild": 5861,
   "tagline": "Floppy Bird, plus a race mode — a friend flies beside you from one link.",
   "description": "Send the invite and a friend is on the same pipes as you, on this device. You see their bird as a ghost, a little ahead or a little behind. First to hit a pipe is losing; the one who flies farthest wins.\n\nOn your own it is Floppy Bird. Tap, or hit space, and the bird flaps. The pipes keep coming. Last as long as you can. Close it and come back: your best score is still there.\n\nAn unofficial port of Floppy Bird by nebez, Apache-2.0. Pictures and sounds from the 2014 tap-flap game by Dong Nguyen / .GEARS. This copy adds the race. Bugs go to GifOS, not upstream.",
@@ -39,14 +39,14 @@
   "cover": "/apps/floppy-bird/cover.jpg",
   "screenshots": [],
   "gif": "/apps/floppy-bird/floppy-bird.gif",
-  "bytes": 346970,
+  "bytes": 366660,
   "download": 0,
   "provides": null,
-  "sha256": "9d55cbd714d6bd41464b7cef6a86139b610a341f490a000b39f57f0aa643cf44",
+  "sha256": "dfd6b175bbee8271772f87a03cdec7bd4d9d68a4e0ebd68874c63c0f1383acd3",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

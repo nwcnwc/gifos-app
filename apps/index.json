@@ -3424,7 +3424,7 @@
       "appId": "floppy-bird",
       "name": "Floppy Bird",
       "shortName": "Floppy",
-      "version": "1.3",
+      "version": "1.4",
       "tagline": "Floppy Bird, plus a race mode — a friend flies beside you from one link.",
       "author": {
         "name": "nebez",
@@ -3458,15 +3458,15 @@
         202
       ],
       "cover": "/apps/floppy-bird/cover.jpg",
-      "bytes": 346970,
+      "bytes": 366660,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "9d55cbd714d6bd41464b7cef6a86139b610a341f490a000b39f57f0aa643cf44"
+      "sha256": "dfd6b175bbee8271772f87a03cdec7bd4d9d68a4e0ebd68874c63c0f1383acd3"
     },
     {
       "slug": "fluence",
@@ -9166,7 +9166,7 @@
       "appId": "skifree",
       "name": "SkiFree",
       "shortName": "Ski",
-      "version": "1.2",
+      "version": "1.3",
       "tagline": "SkiFree on a phone: tilt to steer, race a friend's ghost.",
       "author": {
         "name": "basicallydan",
@@ -9183,7 +9183,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-23",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "categories": [
         "Games"
       ],
@@ -9202,15 +9202,15 @@
         196
       ],
       "cover": "/apps/skifree/cover.jpg",
-      "bytes": 258213,
+      "bytes": 190087,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "62710831dc7fba409c095dbaf0c47a645de2431f66f7335279213b15d4b7d2bf"
+      "sha256": "4384093d851bb0f5ae394782014395ff73f8e65bf770824e67fa998e8bbfffe1"
     },
     {
       "slug": "slots",
@@ -9366,7 +9366,7 @@
       "appId": "sokoban",
       "name": "Sokoban",
       "shortName": "Sokoban",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "tagline": "Push the boxes onto the spots. Race a friend on the same warehouse.",
       "author": {
         "name": "klevze",
@@ -9401,15 +9401,15 @@
         58
       ],
       "cover": "/apps/sokoban/cover.jpg",
-      "bytes": 86416,
+      "bytes": 83721,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "2bb4255306d07f9994b6a07aa9fc91337cc28ab3e4f11d35558b7d11294c0b33"
+      "sha256": "078b5a9e63c698ee2d52584a2d5b3785290137b762d888eb7c3ee8df43d42b1b"
     },
     {
       "slug": "solitaire",
@@ -9799,7 +9799,7 @@
       "appId": "star-battle",
       "name": "Star Battle",
       "shortName": "Star Battle",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "tagline": "Friends who open your link fly extra ships in the same sky.",
       "author": {
         "name": "gd4Ark",
@@ -9833,15 +9833,15 @@
         48
       ],
       "cover": "/apps/star-battle/cover.jpg",
-      "bytes": 833705,
+      "bytes": 797049,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "de752f41c778123115c6287e5c01944f3c8ac54dcddcd1d6ed3616bafab128a0"
+      "sha256": "9108cd79067243e890493bc95392ea8adf49032ca596dae4bc161eca43f27d62"
     },
     {
       "slug": "stolen-sword",
@@ -11237,7 +11237,7 @@
       "appId": "v86",
       "name": "v86",
       "shortName": "v86",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "tagline": "A PC inside a GIF — FreeDOS boots offline, and the floppy is the save.",
       "author": {
         "name": "copy / v86 contributors",
@@ -11273,7 +11273,7 @@
         96
       ],
       "cover": "/apps/v86/cover.jpg",
-      "bytes": 1971061,
+      "bytes": 1791080,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11281,7 +11281,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "0fabd49386eed6dd871aeb1f816182afea998480640e0f1262743519b1e5e238"
+      "sha256": "76c0bc7c4b0a592bc9903dbb2a8ecf54641ff050d9e43728a9b1b8a29c5edb2a"
     },
     {
       "slug": "vintage-poker",
@@ -11684,7 +11684,7 @@
       "appId": "word-master",
       "name": "Word Master",
       "shortName": "Words",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "Six guesses, as many words as you like. Race a friend on the same secret.",
       "author": {
         "name": "octokatherine",
@@ -11718,15 +11718,15 @@
         85
       ],
       "cover": "/apps/word-master/cover.jpg",
-      "bytes": 122635,
+      "bytes": 138973,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "a4320f7a769a1c4349bd8e9d1b5daa732c5a76dd923758cce0e43cbd4ba26860"
+      "sha256": "64b0a8bbfa7854cee23d82dc3c539ed2ca577845623f6994d09c9a6a2377ab5d"
     },
     {
       "slug": "worldview",
@@ -11790,7 +11790,7 @@
       "appId": "yahtzee",
       "name": "Yahtzee",
       "shortName": "Yahtzee",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "tagline": "Yahtzee over a meeting — everyone sees the same dice.",
       "author": {
         "name": "Alhissar",
@@ -11824,7 +11824,7 @@
         58
       ],
       "cover": "/apps/yahtzee/cover.jpg",
-      "bytes": 227993,
+      "bytes": 168203,
       "download": 0,
       "provides": null,
       "signature": {
@@ -11832,7 +11832,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "766573c0b98a74fe01f4c53c3bd328758d09bba6c4d2a1297a6d48ce4094905f"
+      "sha256": "b9e9b6cff40cc09e1f635a6b75708f5eaf0475cfb8c4d7198ae86ad9d4f9af17"
     },
     {
       "slug": "yoinks",
