@@ -13001,17 +13001,25 @@
     // Until the answer nothing has happened, however long the line is down: the lock waits here for the next connection
     // (js/mesh-wire.js LOCK_THE_DOOR). False: the door refused it. A page with no meeting running has no door to tell.
     let pwLock = null;
+    // A page that reloads between the lock and its answer does not know which password the door has, and a fresh random one
+    // (a ban, a vote-out) nobody could type. So this tab remembers the one it sent until the answer is in; a door that then
+    // refuses the stored password is shown it once (onLocked).
+    const PW_SENT_KEY = 'gifos_pw_sent';
+    function pwSentKeep(v) { try { if (v === null) sessionStorage.removeItem(PW_SENT_KEY); else sessionStorage.setItem(PW_SENT_KEY, JSON.stringify({ room: roomKey(), pw: v })); } catch (e) {} }
+    function pwSentTake() { try { const o = JSON.parse(sessionStorage.getItem(PW_SENT_KEY) || 'null'); pwSentKeep(null); return o && o.room === roomKey() && typeof o.pw === 'string' ? o.pw : null; } catch (e) { return null; } }
+    // This page leaves its door with a lock unanswered: the change ends here, and what was sent stays remembered.
+    function pwLockDrop() { if (pwLock) pwLock.done(null); }
     async function pwDoorTakes(v, pr) {
       if (meshNode) {
         setStatus(__G.pure.uiText('stSettingPassword', 'Setting the password…'), Infinity, 'note', 'settingPassword');
         const took = await new Promise((done) => {
           pwLock = { pw: pr, conn: null, at: 0, shown: false, done,
-            frame: async () => ({ t: 'setpw', pw: pr, w: hasAdminRoom() ? (await admSigned('setpw', { pw: pr })) || undefined : undefined }) };   // a captured room: signed by the captor (admKeys)
+            frame: async (after) => { const w = hasAdminRoom() ? (await admSigned('setpw', { pw: pr, ts: Math.max(Date.now(), (after || 0) + 1) })) || undefined : undefined; pwSentKeep(v); return { t: 'setpw', pw: pr, w }; } };   // a captured room: signed by the captor (admKeys)
           meshNode.LOCK_THE_DOOR();
         });
-        pwLock = null;
+        pwLock = null; if (took !== null) pwSentKeep(null);
         if (statusLine.state === 'settingPassword') { statusHoldUntil = 0; updateStatus(); }
-        pwLog('door ' + (took ? 'has the lock' : 'refused the lock'));
+        pwLog('door ' + (took ? 'has the lock' : took === null ? 'left before its answer' : 'refused the lock'));
         if (!took) return false;
       }
       storePw(v); pwProof = pr;
@@ -13019,6 +13027,7 @@
     }
     // One password change at a time, each a whole act (the door, the room, my key): the next one starts when it is done.
     let pwChain = Promise.resolve();
+    let pwSetting = null;   // the last change asked for, while it is under way
     const pwNext = (act) => (pwChain = pwChain.then(act).catch((err) => { pwChainFailed(err, false); return false; }));
     function pwBan(id) {
       if (!amAdmin || !hasAdminRoom() || !id || id === myId) return pwChain;
@@ -14747,6 +14756,14 @@
             reactRoomState();
             return;
           }
+          const sent = door && !seated ? pwSentTake() : null;
+          if (sent !== null && sent !== roomPw) {
+            pwLog('R6 after a change that was never answered → presenting the password this tab sent');
+            storePw(sent);
+            net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; return rekeyRoom(true); }).then(() => startMesh()).catch((err) => pwChainFailed(err, true));
+            reactRoomState();
+            return;
+          }
           // A locked door asks a host as it asks anyone: an equal host presents the room's current password.
           pwLog('R6-LOCKED → pw modal');
           if (pwFromStore || pwProbe === 'restored') forgetPw('neither it nor the open key reads this room');
@@ -15803,7 +15820,10 @@
     // the room again for them (voteRekey); it gives nobody anything.
     function pwSetRoom(v, vo) {
       if (hasAdminRoom() && !amAdmin) { setStatus(PW_ADMIN_ONLY); return Promise.resolve(false); }   // THE one refusal: a room run by a host takes its password from nobody else, and a page never re-keys itself on an order it cannot sign
-      return pwNext(async () => {
+      if (pwSetting && pwSetting.v === v) return pwSetting.done;   // the same change is under way already (a second tap while the line is down)
+      const ep0 = pwEpoch, mine = pwSetting = { v };
+      return (mine.done = pwNext(async () => {
+        if (vo && pwEpoch > ep0) return false;   // the re-key after a vote-out waited behind another change: the room has a newer password already
         const pr = await net.meetPwProof(room, av, v);
         if (!(await pwDoorTakes(v, pr))) return false;
         changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
@@ -15875,7 +15895,7 @@
         // disconnected/tombstoned before the change and no one heals them.
         await txm(() => Promise.resolve()).then(() => rekeyRoom());
         return true;
-      });
+      }).finally(() => { if (pwSetting === mine) pwSetting = null; }));
     }
     // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames under a
     // key the room lacks, and a seated page holds a door's password frame until it is a member, so neither side ever moves.
@@ -18255,7 +18275,7 @@
         // under the old key; from here on the room speaks the new one.
         const rk = rekeyRoom(restart); // restart ⇒ startMesh() below replaces this node
         net.meetPwProof(room, av, roomPw).then(async (pr) => {
-          pwProof = pr;
+          pwProof = pr; if (pwLock) pwLock.shown = false;   // the room's word is newer than my own lock's proof
           if (wasBlocked) {
             await rk;
             pwBlocked = false;
@@ -25258,7 +25278,7 @@
       leaving = true;   // the mesh re-arms and reconnects stand down
       try { __G.rights.leave(); } catch (e) {}
       try { stopLocalCapture(); } catch (e) {}
-      const mn = meshNode; meshNode = null; meshBootGen++;
+      const mn = meshNode; meshNode = null; meshBootGen++; pwLockDrop();
       try { if (mn) mn.leave(false); } catch (e) {}
       try { releaseAllCapture(true); } catch (e) {}
       for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} }
@@ -25371,7 +25391,7 @@
     // and no farewell goes out: its far ends hold the plain goodbye (mesh-wire
     // holdBye) and act on it if this tab does not come back.
     function sendMeshLeave(unloadEvent) {
-      if (leftMesh) return; leftMesh = true; leaving = true; if (pwLock) pwLock.done(false);
+      if (leftMesh) return; leftMesh = true; leaving = true; pwLockDrop();
       if (unloadEvent) {
         try { seatMemSave(); } catch (e) {}
         // An embed keeps no seat memory, so a closed or reloaded embed never comes back as this seat: its goodbye is final (the
@@ -27836,7 +27856,7 @@
       if (typeof clog === 'function') clog('carry-instead ' + why);
       turnNote('carry instead: ' + why);
       const mn = meshNode, tl = turnLinks;
-      meshNode = null; turnLinks = null; meshBootGen++;
+      meshNode = null; turnLinks = null; meshBootGen++; pwLockDrop();
       seatReset();   // it holds no seat now, so no seat key: the seat that carries it hands it the room's
       queueMicrotask(() => {   // after the caller's own loop (the link manager's step) has returned
         try { if (mn) mn.leave(false); } catch (e) {}

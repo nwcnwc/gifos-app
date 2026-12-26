@@ -933,8 +933,8 @@
       // hidden page that is not in a call. This socket exists only for the
       // call and stays on duty until the node stops.
       const atDoor = doorNow();
-      sock = net.steadySocket(makeUrl, {
-        onClose: (code) => { if (sock) sock.conn = null; relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
+      const me = sock = net.steadySocket(makeUrl, {
+        onClose: (code) => { me.conn = null; relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
         onConnectFail: () => { if (!stopped && opts.onRelayFail) { try { opts.onRelayFail(); } catch (e) {} } },   // a connect that never opened (the page may leave a dead relay)
         onDuty: () => !stopped,
         // opts.prepareUrl() (optional): the page brings what its URL presents up to date BEFORE every connect (a host's
@@ -964,8 +964,13 @@
         lastRelayRx = Date.now();
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === 'pong') { doorPongDue = 0; return; }   // door keepers: the edge's answer to my ping
-        if (m.t === 'joined') sock.conn = { answers: m.lk === 1 };   // the door let this connection in; lk: this relay answers a lock (LOCK_THE_DOOR)
-        if (m.t === 'pwset') { const l = lockNow(); if (l && l.pw === m.pw) l.done(true); return; }   // the door has my lock
+        if (m.t === 'joined') me.conn = { answers: m.lk === 1 };   // the door let this connection in (its own word on its own socket: an old socket's close can come late); lk: this relay answers a lock (LOCK_THE_DOOR)
+        if (m.t === 'pwset') {
+          const l = lockNow(); if (!l) return;
+          if (m.pw === l.pw) l.done(true);   // the door has my lock
+          else if (m.pw === undefined && m.ts > 0) { l.after = m.ts; l.conn = null; LOCK_THE_DOOR(); }   // the door's last order carries a later time than mine (another host's clock is ahead): mine is signed again, past it
+          return;
+        }
         if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
@@ -1097,7 +1102,7 @@
       const c = sock.conn;
       if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
       l.conn = c; l.at = Date.now();
-      const f = await l.frame();   // signed anew for every connection: an order has a replay window, a line can be down longer
+      const f = await l.frame(l.after);   // signed anew for every connection: an order has a replay window, a line can be down longer
       if (stopped || lockNow() !== l || !sock || sock.conn !== c) return;
       if (c.answers) f.a = '1';
       sendRaw(f);
