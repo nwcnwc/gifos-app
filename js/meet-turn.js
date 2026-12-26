@@ -1017,7 +1017,7 @@
       if (f.q === 'x') {
         if (L && L.l === f.l) {
           if (f.b === 1 && L.opener) { sub.why = 'full'; log('turn-link refused ' + short(from) + ' ' + L.l + ': the meeting is full'); }
-          close(L, f.b === 1 ? 'full' : f.b === 2 ? 'far-dialfail' : f.b === 3 ? 'walked' : 'far-closed', true);   // b 3: the far end walked into my door: the pc stays
+          if (f.b === undefined) neverUp(L, 'far-closed', true); else close(L, f.b === 1 ? 'full' : f.b === 2 ? 'far-dialfail' : f.b === 3 ? 'walked' : 'far-closed', true);   // b 3: the far end walked into my door: the pc stays. A plain goodbye may end a dial that never came up: SUB.3 (c), whichever end gave up first
         }
         return;
       }
@@ -2169,14 +2169,15 @@
     // SUB.3.2: the dial was out while I was away myself (my relay socket was gone, or my page did not run: io.woke(), a
     // frozen tab, a device asleep): its failure says nothing of the far end and nobody refused me: I ask at once.
     function neverUp(L, why, quiet) {
+      const dead = why === 'dialfail' || why === 'far-closed', word = dead ? 'dialfail' : why;   // both ends give up after the same budget: whichever is first, it is one verdict (one reason, or the wait would start anew each time the race turns)
       const back = Math.max(netBackAt, io.woke ? io.woke() || 0 : 0);
       const across = back > 0 && L.askAt < back;
-      if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0) && across) { if (why === 'dialfail') noteNoFar(L); sub.repipe = true; }   // SUB.3.4: named here too (a new door's own socket always comes up during its first dial); it only puts that end behind the others
+      if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0) && across) { if (dead) noteNoFar(L); sub.repipe = true; }   // SUB.3.4: named here too (a new door's own socket always comes up during its first dial); it only puts that end behind the others
       else if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0)) {
         // SUB.3.4: an end that had not failed me before did not answer: nobody refused me, so while my last door list names another end it is asked for at once (the first 8)
-        if (why === 'dialfail' && noteNoFar(L) && otherEnd()) { sub.w = T.waitNew(); sub.lastWhy = ''; sub.retryAt = io.now(); } else {
-        T.waitRefused(sub.w, sub.sees, why, io.now());   // a dial nobody answered is a refusal (TURN.10)
-        sub.lastWhy = why; sub.retryAt = Math.max(sub.retryAt, io.now() + T.waitSpan(sub.w, sub.sees, RETRY_MS)); }
+        if (dead && noteNoFar(L) && otherEnd()) { sub.w = T.waitNew(); sub.lastWhy = ''; sub.retryAt = io.now(); } else {
+        T.waitRefused(sub.w, sub.sees, word, io.now());   // a dial nobody answered is a refusal (TURN.10)
+        sub.lastWhy = word; sub.retryAt = Math.max(sub.retryAt, io.now() + T.waitSpan(sub.w, sub.sees, RETRY_MS)); }
         sub.repipe = true;
       } else if (L.opener && why === 'dialfail' && !across) sub.pipeRetryAt = io.now() + RETRY_MS;   // (a seated end's wait, see pipeRetryAt)
       close(L, why, quiet);
