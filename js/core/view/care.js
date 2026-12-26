@@ -207,6 +207,9 @@
     root.addEventListener('storage', (e) => { const k = String((e && e.key) || ''); if (/^gifos-care-/.test(k) && k !== 'gifos-care-seen') { paintLock(); paintChip(); } });   // another tab locked or unlocked (not its on-screen word)
   }
   C.onChange((what) => { if (what === 'lock' || what === 'stopped' || what === 'wiped') paintLock(); paintChip(); if (C.active()) wire(); });
-  const start = () => C.refresh().then(() => { if (C.active()) { wire(); paintChip(); paintLock(); } }).catch(() => {});
+  const read = () => C.refresh().then(() => { if (C.active()) { wire(); paintChip(); paintLock(); } }).catch(() => {});
+  // The care pass is one of this device's rights: read at the start, and again whenever those change (a setup link's pass can
+  // arrive after the first read; until it was read again a caregiver's new device stood open, with no name and no lock).
+  const start = () => { if (GifOS.rights && GifOS.rights.on) GifOS.rights.on(read); return read(); };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(typeof window !== 'undefined' ? window : globalThis);
