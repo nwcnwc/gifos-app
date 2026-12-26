@@ -13116,7 +13116,6 @@
       // Left as a reload, not stopped: a stopped node sends no reload mark, so
       // the seat coming back waits out the crash path's reclaim wait (10 s).
       sendMeshLeave({ type: 'pagehide', back: true });
-      seatMemSave(true);   // L8.56.1: the room I sat in ended with the order: I remember no cell and knock as a newcomer under my own identity (asking after a cell of a room that is gone cost each page rounds of 10 s)
       sayState('passwordChanged');
       doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
       __G.host.reload('password-changed');
@@ -14283,12 +14282,15 @@
     const SEAT_MEM_MS = __G.timings.SEAT_MEM_MS;   // LEASE_T: past it no neighbour holds the cell
     let seatMemNow = null;
     function seatMemKey() { return 'gifos_seat:' + String(room || ''); }
-    function seatMemSave(noCell) {   // noCell: sent to the door by the host's order (pwLeaveForDoor)
-      const ck = noCell ? -1 : meshNode && meshNode.myCell ? meshNode.myCell() : -1;
-      if (!myIdentitySeed || (ck < 0 && !noCell) || EMBED) return;   // an embed keeps no seat memory: two players of one room in a tab share sessionStorage
+    function seatMemSave() {
+      const ck = meshNode && meshNode.myCell ? meshNode.myCell() : -1;
+      if (!myIdentitySeed || ck < 0 || EMBED) return;   // an embed keeps no seat memory: two players of one room in a tab share sessionStorage
       // my share is held as long as my seat is: the same record, erased by the same Leave (appShareBack)
       const app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined;
-      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, at: Date.now(), app })); } catch (e) {}
+      // la: the room my cell is in, by its founding time (L3.10.9: a remembered cell is a cell of a room; the page that comes back asks
+      // for the cell only where the door lists an entry of that room, so after an update of everybody or a host's order it is a newcomer)
+      const la = meshNode && meshNode.raw && Number.isInteger(meshNode.raw.lineAt) ? meshNode.raw.lineAt : -1;
+      try { sessionStorage.setItem(seatMemKey(), JSON.stringify({ seed: myIdentitySeed, ck, la, at: Date.now(), app })); } catch (e) {}
     }
     function seatMemErase() { try { sessionStorage.removeItem(seatMemKey()); } catch (e) {} }
     function seatMemRead() {
@@ -14829,6 +14831,7 @@
         onBusy: relayBusy, // the relay's spend breaker: new joins wait, live meetings go on
         prevTree: readTreeMem(),
         oldCell: seatMemNow ? seatMemNow.ck : -1,
+        oldLineAt: seatMemNow && Number.isInteger(seatMemNow.la) ? seatMemNow.la : -1,   // L3.10.9: the room that cell is in
         onByeHold: (pid) => { try { sayGone(pid, 'bye'); confirmGone(pid, 'bye'); } catch (e) {} },   // a page gone: its tile leaves at once, a reload brings it back
       });
       updateStatus(); changed('applyAdminUi');

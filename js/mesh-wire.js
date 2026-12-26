@@ -1551,6 +1551,7 @@
       });
       raw = penv.newSeat ? penv.newSeat() : new GifOS.meshSeat.Seat(penv.me, penv.world);   // the seat is mine (A3); env.seat() reads it back
       penv.world.onRecv = () => { if (!stopped) netEdge(); };
+      if (opts.oldCell >= 0 && opts.oldLineAt >= 0) raw.oldLineAt = opts.oldLineAt;   // L3.10.9: the room my remembered cell is in (its founding time); a memory without it asks as before
       if (opts.oldCell >= 0) raw.oldCell = opts.oldCell + 1;   // L3.10 (key + 1, 0 is none): my cell before this page loaded: the door's HOME sends me to its neighbours first
       node.seat = seat; node.raw = raw; node.penv = penv; node.__pc = opts.pc || {};
       makeSock();
