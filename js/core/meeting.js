@@ -13029,7 +13029,7 @@
       if (meshNode || meshBooting) {   // booting: the lock waits for the connection that is coming
         setStatus(__G.pure.uiText('stSettingPassword', 'Setting the password…'), Infinity, 'note', 'settingPassword');
         const took = await new Promise((done) => {
-          pwLock = { pw: pr, conn: null, at: 0, shown: false, done,
+          pwLock = { pw: pr, conn: null, at: 0, quiet: 0, shown: false, done,
             frame: async (after) => { const w = hasAdminRoom() ? (await admSigned('setpw', { pw: pr, ts: Math.max(Date.now(), (after || 0) + 1) })) || undefined : undefined; pwSentKeep(Object.assign({ pw: v }, sent)); return { t: 'setpw', pw: pr, w }; } };   // a captured room: signed by the captor (admKeys)
           if (meshNode) meshNode.LOCK_THE_DOOR();
         });
@@ -14266,6 +14266,7 @@
     }
     function storePw(v) {
       roomPw = v || ''; pwProvisional = false; /* every explicit adoption (grant, admin set, typed challenge) ends provisionality */
+      pwRedo = null;   // the room's word since then is newer than the change this page sent before its reload
       pwFromStore = false; pwHeld = ''; // an EXPLICIT adoption is this room's own word — never a candidate
       try {
         if (roomPw) { localStorage.setItem(pwKey(), roomPw); localStorage.setItem(pwAtKey(), String(Date.now())); }

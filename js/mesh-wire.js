@@ -1092,14 +1092,15 @@
     // THE DOOR FIRST (healing-laws L8.57): the page's lock on its way to the door. The page holds it (opts.lock, null: none
     // waits), so it outlives this socket and this node; done(true) is the relay's answer, done(false) its refusal. It goes
     // out once on every connection the door has let in, until it is answered. A connection that says nothing (no
-    // `joined`, no answer) for the time a door ping may take is dead: the next one carries the lock. A relay that answers no lock (an older one) is
+    // `joined`, no answer) for the time a door ping may take is dead (each further one is given twice as long, up to eight times: a relay may be slow): the next one carries the lock. A relay that answers no lock (an older one) is
     // sent the plain frame, and that is taken for its answer.
     const lockNow = () => (opts.lock && opts.lock()) || null;
     async function LOCK_THE_DOOR() {
       const l = lockNow(); if (!l || stopped) return;
       if (sock && sock.rejected) { l.done(false); return; }   // final for this page: the door's own words say why
       const since = !sock ? 0 : sock.conn ? (l.conn === sock.conn ? l.at : 0) : sock.upAt;   // the door owes a word since: its answer, or its `joined`
-      if (sock && (sock.door !== doorNow() || (since && Date.now() - since >= DOOR_PONG_WAIT_MS))) { try { sock.close(); } catch (e) {} sock = null; }
+      if (sock && (sock.door !== doorNow() || (since && Date.now() - since >= (DOOR_PONG_WAIT_MS << Math.min(l.quiet | 0, 3))))) {
+        if (since) l.quiet = (l.quiet | 0) + 1; try { sock.close(); } catch (e) {} sock = null; }
       if (!sock) makeSock();
       const c = sock.conn;
       if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
