@@ -2,6 +2,24 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.134",
+      "date": "2026-12-26",
+      "headline": "Sound that stops comes back by itself, and every Monitor camera shows its picture",
+      "critical": true,
+      "features": [
+        "When a phone's sound stops after a pause or a closed tab, the page starts it again by itself.",
+        "Every camera in Monitor shows its small picture within seconds, and a tile without one says so.",
+        "Meeting links load less before the call starts."
+      ],
+      "fixes": [
+        "When a meeting's password changes, everybody ends up in the same meeting again.",
+        "People who join through someone else's device can change the password, and wait at the door like everyone else.",
+        "Remote Control starts reliably on a slow connection.",
+        "A camera or screen share that stops arriving in the middle of a call no longer stays missing.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.133",
       "date": "2026-12-26",
       "headline": "What is yours in a shared app stays yours after a reload",
