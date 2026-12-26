@@ -934,7 +934,7 @@
       // call and stays on duty until the node stops.
       const atDoor = doorNow();
       sock = net.steadySocket(makeUrl, {
-        onClose: (code) => { relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
+        onClose: (code) => { if (sock) sock.conn = null; relayCloses.push({ code, at: Date.now() }); if (relayCloses.length > RELAY_CLOSES_KEPT) relayCloses.shift(); if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"RELAY-CLOSE","c":null,"d":"close=' + (code | 0) + '"}'); } catch (e) {} } },   // DEBUG trace sink only (HOTELFIX: the close code beside the door's re-entry)
         onConnectFail: () => { if (!stopped && opts.onRelayFail) { try { opts.onRelayFail(); } catch (e) {} } },   // a connect that never opened (the page may leave a dead relay)
         onDuty: () => !stopped,
         // opts.prepareUrl() (optional): the page brings what its URL presents up to date BEFORE every connect (a host's
@@ -964,6 +964,8 @@
         lastRelayRx = Date.now();
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === 'pong') { doorPongDue = 0; return; }   // door keepers: the edge's answer to my ping
+        if (m.t === 'joined') sock.conn = { answers: m.lk === 1 };   // the door let this connection in; lk: this relay answers a lock (LOCK_THE_DOOR)
+        if (m.t === 'pwset') { const l = lockNow(); if (l && l.pw === m.pw) l.done(true); return; }   // the door has my lock
         if (m.t === 'joined' && m.rt && ticket) ticket.setRejoin(m.rt);   // reconnects and reloads of this tab need no new proof of work
         if (m.t === 'greeters') {
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
@@ -993,12 +995,22 @@
         // an unrelated frame aborting an in-flight FIND descent thrashes the
         // dance. The seat's own 20/60-tick retries govern pre-seat pacing.)
         if (m.t === 'nosock' && penv) { try { penv.relayFrame(m); } catch (e) {} }   // L33.11: the seat hears the bounce as BUSY{nosock}
-        if (m.t === 'error' && /password/i.test(m.error || '')) fireLocked(true); // relay courtesy gate
+        if (m.t === 'error' && lockNow() && /admins only/.test(m.error || '')) lockNow().done(false);   // the door refused my lock, not me: the page says why
+        else if (m.t === 'error' && /password/i.test(m.error || '')) {
+          const l = lockNow();
+          // My lock went out and its answer never came (the connection dropped between the two): a door that now refuses
+          // the old proof may hold my lock already. Shown the lock's own proof once, it lets me in, and the lock goes out
+          // again and is answered. A door that refuses that one too holds somebody else's lock.
+          if (l && l.conn && !l.shown) { l.shown = true; try { sock.close(); } catch (e) {} sock = null; makeSock(); return; }
+          if (l) l.done(false);
+          fireLocked(true); // relay courtesy gate
+        }
         // THE ROOM ACL (docs/relay-lockdown.md "Meeting size: who decides"): the relay refused this upgrade because the
         // meeting is full, and names its limit. It closes 4020 straight after (final for this attempt, gifos-net.js),
         // so the page shows the answer and knocks again when a right arrives.
         if (m.t === 'error' && Number.isInteger(m.full) && opts.onFull) { try { opts.onFull({ full: m.full }); } catch (e) {} }
         if (opts.onRelayMsg) opts.onRelayMsg(m);
+        if (m.t === 'joined') LOCK_THE_DOOR();
       };
     }
     // ═══════════════════════════════════════════════════════════════════════
@@ -1070,6 +1082,26 @@
       }
       if (raw && Number.isInteger(raw.lineAt) && raw.lineAt >= 0 && raw.lineAt < 1e15) w.ep = String(raw.lineAt);
       return w;
+    }
+    // THE DOOR FIRST (healing-laws L8.57): the page's lock on its way to the door. The page holds it (opts.lock, null: none
+    // waits), so it outlives this socket and this node; done(true) is the relay's answer, done(false) its refusal. It goes
+    // out once on every connection the door has let in, until it is answered. A connection that gives no answer for the
+    // time a door ping may take is dead: the next one carries the lock. A relay that answers no lock (an older one) is
+    // sent the plain frame, and that is taken for its answer.
+    const lockNow = () => (opts.lock && opts.lock()) || null;
+    async function LOCK_THE_DOOR() {
+      const l = lockNow(); if (!l || stopped) return;
+      if (sock && sock.rejected) { l.done(false); return; }   // final for this page: the door's own words say why
+      if (sock && (sock.door !== doorNow() || (sock.conn && l.conn === sock.conn && Date.now() - l.at >= DOOR_PONG_WAIT_MS))) { try { sock.close(); } catch (e) {} sock = null; }
+      if (!sock) makeSock();
+      const c = sock.conn;
+      if (!c || l.conn === c) return;   // not let in yet (its `joined` calls again), or it carries the lock already
+      l.conn = c; l.at = Date.now();
+      const f = await l.frame();   // signed anew for every connection: an order has a replay window, a line can be down longer
+      if (stopped || lockNow() !== l || !sock || sock.conn !== c) return;
+      if (c.answers) f.a = '1';
+      sendRaw(f);
+      if (!c.answers) l.done(true);
     }
     let lastKnockReg = false;   // my last knock carried my greeter blob: its answer says whether my registration stands
     function KNOCK_FOR_THE_GREETER_LIST(gk) { lastKnockReg = false; sendRaw({ t: 'knock', gk: gk || myKey }); }
@@ -1389,7 +1421,7 @@
         } else lastTickAt = 0;
         if (seat.stranded && !strandedFired) { strandedFired = true; if (opts.onStranded) opts.onStranded(); }
         // Socket lifecycle, as the seat's socketed(): a joiner until seated, a greeter while it is one, a seat lost from the mesh that knocks. Anyone else is done with the relay: drop after a grace.
-        const needsRelay = !raw || (raw.socketed() && !(quietRelay && raw.hasCoord && raw.state === 3));
+        const needsRelay = !raw || !!lockNow() || (raw.socketed() && !(quietRelay && raw.hasCoord && raw.state === 3));
         if (needsRelay) deepSince = -1;
         else if (deepSince < 0) deepSince = env.TICK;
         // FHOP.8: the call to the door is over and I sit deep: off the door list now (the relay also ends a door-call entry on its own clock)
@@ -1399,6 +1431,7 @@
         // live seat: every greeter closed its connection to it as a lost one, and the seat left its cell as cut off (D6c) a lease later.
         if (dropDeep && !needsRelay && sock && deepSince >= 0 && env.TICK - deepSince > 20) { try { sendRaw({ t: 'unlist' }); } catch (e) {} try { sock.close(); } catch (e) {} sock = null; }
         if (needsRelay && !sock) makeSock(); // re-arm reachability (a policy-REJECTED socket stays down — see sendRaw)
+        if (lockNow()) LOCK_THE_DOOR();
         // DOOR KEEPERS: while I hold a door registration I ping the relay every DOOR_PING_MS from this tick. The edge answers
         // without waking the relay. One missed ping (DOOR_LATE_MS) and the relay sends nobody to me (a phone that froze me in
         // the background, socket still open), until my next ping, which makes me eligible again at once; silent for the room's
@@ -1710,6 +1743,7 @@
       // ({t:'tvcnt', sp, sig}); the page carries it to gifos.tv unread. Nothing is pushed and nothing is timed.
       READ_THE_DOOR_COUNT() { sendRaw({ t: 'tvcnt' }); },
       RELAY_FIRST_CONTACT_SIGNALING(obj) { sendRaw(obj); },
+      LOCK_THE_DOOR,
       relaySend(obj) { sendRaw(obj); },   // legacy alias — callers should move to the named form
       // A write that skips the law's outbound gate: what a modified page
       // could do. Only a page running with DEBUG=on exposes it (run.html

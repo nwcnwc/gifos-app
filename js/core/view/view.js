@@ -6451,9 +6451,8 @@
           if (!v && __C.model.door.hasRoomPw() && __C.model.room.files().size > 0) {
             const n = __C.model.room.files().size;
             if (!confirm('Clearing the password opens this room to anyone — and DELETES the ' + n + ' file' + (n > 1 ? 's' : '') + ' shared here, for everyone. Continue?')) return;
-            __C.act.purgeFiles(true);
-          }
-          __C.act.pwSetRoom(v);
+            __C.act.pwSetRoom(v).then((set) => { if (set) __C.act.purgeFiles(true); });   // the files go when the password has gone
+          } else __C.act.pwSetRoom(v);
           pwModal.style.display = 'none';
         };
         if (__C.act.pwRekeyWait(() => setRoom(v))) { pwModal.style.display = 'none'; return; }

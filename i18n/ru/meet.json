@@ -743,6 +743,7 @@
  "meet.stCancelledThisAppIsPasskey": "Отменено: это приложение защищено ключом доступа.",
  "meet.stThisAppIsPasskeyLocked": "Это приложение защищено ключом доступа. У других устройств вашего ключа нет, поэтому показать его вживую нельзя.",
  "meet.stTheHostHasTurnedChat": "Ведущий выключил чат.",
+ "meet.stSettingPassword": "Устанавливаем пароль…",
  "meet.stSlowModeWaitAFew": "Медленный режим: подождите несколько секунд, прежде чем писать снова.",
  "meet.stSlowModeHeld": "Медленный режим: ваше сообщение уйдёт через несколько секунд.",
  "meet.stFilesAreNotAllowedHere": "Файлы здесь не разрешены.",

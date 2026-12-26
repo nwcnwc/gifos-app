@@ -12992,24 +12992,50 @@
       pwLog('admit-grant→' + String(id).slice(0, 6) + ' ep=' + pwEpoch);
     }
     function pwToOf(grant) { try { return JSON.parse(grant.w.sp).to || ''; } catch (e) { return ''; } }
-    let pwBanChain = Promise.resolve();
+    // THE PASSWORD REACHES THE DOOR FIRST (gifos docs/healing-laws.md L8.57). This page's stored password and door proof
+    // are statements about the door: they change when the door has changed and never before. Every lock a page sets goes
+    // through here (the Password dialog, a host's order, a ban's new key): the lock goes to the relay under the proof the
+    // door still holds, and at the relay's answer the page stores the password, moves its proof, and its caller tells the
+    // room. (A page past the first section holds no connection to the relay and opens one for the lock. Shown the NEW
+    // proof there it was refused, the lock never arrived, and the room moved to a password its door did not know.)
+    // Until the answer nothing has happened, however long the line is down: the lock waits here for the next connection
+    // (js/mesh-wire.js LOCK_THE_DOOR). False: the door refused it. A page with no meeting running has no door to tell.
+    let pwLock = null;
+    async function pwDoorTakes(v, pr) {
+      if (meshNode) {
+        setStatus(__G.pure.uiText('stSettingPassword', 'Setting the password…'), Infinity, 'note', 'settingPassword');
+        const took = await new Promise((done) => {
+          pwLock = { pw: pr, conn: null, at: 0, shown: false, done,
+            frame: async () => ({ t: 'setpw', pw: pr, w: hasAdminRoom() ? (await admSigned('setpw', { pw: pr })) || undefined : undefined }) };   // a captured room: signed by the captor (admKeys)
+          meshNode.LOCK_THE_DOOR();
+        });
+        pwLock = null;
+        if (statusLine.state === 'settingPassword') { statusHoldUntil = 0; updateStatus(); }
+        pwLog('door ' + (took ? 'has the lock' : 'refused the lock'));
+        if (!took) return false;
+      }
+      storePw(v); pwProof = pr;
+      return true;
+    }
+    // One password change at a time, each a whole act (the door, the room, my key): the next one starts when it is done.
+    let pwChain = Promise.resolve();
+    const pwNext = (act) => (pwChain = pwChain.then(act).catch((err) => { pwChainFailed(err, false); return false; }));
     function pwBan(id) {
-      if (!amAdmin || !hasAdminRoom() || !id || id === myId) return pwBanChain;
+      if (!amAdmin || !hasAdminRoom() || !id || id === myId) return pwChain;
       // Banning the seat that holds this page's recording order withdraws the order: nothing wakes that bot again.
       try { if (hostBotKeep.orderSeat() === id) hostBotStop(); } catch (e) {}
-      pwBanChain = pwBanChain.then(() => pwBanNow(id)).catch((err) => pwChainFailed(err, false));
-      return pwBanChain;
+      return pwNext(() => pwBanNow(id));
     }
     async function pwBanNow(id) {
-      const v = pwRandom(), pr = await net.meetPwProof(room, av, v), ep = pwEpoch + 1, no = pwNoNext(id);
-      const wRelay = await admSigned('setpw', { pw: pr }), wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
-      if (!wRelay || !wPeers || !wb) return;
+      const v = pwRandom(), pr = await net.meetPwProof(room, av, v);
+      if (!admKeys || !(await pwDoorTakes(v, pr))) return;
+      const ep = pwEpoch + 1, no = pwNoNext(id);   // read at the answer: the room may have moved on while the lock waited
+      const wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
+      if (!wPeers || !wb) return;
       const key = roomE2E;
-      storePw(v); pwProof = pr;
       // Someone in the waiting room is not in the room: no grant. The lock would close their socket, so they get the door's
       // proof (it opens the door, not one frame of the room) and keep their place; Admit sends them the password (pwAdmitGrant).
       for (const wid of waitQueue.keys()) { if (!pwWaitKey.has(wid)) pwWaitKey.set(wid, key); relaySendSealed(wid, 'password', { k: 'password', pw: '', ep, pr }, pwWaitKey.get(wid)); }
-      relaySendObj({ t: 'setpw', pw: pr, w: wRelay });
       const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep, wb, no };
       pwGrantOut(grant, key, null);
       storePwEpoch(ep); retainedGrant = grant;
@@ -14529,7 +14555,8 @@
           const at = Date.now();
           return admSigned('hostknock', { sid: sessId }).then((w) => { if (w && amAdmin) admSigned.hk = { at, by: myId, q: '&hp=' + encodeURIComponent(JSON.stringify(w)) }; }, () => {});
         },
-        urlParams: () => '&pw=' + encodeURIComponent(pwProof) + '&dev=' + encodeURIComponent(myDevHash) + (amAdmin && admSigned.hk && admSigned.hk.by === myId ? admSigned.hk.q : '') + subsRightParam(),   // THE MEETING RIGHT: the permissions this browser holds for this meeting ride the joining connection
+        lock: () => pwLock,   // the lock that waits for the door's answer (pwDoorTakes)
+        urlParams: () => '&pw=' + encodeURIComponent(pwLock && pwLock.shown ? pwLock.pw : pwProof) + '&dev=' + encodeURIComponent(myDevHash) + (amAdmin && admSigned.hk && admSigned.hk.by === myId ? admSigned.hk.q : '') + subsRightParam(),   // THE MEETING RIGHT: the permissions this browser holds for this meeting ride the joining connection
         onFull: (o) => { try { subsFullSaid(o); } catch (e) {} },   // the meeting service turned this page away: the meeting is full (the full screen, stand aside, knock again)
         holdDoor: () => pwWaitProof && !meshCoord(),
         netTag: () => netTagNow,
@@ -14911,7 +14938,7 @@
             // room keeps the state the host who locked it left (a second host
             // minting an order from its own counter records a generation older
             // than the room holds, and the order of that host sends it to the door).
-            if (roomPw && pwProof && !pwReasserted && m.locked !== true) {
+            if (roomPw && pwProof && !pwReasserted && m.locked !== true && !pwLock) {   // (pwLock: a new lock is on its way to this door; the old one must not land behind it)
               const proof = pwProof;
               admSigned('setpw', { pw: proof }).then((w) => { if (w) relaySendObj({ t: 'setpw', pw: proof, w }); });
               // \u2026AND SEND THE OCCUPANTS TO THE DOOR. A room that emptied
@@ -15775,17 +15802,18 @@
     // vo (the re-key after a vote-out): the voted-out ids it follows. A hint only: a page that reads it does not re-key
     // the room again for them (voteRekey); it gives nobody anything.
     function pwSetRoom(v, vo) {
-      if (hasAdminRoom() && !amAdmin) { setStatus(PW_ADMIN_ONLY); return; }   // THE one refusal: a room run by a host takes its password from nobody else, and a page never re-keys itself on an order it cannot sign
-      storePw(v);
-      net.meetPwProof(room, av, roomPw).then(async (pr) => {
-        pwProof = pr;
+      if (hasAdminRoom() && !amAdmin) { setStatus(PW_ADMIN_ONLY); return Promise.resolve(false); }   // THE one refusal: a room run by a host takes its password from nobody else, and a page never re-keys itself on an order it cannot sign
+      return pwNext(async () => {
+        const pr = await net.meetPwProof(room, av, v);
+        if (!(await pwDoorTakes(v, pr))) return false;
+        changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
+        reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
         // Two messages, two audiences: the relay's door gate gets the PROOF
         // (it only ever compares equality); the room's occupants get the
         // plaintext SEALED ({k:'pwinfo'}), so each can store it and derive
         // their own proof for reconnects. In an admin room both orders are
         // SIGNED (§9): the relay verifies the setpw, peers verify the pwinfo.
-        const ep = pwEpoch + 1; // the signed epoch: replaying an older grant can never roll anyone backwards
-        const wRelay = hasAdminRoom() ? await admSigned('setpw', { pw: pr }) : undefined;   // a captured room: signed by the captor (admKeys)
+        const ep = pwEpoch + 1; // the signed epoch: replaying an older grant can never roll anyone backwards (read at the answer: the room may have moved on while the lock waited)
         if (!!av && v) {
           // ADMIN ROOM, A PASSWORD SET OR CHANGED: the door locks with the
           // new proof, and the room gets the signed ORDER, never the
@@ -15795,13 +15823,12 @@
           // retained: a page that missed it and still speaks the old key is
           // sent it again (healStaleFrom, healBehindDoor).
           const wOrder = await admSigned('pwreset', { ep });
-          relaySendObj({ t: 'setpw', pw: pr, w: wRelay });
           const order = { k: 'pwreset', by: myName(), w: wOrder, ep };
           sendAll(order);
           pwBootOut(Array.from(peers.keys()));   // every present page is out of the room until it types the new password: its seat is given its goodbye
           storePwEpoch(ep); retainedGrant = order;
           pwLog('pwreset-sent ep=' + ep);
-          txm(() => Promise.resolve()).then(() => rekeyRoom());
+          await txm(() => Promise.resolve()).then(() => rekeyRoom());
           // An admin who locks the room before she holds a seat (nobody
           // inside would seat her) knocks again on the new lock: the door
           // drops at once every socket that has not passed it, so her fresh
@@ -15811,10 +15838,9 @@
             pwLog('pwreset-sent unseated: knocking again on the new lock');
             setTimeout(() => { if (gen !== meshBootGen || leaving || bannedOut || pwBlocked || meshCoord()) return; startMesh(); }, 1500);
           }
-          return;
+          return true;
         }
         const wPeers = hasAdminRoom() ? await admSigned('pwinfo', { pw: v, ep }) : undefined;   // a captured room hands the password to everyone inside, signed
-        relaySendObj({ t: 'setpw', pw: pr, w: wRelay });
         const grant = { k: 'pwinfo', pw: v, by: myName(), w: wPeers, ep };
         if (Array.isArray(vo) && vo.length) grant.vo = vo.slice(0, 16);
         pwGrantAll(grant);   // never to a seat the room voted out (pwShut)
@@ -15847,10 +15873,9 @@
         // grant one hop over their pair — see the §LOCK GRANT HEALING note
         // at the state block. Exclusion is untouched: the excluded are
         // disconnected/tombstoned before the change and no one heals them.
-        txm(() => Promise.resolve()).then(() => rekeyRoom());
-      }).catch((err) => pwChainFailed(err, false));
-      changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
-      reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
+        await txm(() => Promise.resolve()).then(() => rekeyRoom());
+        return true;
+      });
     }
     // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames under a
     // key the room lacks, and a seated page holds a door's password frame until it is a member, so neither side ever moves.
@@ -25346,7 +25371,7 @@
     // and no farewell goes out: its far ends hold the plain goodbye (mesh-wire
     // holdBye) and act on it if this tab does not come back.
     function sendMeshLeave(unloadEvent) {
-      if (leftMesh) return; leftMesh = true; leaving = true;
+      if (leftMesh) return; leftMesh = true; leaving = true; if (pwLock) pwLock.done(false);
       if (unloadEvent) {
         try { seatMemSave(); } catch (e) {}
         // An embed keeps no seat memory, so a closed or reloaded embed never comes back as this seat: its goodbye is final (the
