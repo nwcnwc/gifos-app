@@ -4,10 +4,10 @@
   "appId": "v86",
   "name": "v86",
   "shortName": "v86",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "minBuild": 1314,
   "tagline": "A PC inside a GIF — FreeDOS boots offline, and the floppy is the save.",
-  "description": "copy.sh/v86 needs the network for BIOS and disks. This copy does not: SeaBIOS, the VGA BIOS, and a 720K FreeDOS floppy ride inside the file, so it boots on a plane.\n\nIt is a real x86 PC (Pentium-class, 16 MB RAM) running FreeDOS. Type DIR. Play invaders, snake, tetris or rogue. Assemble HELLO.ASM with nasm, edit with vim. Files you write on the floppy stay in the icon — close it, open it, the disk is still yours. Sleep keeps the running machine too, when the snapshot fits.\n\nThis floppy is the FreeDOS Ripcord boot disk (GPL). No Windows, no macOS, no remote BIOS fetch. An unofficial port of v86 by copy.",
+  "description": "copy.sh/v86 needs the network for BIOS and disks. This copy does not: SeaBIOS, the VGA BIOS, and a 720K FreeDOS floppy ride inside the file, so it boots on a plane.\n\nIt is a real x86 PC (Pentium-class, 16 MB RAM) running FreeDOS. Type DIR. Assemble HELLO.ASM with nasm, edit with vim. Files you write on the floppy stay in the icon — close it, open it, the disk is still yours. Sleep keeps the running machine too, when the snapshot fits.\n\nThe floppy is the FreeDOS Ripcord boot disk with free tools; licences are in Help. No Windows, no macOS, no remote BIOS fetch. An unofficial port of v86 by copy.",
   "author": {
     "name": "copy / v86 contributors",
     "url": "https://github.com/copy/v86"
@@ -27,7 +27,7 @@
     "retro"
   ],
   "license": "BSD-2-Clause",
-  "copyright": "Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>; Copyright (c) 2003, 2007 Jocelyn Mayer; Copyright (c) 2008 Hervé Poussineau; Copyright (c) 2012, The v86 contributors",
+  "copyright": "Copyright (c) 1995-2003 Paul Vojta; Copyright (C) 1991, 1999 Free Software Foundation, Inc.; Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>; Copyright (c) 2003, 2007 Jocelyn Mayer; Copyright (c) 2008 Hervé Poussineau; Copyright (c) 2012, The v86 contributors",
   "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/v86",
   "accent": [
     72,
@@ -42,14 +42,14 @@
   "cover": "/apps/v86/cover.jpg",
   "screenshots": [],
   "gif": "/apps/v86/v86.gif",
-  "bytes": 2112783,
+  "bytes": 1971061,
   "download": 0,
   "provides": null,
-  "sha256": "b88151f7c19b1b4a0e5d44bfd28f5c86a9c8e6ab4fbfeaeb5521844cc9ef0e66",
+  "sha256": "0fabd49386eed6dd871aeb1f816182afea998480640e0f1262743519b1e5e238",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

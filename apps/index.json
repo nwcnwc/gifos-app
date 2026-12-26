@@ -2535,7 +2535,7 @@
       "appId": "delta",
       "name": "Delta",
       "shortName": "Delta",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "A C64-style shmup. Your best score is saved.",
       "author": {
         "name": "Jake Gordon",
@@ -2569,15 +2569,15 @@
         255
       ],
       "cover": "/apps/delta/cover.jpg",
-      "bytes": 364354,
+      "bytes": 237963,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "a4687e964cd1debcbb2761cadca97f3f5484f96b02416d9292a8befad395926b"
+      "sha256": "3949c06a19b82c62b773ed9bf3ad2bd3154affd03d9746d95901ca5e97b2d42a"
     },
     {
       "slug": "dial",
@@ -4632,7 +4632,7 @@
       "appId": "js-gauntlet",
       "name": "Dungeon Party",
       "shortName": "Dungeon",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "tagline": "Gauntlet: four classes, one dungeon, friends join from one invite.",
       "author": {
         "name": "Jake Gordon",
@@ -4665,15 +4665,15 @@
         3
       ],
       "cover": "/apps/js-gauntlet/cover.jpg",
-      "bytes": 1189211,
+      "bytes": 286772,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "7a058a80755394fcdadbe7b94aa780223c7ef96933af9f54f0eba26aea2696df"
+      "sha256": "5ee83449ce8e3fda0845dabce53114cfb1bd15e90a45a9ae79dea1d8a4cdb627"
     },
     {
       "slug": "jsnes",
@@ -10285,7 +10285,7 @@
       "appId": "the-house",
       "name": "The House",
       "shortName": "House",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "tagline": "You wake in a room you do not know. Find the way out.",
       "author": {
         "name": "Artur Kot",
@@ -10319,7 +10319,7 @@
         48
       ],
       "cover": "/apps/the-house/cover.jpg",
-      "bytes": 15929323,
+      "bytes": 16072843,
       "download": 0,
       "provides": null,
       "signature": {
@@ -10327,7 +10327,7 @@
         "id": "gifos.app",
         "ts": "2026-12-26"
       },
-      "sha256": "29d4fb5de1433bd493e97ba6893580c9c727a86725d0fdc2de1ccad12553ab36"
+      "sha256": "1adfa097f3b79eae752502ce40e6d9f72e2d7f4e62e5604988cfd0b209f896d4"
     },
     {
       "slug": "thinktank",
@@ -11237,7 +11237,7 @@
       "appId": "v86",
       "name": "v86",
       "shortName": "v86",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "tagline": "A PC inside a GIF — FreeDOS boots offline, and the floppy is the save.",
       "author": {
         "name": "copy / v86 contributors",
@@ -11273,15 +11273,15 @@
         96
       ],
       "cover": "/apps/v86/cover.jpg",
-      "bytes": 2112783,
+      "bytes": 1971061,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-26"
       },
-      "sha256": "b88151f7c19b1b4a0e5d44bfd28f5c86a9c8e6ab4fbfeaeb5521844cc9ef0e66"
+      "sha256": "0fabd49386eed6dd871aeb1f816182afea998480640e0f1262743519b1e5e238"
     },
     {
       "slug": "vintage-poker",
