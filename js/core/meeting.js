@@ -9401,7 +9401,6 @@
         askedAt: (pid) => turnAskedAt.get(pid) || 0,   // TURN.4.3: when my entry's door ask to that greeter went out
         friends: () => { if (directPath === 'blocked') return false;   /* a blocked page's direct peers are on its own network by definition: none of them can probe a greeter it cannot reach (a colleague's door connected one tick after the founding read as a friend and the link waited TURN_WAIT: no hold, the office formed its own room) */ for (const p of peers.values()) if (p && p.connected && !(turnLinks && turnLinks.isLink(p.id))) return true; return false; },   // a connected peer of my own: its probe of the greeter needs TURN_WAIT
         judged: () => { const r = turnRaw(); return !!r && r.greetersAt > r.seatedAt; },
-        sat: () => { const r = turnRaw(); return r ? r.seatedAt : -1; },   // TURN.4.6: which seating the door's answer belongs to   // the door has answered my own seating knock (L8.1.3)
         // TURN.8's two inputs beside the pc. left: when that seat's OWN goodbye reached me (its word, the Seat's row for it
         // gone by its own word, or the relay's greeter-gone: a door socket that closed with no leave, a page that left or
         // whose renderer died); 0 when none, or it was heard again since. inView: my Seat still holds it (its own member
@@ -24185,7 +24184,7 @@
       blocked: ccLocalBlocked,
       sync: ccLocalSync,
       paint: ((...a) => changed('paintCcLocal', ...a)),
-      test: () => ({ state: ccLocal.state, lang: ccLocal.lang, loaded: ccLocal.loaded, total: ccLocal.total, cached: !!ccLocal.cached, why: ccLocalWhy(), blocked: ccLocalBlocked(), model: ccLocal.eng ? ccLocal.eng.model : '', err: ccLocal.err, phase: ccLocal.phase || '', why: ccLocal.why || '', idleMs: ccLocal.opening ? Date.now() - (ccLocal.progressAt || 0) : 0, opens: ccLocal.opens || 0, stats: ccLocal.eng ? ccLocal.eng.stats : null }),
+      test: () => ({ state: ccLocal.state, lang: ccLocal.lang, loaded: ccLocal.loaded, total: ccLocal.total, cached: !!ccLocal.cached, blocked: ccLocalBlocked(), model: ccLocal.eng ? ccLocal.eng.model : '', err: ccLocal.err, phase: ccLocal.phase || '', why: ccLocal.why || '', idleMs: ccLocal.opening ? Date.now() - (ccLocal.progressAt || 0) : 0, opens: ccLocal.opens || 0, stats: ccLocal.eng ? ccLocal.eng.stats : null }),
     };
     yield 2776;
     const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
