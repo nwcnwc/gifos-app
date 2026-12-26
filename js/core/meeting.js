@@ -5123,11 +5123,12 @@
     yield 625;
 
     // ---- what is shared now ----
-    // the app the content area lists: the app pane is up (appPaneOn, a screen fact), whose it is, and the name it shows
+    // the app the content area lists: the app pane is up (appPaneOn, a screen fact), whose it is, and the name it shows.
+    // My own app is listed from the start of its boot (appMode 'host', no session key yet), so its pane has its place before its code runs.
     function ctAppInfo() {
-      if (!appPaneOn || !appKey) return null;
-      const mine = !!(myStatus.app && appKey === myStatus.app.s);
-      let by = mine ? myId : null;
+      if (!appPaneOn || !(appKey || appMode === 'host')) return null;
+      const mine = appMode === 'host' || !!(myStatus.app && appKey === myStatus.app.s);
+      let by = mine && appKey ? myId : null;   // nobody is brought to an app that has not been shared yet
       if (!by) for (const [pid, st] of statusOf) if (st && st.app && st.app.s === appKey) { by = pid; break; }
       return { on: true, name: appPaneName || '', by: by, mine: mine };
     }

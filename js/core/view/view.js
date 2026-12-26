@@ -3357,6 +3357,7 @@
         // Screens, the app and the agenda are one content area with tabs
         // (contentTile, below): none of them takes a stage seat.
         const ctOn = __C.model.content.contentHas();
+        if (appSeat && !appOn) appSeat.removeAttribute('style');   // no app: the next one starts with no place left over
         // A share, or an app in that seat, fills the left side. Show me on
         // stage keeps your tile with the people until that share ends.
         // A people strip does not: those faces are the stage.
@@ -4092,10 +4093,29 @@
       const toScreen = (r) => fixed ? { x: box.x + r.x, y: box.y + r.y, w: r.w, h: r.h }
         : { x: fr.left + box.x + r.x - (feed ? feed.scrollLeft : 0), y: fr.top + box.y + r.y - (feed ? feed.scrollTop : 0), w: r.w, h: r.h };
       let appShown = false;
+      // The app's pane is pinned on this stand-in (ctPinApp).
+      const seatApp = (r) => {
+        const seat = document.getElementById('appseat');
+        const s = toScreen(r);
+        if (seat) {
+          seat.style.position = 'absolute';
+          seat.style.left = s.x + 'px'; seat.style.top = s.y + 'px'; seat.style.width = s.w + 'px'; seat.style.height = s.h + 'px';
+        }
+      };
       for (const it of __C.model.content.CT().items) {
         const p = ctv.panes.get(it.key);
         const i = shown.indexOf(it);
-        if (i < 0) { p.hidden = true; continue; }
+        // An app under another tab is hidden, not sizeless. It keeps the window it had; one that starts hidden gets the
+        // content area (the Stage view with the faces picked: the screen under the tabs).
+        if (i < 0) {
+          p.hidden = true;
+          const seat = it.kind === 'app' && document.getElementById('appseat');
+          if (seat && !seat.style.width) {
+            seatApp(sv && sv.show === GifOS.meetViewMode.stage.FACES ? { x: 0, y: barH, w: box.w, h: Math.max(1, window.innerHeight - barH) } : inner);
+            ctPinApp();
+          }
+          continue;
+        }
         const r = rects[i];
         p.hidden = false;
         p.style.left = r.x + 'px'; p.style.top = r.y + 'px'; p.style.width = r.w + 'px'; p.style.height = r.h + 'px';
@@ -4116,12 +4136,7 @@
         else if (it.kind === 'agenda') ctPaintAgenda(p);
         else if (it.kind === 'app') {
           appShown = true;
-          const seat = document.getElementById('appseat');
-          const s = toScreen(r);
-          if (seat) {
-            seat.style.position = 'absolute';
-            seat.style.left = s.x + 'px'; seat.style.top = s.y + 'px'; seat.style.width = s.w + 'px'; seat.style.height = s.h + 'px';
-          }
+          seatApp(r);
         }
       }
       // Screens that are not shown let go of their picture (one sink less).
