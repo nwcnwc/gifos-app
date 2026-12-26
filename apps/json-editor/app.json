@@ -4,7 +4,7 @@
   "appId": "json-editor",
   "name": "JSON Editor",
   "shortName": "JSON",
-  "version": "1.2",
+  "version": "1.2.1",
   "minBuild": 947,
   "tagline": "Edit JSON as a tree or as code, side by side.",
   "description": "The last JSON you edited comes back next time — and the text stays on this device. Open it as a tree you can expand, or as code you can type. Search, format, compact, and repair from the toolbar. A line that is not valid JSON is named as such; it is not silently rewritten.\n\nOn a phone, Tree and Code are two taps at the top so the keyboard does not bury the switch. Press Invite in the bar above to let a meeting watch the same document, read-only.\n\nAn unofficial port of JSONEditor by Jos de Jong. Same tree and code views.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/josdejong/jsoneditor"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Developer",
     "Utilities"
@@ -40,14 +40,14 @@
   "cover": "/apps/json-editor/cover.jpg",
   "screenshots": [],
   "gif": "/apps/json-editor/json-editor.gif",
-  "bytes": 845203,
+  "bytes": 680203,
   "download": 0,
   "provides": null,
-  "sha256": "f1e7f9d007f3bac8ddfd1f912c4f02be0b1497e2d527fd5f5b6d2bf9dc0016d5",
+  "sha256": "74dc1a76f89e639e217ae8b7cb25854946e46cd051fb670523dc3fd4056deb74",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-25"
+    "ts": "2026-12-26"
   },
   "porter": {
     "name": "GifOS",

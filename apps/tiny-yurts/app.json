@@ -4,7 +4,7 @@
   "appId": "tiny-yurts",
   "name": "Tiny Yurts",
   "shortName": "Yurts",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "minBuild": 5861,
   "tagline": "Drag a path from the yurt to the farm. The file keeps your best.",
   "description": "Your best score is saved — share the GIF and the high score goes with it. Press Invite in the bar above and a friend sees the score you have reached; each of you plays your own valley.\n\nPeople live in yurts. Farms need tending. Drag with a finger or the left mouse button from a yurt onto a farm; the red grid (or a right-click) rubs a path out. Score is settlers plus animals. You get a handful of path tiles each year — spend them well. Pause to think; you can still draw.\n\nAn unofficial port of Tiny Yurts by burntcustard (John), js13k 2023 4th place. The farms, the yurts, and the animals are his. This copy makes a phone drag actually draw a path.",
@@ -13,7 +13,7 @@
     "url": "https://github.com/burntcustard/tiny-yurts"
   },
   "releaseDate": "2026-08-24",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": [
     "Games"
   ],
@@ -38,10 +38,10 @@
   "cover": "/apps/tiny-yurts/cover.jpg",
   "screenshots": [],
   "gif": "/apps/tiny-yurts/tiny-yurts.gif",
-  "bytes": 120323,
+  "bytes": 120494,
   "download": 0,
   "provides": null,
-  "sha256": "e4c7f23e339b3baec140378d85ffb5fb79f882f817217a9b27b5d67f85d21a97",
+  "sha256": "091c1b014eff9614300da0aaa7c99266dad828d9fae494a6fc614c8cefdbe70f",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
