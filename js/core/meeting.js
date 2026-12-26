@@ -14511,6 +14511,9 @@
     // meeting of its own. A browser without locks keeps both seats.
     // WHAT GOES WITH THE PERSON is what a reload keeps: the Stage and the app they share (note(), in this browser's storage).
     // A camera, a screen share and a recording do not: the newer tab says what became of them.
+    // LEAVE IS THE PERSON'S, NOT THE TAB'S. When they press Leave in the tab that has the place, every tab that waits behind it
+    // has left too and shows it (out()), with the button to come back: one of them joining by itself would open a microphone
+    // nobody sees. A tab that is only closed, reloaded or crashed says no such word, and the next in line is in again.
     function onePlace() {   // once a mesh tick
       const P = onePlace, s = meshSeat(), seated = carriedIn() || !!(s && s.hasCoord && s.state === 3);
       if (!seated || leaving) return;
@@ -14520,18 +14523,19 @@
       else if (!P.looked) { P.looked = true; P.ask({ ifAvailable: true }); }
     }
     Object.assign(onePlace, {
-      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, place: null, drop: null, behind: false, came: false, gone: '',   // had: this page has held the place; away: another tab took it; behind: I took it from another tab; came: I came back after another tab; gone: that tab's seat
+      away: false, had: false, looked: false, refused: false, end: false, asked: null, askedAt: 0, since: 0, left: false, place: null, drop: null, behind: false, came: false, gone: '',   // had: this page has held the place, first at since; left: its person pressed Leave here; away: another tab took it; behind: I took it from another tab; came: I came back after another tab; gone: that tab's seat
       key: () => 'gifos_in:' + myDevHash, mine: () => !!onePlace.place,
       ask(how) {
         const P = onePlace, locks = navigator.locks; if (!locks || !myDevHash || P.asked || P.end) return;
         const me = P.asked = {}; P.askedAt = Date.now(); const done = () => { if (P.asked === me) { P.asked = null; P.place = null; } };
         locks.request(P.key(), how, (l) => (!l || P.end || P.asked !== me ? null : new Promise((go) => {
-          P.had = true; P.refused = false; P.place = () => { done(); go(); };
+          P.had = true; P.since = P.since || Date.now(); P.refused = false; P.place = () => { done(); go(); };
           if (P.away) P.back(); else P.take();
         }))).then(done, (e) => {   // AbortError: a newer tab took it. Anything else: the browser dropped the grant (Chrome does while a page opens a tab): asked once more. Twice: a browser without locks
           const was = P.asked === me; done();
           if (!was || P.end) return;
           if (!e || e.name !== 'AbortError') { if (P.refused) { P.end = true; return; } P.refused = true; P.ask(how); return; }
+          if (P.out()) return;   // a phone that wakes late: the newer tab came and its person left meanwhile
           P.aside(); P.ask({});
         });
       },
@@ -14542,9 +14546,17 @@
         const P = onePlace, app = myStatus.app && appShareFid ? { fid: appShareFid, ad: myStatus.app } : undefined, stg = onStageNow() ? +myStatus.stg : 0;
         try { if (app || stg || !P.end || P.behind) localStorage.setItem(P.key(), JSON.stringify({ at: Date.now(), app, stg, ended, took: P.end ? undefined : 1, id: P.end ? myId : undefined })); } catch (e) {}
       },
+      read() { try { return JSON.parse(localStorage.getItem(onePlace.key()) || 'null'); } catch (e) { return null; } },
+      // The person pressed Leave in a tab that had the place after me: this tab has left as well. The note stays: more tabs may
+      // wait, and a phone wakes them one at a time. A page opened later has not had the place before it: no word for that one.
+      out() {
+        const P = onePlace, o = P.had && !P.end ? P.read() : null;
+        if (!o || !o.left || !(o.at > P.since)) return false;
+        P.away = false; clog('one-place out'); leaveMeeting(); return true;
+      },
       take() {
         const P = onePlace; if (!P.place || P.away) return;
-        let o = null; try { o = JSON.parse(localStorage.getItem(P.key()) || 'null'); } catch (e) {}
+        const o = P.read();
         if (!o || !(o.took ? o.at >= P.askedAt : P.came && Date.now() - (+o.at || 0) < SEAT_MEM_MS)) return;   // a closing tab's note can come after its place did: another process wrote it (the storage event brings it)
         try { localStorage.removeItem(P.key()); } catch (e) {}
         if (o.took) P.behind = true; else P.gone = String(o.id || '');
@@ -14585,14 +14597,20 @@
       },
       back() {
         const P = onePlace; if (P.drop) P.drop();
+        if (P.out()) return;
         P.away = false; if (leftScreenUp || bannedOut) return;
         clog('one-place back');
         leaving = false; statusHoldUntil = 0;
         P.came = true; P.take(); startMesh(); updateStatus();
         try { (0, /*()*/__M.syncSpeech)(); (0, /*()*/__M.keepAwake)(); } catch (e) {}
       },
-      // This page goes for good, or its person left: the next tab in line may come back.
-      stop() { const P = onePlace; if (P.end) return; P.end = true; if (P.place) P.note(); if (P.place) P.place(); },
+      // This page goes for good: the next tab in line may come back. Its person left: that is written down, and the place stays
+      // here until this page is gone, so the word is there before anybody has the place.
+      stop() {
+        const P = onePlace; if (P.end) return; P.end = true; if (!P.place) return;
+        if (P.left) { try { localStorage.setItem(P.key(), JSON.stringify({ at: Date.now(), left: 1 })); } catch (e) {} return; }
+        P.note(); P.place();
+      },
     });
     // Has somebody else's own word reached me here? With only my own other tab in the room there is nobody else to wait for.
     function onePlaceCompany() {
@@ -14601,7 +14619,7 @@
       for (const id of p.ids) { const dv = devOf[id]; if (dv && dv === myDevHash) { mine = true; continue; } others = true; if (dv && freshSt(id)) heard = true; }
       return others ? heard : mine;
     }
-    window.addEventListener('storage', (e) => { if (e.key === onePlace.key()) onePlace.take(); });
+    window.addEventListener('storage', (e) => { if (e.key === onePlace.key() && !onePlace.out()) onePlace.take(); });
     // FRAG-RESCUE (the 2-person fork heal — see onFragment's one-corpse
     // gate). Nathan's bound: reunion in SECONDS, so no reload — the ordinary
     // PAIRING is both the liveness probe and the heal in one move. The offer
@@ -25877,7 +25895,7 @@
       leaveMeeting();
     }
     function leaveMeeting() {
-      leaveAsking = false;   // answered: this is a leave
+      leaveAsking = false; onePlace.left = true;   // answered: this is a leave, and the person's (their waiting tabs with it)
       if (subsRefused) { subsReknockClear(); subsRefused = null; subsTurnedAway = false; doorToldAt = 0; leftScreenFull = false; try { __G.rights.door.hide(); } catch (e) {} }   // leaving while waiting at a full door: no knock follows
       // Leave ends a rebroadcast too; the clip must not keep playing behind
       // the ended screen.
