@@ -157,6 +157,9 @@ function bundlePage(PAGE, NAME) {
   const JOIN = joinAt < 0 ? null : [...html.slice(markAt, joinAt).matchAll(TAG)].map((m) => m[1]).filter(own);
   const AFTER = joinAt < 0 ? null : [...html.slice(joinAt).matchAll(TAG)].map((m) => m[1]).filter(own);
   if (JOIN && !AFTER.length) throw new Error(PAGE + ': the join mark needs scripts below it');
+  // the loader (written where the first deferred script stands) hands the after bundle's promise to the load gate: a gate that
+  // comes below it never learns that scripts are still on their way, and GifOS.after answers 'nothing is coming'
+  if (JOIN && !(html.indexOf('id="gifos-load-gate"') >= 0 && html.indexOf('id="gifos-load-gate"') < html.search(TAG))) throw new Error(PAGE + ': the load gate must stand above the first deferred script');
   // the join mark right below the lobby mark: the page's lobby is its join (every visit carries its room): shell + after
   const SHELL = !!JOIN && !JOIN.length;
   const key = files.join(',') + '|' + LOBBY.join(',') + '|' + (JOIN ? JOIN.join(',') : '');
