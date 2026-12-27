@@ -29,11 +29,9 @@
   const { eraseFirst } = req('./util.js', 'meshUtil');
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, ckPc, ckR, ckI, unckey, ownedLinks, down, up, pcDepth, lastDigit, parentPath } = topo;
+  const { ckey, ckPc, ckR, ckI, unckey, ownedLinks, down, up, s1Of, pcDepth, lastDigit, parentPath } = topo;
   const C = topo.C;
   const newMsg = (t) => msg.newMsg(t);
-  // a FIND handed on: the seeker's own fields ride every hop
-  const findOn = (mm) => { const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; return m; };
 
   // ---- free helpers the entry functions call (private copies of small statics) ---------------------------
   // C++: mesh.cpp:descOn (the MESH_DESC switch; a measurement, never read by protocol code)
@@ -273,7 +271,7 @@
       // SUB.13.10.5 A TURN SEAT PLACES NOBODY WHILE A PLAIN SEAT CAN: in Section 1 a FIND goes on to its holder when that holder is a plain seat; held by a
       // TURN seat itself it serves the FIND as any seat. Below Section 1 it takes no cell and is no hop down: the FIND goes to its holder.
       const turnHand = (plain) => { if (!(mm.tag !== 1 && mm.nc >= 0 && mm.nc !== id)) return false; const h = this.f.fabricSeatHolder(id); if (h < 0 || h === mm.nc || (plain && this.l4NatOf(h) === E.NAT_TURN)) return false; this.trace('SUB13-NOADMIT', id, this.hasCoord ? this.coord : null, 'nc=%d to=%d', mm.nc, h); this.f.sub13Na(0);
-        const m = findOn(mm); m.dk = mm.dk; m.sh = mm.sh; m.th = mm.th; m.tier = mm.tier; m.nat = mm.nat; this.emit(h, m); this.findAck(mm); return true; };
+        const m = this.findOn(mm); m.dk = mm.dk; m.sh = mm.sh; m.th = mm.th; m.tier = mm.tier; m.nat = mm.nat; this.emit(h, m); this.findAck(mm); return true; };
       if (this.coord.pc === 0 && !dkDeep) {
         if (turnHand(true) || this.serveFindS1(mm, skip)) return;
       }
@@ -363,7 +361,7 @@
             if (TICK - (this.healTry.has(k) ? this.healTry.get(k) : -999) > 45) { this.healTry.set(k, TICK); this.w.ADMIT_SITE = 's1-bounce'; this.admit({ pc: 0, r: t, i: 0 }, mm); return true; }
             continue;
           }
-          if (aid >= 0 && aid !== id) { const m = findOn(mm); this.l711Handed(aid, m); /* L7.11.2 */ this.emit(aid, m); this.findAck(mm, this.occGet(ckey(admc)) === aid ? ckey(admc) : ckey(admh), true); return true; }
+          if (aid >= 0 && aid !== id) { const m = this.findOn(mm); this.l711Handed(aid, m); /* L7.11.2 */ this.emit(aid, m); this.findAck(mm, this.occGet(ckey(admc)) === aid ? ckey(admc) : ckey(admh), true); return true; }
           // The whole admitter row below is dead too: fall through to the j-loop only with the door's corroboration.
           {
             let anyHint = false, doorHolds = false;
@@ -418,7 +416,7 @@
             for (let dj = 1; dj < C; dj++) { d.i = dj; if (this.cellReserved(ckey(d)) && !this.occIsPhantom(ckey(d)) && !(oneRow && this.darkMate(ckey(d))) && !this.awayCell(ckey(d))) { adm = { pc: d.pc, r: d.r, i: d.i }; devArm = 'rowmate'; break; } }
             // L3.15.2: an admitter away from the table with no row-mate at it hands its admissions to the admitter of its own cell
             for (let up = 0; up < C && this.awayCell(ckey(adm)); up++) {
-              adm = adm.i > 0 ? { pc: 0, r: adm.r, i: 0 } : { pc: 0, r: (adm.r + C - 1) % C, i: 0 }; devArm = 'up';
+              adm = s1Of(adm); devArm = 'up';
               if (this.awayCell(ckey(adm))) { const e = { pc: 0, r: adm.r, i: 0 }; for (let dj = 1; dj < C; dj++) { e.i = dj; if (this.cellReserved(ckey(e)) && !this.occIsPhantom(ckey(e)) && !this.awayCell(ckey(e))) { adm = { pc: e.pc, r: e.r, i: e.i }; break; } } }
             }
           }
@@ -454,7 +452,7 @@
               if (to === mm.from && mm.from !== mm.nc && this.liveElsewhere(to, ek)) { this.occDrop(ek, 'echo-bounce'); this.live.delete(ek); this.liveBy.delete(ek); this.s1seen.delete(ek); this.kidful.delete(ek); this.tlForget(ek); this.serveFind(mm); return true; } }
             // L32.2: the seat I would hand it to is the one that just handed it to me.
             if (this.occGet(ckey(adm)) === mm.from && mm.from !== mm.nc && mm.from !== id && mm.ttl <= K.L32_PINGPONG) { l32Declined.push(k); continue; }
-            const m = findOn(mm); const hto = this.occGet(ckey(adm)); this.l711Handed(hto, m); /* L7.11.2 */ this.emit(hto, m); this.findAck(mm, ckey(adm), true);
+            const m = this.findOn(mm); const hto = this.occGet(ckey(adm)); this.l711Handed(hto, m); /* L7.11.2 */ this.emit(hto, m); this.findAck(mm, ckey(adm), true);
             // mesh.js quietHeadAlso twin: in a one-row room the head's right-hand also gets the FIND.
             if (this.hasCoord && this.coord.pc === 0 && this.coord.i >= 2 && this.oneRowRoom()) {
               const hk = ckey({ pc: 0, r: this.coord.r, i: 0 });
@@ -471,7 +469,7 @@
             const rs = this.relaySeen.get(mm.nc); const rfresh = rs !== undefined && TICK - rs[0] < K.RELAY_SEEN;
             if (h >= 0 && h !== id && h !== mm.nc && h !== mm.from && this.firstHandLive(hk) && !this.translost.has(hk) && !this.l711Late(h) /* L7.11.1 */ && !this.awayCell(hk) /* L3.15.2 */ && (!rfresh || rs[1] < K.RELAY_BUDGET)) {
               this.relaySeen.set(mm.nc, rfresh ? [rs[0], rs[1] + 1] : [TICK, 1]); if (this.relaySeen.size > 64) eraseFirst(this.relaySeen);
-              const m = findOn(mm); this.l711Handed(h, m); /* L7.11.2 */ this.emit(h, m); this.findAck(mm, hk, true); return true;
+              const m = this.findOn(mm); this.l711Handed(h, m); /* L7.11.2 */ this.emit(h, m); this.findAck(mm, hk, true); return true;
             }
           }
           // admitter unknown/dead/phantom: keep scanning
@@ -524,7 +522,7 @@
         }
         if (peers.length) {
           const x = peers[Math.floor(this.rng() * peers.length)]; this.trace('SPREAD', this.id, this.coord, 'nc=%d to=%d hop=%d', mm.nc, x, mm.sh + 1);
-          const m = findOn(mm); m.dk = mm.dk; m.sh = (mm.sh + 1) & 0xff; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(x, m); /* L7.11.2 */ this.emit(x, m); this.findAck(mm, 0, false, false, m.gwc && mm.from === mm.nc); return true;
+          const m = this.findOn(mm); m.dk = mm.dk; m.sh = (mm.sh + 1) & 0xff; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(x, m); /* L7.11.2 */ this.emit(x, m); this.findAck(mm, 0, false, false, m.gwc && mm.from === mm.nc); return true;
         }
       }
       return false;
@@ -553,7 +551,7 @@
           // T7 SPREAD-AFTER-NOROOM: on a FIND whose seeker has ALREADY been told NOROOM, a reachable-but-unheard sibling competes in pass 0.
           if (pass === 0 ? (this.firstHandLive(rk) || (mm.spread && this.admitterReachable(rk))) : this.admitterReachable(rk)) {
             if (descOn(this)) this.f.descNote(rc, dcls, dkid, q, pass, pcDepth(this.coord.pc));
-            const m = findOn(mm); m.dk = mm.dk; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(x, m); /* L7.11 */ this.emit(x, m); this.findAck(mm, rk, true, true, m.gwc && mm.from === mm.nc); return;
+            const m = this.findOn(mm); m.dk = mm.dk; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(x, m); /* L7.11 */ this.emit(x, m); this.findAck(mm, rk, true, true, m.gwc && mm.from === mm.nc); return;
           }
         }   /* dk rides the descent (mesh.js handOn twin) */
       if (descOn(this)) { this.f.descNote(rc, dcls, dkid, -1, -1, pcDepth(this.coord.pc)); this.f.descEnd(3, 200 - mm.ttl); }

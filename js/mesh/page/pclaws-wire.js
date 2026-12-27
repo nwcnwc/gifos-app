@@ -734,7 +734,6 @@
       fhDcRaw: (x) => { const L = LINKS.get(x); return !!L && L.view[mine(x)] === LK_OPEN; }, fhState: (x) => { const L = LINKS.get(x); return L ? L.state : LK_NONE; }, fhDialBehind,
       fns, lv, send: (x, m) => linkSchedule(me, x, m), tick, mark, offer, answered, crossed, opened, frame, lost, doorNote: fhDoorOuter,
       byeIn: (x, why) => byeIn(x, BYE.includes(why) ? why : 'call'), dialFailed, refused, leaveAll, pageClosed,
-      busyFrom: (x) => refused(x, { busy: 1 }),
       link: (x) => LINKS.get(x) || null, dump: () => [...LINKS].map(([x, L]) => ({ x, state: L.state, view: L.view[mine(x)], outside: L.outside, gone: L.gone, q: L.q.length })),
       dialHeld: (x) => pc.dialHeld(me, x), doorVerdict, laws: pc, BYE,
       // The admin's Admit: the waiting room's idle knocks are not this person's fault, and no later idle close of their door

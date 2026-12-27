@@ -24,7 +24,7 @@
   const { cellOk, ownerCoordOf, fabricToken } = req('./shared.js', 'meshShared');
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, ckPc, unckey, ownedLinks, down } = topo;
+  const { ckey, ckPc, unckey, ownedLinks, down, s1Of } = topo;
   const C = topo.C;
   const newMsg = (t) => msg.newMsg(t);
   const unck = unckey;
@@ -253,8 +253,8 @@
     // C++: mesh_seat.inc:Seat::ppAdmitter
     // C++: mesh_seat.inc:s1Adm  (C3 with SUB.13.10.5: a Section-1 cell's one designated admitter; a TURN seat places nobody while a plain seat can, so its designations go up the chain to the first plain head)
     s1Adm(c) {
-      const a = c.i > 0 ? { pc: 0, r: c.r, i: 0 } : { pc: 0, r: (c.r + C - 1) % C, i: 0 };
-      for (let b = a, up = 0; up < C; up++) { const x = this.occGet(ckey(b)); if (x < 0) break; if (!(x === this.id ? this.natTurn : this.l4NatOf(x) === E.NAT_TURN || this.f.fabricSeatPeers(this.id).indexOf(x) >= 0)) return b; b = { pc: 0, r: (b.r + C - 1) % C, i: 0 }; }
+      const a = s1Of(c);
+      for (let b = a, up = 0; up < C; up++) { const x = this.occGet(ckey(b)); if (x < 0) break; if (!(x === this.id ? this.natTurn : this.l4NatOf(x) === E.NAT_TURN || this.f.fabricSeatPeers(this.id).indexOf(x) >= 0)) return b; b = s1Of(b); }
       return a;
     },
     ppAdmitter(c) {

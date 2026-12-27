@@ -204,8 +204,6 @@
         for (let j = 1; j < s.coord.i; j++) { const k = tp.ckey({ pc: s.coord.pc, r: s.coord.r, i: j }); if (s.occGet(k) >= 0 && s.firstHandLive(k)) return P(s.occGet(k)); }
         return me;
       },
-      // A frame of my row's head reached me first-hand after this tick (the seat's own record).
-      headHeardSince(t) { const s = raw(), tp = TP(); if (!s || !s.hasCoord) return false; const it = s.live.get(tp.ckey({ pc: s.coord.pc, r: s.coord.r, i: 0 })); return it !== undefined && it > t; },
       get seatTick() { const s = raw(); return s ? s.TICK : 0; },
       // My branch rides its uplink: my chain up is broken in the seat's own view (L14), or I hold an uplink and my anchor still does not answer (L50.1's own test, the one the uplink was taken on).
       // L50.4.2: my anchor answers (a deep head's owner sits in its cell in my view and answered within two beats): L50.1's test read the other way.
