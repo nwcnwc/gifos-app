@@ -380,42 +380,62 @@ function boundIceRequestIds(port) {
 // the seat heard everyone, reached no one for 36 to 40 s and was struck as gone after 20.
 // The rule: nothing heard on the selected pair for `wait` (sound, data and checks all count) and the pair is checked; still
 // nothing for `wait` after that and the pair has failed. A selected pair that failed is outranked by every other, so werift's
-// own checks and nomination take the best one that answers. None answers: the pair stays selected and the consent runs out as
-// it always did. A link that carries sound is never asked. The names used are the pinned werift's own, and a port without
-// them is left as it is (page-unit core-netgone fails when they go). One look at one ICE agent.
+// own checks and nomination take the best one that answers, and it stays failed until it answers a check again. None answers:
+// the pair stays selected and the consent runs out as it always did. A link that carries sound is never asked. A pair HELD
+// through a restart (below) is looked at the same way and asked with its own names: one that stops answering stays held, and
+// the connection stops reading connected on its account ('states': the caller has the connection say what is so). The names used
+// are the pinned werift's own, and a port without them is left as it is (page-unit core-netgone fails when they go). One look at one ICE agent.
 const icePaths = new WeakMap();
-const PAIR_IN_PROGRESS = 2, PAIR_FAILED = 4;   // werift's CandidatePairState
+const PAIR_IN_PROGRESS = 2, PAIR_SUCCEEDED = 3, PAIR_FAILED = 4;   // werift's CandidatePairState
 function lookAtPath(agent, now, wait) {
   if (!agent || agent.iceLite || !agent.selection || typeof agent.selection.replaces !== 'function' || ['checkStart', 'checkComplete', 'outranks', 'pairRemoteCandidate'].some((k) => typeof agent[k] !== 'function')) return;
   let P = icePaths.get(agent);
   if (!P) {
-    icePaths.set(agent, P = { pair: null, stun: 0, heardAt: 0, askedAt: 0, wired: new WeakSet() });
-    const failed = () => !!agent.nominated && agent.nominated.state === PAIR_FAILED;
+    icePaths.set(agent, P = { pair: null, held: null, dead: null, stun: 0, heardAt: 0, askedAt: 0, wired: new WeakSet() });
+    // the pair given up (P.dead) is failed while it is asked again too: only an answer (SUCCEEDED) takes that back
+    const failed = () => { const n = agent.nominated; if (n && n === P.dead && n.state === PAIR_SUCCEEDED) P.dead = null; return !!n && (n === P.dead || n.state === PAIR_FAILED); };
     const { outranks, checkComplete } = agent, { replaces } = agent.selection;
     agent.outranks = function (pair, other) { return failed() && other === agent.nominated ? pair !== other : outranks.call(agent, pair, other); };
     agent.selection.replaces = function (pair) { return failed() ? pair !== agent.nominated : replaces.call(this, pair); };
     // the controlled end does not wait for a nomination it cannot hear: it sends on the pair that answers it
     agent.checkComplete = function (pair) { if (failed() && !agent.iceControlling && pair !== agent.nominated && pair.state !== PAIR_FAILED) pair.nominated = true; return checkComplete.call(agent, pair); };
   }
-  for (const protocol of agent.protocols) {
+  const h = heldPaths.get(agent);
+  for (const protocol of (h ? agent.protocols.concat(h.pair.protocol) : agent.protocols)) {   // a restart takes the held pair's off the list
     if (P.wired.has(protocol) || !protocol.onDataReceived) continue;
     P.wired.add(protocol);
     protocol.onDataReceived.subscribe((data, addr) => { const p = P.pair; if (p && addr && p.protocol === protocol && p.remoteAddr[1] === addr[1] && p.remoteAddr[0] === addr[0]) P.heardAt = Date.now(); });
   }
-  const pair = agent.nominated;
-  if (!pair || agent.state === 'closed' || agent.state === 'failed') { P.pair = null; return; }
+  const pair = agent.nominated || (h && h.pair);
+  // a held pair carries whatever the new round came to, 'failed' included
+  if (!pair || agent.state === 'closed' || (!h && agent.state === 'failed')) { P.pair = null; return; }
   const stun = pair.requestsReceived + pair.responsesReceived;
   if (P.pair !== pair) { P.pair = pair; P.heardAt = now; P.askedAt = 0; }
   else if (P.stun !== stun) P.heardAt = now;
   P.stun = stun;
+  if (P.held !== h) { P.held = h; P.askedAt = 0; }
+  // the pair in use answers to the same two waits, held or selected; a held one is asked with the hold's own names
+  const ask = () => (agent.nominated ? check(pair) : h.ask());
   const check = (p) => { if (p.state !== PAIR_IN_PROGRESS) p.handle = agent.checkStart(p); };
-  if (now - P.heardAt < wait) { P.askedAt = 0; if (pair.state === PAIR_FAILED) check(pair); return; }
-  if (!P.askedAt) { P.askedAt = now; check(pair); return; }
+  const held = (quiet) => { if (!h || h.quiet === quiet) return undefined; h.quiet = quiet; return 'states'; };
+  if (now - P.heardAt < wait) { P.askedAt = 0; if (agent.nominated && pair.state === PAIR_FAILED) check(pair); return held(false); }
+  if (!P.askedAt) { P.askedAt = now; ask(); return; }
   if (now - P.askedAt < wait) return;
+  const said = held(true);
+  if (!agent.nominated) return said;
   if (pair.state === PAIR_IN_PROGRESS && pair.handle && pair.handle.resolve) pair.handle.resolve();   // the check that got no answer ends
-  pair.updateState(PAIR_FAILED);
+  pair.updateState(PAIR_FAILED); P.dead = pair;
   for (const c of agent.remoteCandidates.slice()) agent.pairRemoteCandidate(c);   // pairs left out while a better one was selected
   for (const p of agent.checkList.slice()) if (p !== pair && (!agent.replacesWith || agent.replacesWith(p))) check(p);
+  return said;
+}
+// One look at every connection's path. One agent that throws costs the others nothing; `failed` hears of it once.
+const pathThrew = new WeakSet();
+function lookAtPaths(pcs, now, wait, failed) {
+  for (const pc of pcs) for (const t of pc.iceTransports || []) {
+    try { if (lookAtPath(t.connection, now, wait) === 'states' && pc.gifosStates) pc.gifosStates(); }
+    catch (e) { if (failed && !pathThrew.has(t)) { pathThrew.add(t); failed(e); } }
+  }
 }
 
 // A RESTART MAKES THE NEW PATH BEFORE IT GIVES UP THE OLD ONE, as in a browser (RFC 8445 section 9: what an agent sends goes on
@@ -428,27 +448,34 @@ function lookAtPath(agent, now, wait) {
 // old name, and its allocation stays open. It is let go when the far end is heard on the new pair, or with the connection. A held
 // pair has a consent of its own, by werift's own class and times: one that stops answering fails the connection as a selected one
 // does. While a pair is held the connection reads connected, because it is (statesThroughRestart). The names used are the pinned
-// werift's own; a port without them is left as it is (page-unit core-restart fails when they go).
-const heldPaths = new WeakMap();   // ICE agent -> { pair, names, consent, heard, closing }
-const HOLD_NAMES = ['restart', 'restartRemote', 'checkIncoming', 'close', 'canSendApplicationData', 'buildRequest'];
+// werift's own; a port without them is left as it is, and one that breaks inside a hold restarts as it would without it
+// (page-unit core-restart fails when the names go). A pair given up for quiet (lookAtPath) is not held.
+const heldPaths = new WeakMap();   // ICE agent -> { pair, names, consent, heard, closing, quiet, ask }
+const HOLD_NAMES = ['restart', 'restartRemote', 'checkIncoming', 'close', 'canSendApplicationData', 'buildRequest', 'checkRequestOptions'];
 function letGo(agent) {
   const h = heldPaths.get(agent);
   if (!h) return;
-  heldPaths.delete(agent); h.consent.stop(); h.heard.unSubscribe();
+  heldPaths.delete(agent);
+  if (h.consent) h.consent.stop();
+  if (h.heard) h.heard.unSubscribe();
   delete h.pair.protocol.close;
   if (h.closing) Promise.resolve(h.pair.protocol.close()).catch(() => {});   // the restart is done with it (a TURN allocation of the old round)
 }
 function hold(agent) {
-  const pair = agent.nominated;
-  if (!pair || !agent.canSendApplicationData()) return;   // none in use, or its consent is gone: a pair held already stays the one in use
+  const pair = agent.nominated, P = icePaths.get(agent);
+  const givenUp = !!pair && (pair.state === PAIR_FAILED || (!!P && P.dead === pair && pair.state !== PAIR_SUCCEEDED));
+  if (!pair || givenUp || !agent.canSendApplicationData()) return;   // none in use that carries: a pair held already stays the one in use
   letGo(agent);
   const { localUsername, localPassword, remoteUsername, remotePassword, iceControlling, remoteGeneration } = agent;
-  const h = { pair, names: { [localUsername]: localPassword }, consent: null, heard: null, closing: false };
+  const h = { pair, names: { [localUsername]: localPassword }, consent: null, heard: null, closing: false, quiet: false, ask: null };
+  heldPaths.set(agent, h);   // from here letGo undoes whatever was done
+  const request = () => agent.buildRequest({ nominate: false, localUsername, remoteUsername, iceControlling, localCandidate: pair.localCandidate });
+  h.ask = () => { pair.protocol.request(request(), pair.remoteAddr, Buffer.from(remotePassword, 'utf8'), agent.checkRequestOptions(pair)).then(() => { pair.responsesReceived++; }, () => {}); };
   h.consent = new agent.consent.constructor({
     selected: () => pair, state: () => (heldPaths.get(agent) === h ? 'connected' : 'closed'), iceLite: () => false,
     setState: () => { const other = !!agent.nominated; letGo(agent); if (!other) agent.setState('failed'); },
     remoteGeneration: () => remoteGeneration, remotePassword: () => remotePassword, integrityAlgorithm: () => agent.options.messageIntegrity,
-    buildRequest: () => agent.buildRequest({ nominate: false, localUsername, remoteUsername, iceControlling, localCandidate: pair.localCandidate }),
+    buildRequest: request,
   });
   h.heard = agent.onData.subscribe(() => { if (agent.nominated && agent.nominated.packetsReceived && ['connected', 'completed'].includes(agent.state)) letGo(agent); });
   pair.protocol.close = () => { h.closing = true; return Promise.resolve(); };
@@ -461,7 +488,7 @@ function hold(agent) {
     };
     agent.send.gifosHolds = true;
   }
-  heldPaths.set(agent, h); h.consent.start();
+  h.consent.start();
 }
 function holdPathInRestart(port) {
   const P = port && port.Connection && port.Connection.prototype;
@@ -470,7 +497,7 @@ function holdPathInRestart(port) {
   for (const k of ['restart', 'restartRemote']) {
     const orig = P[k];
     P[k] = function (...a) {
-      hold(this);
+      try { hold(this); } catch (e) { letGo(this); }
       const r = orig.apply(this, a), h = heldPaths.get(this);
       if (h) Object.assign(this.userHistory, h.names);
       return r;
@@ -478,20 +505,41 @@ function holdPathInRestart(port) {
     P[k].gifosHolds = true;
   }
   // a check for the old name is answered (it keeps the old pair alive at the far end) and says nothing about the new round
-  P.checkIncoming = function (message, ...a) {
-    if (heldPaths.has(this) && String(message.getAttributeValue('USERNAME')).split(':')[0] !== this.localUsername) return undefined;
-    return checkIncoming.call(this, message, ...a);
+  P.checkIncoming = function (message, addr, protocol, ...a) {
+    const h = heldPaths.get(this);
+    if (h && String(message.getAttributeValue('USERNAME')).split(':')[0] !== this.localUsername) {
+      if (protocol === h.pair.protocol && addr && addr[0] === h.pair.remoteAddr[0] && addr[1] === h.pair.remoteAddr[1]) h.pair.requestsReceived++;   // the far end is heard on the held pair
+      return undefined;
+    }
+    return checkIncoming.call(this, message, addr, protocol, ...a);
   };
   P.close = function () { letGo(this); return close.call(this); };
 }
-// The states one connection reports while its restart runs on a held pair: what it read before, until that is no longer so.
+// The states one connection reports while its restart runs on a held pair: what it read before, for as long as that pair
+// carries (the new round connecting or failing changes nothing). Once the held pair has gone quiet they say what is so.
 function statesThroughRestart(pc) {
   const M = pc.secureManager;
   if (!M || typeof M.setConnectionState !== 'function' || typeof M.updateIceConnectionState !== 'function') return;
   const { setConnectionState, updateIceConnectionState } = M, up = ['connected', 'completed'];
-  const carried = () => M.iceTransports.every((t) => t.state === 'closed' || up.includes(t.state) || (heldPaths.has(t.connection) && ['new', 'checking'].includes(t.state)));
-  M.setConnectionState = function (s) { if (!(s === 'connecting' && this.connectionState === 'connected' && carried())) setConnectionState.call(this, s); };
+  const holds = (t) => { const h = heldPaths.get(t.connection); return !!h && !h.quiet; };
+  const fine = (t) => t.state === 'closed' || up.includes(t.state);
+  const carried = () => M.iceTransports.every((t) => fine(t) || (holds(t) && ['new', 'checking', 'failed'].includes(t.state)));
+  const dtlsFailed = () => (M.dtlsTransports || []).some((d) => d.state === 'failed');
+  // with nothing held only 'connecting' is kept back (a restart's first word); anything else is as werift says it
+  M.setConnectionState = function (s) { if (!(this.connectionState === 'connected' && carried() && !dtlsFailed() && (s === 'connecting' || (s !== 'closed' && this.iceTransports.some(holds))))) setConnectionState.call(this, s); };
   M.updateIceConnectionState = function () { if (!(up.includes(this.iceConnectionState) && this.connectionState !== 'closed' && carried() && this.iceTransports.some((t) => heldPaths.has(t.connection)))) updateIceConnectionState.call(this); };
+  // A held pair went quiet (say what is so), or is heard again (say again what was read before).
+  let was = null;
+  pc.gifosStates = () => {
+    if (was && carried() && !dtlsFailed() && M.connectionState !== 'closed' && M.iceTransports.some(holds)) {
+      for (const [k, v] of was) if (M[k] !== v) { M[k] = v; M[k + 'Change'].execute(v); }
+      was = null; return;
+    }
+    const before = ['connectionState', 'iceConnectionState'].map((k) => [k, M[k]]);
+    M.updateIceConnectionState();
+    if (M.connectionState === 'connected' && !carried()) M.setConnectionState(M.iceTransports.some((t) => t.state === 'failed') ? 'failed' : 'connecting');
+    if (before[0][1] === 'connected' && up.includes(before[1][1]) && M.connectionState !== 'connected') was = before;
+  };
 }
 
 // THE DEBUG LOG'S FOLDER (js/meet-debuglog.js diskBackend). The core holds no file system: a host hands it ONE folder through
@@ -986,7 +1034,7 @@ function participant(opts) {
   }
   GifOS.core.meeting = meeting;
   // THE DEVICE'S NETWORK (above) and the path of each connection (lookAtPath): looked at for as long as the participant runs
-  setI(() => { netLook(); const now = Date.now(); for (const pc of pcs) for (const t of pc.iceTransports || []) lookAtPath(t.connection, now, GifOS.timings.WAKE_PROBE_MS); }, GifOS.timings.NET_LOOK_MS);
+  setI(() => { netLook(); lookAtPaths(pcs, Date.now(), GifOS.timings.WAKE_PROBE_MS, (e) => fail('interval', e)); }, GifOS.timings.NET_LOOK_MS);
   let ran = false;
   try { ran = meeting.run(); } catch (e) { fail('run', e); }
 
@@ -1095,4 +1143,4 @@ function createMeeting(opts) {
   return h;
 }
 
-module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, lookAtPath, holdPathInRestart, browserSocket };
+module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, lookAtPath, lookAtPaths, holdPathInRestart, browserSocket };
