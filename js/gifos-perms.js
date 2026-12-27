@@ -179,7 +179,6 @@
       // to hang the sheet on". Fail shut, always.
       var asked = (launchReq && launchReq.asked) || [];
       var launchDone = false;
-      function grantLaunch() { if (launchReq && !launchDone) { launchDone = true; launchReq.grant(); } }
       function denyLaunch() { if (launchReq && !launchDone) { launchDone = true; launchReq.deny(); } }
       if (!chipEl) { denyLaunch(); return; }
       hostApi = hostApi || {};
@@ -456,7 +455,7 @@
         }
         // THE SHEET GOES FIRST, THEN THE APP STARTS.
         //
-        // grantLaunch() used to run BEFORE close(), so the app was released to
+        // the launch used to be granted BEFORE close(), so the app was released to
         // mount while the sheet was still in the DOM — and an app that builds a
         // world synchronously then holds the main thread, so the paint that
         // would have removed the sheet never happens. Reported from a phone as

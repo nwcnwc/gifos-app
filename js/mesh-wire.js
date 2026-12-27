@@ -466,7 +466,6 @@
   //                   (multi-genesis OR same-key torn greeter halves).
   //                   opts = [{id, gkey, gateway, faces, tier, n}, …];
   //                   call node.chooseFork(id). Faces: Stage, else Stadium.
-  //   homeFaces()     optional: greeter attaches {stage:[pid], stadium:[pid]}
   //                   on HOME for the pick-one UI
   //   onGossip(src,m,ageMs) room-wide app traffic delivery (exact-once); ageMs = time held by relays
   //   onRelayMsg(m)   every relay frame the wire does not consume — 'whoami',
