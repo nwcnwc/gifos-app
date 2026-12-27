@@ -18,13 +18,13 @@
   'use strict';
   const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   // Does this site offer a feature (GifOS.env.features: tv, library, corsProxy, store)? Only an explicit false is off.
-  // A site without TV shows no GifOS TV row, card, place or strip; one without the store no way to the App Store.
+  // A site without TV shows nothing of GifOS.tv (no live rows, no place); one without the store no way to the App Store.
   const offers = (name) => { const f = siteEnv().features; return !(f && f[name] === false); };
   const GifOS = root.GifOS; if (!GifOS || !root.document) return;
   const doc = root.document;
   const KEY = 'gifos_home_view';
   const LOOK_IDS = ['glass', 'orbit', 'pulse'];   // THE REGISTRY: one id per look file in js/home-looks/
-  const TV = { room: 'gifos-tv', v: 'cc51c5e4f4418c66aa52a486' };   // the GifOS TV channel
+  const TV = { room: 'gifos-tv', v: 'cc51c5e4f4418c66aa52a486' };   // the GifOS TV channel: never a "watched before" row, it is in the live list
   const available = () => true;   // every build offers the looks; Glass is the default
   // The try-out line (W.pickFoot) is for the edge build only: a release Home Screen is a /versions/<x>/ snapshot (its
   // document base, set by archive-version.sh), and people on a release are never told they are on a test build.
@@ -186,6 +186,9 @@
     room(room, v) { openTab(page('meet') + '#' + L().hash({ room, v: v || undefined })); },
     watch(room, v) { openTab(page('broadcast') + '#' + L().hash({ room, v: v || undefined })); },
     goLive() { openTab(page('broadcast')); },
+    // Anything listed on GifOS.tv opens ON GifOS.tv ('' is its directory), so the person is certainly on the TV site.
+    // A broadcast that is not listed keeps watch(): this site's own page.
+    tv(path) { if (TV_API) root.open(TV_API + '/' + (path || ''), '_blank', 'noopener'); },
     rooms() { openTab(page('rooms')); },
     invite() { openTab(page('rooms') + '#invite'); },
     myRoom() { const m = people().mine; if (m) A.room(m.room, m.v); else A.rooms(); },
@@ -238,20 +241,21 @@
     '<button type="button" class="hv-row" data-act="' + kind + ':' + i + '"><span class="hv-row-ic" style="--h:' + hue(r.room) + '">' + svg(kind === 'cast' ? 'tv' : r.v ? 'key' : 'door') + '</span>' +
       '<span class="hv-row-t"><b>' + esc(r.name) + '</b><span>' + esc((kind === 'cast' ? W.broadcast : roomKind(r)) + (r.saved ? ' · ' + W.saved : r.ts ? ' · ' + relTime(r.ts) : '')) + '</span></span>' +
       '<span class="hv-row-go">' + svg('arrow') + '</span></button>';
-  const tvRow = () => !offers('tv') ? '' :
-    '<button type="button" class="hv-row tv" data-act="tv"><span class="hv-row-ic live">' + svg('tv') + '</span><span class="hv-row-t"><b>GifOS TV</b><span>' + esc(W.tvSub) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>';
   // ---- Live on GifOS.tv ----------------------------------------------------------------------------------------------
   // GifOS.tvIndex.read(): gifos.tv's ONE index of live listings (the same file its directory browses and searches on
   // the viewer's device; edge-cached, open to any origin). Read only while a look is up: once when it opens, then at
   // most once per HOME_TV_REFRESH_MS (10 min) while Home is painted, and never more often than two of the directory's
   // own re-read periods (gifos.tv names it in the answer: config.pollMs; this page keeps no copy). Every read is a
   // billed Worker request: once a minute, this strip alone would pass gifos-tv's daily budget at ~17k users (HOMETV).
-  // A failure is quiet and not retried on this page (the strip is just not there). Looks show it through api.tvStrip(n).
+  // A failure is quiet and not retried on this page: the block says nothing is live and links to GifOS.tv, and no old
+  // row stays under it. Looks show it through api.tvStrip(n, opt).
   const TV_API = String(root.GIFOS_TV_API || siteEnv().tv).replace(/\/+$/, '');
   let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false, tvThumbBase = '';
-  // How many listing rows this paint drew (api.tvStrip(n)): the index is read, and pictures checked, only for a strip
+  let tvDone = false, tvRev = 0;   // tvDone: the first read ended; tvRev: what a look's own frame is redrawn for
+  // How many listing rows this paint drew (api.tvStrip(n, opt)): the index is read, and pictures checked, only for a strip
   // that is on screen. A look or a widget size with no strip costs no Worker request and no picture.
   let tvWant = 0, tvPics = 0;   // tvPics: rows whose pictures were asked for since the last read
+  let frameWant = 0;   // rows the look's OWN frame drew (Pulse's Live page): a paint that keeps the frame still wants them
   GifOS.tvIndex = GifOS.tvIndex || {
     read() {
       if (!TV_API) return Promise.resolve([]);   // no TV directory on this site (GifOS.env.tv empty): no strip, no read
@@ -260,7 +264,7 @@
         tvEvery = Math.max(GifOS.timings.HOME_TV_REFRESH_MS, 2 * (Number(j && j.config && j.config.pollMs) || 0));
         tvThumbBase = String((j && j.config && j.config.thumbBase) || '').replace(/\/+$/, '');
         const ls = Array.isArray(j && j.listings) ? j.listings : [];
-        return ls.map((l) => Object.assign({}, l, { url: TV_API + '/' + l.name + '/' + l.v16 }));
+        return ls.filter((l) => l && l.live !== false && l.name && l.v16).map((l) => Object.assign({}, l, { url: TV_API + '/' + encodeURIComponent(l.name) + '/' + encodeURIComponent(l.v16) }));
       }).finally(() => { tvReading = null; });
       return tvReading;
     },
@@ -268,9 +272,10 @@
   function tvRefresh() {
     if (tvFailed || tvReading || (tvReadAt && Date.now() - tvReadAt < tvEvery)) return;
     tvReadAt = Date.now();
-    GifOS.tvIndex.read().then((ls) => { tvLive = ls; tvPics = 0; queuePaint(); tvThumbs(ls); }, () => { tvFailed = true; });
+    const got = (ls) => { tvLive = ls; tvDone = true; tvRev++; tvPics = 0; queuePaint(); };
+    GifOS.tvIndex.read().then((ls) => { got(ls); tvThumbs(ls); }, () => { tvFailed = true; got([]); });
   }
-  // after a paint: read only when something on screen asked for the strip
+  // after a paint: read only when something on screen asked for the live rows
   function tvAsked() {
     if (tvWant > 0) { tvRefresh(); if (tvWant > tvPics && tvLive.length) tvThumbs(tvLive); }
   }
@@ -284,12 +289,29 @@
     const G = GifOS.thumbGate;
     if (!G) return;
     tvPics = Math.max(tvPics, tvWant);
-    ls.slice(0, tvWant).forEach((l) => { if (l.id && l.thumb && !G.src(l.thumb)) G.load(tvThumbUrl(l), l.thumb).then((st) => { if (st === 'ok') queuePaint(); }); });
+    ls.slice(0, tvWant).forEach((l) => { if (l.id && l.thumb && !G.src(l.thumb)) G.load(tvThumbUrl(l), l.thumb).then((st) => { if (st === 'ok') { tvRev++; queuePaint(); } }); });
   }
   const tvKind = (l) => (l.kind === 'pre' ? W.tvKindPre : l.kind === 'bot' ? W.tvKindBot : W.live);
-  const tvStrip = (n) => !offers('tv') ? '' : ((tvWant = Math.max(tvWant, n | 0)), tvLive.length ? '<div class="hv-sec-h hv-tvlive"><h2>' + esc(W.tvLive) + '</h2><a class="hv-link" href="' + esc(TV_API) + '/" target="_blank" rel="noopener">' + esc(W.all) + '</a></div><div class="hv-rows hv-tvlive">' +
-    tvLive.slice(0, n).map((l, i) => '<button type="button" class="hv-row tv" data-act="tvl:' + i + '"><span class="hv-row-ic live">' + (GifOS.thumbGate && l.thumb && GifOS.thumbGate.src(l.thumb) ? '<img class="hv-tvthumb" alt="" src="' + GifOS.thumbGate.src(l.thumb) + '">' : svg('tv')) + '</span><span class="hv-row-t"><b>' + esc(l.title) + '</b><span>' + esc(tvKind(l) + (l.n >= 2 ? ' · ' + T('tvWatching', { n: l.n }) : '')) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>').join('') + '</div>' : '');
-  const liveCard = () => !offers('tv') ? '' : '<button type="button" class="p-live" data-act="tv"><span class="p-live-tag"><span class="hv-dot"></span>GifOS TV</span><b>' + esc(W.tvWatch) + '</b><span>' + esc(W.tvTune) + '</span></button>';
+  const tvRowOf = (l) => '<button type="button" class="hv-row tv" data-act="tvl:' + esc(encodeURIComponent(l.name) + '/' + encodeURIComponent(l.v16)) + '"><span class="hv-row-ic live">' +
+    (GifOS.thumbGate && l.thumb && GifOS.thumbGate.src(l.thumb) ? '<img class="hv-tvthumb" alt="" src="' + GifOS.thumbGate.src(l.thumb) + '">' : svg('tv')) + '</span><span class="hv-row-t"><b>' + esc(l.title) + '</b><span>' +
+    esc(tvKind(l) + (l.n >= 2 ? ' · ' + T('tvWatching', { n: l.n }) : '')) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>';
+  // THE GifOS.tv BLOCK (the Home widget and Pulse's Live page): what is on GifOS.tv now, first; under its own heading,
+  // last, the broadcasts this device opened before that are not in that list (they open on this site, as broadcasts).
+  // n: live rows. opt: casts (visited('cast')), before (how many of them), page (the heading is the page's title).
+  function tvStrip(n, opt) {
+    const o = opt || {}, on = offers('tv') && !!TV_API;
+    const before = (o.casts || []).map((r, i) => ({ r, i })).filter((x) => !(on && tvLive.some((l) => l.name === x.r.room && (l.v === x.r.v || l.v16 === x.r.v)))).slice(0, o.before || 0);
+    let h = '';
+    if (on) {
+      tvWant = Math.max(tvWant, n | 0);
+      const site = esc(TV_API) + '/', link = (words) => '<a class="hv-link" href="' + site + '" target="_blank" rel="noopener">' + words + '</a>';
+      h = '<div class="hv-sec-h hv-tvlive">' + (o.page ? '<h1 class="p-title">GifOS.tv</h1>' : '<h2>GifOS.tv</h2>') + (tvLive.length ? link(esc(W.all)) : '') + '</div>' +
+        (tvLive.length ? '<div class="hv-rows hv-tvlive">' + tvLive.slice(0, n).map(tvRowOf).join('') + '</div>'
+          : '<p class="hv-quiet hv-tvnone">' + (tvDone ? esc(W.tvNone) + ' ' + link(esc(TV_API.replace(/^https?:\/\//, ''))) : esc(W.loading)) + '</p>');
+    }
+    if (before.length) h += '<div class="hv-sec-h hv-tvbefore"><h2>' + esc(W.watchedBefore) + '</h2></div><div class="hv-rows hv-tvbefore">' + before.map((x) => roomRow(x.r, x.i, 'cast')).join('') + '</div>';
+    return h;
+  }
 
   // ---- popups: every one is a card of the shared popup library (js/dialog.js), which keeps Close on screen ---------------
   let popEl = null;
@@ -450,7 +472,7 @@
   const api = {
     esc, svg, T, words: W, state, hello, hue, face, myFace, relTime, plain,
     slot: (name) => '<div class="hv-slot" data-slot="' + esc(name) + '"></div>',
-    joinForm, missedChip, personBubble, addBubble, isMissed, peopleStrip, peopleRows, roomRow, roomKind, tvRow, liveCard, tvStrip, meetRows, offers,
+    joinForm, missedChip, personBubble, addBubble, isMissed, peopleStrip, peopleRows, roomRow, roomKind, tvStrip, meetRows, offers,
     apps, appTile, allApps, shortApps, width: (el) => el.clientWidth || root.innerWidth,
   };
 
@@ -458,19 +480,20 @@
   let host = null, paintQueued = false, frameSig = '', enter = false;   // enter: the next paint rises in (a look the person just picked); a returning Home is simply there
   function data() { const ppl = people(); return { me: me(), ppl, rooms: visited('meet', ppl), casts: visited('cast', ppl) }; }
   // What a look's own frame is drawn from. While it stays the same only the widgets refresh, so nothing blinks.
-  const sigOf = (id, d) => JSON.stringify([id, state.tab, HW() ? HW().layoutSig(id) : '', d.me, d.ppl.list.map((p) => p.name + p.room), d.ppl.missed.map((m) => m.at), !!d.ppl.mine,
+  const sigOf = (id, d) => JSON.stringify([id, state.tab, state.tab === 'live' ? tvRev : 0, HW() ? HW().layoutSig(id) : '', d.me, d.ppl.list.map((p) => p.name + p.room), d.ppl.missed.map((m) => m.at), !!d.ppl.mine,
     d.rooms.map((r) => r.room + r.v), d.casts.length, apps(null).map((it) => it.id + it.name), Math.round(root.innerWidth / 48), Math.round(root.innerHeight / 48), GifOS.i18n ? GifOS.i18n.tag() : '', greeting()]);
   function paint() {
     const id = current(), def = looks.get(id);
     if (id === 'classic' || !host || !def) return;
     tvWant = 0;
     const d = state.data = data(), sig = sigOf(id, d), ctx = { data: d };
-    if (sig === frameSig && host.firstChild) { if (HW()) HW().refresh(host, def, ctx); tvAsked(); return; }
+    if (sig === frameSig && host.firstChild) { tvWant = frameWant; if (HW()) HW().refresh(host, def, ctx); tvAsked(); return; }
     const keep = host.querySelector('.hv-join input'), typed = keep && doc.activeElement === keep ? keep.value : null;
     const sc = host.querySelector('.hv-scroll'), top = sc ? sc.scrollTop : 0;
     if (HW()) HW().unmount(host);
     host.className = 'hv hv-' + id + (enter ? ' hv-enter' : ''); enter = false;
     def.paint(host, d, api);
+    frameWant = tvWant;
     if (HW()) HW().mount(host, def, ctx);
     if (def.after) def.after(host, api);
     frameSig = sig;
@@ -495,8 +518,8 @@
       case 'rename-save': renameSave(arg); break;
       case 'room': { const r = d.rooms[+arg]; if (r) A.room(r.room, r.v); break; }
       case 'cast': { const r = d.casts[+arg]; if (r) A.watch(r.room, r.v); break; }
-      case 'tv': A.watch(TV.room, TV.v); break;
-      case 'tvl': { const l = tvLive[+arg]; if (l) A.watch(l.name, l.v); break; }
+      case 'tv': A.tv(''); break;
+      case 'tvl': A.tv(arg); break;
       case 'golive': A.goLive(); closePopup(); break;
       case 'lobby': A.lobby(); closePopup(); break;
       case 'myroom': A.myRoom(); closePopup(); break;
