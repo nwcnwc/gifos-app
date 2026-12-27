@@ -2,6 +2,17 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.136",
+      "date": "2026-12-27",
+      "headline": "After someone is removed from a meeting, a new password lets everyone else back in",
+      "critical": true,
+      "features": [],
+      "fixes": [
+        "After someone is removed from a meeting, a new password lets everyone else back in.",
+        "The invitation to choose a look on the Home Screen shows its words again."
+      ]
+    },
+    {
       "version": "0.9.28.135",
       "date": "2026-12-26",
       "headline": "The Home Screen lists the apps you used last, and a meeting no longer takes a returning person for gone",

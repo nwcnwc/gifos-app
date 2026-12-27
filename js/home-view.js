@@ -45,8 +45,8 @@
   // Words: i18n/<locale>/home.json. W.name reads 'home.name'.
   const T = (k, p) => (GifOS.i18n ? GifOS.i18n.t('home.' + k, p) : k);
   const W = new Proxy({}, { get: (o, k) => T(String(k)) });
-  let wordsReady = null;
-  const needWords = () => wordsReady || (wordsReady = (GifOS.i18n && GifOS.i18n.load ? Promise.resolve(GifOS.i18n.load(['home', 'common'])).catch(() => {}) : Promise.resolve()));
+  let wordsReady = null, wordsIn = false;   // wordsIn: nothing is painted before the words are here; apply() paints when they are
+  const needWords = () => wordsReady || (wordsReady = (GifOS.i18n && GifOS.i18n.load ? Promise.resolve(GifOS.i18n.load(['home', 'common'])).catch(() => {}) : Promise.resolve()).then(() => { wordsIn = true; }));
 
   // ---- the registry ---------------------------------------------------------------------------------------------------
   const looks = new Map(), lookWait = {};
@@ -550,7 +550,7 @@
     d.rooms.map((r) => r.room + r.v), d.casts.length, apps(null).map((it) => it.id + it.name), Math.round(root.innerWidth / 48), Math.round(root.innerHeight / 48), GifOS.i18n ? GifOS.i18n.tag() : '', greeting()]);
   function paint() {
     const id = current(), def = looks.get(id);
-    if (id === 'classic' || !host || !def) return;
+    if (id === 'classic' || !host || !def || !wordsIn) return;
     tvWant = 0;
     const d = state.data = data(), sig = sigOf(id, d), ctx = { data: d };
     if (sig === frameSig && host.firstChild) { tvWant = frameWant; if (HW()) HW().refresh(host, def, ctx); tvAsked(); return; }
@@ -627,7 +627,7 @@
   }
   // The bar: the look button (with a first invitation until a look is chosen), and on the Desktop view the day, date and time.
   function paintBar() {
-    const btn = doc.getElementById('view-btn'); if (!btn || !available()) return;
+    const btn = doc.getElementById('view-btn'); if (!btn || !available() || !wordsIn) return;
     const fresh = !chosen();
     btn.classList.toggle('fresh', fresh);
     btn.innerHTML = svg('views') + (fresh ? '<span class="hv-fresh-t">' + esc(W.pickInvite) + '</span>' : '');
@@ -648,12 +648,14 @@
     const want = current() !== 'classic' && !chosen() && lsGet(NUDGE) !== '1';
     doc.body.classList.toggle('hv-nudging', want);
     if (!want) { if (n) n.remove(); return; }
-    if (n) return;
-    n = doc.createElement('div'); n.id = 'hv-nudge'; n.className = 'hv-nudge'; n.setAttribute('role', 'note');
-    n.innerHTML = '<button type="button" class="hv-nudge-go">' + esc(W.nudge) + '</button><button type="button" class="hv-nudge-x" aria-label="' + esc(W.nudgeClose) + '">' + svg('x') + '</button>';
-    n.querySelector('.hv-nudge-go').onclick = () => { lsSet(NUDGE, '1'); n.remove(); doc.body.classList.remove('hv-nudging'); pick(); };
-    n.querySelector('.hv-nudge-x').onclick = () => { lsSet(NUDGE, '1'); n.remove(); doc.body.classList.remove('hv-nudging'); };
-    doc.body.appendChild(n);
+    if (!n) {
+      n = doc.createElement('div'); n.id = 'hv-nudge'; n.className = 'hv-nudge'; n.setAttribute('role', 'note');
+      n.innerHTML = '<button type="button" class="hv-nudge-go"></button><button type="button" class="hv-nudge-x">' + svg('x') + '</button>';
+      n.querySelector('.hv-nudge-go').onclick = () => { lsSet(NUDGE, '1'); n.remove(); doc.body.classList.remove('hv-nudging'); pick(); };
+      n.querySelector('.hv-nudge-x').onclick = () => { lsSet(NUDGE, '1'); n.remove(); doc.body.classList.remove('hv-nudging'); };
+      doc.body.appendChild(n);
+    }
+    n.querySelector('.hv-nudge-go').textContent = W.nudge; n.querySelector('.hv-nudge-x').setAttribute('aria-label', W.nudgeClose);   // on every paint: the language can change while the chip stands
   }
   function apply() {
     const id = current(), on = id !== 'classic';

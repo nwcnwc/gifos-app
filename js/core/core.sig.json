@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.135",
+ "build": "0.9.28.136",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "07dbc9c4880d0c47dab90d6e86054d812262df5021cd0ffef303e9e502926495",
@@ -31,7 +31,7 @@
   "js/gifos-gif.js": "ca3817119ac57dd679710ddd61c2780d3ca7e79af52bdaeb712a66637ae8b50e",
   "js/gifos-grants.js": "f47bdab9bd18b73e42d940718469f74d4897a36172c93f53cbf70635aa8679b5",
   "js/gifos-identity.js": "53ca9c38a5baca00c1a6a83e57bdb5836346dab0a1395dd585e666e958429a92",
-  "js/gifos-net.js": "7a3aa263087e0a03d1335e22a1f413001cc8086a7ec3860e6a7a4732ef5eac00",
+  "js/gifos-net.js": "df972dae4c92640d69202f6ea92f209f32f05fdccd7f5730ea9d7b7df41096a2",
   "js/gifos-sign.js": "f69dd3e77cf70279e6be770739f26e3c02380e121355b588febc0f327ecc9404",
   "js/gifos-store.js": "a7588d5c21f83ef1d52e42e0b695773f3e7d1af5af499af61cc33d1a01fcfe8b",
   "js/gifos-sub.js": "2ffac35d167d45efa584c9addb842c82f6d877da79bf2c51b468d24fa1f37248",
@@ -61,7 +61,7 @@
   "js/meet-zones.js": "f8868d9dcb14887fd4388b4b3a53d13320762db59fd6ee1e3b8103d24e82eeb9",
   "js/mesh-identity.js": "354225d57158a7d92b88fe9c657d3ab954c5ed7724186db448dd283cb56bd218",
   "js/mesh-media.js": "93c15dbe1ec75e901558c3d82e910c2e3881b4d27ead2e64a98e76994bd792f5",
-  "js/mesh-wire.js": "2da3097e4a6855a6efac602aeea471a397cf21bdb129c0fd42204322880f3139",
+  "js/mesh-wire.js": "abaae1fd5ead304ce0cbf39384066cb4c8a3895cb4083ce0d0537979df226220",
   "js/mesh/books.js": "e3766bd67bc4e1aed3481ac33a10f46f61b1eee09c5388f06e7c8cd901f357f7",
   "js/mesh/burst.js": "4d8965774c53a3894833d9b4d3903c86f5604608d94be2a50cc78f563cd06f43",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -130,5 +130,5 @@
   "js/site-env.js": "4380e23bd3aff4439bc97980e16efdce6aa733e3ca59bf2e190a385e801aa21d",
   "js/timings.js": "db1b8183b808a64073a693373080874ce59219101beb28ee8801fc50c0d5a69e"
  },
- "sig": "6E3D2oXapgldFsxgkfEf76vfr8TnMLhtnuOgGcP+T3OawR24ZhpfJgEllNdFa6zCgbzfaCYNkpHGnrn0hKeVCQ=="
+ "sig": "NDTXEu2yccua59WiJzvm4U9Q67q3zNDG/WnYk6zILGwbn0lZpDj6eellolpPWmlDYCZDA8jSPp99mDFg0piUBQ=="
 }
