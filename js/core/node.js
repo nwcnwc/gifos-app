@@ -628,6 +628,13 @@ function participant(opts) {
       // internal name (its version is pinned; page-unit core-gather fails when it goes): a port that never calls it waits
       // as it always did, and says so once.
       let gathersApart = false, gatherTold = false;
+      // EACH CONNECTION HAS ITS OWN CERTIFICATE, as in a browser, made at its first offer or answer and kept for its life (a
+      // renegotiation and an ICE restart keep it). The page knows a rebuilt connection by it (THE NEW-PC RULE, meeting.js
+      // offerNeedsFreshPc). werift's default is one for the whole process: a far end that still read the old connection as
+      // live took the new one's offer for a renegotiation of the old and refused every one until the old one failed (17 s).
+      // A port that refuses the option, or gives two connections one certificate, works as before and is told of once.
+      let ownCert = true, certTold = false, cert0 = '';
+      const certShared = (why) => { if (log && !certTold) { certTold = true; log('warn', 'GifOS core: webrtc port: no certificate per connection (' + why + '): a rebuilt connection is not known as new while the old one reads live'); } };
       const ONTRACK = Object.getOwnPropertyDescriptor(PC.prototype, 'ontrack');
       if (!(ONTRACK && ONTRACK.get && ONTRACK.set)) throw new Error('GifOS core: the media plane needs a webrtc port whose RTCPeerConnection has an ontrack accessor (one stream per remote stream is kept there)');
       g.RTCPeerConnection = class RTCPeerConnection extends PC {
@@ -635,7 +642,10 @@ function participant(opts) {
           const merged = Object.assign({ maxMessageSize: BROWSER_MAX_MESSAGE }, cfg || {});
           const codecs = nodeCodecs();
           if (codecs) merged.codecs = codecs;   // after cfg, so a caller's list cannot put H264 or PCMU back
-          super(merged, ...a);
+          if (ownCert) {
+            try { super(Object.assign({ certificateScope: 'standard' }, merged), ...a); }
+            catch (e) { super(merged, ...a); ownCert = false; certShared('the option is refused'); }   // a config that is itself wrong throws here again, as it did
+          } else super(merged, ...a);
           if (Object.getPrototypeOf(this) !== new.target.prototype) { try { this.close(); } catch (e) {} throw new Error(PORT_CLASS); }   // see PORT_CLASS above
           pcs.add(this); this._gifosStreams = new Map(); this._gifosOnTrack = null;
         }
@@ -666,6 +676,10 @@ function participant(opts) {
           const r = super.setLocalDescription(...a);
           return Promise.resolve(r).then((v) => {
             this._gifosSent(); this._gifosEnded();
+            if (!certTold && !this._gifosCert) {
+              const m = /\na=fingerprint:(\S+ \S+)/.exec((this.localDescription && this.localDescription.sdp) || '');
+              if (m) { this._gifosCert = true; if (!cert0) cert0 = m[1]; else if (cert0 === m[1]) certShared('two connections have the same one'); }
+            }
             if (log && !gathersApart && !gatherTold && !(a[0] && a[0].type === 'rollback')) { gatherTold = true; log('warn', 'GifOS core: webrtc port: gatherCandidates is not its gathering step: a description waits for the addresses'); }
             return v;
           });
