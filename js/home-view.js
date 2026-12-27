@@ -183,7 +183,7 @@
   // Its open tab, where the browser can still reach it by the name it took (js/gifos-store.js here()), else url in a new
   // one. Runs in the tap.
   function backTo(id, url) {
-    const R = GifOS.recent, w = root.open('', R.tab(id)); if (!w) return;
+    const R = GifOS.recent, w = root.open('', R.tab(id)); if (!w) { root.location.href = url; return; }   // no window here: the app opens in this tab
     let there = false; try { there = w.GifOS.recent.page() === id; } catch (e) {}
     if (!there) w.location.href = url;
     try { w.focus(); } catch (e) {}
