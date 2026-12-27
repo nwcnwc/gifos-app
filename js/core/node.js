@@ -374,6 +374,50 @@ function boundIceRequestIds(port) {
   P.noteIncomingRequest = bounded;
 }
 
+// A PATH THAT GOES QUIET GIVES WAY TO ONE THAT ANSWERS, as in a browser. A device loses one of its networks (a VPN, a dock, a
+// hotspot) while another still works: a browser changes over within seconds. werift changed only to a pair that OUTRANKS the
+// selected one, so a dead selected pair stayed until the consent ran out (30 s) and the page's own restart came after that:
+// the seat heard everyone, reached no one for 36 to 40 s and was struck as gone after 20.
+// The rule: nothing heard on the selected pair for `wait` (sound, data and checks all count) and the pair is checked; still
+// nothing for `wait` after that and the pair has failed. A selected pair that failed is outranked by every other, so werift's
+// own checks and nomination take the best one that answers. None answers: the pair stays selected and the consent runs out as
+// it always did. A link that carries sound is never asked. The names used are the pinned werift's own, and a port without
+// them is left as it is (page-unit core-netgone fails when they go). One look at one ICE agent.
+const icePaths = new WeakMap();
+const PAIR_IN_PROGRESS = 2, PAIR_FAILED = 4;   // werift's CandidatePairState
+function lookAtPath(agent, now, wait) {
+  if (!agent || agent.iceLite || !agent.selection || typeof agent.selection.replaces !== 'function' || ['checkStart', 'checkComplete', 'outranks', 'pairRemoteCandidate'].some((k) => typeof agent[k] !== 'function')) return;
+  let P = icePaths.get(agent);
+  if (!P) {
+    icePaths.set(agent, P = { pair: null, stun: 0, heardAt: 0, askedAt: 0, wired: new WeakSet() });
+    const failed = () => !!agent.nominated && agent.nominated.state === PAIR_FAILED;
+    const { outranks, checkComplete } = agent, { replaces } = agent.selection;
+    agent.outranks = function (pair, other) { return failed() && other === agent.nominated ? pair !== other : outranks.call(agent, pair, other); };
+    agent.selection.replaces = function (pair) { return failed() ? pair !== agent.nominated : replaces.call(this, pair); };
+    // the controlled end does not wait for a nomination it cannot hear: it sends on the pair that answers it
+    agent.checkComplete = function (pair) { if (failed() && !agent.iceControlling && pair !== agent.nominated && pair.state !== PAIR_FAILED) pair.nominated = true; return checkComplete.call(agent, pair); };
+  }
+  for (const protocol of agent.protocols) {
+    if (P.wired.has(protocol) || !protocol.onDataReceived) continue;
+    P.wired.add(protocol);
+    protocol.onDataReceived.subscribe((data, addr) => { const p = P.pair; if (p && addr && p.protocol === protocol && p.remoteAddr[1] === addr[1] && p.remoteAddr[0] === addr[0]) P.heardAt = Date.now(); });
+  }
+  const pair = agent.nominated;
+  if (!pair || agent.state === 'closed' || agent.state === 'failed') { P.pair = null; return; }
+  const stun = pair.requestsReceived + pair.responsesReceived;
+  if (P.pair !== pair) { P.pair = pair; P.heardAt = now; P.askedAt = 0; }
+  else if (P.stun !== stun) P.heardAt = now;
+  P.stun = stun;
+  const check = (p) => { if (p.state !== PAIR_IN_PROGRESS) p.handle = agent.checkStart(p); };
+  if (now - P.heardAt < wait) { P.askedAt = 0; if (pair.state === PAIR_FAILED) check(pair); return; }
+  if (!P.askedAt) { P.askedAt = now; check(pair); return; }
+  if (now - P.askedAt < wait) return;
+  if (pair.state === PAIR_IN_PROGRESS && pair.handle && pair.handle.resolve) pair.handle.resolve();   // the check that got no answer ends
+  pair.updateState(PAIR_FAILED);
+  for (const c of agent.remoteCandidates.slice()) agent.pairRemoteCandidate(c);   // pairs left out while a better one was selected
+  for (const p of agent.checkList.slice()) if (p !== pair && (!agent.replacesWith || agent.replacesWith(p))) check(p);
+}
+
 // THE DEBUG LOG'S FOLDER (js/meet-debuglog.js diskBackend). The core holds no file system: a host hands it ONE folder through
 // this door, which names nothing but segment files (seg-<10 digits>.ndjson) inside it. `fs` is the host's own (the SDK's core
 // process passes the fs its permission flags allow: write in this folder only). Returns null when the folder cannot be
@@ -865,7 +909,8 @@ function participant(opts) {
     plane = GifOS.planeNode.install(meeting.media, meeting.core);
   }
   GifOS.core.meeting = meeting;
-  setI(netLook, GifOS.timings.NET_LOOK_MS);   // THE DEVICE'S NETWORK (above): looked at for as long as the participant runs
+  // THE DEVICE'S NETWORK (above) and the path of each connection (lookAtPath): looked at for as long as the participant runs
+  setI(() => { netLook(); const now = Date.now(); for (const pc of pcs) for (const t of pc.iceTransports || []) lookAtPath(t.connection, now, GifOS.timings.WAKE_PROBE_MS); }, GifOS.timings.NET_LOOK_MS);
   let ran = false;
   try { ran = meeting.run(); } catch (e) { fail('run', e); }
 
@@ -974,4 +1019,4 @@ function createMeeting(opts) {
   return h;
 }
 
-module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, browserSocket };
+module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, lookAtPath, browserSocket };
