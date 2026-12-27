@@ -143,6 +143,12 @@
       if (!oo) l1611Mine(x, L);
       io.dial(x, mark(x));
     }
+    // A dial that carries frames: they stand in the queue BEFORE it starts, as in linkSchedule (its mark names the first of them).
+    // A dial can open at once (a connection the pair kept for sound, L53.4): frames queued after it would wait behind an open Link.
+    function redial(x, L, q, how) {
+      L.callClosed = false; for (const f of q) { f.from = me; f.to = x; if (L.q.length < K.LINK_QCAP) L.q.push(f); }
+      startDial(me, x, L); L.dialT = mtI(q[0].t); L.dialHow = how;
+    }
     let upNext = -1;
     function mark(x) {
       const L = LINKS.get(x); const q0 = L && L.q.length ? L.q[0] : null;
@@ -165,7 +171,21 @@
       doorProg(L, m.t, m); if ((m.t === 'PLACE' || m.t === 'RECLAIMED') && L.outside && L.dBorn >= 0) L.dPlaced |= (1 << mine(to));   // L16.3.1: my end sent it
       m.to = to; m.from = from; m.lk = (m.rvia < 0) ? from : -1; m.lkEp = L.epoch;
       l374Note(to, m);
-      if (!io.send(to, m)) trace('PCW-SENDFAIL', me, null, 'peer=%d mt=%d', to, mtI(m.t));
+      if (!io.send(to, m)) { sendWaits(to, m, L); return; }
+      if (L.state === LK_OPEN && L.q.length) sendWaiting(to, L);   // the pair has a channel again
+    }
+    // A FAILED SEND IS NEVER SILENT (page only: the sim's open Link always has its pc). My end's Link is open and the pair has no
+    // channel: it is being replaced, or it died and I have not heard so yet. The frame did not leave, so it waits in the Link's
+    // queue as behind a dial, and goes at the pair's next channel (opened). A channel that stays away for one dial's whole time is
+    // a loss, and the seat hears it as one (waitTick). An early state frame rides an open pc or nowhere (L10): the next beat says it.
+    function sendWaits(to, m, L) {
+      trace('PCW-SENDFAIL', me, null, 'peer=%d mt=%d', to, mtI(m.t));
+      if (m.l10E || m.dgOnly || L.state !== LK_OPEN) return;
+      if (!L.q.length) L.waitAt = T(); if (L.q.length < K.LINK_QCAP) L.q.push(m);
+    }
+    function sendWaiting(x, L) { const q = L.q; L.q = []; for (const m of q) linkDeliver(me, x, m, L); }
+    function waitTick() {
+      for (const [x, L] of [...LINKS]) if (L.state === LK_OPEN && L.q.length && T() - L.waitAt >= K.LINK_DIAL_FAIL && !turnLink(x)) lost(x, 'dc-close');   // a TURN link's pc has its own budget (dialTimeouts)
     }
     // C++: mesh_gaps_fab.inc:l374Note / l374Resend   [L37.4: a FIND that crossed a close I did not ask for rides my next dial]
     // The FINDs I handed to a pc in the last L374_W ticks may have crossed the far end's close: its goodbye is the close I see.
@@ -175,11 +195,11 @@
       if (L374F.size > 256) for (const [k, v] of L374F) if (!v.length || T() - v[v.length - 1][0] > K.L374_W) L374F.delete(k);
       let v = L374F.get(to); if (!v) { v = []; L374F.set(to, v); }
       while (v.length && T() - v[0][0] > K.L374_W) v.shift();
-      if (v.length < 8) v.push([T(), msg.clone(m)]);
+      if (v.length < 8) v.push([m.l374At === undefined ? T() : m.l374At, msg.clone(m)]);   // a resend keeps the tick its FIND was first handed on: the window ends, whatever the far end closes (a page that shuts each connection at once drew a dial a second for ever)
     }
     function l374Take(x) {
       const v = L374F.get(x); if (!v) return []; L374F.delete(x);
-      return v.filter((p) => T() - p[0] <= K.L374_W).map((p) => p[1]);
+      return v.filter((p) => T() - p[0] <= K.L374_W).map((p) => { p[1].l374At = p[0]; return p[1]; });
     }
     // C++: mesh_link.inc:linkSchedule   [my end: the far end's L23 / L16 gates run at its offer, from my mark]
     function linkSchedule(from, to, m) {
@@ -259,7 +279,7 @@
       const s = mySeat(); if (!s || s.dead) return;
       if (L.agreed[e]) {
         L.agreed[e] = false; lkCh(L, e); L.closingAt[e] = -1; const h = L.hold[e];
-        if (h.length && L.state === LK_CLOSED) { const q = h.slice(); h.length = 0; L.callClosed = false; startDial(me, x, L); L.dialT = mtI(q[0].t); for (const f of q) if (L.q.length < K.LINK_QCAP) L.q.push(f); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=%s', x, q.length, why); }
+        if (h.length && L.state === LK_CLOSED) { const q = h.slice(); h.length = 0; redial(x, L, q, 0); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=%s', x, q.length, why); }
         else h.length = 0;
       }
       if (why === 'unneeded') return;
@@ -474,7 +494,7 @@
         const q = L.hold[e]; L.hold[e] = []; L.agreed[e] = false; lkCh(L, e); L.closingAt[e] = -1;
         trace('L22-CLOSE-TIMEOUT', me, null, 'peer=%d held=%zu', x, q.length);
         if (L.state === LK_OPEN) F.l22Close(me, x);
-        if (q.length > 0 && L.state === LK_CLOSED) { L.callClosed = false; startDial(me, x, L); L.dialT = mtI(q[0].t); for (const f of q) if (L.q.length < K.LINK_QCAP) L.q.push(f); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=timeout', x, q.length); }
+        if (q.length > 0 && L.state === LK_CLOSED) { redial(x, L, q, 0); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=timeout', x, q.length); }
       }
       const s = mySeat(); if (!s || s.dead) return;
       for (const x of [...LINKS.keys()].sort((a, b) => a - b)) {
@@ -553,7 +573,7 @@
     function tick() {
       const s = mySeat(); if (!s || s.dead) return;
       linkGoneTick();   // the sim's link events (EV_DOWN) apply first in a tick
-      dialTimeouts(); fhDoorTick();
+      dialTimeouts(); waitTick(); fhDoorTick();
       if (S.DOOR_PEND.length) pendMine();
       turnNoDoors(); l15Mine(); l16Mine(); l22Mine();
       pc.S.L16CLOSING.length = 0; pc.S.LDOORS.clear();   // the fabric door sweeps' lists: my end recounts each tick
@@ -610,7 +630,7 @@
     function opened(x) {
       FHDOOR.delete(x);   // C++: mesh_fhop.inc:fhDoorOpened (FHOP.8: the door opened)
       DOORV.delete(x);   // L8.54.12 (C++: mesh_net.inc:doorVOpen): a path: no verdict stands
-      const L = LINKS.get(x); if (!L || L.state === LK_OPEN) return;
+      const L = LINKS.get(x); if (!L) return; if (L.state === LK_OPEN) { if (L.q.length) sendWaiting(x, L); return; }   // a new channel under an open Link: what waited for it goes
       turnNoDoor(x, L);
       DECL.delete(x);
       L.state = LK_OPEN; L.openEp = L.epoch; L.half = 0; L.halfAt = -1; L.stuck = false; L.view[0] = L.view[1] = LK_OPEN; lkCh(L, 0); lkCh(L, 1); L.opened = true;
@@ -653,10 +673,10 @@
       L.view[e] = LK_CLOSED; lkCh(L, e); L.gone |= (1 << e); L.callClosed = true; L.outside = 0;
       if (L.agreed[e]) {
         L.agreed[e] = false; lkCh(L, e); L.closingAt[e] = -1; const h = L.hold[e];
-        if (h.length) { const q = h.slice(); h.length = 0; L.callClosed = false; startDial(me, x, L); L.dialT = mtI(q[0].t); for (const f of q) if (L.q.length < K.LINK_QCAP) L.q.push(f); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=%s', x, q.length, why); return; }
+        if (h.length) { const q = h.slice(); h.length = 0; redial(x, L, q, 0); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=%s', x, q.length, why); return; }
       } else if (why === 'unneeded' || why === 'door') {   // L37.4 / L37.4.2: a close I did not ask for (unneeded, or the far end's door); the FINDs I handed to that pc in its last ticks go again on a fresh dial
         const s = mySeat(); const q = s && !s.dead ? l374Take(x) : [];
-        if (q.length) { trace('L37.4-RESEND', me, null, 'peer=%d n=%zu state=%d', x, q.length, L.state); L.callClosed = false; startDial(me, x, L); L.dialT = mtI(q[0].t); L.dialHow = 3; for (const f of q) { f.from = me; f.to = x; if (L.q.length < K.LINK_QCAP) L.q.push(f); } return; }
+        if (q.length) { trace('L37.4-RESEND', me, null, 'peer=%d n=%zu state=%d', x, q.length, L.state); redial(x, L, q, 3); return; }
       }
       io.close(x);
       if (why === 'unneeded') linkErase(x);   // L13.34: the far end's L22 close, and both ends have now seen it
