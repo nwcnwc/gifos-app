@@ -8628,7 +8628,7 @@
       }
       plan.links.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
       const owed = new Map();
-      for (const [to, slot] of dutySlots()) { if (!owed.has(to)) owed.set(to, new Set()); owed.get(to).add(slot); }
+      for (const [to, slot] of dutySlots()) { if (slot.indexOf('sdrow:') === 0) continue; if (!owed.has(to)) owed.set(to, new Set()); owed.get(to).add(slot); }
       plan.duties = Array.from(owed.keys()).sort().map((to) => {
         const d = {};
         // 'rest': the receiver asked this copy to rest (it ends there unused, demand r:1): parked by its word, owed again at its want.
@@ -8651,6 +8651,9 @@
     //          owes that child's product, relayed, to its own row's head
     //   'sgs'  the composited Stage strip while anyone is on the Stage: every cell owes it to its down-child, and a deep
     //          head to each of its row-mates
+    //   'sdrow:<r>' a Section-1 head's product (its row, folded) to the head of every other row, which mixes the room from it
+    //          (L29.5.2). Said only while that head itself is off the Stage and let in: its own face is then always in the
+    //          product, so a copy that does not arrive is never a row with nothing to send
     // Backup copies (E2, L14, x1/x2) are not duties: they ride over a duty that failed.
     function dutySlots(cell) {
       const out = [];
@@ -8674,6 +8677,7 @@
           if (c.i === 0) {
             if (c.pc !== 0) add(pidAt(T.up(c)), 'sub');
             for (let j = 1; j < C; j++) add(pidAt(row(j)), 'sdm');
+            if (c.pc === 0 && stageIds().indexOf(me) < 0 && !peerWaits(me)) for (const q of T.colMates(row(0))) add(pidAt(q), 'sdrow:' + c.r);
           } else if (kid) add(pidAt(row(0)), 'sub');
         }
         if (stageIds().length) {
@@ -8931,11 +8935,12 @@
     // ---- L29.5 THE SILENT DUTY, the core's reading (docs/healing-laws.md L29.5) -----------------------------------------
     // WHAT I AM OWED: [[peerId, slot, senderCell, made, kinds]], the mirror of dutySlots: every seat my view names whose cell
     // owes my cell a duty slot (dutySlots of that cell, from my own view of it: derived, never a claim), sorted. made: the
-    // sender makes that slot itself (a head's 'sdm', a deep head's 'sub'); the rest ('sgs', a mate's relayed 'sub') carry
+    // sender makes that slot itself (a head's 'sdm', a deep head's 'sub', a Section-1 head's 'sdrow:<r>'); the rest ('sgs', a mate's relayed 'sub') carry
     // what reached the sender from further up, so their silence is not the sender's and they are measured, never judged.
     // kinds: a made slot always owes audio. It owes video only where the sender packs the picture itself. 'sub' from a deep
     // head (made) owes video. 'sdm' owes video only when the sender's cell is Section 1 (pc === 0: that head packs the row
-    // view). A deep head's 'sdm' carries the picture from above, so it owes audio only. pc comes from the sender cell key
+    // view). A deep head's 'sdm' carries the picture from above, so it owes audio only. A product between row heads owes audio
+    // only too: its picture is the half a head at its limit may shed by its own word (L29.1, lgLevelTick), its sound never. pc comes from the sender cell key
     // (net.topo.unck), not from a slot table. Callers that read the first columns are unchanged.
     function inboundPlan() {
       const out = [];
@@ -8945,10 +8950,12 @@
         for (const k of s.occ.keys()) {
           const q = T.unck(k), v = occPid(q); if (v == null || v === -1 || String(v) === me) continue;
           for (const [to, slot] of dutySlots(q)) if (to === me) {
-            if (slot === 'sdm' && typeof viewRests === 'function' && viewRests('sdm')) continue;   // my own word: the row view ends at my seat unused, so it rests and is not owed (owed anew from my want)
-            const made = slot === 'sdm' || (slot === 'sub' && q.i === 0 && q.pc !== 0);
+            const prod = slot.indexOf('sdrow:') === 0;
+            if ((slot === 'sdm' || prod) && typeof viewRests === 'function' && viewRests(slot)) continue;   // my own word: the row view ends at my seat unused, so it rests and is not owed (owed anew from my want)
+            if (prod && typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.seatPeers === 'function' && turnLinks.seatPeers().indexOf(String(v)) >= 0) continue;   // SUB.13.10.3: a TURN seat I hold sends me its row in its mix, no product
+            const made = slot === 'sdm' || prod || (slot === 'sub' && q.i === 0 && q.pc !== 0);
             const pc = T.unck(k).pc;   // the sender's section, from the cell key
-            out.push([String(v), slot, k, made, { audio: made, video: made && (slot === 'sub' || pc === 0) }]);
+            out.push([String(v), slot, k, made, { audio: made, video: made && !prod && (slot === 'sub' || pc === 0) }]);
           }
         }
       } catch (e) { return []; }
@@ -8970,7 +8977,15 @@
     // any mute slot is mute in my reading: the seat hears it as LGSTARVE tag 1 (js/mesh/page/env.js).
     // Only a live, ready link is read: a dead link is the heal laws', and drops the reading.
     // Opus DTX sends 1 packet per 400 ms of silence, inside one L29_STARVE reading.
-    var owedArriveA = new Map(), owedArriveV = new Map(), owedWatch = new Map(), dutyMade = new Map(), owedAt = { report: -1, cell: null, last: [], heard: [] };
+    var owedArriveA = new Map(), owedArriveV = new Map(), owedWatch = new Map(), dutyMade = new Map(), owedAt = { report: -1, cell: null, last: [], heard: [],
+      // L29.5.2: AN OWED COPY IS READ WHILE I ASK FOR IT, AND STAYS ASKED FOR WHILE IT DOES NOT ARRIVE. One pipe moves bits: a copy
+      // I told its sender to park (a stand-in plays) is silent by my own word, never the sender's fault, so it is not read, and is
+      // owed anew from my want. A copy that stopped while I asked for it is never parked for that (claimRedun): it costs nothing,
+      // and only its arrival says that the sender delivers again.
+      parked(pid, slot) { const ann = mosAnn ? mosAnn.get(pid + '|' + slot) : null, w = ann ? subWant.get(pid + '|' + slot + '|' + ann.streamId) : null; return !!w && (w.st === 'i' || w.st === 'r'); },
+      kept(pid, slot) { const at = pid + '|' + slot + '|'; for (const [k, w] of owedWatch) if (w.quiet && k.indexOf(at) === 0) return true; return false; },
+      // the slot leaves this copy because it does not arrive (dark): that is known now, and stands until the copy arrives again
+      left(pid, slot) { const at = pid + '|' + slot + '|', t = owedTick(); for (const [k, w] of owedWatch) if (w.made && k.indexOf(at) === 0) { w.left = t; w.quiet = true; } } };
     function owedTick() { try { const s = meshSeat(); return s ? s.seatTick : 0; } catch (e) { return 0; } }
     // A reading needs fresh evidence: a page throttled or frozen comes back with its tick far past its last sample, and must
     // not read every sender mute before the next sample lands. With no 'owed' report in the last 2 ticks every clock starts
@@ -8983,11 +8998,12 @@
       const fresh = owedAt.report >= 0 && t - owedAt.report <= 2, heard = new Set();
       for (const [pid, slot, sk, made, kinds] of inboundPlan()) {
         const p = peers.get(pid), k = pid + '|' + slot + '|' + sk;
-        if (!p || !p.pc || !p.connected) continue;
+        if (!p || !p.pc || !p.connected || owedAt.parked(pid, slot)) continue;
         seen.add(k);
         let w = owedWatch.get(k); if (!w) { w = { owed: t }; owedWatch.set(k, w); }
         if (!fresh) { w.owed = t; continue; }
         if (!made) continue;
+        w.made = true;
         const ak = pid + '|' + slot, lastA = owedArriveA.get(ak);
         const refA = Math.max(w.owed + K.L295_START, lastA == null ? -1 : lastA);
         let slotMute = t - refA >= K.L29_STARVE;
@@ -8997,6 +9013,8 @@
           if (t - refV >= K.L295_VFLOOR) slotMute = true;
         }
         if (slotMute) mute.add(pid);
+        if (lastA > w.left) w.left = null;
+        w.quiet = slotMute || w.left != null || t - Math.max(w.owed, lastA == null ? -1 : lastA) >= 2;   // asked for and not arriving (a sample comes every tick)
         if (lastA == null || t - lastA >= K.L29_STARVE || (kinds && kinds.video && !(t - owedArriveV.get(ak) < K.L295_VFLOOR))) dumb.add(pid); else if (!dumb.has(pid)) heard.add(pid);
       }
       for (const k of Array.from(owedWatch.keys())) if (!seen.has(k)) owedWatch.delete(k);
@@ -21299,7 +21317,7 @@
         const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || (sameMix && stdIsPref) || fb.picDead || u2Over || firstPref || (newHolder && now - fb.lastSwitch >= __M.MOS_SETTLE) || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
         if (DEBUG_ON && !(flowing && settled) && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'hold', 'flowing=' + (flowing ? 1 : 0) + ' settled=' + (settled ? 1 : 0) + ' f0=' + fb.f0 + ' stdAdv=' + (stdAdvanced ? 1 : 0) + (keepPic ? ' keepPic=1' : ''));
         if (flowing && settled) {
-          const old = pri;
+          const old = pri; if (fb.dark) owedAt.left(old.via, old.key);   // L29.5.2
           // The copy left because it failed (dark, picture dead) is not the next failback.
           if (fb.dark || fb.picDead) (fb.fbTried = fb.fbTried || new Map()).set(old.via + '|' + old.streamId, now);
           mosIn.set(rk, std); mosStandby.delete(rk); pri = std; std = null; (0, /*()*/__M.stgFoNote)(rk, 'swap', pri.via, 'flowing=' + (flowing ? 1 : 0) + ' dark=' + (fb.dark ? 1 : 0) + ' priLive=' + (priLive ? 1 : 0) + ' picDead=' + (fb.picDead ? 1 : 0) + ' u2=' + (u2Over ? 1 : 0));
@@ -21429,6 +21447,8 @@
         })[0];
         if (seed) { hot.add(seed.from + '|' + seed.sid); primSet.add(seed.from + '|' + seed.sid); }
       }
+      for (const x of cand) if (owedAt.kept(x.from, x.key)) hot.add(x.from + '|' + x.sid);   // L29.5.2: an owed copy that stopped stays asked for
+      { const cur = mosIn.get(rk); if (cur) cur.quiet = owedAt.kept(cur.via, cur.key); }   // ... and is no sound to play: a stand-in's own mix is
       for (const x of cand) demand(x.from, x.key, x.sid, hot.has(x.from + '|' + x.sid), primSet.has(x.from + '|' + x.sid), picOnly.has(x.from + '|' + x.sid));
     }
     // keep: an announcer still names the slot and its stream is on that peer.

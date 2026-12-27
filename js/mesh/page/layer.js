@@ -176,12 +176,13 @@
       // until it returns or the cell is refilled. Deep rows: the seat's own headGone; Section 1: the cell empty, dark (the seat's darkMate) or closed.
       get headGoneView() {
         const s = raw(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.i === 0) return false;
-        return s.coord.pc !== 0 ? s.headGone() : this.s1HeadOut(s.coord.r);
+        return s.coord.pc !== 0 ? s.headGone() : this.s1HeadGone(s.coord.r);
       },
       // L2.7.1: the head of Section-1 row q is out in my own view: its cell empty, dark (the seat's darkMate: unheard first-hand
-      // for 16 ticks, or its transport lost) or its pc closed. The same word for its row-mates (my row: headGoneView) and for the
+      // for 16 ticks, or its transport lost), its pc closed, or a copy it owes me mute in my own reading (L29.5.2). The same word for its row-mates (my row: headGoneView) and for the
       // other rows' heads that mix its row's product: every rook mate of a frozen head reads it within a beat of the others.
-      s1HeadOut(q) {
+      s1HeadOut(q) { const s = raw(); return this.s1HeadGone(q) || (!!s && s.hasCoord && s.state === 3 && s.coord.pc === 0 && s.l295Mu.has(s.occGet(TP().ckey({ pc: 0, r: q, i: 0 })))); },
+      s1HeadGone(q) {
         const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.pc !== 0) return false;
         const hk = tp.ckey({ pc: 0, r: q, i: 0 }), h = s.occGet(hk);
         if (h === s.id) return q === s.coord.r && s.coord.i !== 0;   // a stale cell naming me while I sit elsewhere in the row
@@ -191,11 +192,11 @@
         const E = GifOS.meshConsts.enums;
         return h < 0 || s.darkMate(hk) || s.f.fabricLinkState(s.id, h) === E.LS_CLOSED || (!!s.mSt && s.mSt.get(h) === E.MS_GONE);
       },
-      // L29.5: my row's head is out in my own view: gone (headGoneView), or a deep head whose owed slot reads mute in my own
-      // reading (the seat's headMute, fed by the core's duty watch). The core's actingHead reads it (read only).
+      // L29.5: my row's head is out in my own view: gone, or an owed slot of its mute in my own reading, fed by the core's duty
+      // watch (Section 1: s1HeadOut says both; deep: headGone, and the seat's headMute). The core's actingHead reads it (read only).
       get headOutView() {
         const s = raw(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.i === 0) return false;
-        return this.headGoneView || (s.coord.pc !== 0 && typeof s.headMute === 'function' && s.headMute());
+        return s.coord.pc !== 0 ? this.headGoneView || (typeof s.headMute === 'function' && s.headMute()) : this.s1HeadOut(s.coord.r);
       },
       // The row's heir as my view names it: its lowest live column past the head, me included (read only).
       rowHeir() {
