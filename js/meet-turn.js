@@ -746,6 +746,10 @@
     //   (c) a pipe's traffic from a page I hold no link with is answered "not mine", and that ends the record there (piped).
     // HANDED: the closes after which the pipe goes on (a takeover, a pipe made again, two doors that became one).
     const HANDED = new Set(['standby-took-over', 'replaced', 'superseded', 'healed', 'walked', 'samedoor', 'free', 'not-taken']);
+    //   (d) a pipe's traffic from the far end of a link I hold as its SEAT LINK, naming another door than mine, says first-hand that it sits there: the link
+    //   is a pipe at my end too. (My view had put that page in my door on a mate's word, or my own seat moved door: a link that is a pipe at one end and a
+    //   seat link at the other carries no room's fold, and the two rooms never became one.)
+    function pipeAgain(L, r, how) { L.in = null; L.inDoor = undefined; L.farR = r; L.outAt = io.now(); L.mine = null; L.peer = null; L.vAskAt = 0; log('sub-out ' + short(L.far) + ' ' + how + r + ': my link to it is a pipe again'); io.changed(L.far); }
     const notMineAt = new Map();   // pid -> when I last told that page I hold no link with it
     const keptAt = new Map();      // pid -> when a link with that page ended and left its connection to the room (KEEP_PC)
     const SEAT_LOST = new Set(['lost', 'gone', 'dialfail', 'wake-lost', 'far-closed', 'far-dialfail', 'expired']);   // SUB.13.7: the ends of a seat link that ask again   // SUB.10.4: the link ends, the working pc is the mesh's
@@ -1097,7 +1101,7 @@
         return;
       }
       if (f.q === 'e' && f.b === 3) { if (wo.grant && L && L.far === wo.grant.far && L.l === f.l) { wo.grant.heard = true; walkOutStep(io.now()); } return; }   // SUB.13.6: my holder heard I walk out
-      if (f.q === 'e' && f.b === 2) { if (L && !L.sb && L.l === f.l && L.in === L.far) { L.in = null; L.inDoor = undefined; L.farR = pipeNo(L.l); L.outAt = io.now(); L.mine = null; L.peer = null; L.vAskAt = 0; log('sub-out ' + short(L.far) + ' walks out to ' + L.farR + ': my link to it is a pipe again'); io.changed(L.far); } if (L && L.l === f.l && L.in == null) tvSend(from, { k: 'tv', q: 'e', l: f.l, b: 3 }); return; }   // SUB.13.6: my TURN seat walks out: its goodbye at my door is that walk, not a leave
+      if (f.q === 'e' && f.b === 2) { if (L && !L.sb && L.l === f.l && L.in === L.far) pipeAgain(L, pipeNo(L.l), 'walks out to '); if (L && L.l === f.l && L.in == null) tvSend(from, { k: 'tv', q: 'e', l: f.l, b: 3 }); return; }   // SUB.13.6: my TURN seat walks out: its goodbye at my door is that walk, not a leave
       if (f.q === 'e' && (f.b === 7 || f.b === 8 || f.b === 9)) {   // SUB.13.14: the far end's carried leg is here (b 7, answered b 8), it heard mine (b 8), or its carried leg is gone again (b 9: its word is void)
         if (L && !L.sb && L.l === f.l && L.in != null) {
           ownSync(L);
@@ -2493,8 +2497,10 @@
       holds(pid) { const L = links.get(pid); return !!L && L.state !== 'closed'; },
       // (c) A pipe's traffic came from pid on its own channel: that page holds a pipe with me. I hold no link with it at all: it is
       // told so (not mine), once a resend interval, and its record ends. No timer and no server: the answer rides the traffic.
-      piped(pid) {
-        if (links.has(pid)) return;
+      piped(pid, r) {   // r: the door the frame says its sender sits at
+        const L = links.get(pid);
+        if (L && L.in === pid && !L.sb && L.state === 'up' && Number.isInteger(r) && r !== (io.sub ? io.sub() : 0)) pipeAgain(L, r, 'sends its room\'s fold from door ');
+        if (L) return;
         // never to a seat of my own door (its fold is my room's own), nor for a dial budget after a link with that page ended and
         // left its connection to the room (it walked in, the doors became one: the far end reads the same from its own words)
         const s = io.seat(), now = io.now(); if (s && (s.view || []).indexOf(pid) >= 0) return;
