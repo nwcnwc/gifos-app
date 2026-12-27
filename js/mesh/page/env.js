@@ -653,6 +653,13 @@
       if (!fn) unwired.push(n);
       F[n] = fn ? guard(n, fn) : guard(n, () => { throw new Error('mesh env: ' + n + ' is not wired'); });
     }
+    // L8.61 A FOUNDER HAS NO ROOM BEHIND IT, the page's half. The laws close every connection my seat held as a seat (fabricFound in
+    // pclaws.js). What the page still holds of the room before goes in the same step: the frames that came off those connections
+    // since the last tick and wait here for the seat, the first-hand "heard" stamps of their senders, and what the wire keeps
+    // back for later (onFound: goodbyes held for a return, withheld asks and frames). The Fabric's own words (saidQ) are the
+    // page's and stay. foundN tells the delivery loop of this tick that the seat it was feeding has founded.
+    let foundN = 0;
+    { const laws = F.fabricFound; F.fabricFound = (x) => { const n = laws(x) | 0; foundN++; inbox = []; heardQ = new Set(); if (typeof o.onFound === 'function') { try { o.onFound(); } catch (e) {} } return n; }; }
     w.f = F;
     // the pc laws' own helpers fabricSend reads (not seat calls): L18's route test and cell
     for (const n of ['l18Route', 'l18Cell']) F[n] = guard(n, (pcw.fns && pcw.fns[n]) || (() => (n === 'l18Route' ? false : null)));
@@ -676,8 +683,9 @@
         const due = [];
         for (const t of [...bus.keys()].sort((a, b) => a - b)) { if (t > w.TICK) break; due.push(...bus.get(t)); bus.delete(t); }
         const ib = inbox; inbox = [];
-        for (const m of due) recvOne(s, m);
-        for (const [m, at, envl] of ib) { const d = w.TICK - at;   /* 0: the first boundary after arrival (the sim's 1-tick hop) */ st.delay[d <= 0 ? 0 : d === 1 ? 1 : 2]++; if (fh && !envl && m.routing && fhopRouteDrop(s, m)) continue; /* C++: mesh_fhop.inc:fhopIntercept: an envelope for me is the seat's, as it is */ recvOne(s, m); }
+        const f0 = foundN;   // L8.61: once my seat founds, the frames still in hand were said in the room before
+        for (const m of due) { if (foundN !== f0) break; recvOne(s, m); }
+        for (const [m, at, envl] of ib) { if (foundN !== f0) break; const d = w.TICK - at;   /* 0: the first boundary after arrival (the sim's 1-tick hop) */ st.delay[d <= 0 ? 0 : d === 1 ? 1 : 2]++; if (fh && !envl && m.routing && fhopRouteDrop(s, m)) continue; /* C++: mesh_fhop.inc:fhopIntercept: an envelope for me is the seat's, as it is */ recvOne(s, m); }
         if (heardQ.size) { const q = heardQ; heardQ = new Set(); if (!s.dead) for (const x of q) if (typeof s.heardFab === 'function') guard('seat.heardFab', () => s.heardFab(x))(); }   // C++: mesh_member.inc:Seat::heardFab
         if (saidQ.length) { const q = saidQ; saidQ = []; if (!s.dead) for (const [x, c] of q) { if (c < 0) { if (typeof s.unsaidFab === 'function') guard('seat.unsaidFab', () => s.unsaidFab(x))(); } else if (typeof s.saidFab === 'function') guard('seat.saidFab', () => s.saidFab(x, c))(); } }   // C++: mesh_member.inc:Seat::saidFab / unsaidFab. M.7's order: after this tick's frames and heard stamps, in arrival order, before the Seat's tick
         guard('unreachTick', () => unreachTick(s))();   // LAW M.8

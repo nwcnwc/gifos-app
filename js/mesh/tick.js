@@ -28,6 +28,7 @@
   const roles = req('./roles.js', 'meshRoles');
   const e2f = req('./e2fold.js', 'meshE2fold');   // L48
   const sm = req('./seat.js', 'meshSeat');
+  const SF = req('./seat-fields.js', 'meshSeatFields');
   const { Seat, FREE, roomTerm, l165Earlier } = sm;
 
   const K = C_.consts, E = C_.enums;
@@ -529,6 +530,21 @@
       if (!this.oldCell || this.oldLineAt < 0 || this.state !== 0 || this.hasCoord || !m.list.length || m.sr !== this.oldSr) return;   // only the list of the door my room was at says whether it is still there
       for (let i = 0; i < m.list.length && i < m.listAt.length; i++) if (m.listAt[i] === this.oldLineAt) return;
       this.trace('L3.10.9-NEW', this.id, null, 'room=%d entries=%zu', this.oldLineAt, m.list.length); this.oldCell = 0; this.oldLineAt = -1;
+    },
+    // C++: mesh_seat.inc:Seat::l861Found
+    // L8.61 A FOUNDER HAS NO ROOM BEHIND IT: a word belongs to the room it was said in, and a room begins at its founding. From
+    // that step the seat is what a page that has just loaded and knocked at the empty door is: its identity and its knock, and
+    // nothing it held as a seat of the room before (no table, member, mark, hold or memory of a cell), and no connection it held
+    // as a seat (the doors of this knock are the founding's own).
+    l861Found() {
+      const id = this.id; const n = this.f.fabricFound(id);
+      const sat = this.wasSeated; const f = new Seat(id, this.w);
+      f.retryAt = this.retryAt; f.joinTick = this.joinTick; f.tierInit = this.tierInit; f.ctier = this.ctier; f.tier = this.tier; f.cnat = this.cnat; f.nat = this.nat;   // the knock (join())
+      f.framesIn = this.framesIn; f.framesInT = this.framesInT.slice(); f.earAt = this.earAt; f.earTick = this.earTick; f.clkHeld = this.clkHeld; f.skew = this.skew;   // the page's ear and clock
+      f.sr = this.sr; f.evil = this.evil; f.evilDoor = this.evilDoor; f.hostile = this.hostile; f.refuses = this.refuses;   // the door it knocks at; what kind of page it is
+      f.handT = this.handT; f.stageT = this.stageT; f.stageF = this.stageF; f.appT = this.appT; f.away = this.away; f.pst = this.pst; f.vup = this.vup.slice(); f.vdn = this.vdn.slice(); f.talkSince = this.talkSince; f.talkOffAt = this.talkOffAt; f.pinT = this.pinT;   // what its person says of itself (the page's leaf: hand, stage, app, away, mute and camera, talk)
+      for (const fl of SF.FIELDS) this[fl[0]] = f[fl[0]];
+      if (sat || n) this.trace('L8.61-FOUND', id, null, 'pcs=%d sat=%d', n, sat ? 1 : 0);
     },
     // C++: mesh_seat.inc:Seat::lockDoor
     // L8.56 THE LOCK CARRIES ITS KEEPER: the host's order ended the room I sit in, and the relay took my knock with the lock.

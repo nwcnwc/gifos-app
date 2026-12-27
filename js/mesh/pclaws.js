@@ -467,6 +467,8 @@
       }
       return false;
     }
+    // C++: mesh_link.inc:fabricFound   [end: L8.61, a founder's page lets go of every pc it held as a seat; a door of its knock stays]
+    function fabricFound(me) { if (!lv.LINKMODEL || me < 0) return 0; lEnsure(me); let n = 0; const ps = P.LINKPEERS[me].slice(); for (const x of ps) { const L = linkFind(me, x); if (L && L.state === LK_OPEN && !doorEnd(L, me, x)) { l22Close(me, x); n++; } } return n; }
     // C++: mesh_link.inc:fabricDropHalf   [end: D6c.1, my end lets go of every pc it reads half-open]
     function fabricDropHalf(me) { if (!lv.LINKMODEL) return; lEnsure(me); const ps = P.LINKPEERS[me].slice(); for (const x of ps) { const L = linkFind(me, x); if (L && L.state === LK_OPEN && (L.half & (1 << lEnd(me, x)))) l22Close(me, x); } }
     // C++: mesh_link.inc:l23CloseAlone   [end]
@@ -797,7 +799,7 @@
     Object.assign(fns, {
       fabricLinkState, fabricLinkSince, fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricDialFails, fabricUpTake, fabricUpDecline, fabricDoors,
       fabricDoorDrop, fabricDoorHanded, fabricDoorHeard, fabricMyDoors, fabricMyKnocks, fabricNoSock, fabricL23Busy, fabricCallFrame,
-      l22Quiet, l222Note, l22Agree, l22Close, fabricDropHalf, fabricLinkCarries, l22CloseAsk, l22Need, l28Reply, l18Route, l18Cell, l18Hop, l18Deliv,
+      l22Quiet, l222Note, l22Agree, l22Close, fabricDropHalf, fabricFound, fabricLinkCarries, l22CloseAsk, l22Need, l28Reply, l18Route, l18Cell, l18Hop, l18Deliv,
     });
     return {
       S, fns, newLink: newLink,

@@ -907,6 +907,13 @@
     // The last few frames are kept and delivered when the page says the sender is in (replayHeld: a proof, an Admit),
     // so an honest seat whose proof is a frame behind its first word loses nothing.
     const heldFrames = new Map();   // sender -> [deliver, at] of its last frames kept back
+    // L8.61 A FOUNDER HAS NO ROOM BEHIND IT (the wire's half; env.js calls it in the seat's founding step). What I keep back for later
+    // was said in the room before: a goodbye held for its page's return, a withheld ask, frames kept from an outsider. None of it
+    // reaches the room that begins now.
+    function foundGone() {
+      for (const t of byeHeld.values()) clearTimeout(t);
+      byeHeld.clear(); byeArmed.clear(); byeMark.clear(); heldAsks.clear(); heldFrames.clear();
+    }
     function outsiderHolds(snd, deliver) {
       if (typeof opts.outsider !== 'function' || !raw || !snd) return false;
       if (Array.from(raw.occ.values()).includes(layer.ids.nid(snd))) return false;
@@ -1741,6 +1748,7 @@
         trace: opts.trace || null,
         onLinks: opts.onLinks || null,
         onLeft: (reload) => { if (opts.onLeft) { try { opts.onLeft(reload); } catch (e) {} } },
+        onFound: foundGone,   // L8.61
       });
       raw = penv.newSeat ? penv.newSeat() : new GifOS.meshSeat.Seat(penv.me, penv.world);   // the seat is mine (A3); env.seat() reads it back
       penv.world.onRecv = () => { if (!stopped) netEdge(); };
