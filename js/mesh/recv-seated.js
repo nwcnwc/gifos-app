@@ -417,6 +417,8 @@
     // C++: mesh_seat.inc:Seat::onS1Sync
     onS1Sync(m) {
       const TICK = this.TICK, id = this.id;
+      if (!(this.hasCoord && this.state === 3)) return;   // L8.61.1: a table is read in its room; a page with no seat is in no room
+      { let mate = false; for (const [k, v] of this.occ) if (topo.ckPc(k) === 0 && v === m.from) { mate = true; break; } if (!mate) return; }   // L8.61.1: ...and from a seat of its room: one my own table names in Section 1
       if (m.fhd.length) this.d52Told(m);   // D5.2
       if (m.ent.length > C * C || m.digs.length > C * C) return;   // Section-1 gossip: at most one entry per home cell
       this.s1SyncDigs(m);
