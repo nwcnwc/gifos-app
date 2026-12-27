@@ -620,6 +620,14 @@ function participant(opts) {
       // stream's first sound took the ended one: a row mate played nothing of its head's room mix (350-seat room: 16 mates
       // heard no other row, and a head whose room feed read so fed its own mates nothing). So after every description, and
       // before a new track goes in, each held stream loses the tracks that ended.
+      // NO STEP WAITS FOR THE ADDRESSES (as in a browser: a description stands at once, each address follows as it is found).
+      // werift finishes each local description, and every step queued behind it, only when its gathering ends: 5 s with a
+      // STUN server that does not answer. The page's glare clock is 4 s (GLARE_YIELD_MS), so with both sides offering at once
+      // each kept half of another connection, and a seat back from the dark was silent for 41-46 s. The gathering itself is
+      // the port's and runs on to its end: a late outside address is found, sent and used. gatherCandidates is werift's
+      // internal name (its version is pinned; page-unit core-gather fails when it goes): a port that never calls it waits
+      // as it always did, and says so once.
+      let gathersApart = false, gatherTold = false;
       const ONTRACK = Object.getOwnPropertyDescriptor(PC.prototype, 'ontrack');
       if (!(ONTRACK && ONTRACK.get && ONTRACK.set)) throw new Error('GifOS core: the media plane needs a webrtc port whose RTCPeerConnection has an ontrack accessor (one stream per remote stream is kept there)');
       g.RTCPeerConnection = class RTCPeerConnection extends PC {
@@ -632,6 +640,11 @@ function participant(opts) {
           pcs.add(this); this._gifosStreams = new Map(); this._gifosOnTrack = null;
         }
         close() { pcs.delete(this); return super.close(); }
+        gatherCandidates() {
+          gathersApart = true;
+          Promise.resolve(super.gatherCandidates()).catch(() => {});   // closed under it: nobody waits for its end
+          return Promise.resolve();
+        }
         // ADDTRACK TAKES ONLY A TRANSCEIVER THAT NEVER SENT (W3C addTrack; JSEP 5.2.2): one whose negotiated direction was
         // ever sendrecv or sendonly is not reused, with or without a track. werift counts a transceiver as used only when
         // it sent WITH a track, so addTrack took a negotiated trackless one (a job's slot, a pipe reservation) for the main
@@ -649,7 +662,14 @@ function participant(opts) {
         }
         addTrack(...a) { this._gifosSent(); const sd = super.addTrack(...a); if (wantH264) hookKeys(this); return sd; }
         addTransceiver(...a) { const t = super.addTransceiver(...a); if (wantH264) hookKeys(this); return t; }
-        setLocalDescription(...a) { const r = super.setLocalDescription(...a); return Promise.resolve(r).then((v) => { this._gifosSent(); this._gifosEnded(); return v; }); }
+        setLocalDescription(...a) {
+          const r = super.setLocalDescription(...a);
+          return Promise.resolve(r).then((v) => {
+            this._gifosSent(); this._gifosEnded();
+            if (log && !gathersApart && !gatherTold && !(a[0] && a[0].type === 'rollback')) { gatherTold = true; log('warn', 'GifOS core: webrtc port: gatherCandidates is not its gathering step: a description waits for the addresses'); }
+            return v;
+          });
+        }
         setRemoteDescription(...a) { const r = super.setRemoteDescription(...a); return Promise.resolve(r).then((v) => { this._gifosSent(); this._gifosEnded(); return v; }); }
         get ontrack() { return ONTRACK && ONTRACK.get ? ONTRACK.get.call(this) : super.ontrack; }   // the port calls the handler through this getter: it must get the wrapped one
         set ontrack(fn) {
