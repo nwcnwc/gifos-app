@@ -9525,16 +9525,20 @@
         probeEnd: (pid) => { const p = peers.get(pid); if (!p || p.connected || seatLinks(pid) || turnHolds(pid)) return; seatAskAt.delete(pid); seatMark.delete(pid); p.envClosing = Date.now(); turnNote('turn-probe end ' + String(pid).slice(0, 8)); pcCloseNow(pid, p); },
         probeDoor: (r, pids) => {
           const now = Date.now(), tick = meshNode.tickMs(), verdict = K.FHOP_RELAY_ASK * tick;
-          let pending = false;
+          let pending = false, late = false;
           for (const pid of pids || []) {
             if (doorNoWay(pid)) continue;   // a room that itself waits outside the meeting is no door of it for me (doorWordIn)
             const p = peers.get(pid);
             if (p && p.connected) return true;
+            // SUB.2.9: the head's own word of its network, against mine. Two networks that never meet: no dial. A firewall at one end:
+            // the dial runs, and nobody waits for it ('late'). My own network, an open one, or no word: the dial's full verdict.
+            const nw = meshNode.headNet ? meshNode.headNet(pid) : -1;
+            if (nw === 0) continue;
             const at = turnProbeAt.get(pid);
-            if (!at || now - at > K.RELAY_TTL * tick) { turnProbeAt.set(pid, now); if (turnProbeAt.size > 64) turnProbeAt.delete(turnProbeAt.keys().next().value); seatAskAt.set(pid, now); seatMark.set(pid, cleanMark({ s: 1 })); seatDial(pid); pending = true; continue; }
-            if (now - at < verdict) pending = true;
+            if (!at || now - at > K.RELAY_TTL * tick) { turnProbeAt.set(pid, now); if (turnProbeAt.size > 64) turnProbeAt.delete(turnProbeAt.keys().next().value); seatAskAt.set(pid, now); seatMark.set(pid, cleanMark({ s: 1 })); seatDial(pid); } else if (now - at >= verdict) continue;
+            if (nw === 3) late = true; else pending = true;
           }
-          return pending ? 'pending' : false;
+          return pending ? 'pending' : late ? 'late' : false;
         },
         sub: () => (meshNode ? meshNode.sub : 0),
         knownSub: (r) => !!(meshNode && meshNode.knownSub(r)),
@@ -9601,6 +9605,7 @@
         webClose: (pid) => { const w = turnWeb.get(pid); if (w) { turnWeb.delete(pid); try { w.close('link closed'); } catch (e) {} } },
         log: turnNote,
         changed: (pid) => { const p = peers.get(pid); if (p) turnApplyVideo(p); changed('turnPaint'); },
+        granted: () => { if (turnLinks) turnSubApply(turnLinks.subAsk()); },   // SUB.2.9: everybody else who asks waits for my door to open: my seat goes there now, not at the next step
         // SUB.8: a pipe of mine is its own standby from now on (the pipe moved to a better path): nothing media rides this pc
         // any more, and a standby's channel carries no 'mx-end'. So each end ends, by itself, what the pipe carried: my jobs
         // toward that peer, its announces and what I claimed from it; then it claims again (the same branch comes in through
@@ -15074,7 +15079,7 @@
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
-      if (m.t === 'tdoors') { const w = turnDoorsWait.splice(0); const ans = typeof m.v === 'string' ? { v: m.v, p: m.p && typeof m.p === 'object' ? m.p : {}, h: m.h && typeof m.h === 'object' ? m.h : {} } : null; for (const res of w) res(ans); return; }   // the relay's signed door list (the subroom ask)   // the relay's seated vouch for one of my TURN links
+      if (m.t === 'tdoors') { const w = turnDoorsWait.splice(0); const ans = typeof m.v === 'string' ? { v: m.v, p: m.p && typeof m.p === 'object' ? m.p : {}, h: m.h && typeof m.h === 'object' ? m.h : {} } : null; const go = () => { for (const res of w) res(ans); }; if (ans && Array.isArray(m.e) && meshNode && meshNode.headWords) meshNode.headWords(m.e).then(go, go); else go(); return; }   // the relay's signed door list (the subroom ask)   // the relay's seated vouch for one of my TURN links
       if (m.t === 'joined') {
         updateStatus(); broadcastStatus();
         // admins[] comes from VERIFIED signatures (adminsNow, \u00a79), never the relay

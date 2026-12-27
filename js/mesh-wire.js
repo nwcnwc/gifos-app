@@ -1324,6 +1324,15 @@
 
     function fireLocked(door) { if (!lockedFired || (door && !doorFired)) { lockedFired = true; if (door) doorFired = true; if (opts.onLocked) opts.onLocked(!!door); } }   // door: the door itself refused me; else only blobs I cannot open
 
+    const entryWord = (o) => (typeof o.nw === 'string' && /^[0-9a-f]{8}[012]?$/.test(o.nw) ? o.nw.slice(0, 8) + ':' + o.nw.slice(8) : '');   // an opened door entry's network word
+    // SUB.2.9: the network words of the greeters the door list names at the meeting's other doors, from their sealed entries. An entry my key
+    // does not open says nothing: its greeter is dialled as before.
+    let headWord = new Map();
+    async function headWords(list) {
+      const out = new Map();
+      for (const s of list) { try { const o = await net.open(roomKey, JSON.parse(s)), w = o && o.p ? entryWord(o) : ''; if (w) out.set(String(o.p), w); } catch (e) {} }
+      headWord = out;
+    }
     async function onGreeters(m) {
       if (opts.holdDoor && opts.holdDoor()) return;   // waiting on the admin with a lock I cannot read: a list I cannot open must not make me a founder
       // ROOMS JOINED BY RELAYED CONNECTIONS: tag 3, my own door is empty (the relay forgot it; the seat asks for a fresh
@@ -1338,7 +1347,7 @@
       for (const s of list) {
         try {
           const o = await net.open(roomKey, JSON.parse(s));
-          if (o && o.p && o.p !== peer) { ids.push(o.p); if (o.fa === 1) fa.push(o.p); if (Number.isInteger(o.e) && o.e >= 0) ep.set(o.p, o.e); if (typeof o.nw === 'string' && /^[0-9a-f]{8}[012]?$/.test(o.nw)) ntm.set(o.p, o.nw.slice(0, 8) + ':' + o.nw.slice(8)); }
+          if (o && o.p && o.p !== peer) { ids.push(o.p); if (o.fa === 1) fa.push(o.p); if (Number.isInteger(o.e) && o.e >= 0) ep.set(o.p, o.e); const w = entryWord(o); if (w) ntm.set(o.p, w); }
           else if (o && o.p === peer) sealedFps.push('SELF');
           else { /* net.open resolves NULL on wrong key — the sealed-under-a-different-key case */
             sealedFps.push('X' + blobFp(s));
@@ -2031,6 +2040,8 @@
       relayBusyIn(from, d) { if (stopped || !penv) return; try { penv.relayFrame({ t: 'peer', from: String(from), ty: 'busy', d }); } catch (e) {} },
       nidOf(pid) { return layer ? layer.ids.nid(String(pid)) : -1; },
       doorNet(pid) { return (layer && penv && penv.doorNet) ? penv.doorNet(layer.ids.nid(String(pid))) : -1; },   // the network tag the door's last list gave this greeter, against mine: 1 mine, 0 another network, -1 none
+      headWords,
+      headNet(pid) { return (layer && penv && penv.headNet) ? penv.headNet(layer.ids.nid(String(pid)), headWord.get(String(pid))) : -1; },   // SUB.2.9: doorNet for a greeter the door list named: 0 never; 3 a firewall stands between us, only a carried path is likely
       pidOf(n) { return layer ? layer.ids.pid(n) : null; },   // the peer id of a seat number (TURN: the door's list as peer ids)
       tickMs() { return tickMs; },   // DEBUG teleport: a peer id as the seat's number
       setKicks(peers) { if (layer) layer.setKicks(peers); },   // L27: whom I vote off (peer ids)
