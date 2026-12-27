@@ -29,7 +29,6 @@
     K_NAMED: 12,   // C++: mesh.cpp:K_NAMED  (LAW_K_NAMED)
     PPL_F: 31,   // C++: mesh.cpp:PPL_F
     PPL_ROLE: 16,   // C++: mesh.cpp:PPL_ROLE
-    SUB1312_TAG: 1312,   // C++: mesh.cpp:SUB1312_TAG
     GA_TAG: 41,   // C++: mesh.cpp:GA_TAG
     L10_NEW_WAIT: 16,   // C++: mesh.cpp:L10_NEW_WAIT  (LAW_L10_NEW_WAIT)
     L10_EARLY_GAP: 2,   // C++: mesh.cpp:L10_EARLY_GAP  (LAW_L10_EARLY_GAP)
