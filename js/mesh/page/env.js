@@ -656,10 +656,11 @@
     // L8.61 A FOUNDER HAS NO ROOM BEHIND IT, the page's half. The laws close every connection my seat held as a seat (fabricFound in
     // pclaws.js). What the page still holds of the room before goes in the same step: the frames that came off those connections
     // since the last tick and wait here for the seat, the first-hand "heard" stamps of their senders, and what the wire keeps
-    // back for later (onFound: goodbyes held for a return, withheld asks and frames). The Fabric's own words (saidQ) are the
-    // page's and stay. foundN tells the delivery loop of this tick that the seat it was feeding has founded.
+    // back for later (onFound: goodbyes held for a return, withheld asks and frames), and the page's own words about them (saidQ,
+    // M.7: a "bye" said in the tick of the founding marked a deep seat gone at the host for good). A refusal still in force the page
+    // says again to every new seat (memberDeaths in js/core/meeting.js). foundN tells the delivery loop of this tick that the seat it was feeding has founded.
     let foundN = 0;
-    { const laws = F.fabricFound; F.fabricFound = (x) => { const n = laws(x) | 0; foundN++; inbox = []; heardQ = new Set(); if (typeof o.onFound === 'function') { try { o.onFound(); } catch (e) {} } return n; }; }
+    { const laws = F.fabricFound; F.fabricFound = (x) => { const n = laws(x) | 0; foundN++; inbox = []; heardQ = new Set(); saidQ = []; if (typeof o.onFound === 'function') { try { o.onFound(); } catch (e) {} } return n; }; }
     w.f = F;
     // the pc laws' own helpers fabricSend reads (not seat calls): L18's route test and cell
     for (const n of ['l18Route', 'l18Cell']) F[n] = guard(n, (pcw.fns && pcw.fns[n]) || (() => (n === 'l18Route' ? false : null)));

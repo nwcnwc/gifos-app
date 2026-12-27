@@ -537,14 +537,14 @@
     // nothing it held as a seat of the room before (no table, member, mark, hold or memory of a cell), and no connection at
     // all: the door it knocked at was empty, and a page with no seat refuses every dial.
     l861Found() {
-      const id = this.id; const n = this.f.fabricFound(id);
-      const sat = this.wasSeated; const f = new Seat(id, this.w);
+      if (!this.wasSeated) return;   // a page that never sat has no room behind it: what it holds is its knock
+      const id = this.id; const n = this.f.fabricFound(id); const f = new Seat(id, this.w);
       f.retryAt = this.retryAt; f.joinTick = this.joinTick; f.tierInit = this.tierInit; f.ctier = this.ctier; f.tier = this.tier; f.cnat = this.cnat; f.nat = this.nat;   // the knock (join())
       f.framesIn = this.framesIn; f.framesInT = this.framesInT.slice(); f.earAt = this.earAt; f.earTick = this.earTick; f.clkHeld = this.clkHeld; f.skew = this.skew;   // the page's ear and clock
       f.sr = this.sr; f.evil = this.evil; f.evilDoor = this.evilDoor; f.hostile = this.hostile; f.refuses = this.refuses;   // the door it knocks at; what kind of page it is
       f.handT = this.handT; f.stageT = this.stageT; f.stageF = this.stageF; f.appT = this.appT; f.away = this.away; f.pst = this.pst; f.vup = this.vup.slice(); f.vdn = this.vdn.slice(); f.talkSince = this.talkSince; f.talkOffAt = this.talkOffAt; f.pinT = this.pinT;   // what its person says of itself (the page's leaf: hand, stage, app, away, mute and camera, talk)
       for (const fl of SF.FIELDS) this[fl[0]] = f[fl[0]];
-      if (sat || n) this.trace('L8.61-FOUND', id, null, 'pcs=%d sat=%d', n, sat ? 1 : 0);
+      this.trace('L8.61-FOUND', id, null, 'pcs=%d', n);
     },
     // C++: mesh_seat.inc:Seat::lockDoor
     // L8.56 THE LOCK CARRIES ITS KEEPER: the host's order ended the room I sit in, and the relay took my knock with the lock.
