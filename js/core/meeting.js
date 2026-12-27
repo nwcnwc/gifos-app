@@ -15607,15 +15607,19 @@
         // frame a second for the whole call, so those pairs wait 30s. A pair
         // that was up and then wedged keeps the 8s clock.
         const stuckQuiet = p.neverUp === true && (st === 'new' || st === 'connecting');
+        // The cure judges THIS connection, by its own age. Counted from the pair's downSince, both clocks had long run out after a
+        // dark spell: a connection 2 s old was torn down as "down-25s", and a stuck pair got a new one every 10 s for good.
+        // downSince stays the pair's: the friend route and the tile's word start from it, however often a connection is made anew.
+        const stuckAt = p.downSince ? Math.max(p.downSince, pcBuiltAt(p)) : now;
         // A pair the far seat hung up on purpose (pcbye) is redialled by a seat's word only (seatDial), as the sim's laws do: the page's own clocks leave it.
         if (!p.absentSince && iInitiate(pid) && !p.connected && !p.hungUp && (st === 'connecting' || st === 'new') && !seatHolds(pid)
-            && p.downSince && now - p.downSince > __G.timings.SIG_RETRY_CURE_MS && now - (p.cureAt || 0) > (stuckQuiet ? 30000 : 8000)) {
+            && now - stuckAt > __G.timings.SIG_RETRY_CURE_MS && now - (p.cureAt || 0) > (stuckQuiet ? 30000 : 8000)) {
           p.cureAt = now;
           p.lastKick = now + Math.random() * 1500;
           p.altPath = !p.altPath; // §FWD transport rotation — see sendSig
           // ICE already up while the connection is still 'connecting' is DTLS
           // stuck: a restart keeps that transport, so this beat rebuilds.
-          // This beat is already 12 s past downSince, so the finish stamp's
+          // This connection has been stuck past the cure's own wait, so the finish stamp's
           // age is not a second clock (a fresh stamp would hide the rebuild).
           // Lost candidates are still 'checking' and take the restart. The
           // restart re-stamps the finish window so the door retry does not
@@ -15623,7 +15627,7 @@
           const iceCure = p.pc.iceConnectionState;
           const dtlsStuck = (iceCure === 'connected' || iceCure === 'completed') && st === 'connecting';
           if (!dtlsStuck && typeof offerAgain === 'function' && offerAgain(pid, p, 'cure')) { /* my offer still unanswered: sent again, not rebuilt */ }
-          else if (now - p.downSince > 25000 || dtlsStuck) { rebuildPc(p, dtlsStuck ? 'dtls-stuck' : 'down-25s'); sendOffer(pid); }
+          else if (now - stuckAt > 25000 || dtlsStuck) { rebuildPc(p, dtlsStuck ? 'dtls-stuck' : 'down-25s'); sendOffer(pid); }
           else { p.checkingSince = now; sendOffer(pid, true); }
         }
         // D5 (mesh early-probe): a pc sitting in 'failed' PAST the ICE-restart
