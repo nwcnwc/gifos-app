@@ -1260,7 +1260,7 @@
     // whenever its device is in a meeting (a care pass), licSay the notes already said, licEntry a knock that carries a
     // ticket a full door needed (its note when seated), licJoinedN the relay sockets so far (a relay that forgot the
     // room's ACL is a new need). Declared up here: the TURN step and the relay frames read them.
-      licAble = null, licReadP = null, licStanding = false, licEntry = false, licJoinedN = 0, licTried = new Map(), licSaid = new Set(),
+      licAble = null, licReadP = null, licStanding = false, licEntry = false, licJoinedN = 0, licCount = 0, licTried = new Map(), licSaid = new Set(),
       licenseModel = () => LIC.model();   // the view's route in (model.room.license)
     const subsRightParam = () => (av && subsRightTk ? '&tk=' + encodeURIComponent(JSON.stringify(subsRightTk)) : '');   // hosted meetings only: an open meeting never has a people limit
     // The tracks the last releaseAllCapture() stopped, kept so the page can
@@ -11828,6 +11828,7 @@
     function departSweep(s) {
       readMembers();
       memberDeaths();
+      { const n = headCount(), up = n > licCount; licCount = n; if (up && amAdmin) { try { LIC.roomTick(false); } catch (e) {} } }   // someone came into the room I host: if that filled it, its size need is met now, not at the next look (a guest's plan waits for its own look, so two plans do not answer one need)
       const occNow = new Map();
       for (const [k, v] of s.occ) if (v && v !== myId) occNow.set(v, k);
       const nowMs = Date.now();
@@ -25423,9 +25424,11 @@
     // in (meet-subs showFull's onRight), the page knocks again on its own: no
     // reload, so the name, the settings and the identity stay.
     // AND IT KNOCKS AGAIN, POLITELY (law SUB.2.5: a refusal at a door whose room exists is never an answer to found a
-    // new room on; the refused page waits and asks again). After each refusal the page waits TURN.10's wait (TURN_RETRY,
-    // doubling to TURN_RETRY_MAX_X times it, and a jitter of up to a quarter of the wait so the pages one burst refused
-    // do not come back in one beat), then knocks: a new mesh node, no devices, the full screen and its offer still up.
+    // new room on; the refused page waits and asks again). A REFUSAL IS ALSO THE ROOM'S NEED: the relay tells the
+    // host at that moment, and a plan present lifts the limit (LIC.roomTick), so the first knocks come soon. The page waits
+    // TURN_RETRY_BASE_MS, doubling after each refusal to TURN.10's ceiling (TURN_RETRY_MAX_X times TURN_RETRY), and up to a
+    // quarter of the wait more, never less than TURN_RETRY_BASE_MS of spread, so the pages one burst refused do not come
+    // back in one beat. Then it knocks: a new mesh node, no devices, the full screen and its offer still up.
     // Full again (the door's subfull, or no seat within one TURN_RETRY): it stands aside again and the wait doubles.
     // Seated: a place opened, the screen goes, the person is in with no tap. A right gained meanwhile (a pass, a
     // subscription) knocks at once (subsKnockAgain). While it knocks its seat is held (doorHoldsMe): it founds nothing.
@@ -25446,8 +25449,8 @@
     }
     function subsReknockClear() { const r = subsRefused; if (r) { clearTimeout(r.t); r.t = 0; } }
     function subsReknockWait(r) {   // the wait before knock r.n (1, 2, ..), ms
-      const K = __G.meshConsts.consts, w = K.TURN_RETRY * r.tick * Math.min(K.TURN_RETRY_MAX_X, 2 ** Math.min(16, Math.max(0, r.n - 1)));
-      return w + Math.floor(Math.random() * (w / 4));
+      const K = __G.meshConsts.consts, b = __G.timings.TURN_RETRY_BASE_MS, w = Math.min(K.TURN_RETRY * r.tick * K.TURN_RETRY_MAX_X, b * 2 ** Math.min(16, Math.max(0, r.n - 1)));
+      return w + Math.floor(Math.random() * Math.max(w / 4, b));
     }
     function subsReknockArm() {
       const r = subsRefused; if (!r) return;
@@ -25457,8 +25460,8 @@
       const w = subsReknockWait(r);
       r.t = setTimeout(subsReknock, w);
       if (DEBUG_ON) { try { clog('subs next knock ' + r.n + ' in ' + Math.round(w / 1000) + 's'); } catch (e) {} }
-      // still outside after three refused knocks (about four minutes): the reminder that the pass gets the person in now
-      try { __G.rights.door.waiting({ still: r.n > 3 }); } catch (e) {}
+      // still outside after the longest wait's time (four minutes): the reminder that the pass gets the person in now
+      try { __G.rights.door.waiting({ still: Date.now() - r.at >= __G.meshConsts.consts.TURN_RETRY * __G.meshConsts.consts.TURN_RETRY_MAX_X * r.tick }); } catch (e) {}
     }
     function subsReknock() {
       const r = subsRefused; if (!r) return;

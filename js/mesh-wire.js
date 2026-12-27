@@ -273,6 +273,16 @@
     };
   }
 
+  // THE PAGE'S JOIN TICKET FOR A ROOM (gifos-net.js relayTicket) outlives its node: a page turned away at a full door knocks again
+  // with a new node, and a token that still lives is shown again, with no new proof of work. onBusy: the newest node's.
+  const pageTickets = new Map();   // relay base + room id -> { t, onBusy }
+  function pageTicket(relayBase, sid, onBusy) {
+    const key = relayBase + '|' + sid;
+    let k = pageTickets.get(key);
+    if (!k) { const n = k = { onBusy }; k.t = net.relayTicket({ relayBase, sid, onBusy: () => n.onBusy() }); pageTickets.set(key, k); }
+    k.onBusy = onBusy;
+    return k.t;
+  }
   // WHAT A PAGE SHOWS AT THE DOOR, and what it takes from the door's answers: the one address, join ticket, place in line and
   // socket rules of every page with a door socket, a seat's (createMeshNode) and a carried page's (js/meet-carry.js createDoor).
   // opts: the page's own (createMeshNode's): relayUrl, sid, tok, urlParams, prepareUrl, onRelayFail, onBusy, onFull
@@ -334,7 +344,7 @@
     // token, for THIS room and THIS device tag. The upgrade carries it as &jt=.
     // Minting starts as soon as the device tag is known (startTicket), so the
     // work is usually done before the first knock.
-    const ticket = net.relayTicket && relayBase ? net.relayTicket({ relayBase, sid: opts.sid, onBusy: () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } } }) : null;
+    const ticket = net.relayTicket && relayBase ? pageTicket(relayBase, opts.sid, () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } }) : null;
     const devOf = (extra) => {
       const m = /[&?]dev=([^&]*)/.exec(extra);
       if (m) return decodeURIComponent(m[1]);
