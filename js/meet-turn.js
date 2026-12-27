@@ -2109,7 +2109,7 @@
         if (grant && who === 'joiner' && gotIn()) { giveBack(a.r, 'my seat got in'); subIdle(now, null, 0); return; }
         if (grant && who === 'joiner' && late.size) {
           const far = (sub.devPid || {})[a.far.d]; for (const [r, pids] of late) if (pids.indexOf(far) >= 0) late.set(r, pids.filter((p) => p !== far));   // the far end's own pair is the pipe's from here
-          const r = lateIn(); if (r != null) { giveBack(a.r, 'a listed door was reached'); log('turn-sub join ' + r); subIdle(now, { join: r }, now + RESEND_MS); return; }
+          const r = lateIn(); if (r != null) { giveBack(a.r, 'a listed door was reached'); joinAt(r, now); return; }
         }
         if (grant) { sub.lastWhy = ''; subFound(a, who); return; }
         if (a && a.pending === 'opening') { sub.lastWhy = ''; log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); sub.openAt = now + K.SUB_OPEN_WAIT * tick; sub.held = new Set(sub.heads ? sub.heads.keys() : []); return; }   // SUB.2.8 (4): the door that is opening is looked for on the free list first
@@ -2185,13 +2185,15 @@
     // SUB.2.9 THE ASK DOES NOT WAIT FOR A DIAL THROUGH A FIREWALL: the listed heads whose dial is out while the ask goes on (door -> peer ids). One that
     // comes up first is the way in, and a number granted meanwhile is given back; a miss ends its connection, as a probe's miss does.
     const late = new Map();
+    function probesEnd(pids) { for (const p of pids) { try { if (io.probeEnd) io.probeEnd(p); } catch (e) {} } }
+    function joinAt(r, now) { log('turn-sub join ' + r); subIdle(now, { join: r }, now + RESEND_MS); }
     function lateIn() {
       let join = null;
       for (const [r, pids] of Array.from(late)) {
         const v = io.probeDoor(r, pids);
         if (v === 'pending' || v === 'late') continue;
         late.delete(r);
-        if (v === true) { if (join == null) join = r; } else for (const p of pids) { try { if (io.probeEnd) io.probeEnd(p); } catch (e) {} }
+        if (v === true) { if (join == null) join = r; } else probesEnd(pids);
       }
       return join;
     }
@@ -2206,14 +2208,14 @@
         for (const p of pids) sub.tried.add(p);
         const v = pids.length && io.probeDoor ? io.probeDoor(r, pids) : false;
         if (v === true && soon) return;
-        if (v === true) { log('turn-sub join ' + r); subIdle(now, { join: r }, now + RESEND_MS); return; }   // the page moves its door there; no new ask meanwhile
+        if (v === true) { joinAt(r, now); return; }   // the page moves its door there; no new ask meanwhile
         if (v === 'late') late.set(r, pids); else if (v !== false) pending = true;
       }
       if (pending) sub.free = null;   // the list these dials were made from is old by their verdict: a fresh one goes with the ask
       if (!pending) {
         // a miss ends the dials the probe made (io.probeEnd: never a connected pair, a seat link or a TURN link's pc);
         // left open, each was re-offered off the relay through the pipe for a minute, again every door round
-        for (const r of sub.probe) if (!late.has(r)) for (const p of (sub.heads && sub.heads.get(r)) || []) { try { if (io.probeEnd) io.probeEnd(p); } catch (e) {} }
+        for (const r of sub.probe) if (!late.has(r)) probesEnd((sub.heads && sub.heads.get(r)) || []);
         if (asker === 'probe') { log('turn-sub probe: no listed door reached'); subIdle(now, null, sub.retryAt); return; }   // JOIN.2: a miss asks for nothing
         if (asker === 'joiner' && sub.held && sub.list.some((r) => !sub.held.has(r))) sub.retryAt = 0;   // SUB.2.9: the subroom I was held for is open (the list names a door it did not name then) and no way in for me: nothing is left to wait for
         if (asker === 'joiner' && !sub.token && sub.retryAt > now) { log('turn-sub no listed door reached: the ask waits its turn'); subIdle(now, busyOut, sub.retryAt); return; }   // SUB.2.8 (4): the look while a door was opening
@@ -2246,7 +2248,7 @@
       // far door is in my fold: what my fold lost is another room, whose own people ask. (My lost seat link is asked under its own number.)
       if (sub.st === 'idle' && asker === 'repipe' && !sub.seatIn && pipeHolds()) { log('turn-sub re-pipe not asked: my own pipe is up'); sub.repipe = false; return; }
       sub.asker = asker;
-      if (late.size) { const r = lateIn(); if (r != null && asker === 'joiner') { log('turn-sub join ' + r); subIdle(now, { join: r }, now + RESEND_MS); return; } }
+      if (late.size) { const r = lateIn(); if (r != null && asker === 'joiner') { joinAt(r, now); return; } }
       // A re-pipe is granted to a greeter of its door only. While my own door is empty at the relay and its fresh grant is
       // on its way (regrantStep), the re-pipe ask waits for it: asked now it is refused no-room and waits TURN_RETRY.
       // The same while it has no open relay socket (no door list could be had: the ask would only start a wait).
