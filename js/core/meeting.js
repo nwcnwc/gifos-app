@@ -11418,12 +11418,25 @@
     // dialler only asks): the seat's dialler sends {k:'pcmark', d: mark} at open, a callee sends {n:1} and runs the pc
     // laws' offer gate on the dialler's mark (never a guess from its own occ), then answers {a: its mark}.
     const seatMark = new Map();
-    const cleanMark = (d) => (d && typeof d === 'object') ? { s: d.s ? 1 : 0, up: d.up ? 1 : 0, mt: typeof d.mt === 'string' ? d.mt.slice(0, 12) : null, ck: Number.isFinite(d.ck) ? d.ck : 0, tier: Number.isFinite(d.tier) ? d.tier : 0 } : null;
+    const cleanMark = (d) => (d && typeof d === 'object') ? { s: d.s ? 1 : 0, up: d.up ? 1 : 0, mt: typeof d.mt === 'string' ? d.mt.slice(0, 12) : null, ck: Number.isFinite(d.ck) ? d.ck : 0, tier: Number.isFinite(d.tier) ? d.tier : 0 } : null,
+    // A goodbye is in flight on this pair, mine or the far end's: the pc ends when it has left (300 ms).
+    byeFlies = (p) => !!p.byeSent && Date.now() - p.byeSent < 400,
+    pcCloseSoon = function (pid, p) {
+      p.byeSent = Date.now();
+      // The close belongs to the pc the goodbye was said on. A link that closes and is asked again within the 300 ms (a relayed
+      // link's dial failing and its next ask, 100 ms apart) had built a NEW pc for the pair by then, and this timer closed that one:
+      // the answer just sent died with it and every later ask met the same close.
+      const pcSaid = p.pc;
+      setTimeout(() => { if (p.pc !== pcSaid) return; pcCloseNow(pid, p); }, 300);
+    };
     // The seat asked for this pc. A live channel carries it now (the far end dialled first): the mark crosses and the
     // Link opens. Else a fresh dial, unless one is already forming; a goodbye in flight ends in pcCloseNow, which dials.
     function seatDial(pid) {
       const p = peers.get(pid); if (p) p.hungUp = false;
-      if (p && p.byeSent && Date.now() - p.byeSent < 400) return;
+      if (p && byeFlies(p)) return;
+      // The far end said goodbye on this channel and closes it: it reads open until then, but nothing said on it now is heard. The
+      // dial waits for the close, as after my own goodbye.
+      if (p && p.dc && p.dc.__byeIn) { p.envClosing = Date.now(); if (p.dc.readyState === 'open') pcCloseSoon(pid, p); else pcCloseNow(pid, p); return; }
       if (p && p.dc && p.dc.readyState === 'open') {
         p.lineHeld = '';   // L53.4: the seat dials this pair: the connection it kept is a link again
         if (!p.dc.__pcOffered && meshNode && meshNode.transport) { const dc = p.dc; dc.__pcOffered = true; clearTimeout(dc.__pcMarkWait); try { dcSend(p, { k: 'pcmark', d: seatMark.get(pid) || null }); } catch (e) {} }
@@ -11448,15 +11461,11 @@
     function pcBye(pid, why) {
       const p = peers.get(pid); if (!p) return;
       const line = lineKeep(pid, p, why);
-      if (line) { p.lineHeld = line; seatAskAt.delete(pid); try { dcSend(p, { k: 'pcbye', why, ln: 1 }); } catch (e) {} if (typeof clog === 'function') clog('door-line ' + String(pid).slice(0, 6) + ' ' + line); return; }   // L53.4: the door closes, the sound stays
+      if (line) { p.lineHeld = line; p.dc.__pcOffered = false; seatAskAt.delete(pid); try { dcSend(p, { k: 'pcbye', why, ln: 1 }); } catch (e) {} if (typeof clog === 'function') clog('door-line ' + String(pid).slice(0, 6) + ' ' + line); return; }   // L53.4: the door closes, the sound stays
       if (why && p.dc && p.dc.readyState === 'open') { try { dcSend(p, { k: 'pcbye', why }); } catch (e) {} }
-      p.byeSent = Date.now(); p.envClosing = Date.now(); seatAskAt.delete(pid);
+      p.envClosing = Date.now(); seatAskAt.delete(pid);
       if (typeof clog === 'function') clog('pcbye-out ' + String(pid).slice(0, 6) + ' ' + why);
-      // The close belongs to the pc the goodbye was said on. A link that closes and is asked again within the 300 ms (a relayed
-      // link's dial failing and its next ask, 100 ms apart) had built a NEW pc for the pair by then, and this timer closed that one:
-      // the answer just sent died with it and every later ask met the same close.
-      const pcSaid = p.pc;
-      setTimeout(() => { if (p.pc !== pcSaid) return; pcCloseNow(pid, p); }, 300);
+      pcCloseSoon(pid, p);
     }
     // L17: the seat holds its dials to this peer: no page clock dials it either.
     function seatHolds(pid) { return !!(meshNode && meshNode.dialHeld && meshNode.dialHeld(pid)); }
@@ -17657,6 +17666,7 @@
     }
     function wireDc(p, dc) {
       if (p.dc && p.dc !== dc) rcLost(p);   // Remote Control: a new channel proves itself again
+      if (p.dc !== dc) p.byeSeen = 0;   // a new channel: the last one's goodbye does not hide its loss
       p.dc = dc;
       if (!dc.__pc) { try { dc.__pc = p.pc; } catch (e) {} }
       dc.onopen = () => {
@@ -18290,7 +18300,7 @@
       } else if (m.k === 'pcbye') {
         // A deliberate close from the far end (A2's pc laws): its why reaches the seat's world, and the
         // channel's close that follows is no loss.
-        if (dc && dc.__authBy === p.id) { const line = m.ln === 1 ? (p.lineHeld || lineKeep(p.id, p, m.why)) : ''; p.lineHeld = line; if (!line) { p.byeSeen = Date.now(); p.byeWhy = m.why; p.hungUp = true; } try { if (meshNode && meshNode.transport) meshNode.transport(p.id, 'bye', typeof m.why === 'string' ? m.why.slice(0, 16) : 'call'); } catch (e) {} if (m.ln === 1 && !line) pcBye(p.id, 'fed');   /* L53.4: I want no line: I close */ if (typeof clog === 'function') clog('pcbye-in ' + String(p.id).slice(0, 6) + ' ' + m.why); }
+        if (dc && dc.__authBy === p.id) { const line = m.ln === 1 ? (p.lineHeld || lineKeep(p.id, p, m.why)) : ''; p.lineHeld = line; if (line) dc.__pcOffered = false;   /* the link's offer mark ends with the link: the next dial on the kept channel says it again */ else { dc.__byeIn = true; p.byeSeen = Date.now(); p.byeWhy = m.why; p.hungUp = true; } try { if (meshNode && meshNode.transport) meshNode.transport(p.id, 'bye', typeof m.why === 'string' ? m.why.slice(0, 16) : 'call'); } catch (e) {} if (m.ln === 1 && !line && !byeFlies(p)) pcBye(p.id, 'fed');   /* L53.4: I want no line: I close */ if (typeof clog === 'function') clog('pcbye-in ' + String(p.id).slice(0, 6) + ' ' + m.why); }
         // L27, the refused side: a seat that refuses me says 'kick'. It moves nothing here: only the line (refusedLine) reads it.
         if (dc && dc.__authBy === p.id && m.why === 'kick' && !hasAdminRoom()) { kickByesIn.add(p.id); if (typeof clog === 'function') clog('kick-heard ' + String(p.id).slice(0, 6) + ' of ' + kickByesIn.size); updateStatus(); }
       } else if (m.k === 'dcauth') {
