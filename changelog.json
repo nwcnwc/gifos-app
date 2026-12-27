@@ -12,6 +12,7 @@
       ],
       "fixes": [
         "When someone's connection drops and comes back, the meeting no longer takes them for gone.",
+        "After a network change behind a company firewall, a meeting finds its way back together.",
         "If a reload cuts off a password change, the page tells you to save it again.",
         "Everyone must be on this release to meet, so older tabs update at once."
       ]
