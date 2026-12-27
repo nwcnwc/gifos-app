@@ -514,7 +514,7 @@
     // C++: mesh_seat.inc:Seat::l13MateGone
     l13MateGone(k) {
       const TICK = this.TICK;
-      if (!(this.l13('L13.33') || this.l33MateArm(k) || this.l33ColArm(k)) || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || TICK - this.seatedAt < 60) return false;
+      if (!(this.l13('L13.33') || this.l33MateArm(k) || this.l33ColArm(k)) || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || TICK - this.seatedAt < 60 || this.natTurn) return false;   // SUB.13.10.8: a TURN seat judges nobody by its dial
       const c = unck(k); if (c.pc !== 0 || k === ckey(this.coord)) return false;
       const mine = this.coord.i === 0 && c.r === this.coord.r && c.i !== 0;   // a mate cell of my own row (I am its head): my dial is evidence too
       const x = this.occGet(k); if (x < 0 || x === this.id || this.softSitting(k) || this.firstHandLive(k)) return false;
@@ -542,7 +542,7 @@
       // ...and a DEEP row cell I have NEVER heard: an occ entry with no live stamp, believed for longer than the same horizon.
       if (this.coord.pc !== 0) for (const [ek, ev] of this.occ) { const c = unck(ek); if (c.pc !== this.coord.pc || c.r !== this.coord.r || c.i === 0 || ev === this.id || this.live.has(ek)) continue; const b = this.born.get(ek); if (b !== undefined && this.LT() - b <= 50) continue; del.push(ek); }
       // L13.33 (mass leave): a HOME row cell I have never heard since I sat, 60 ticks after I sat, whose occupant my own dial cannot reach, is gone.
-      if ((this.l13('L13.33') || this.l33MateArm(ALLK)) && this.coord.pc === 0 && !this.moving) {
+      if ((this.l13('L13.33') || this.l33MateArm(ALLK)) && this.coord.pc === 0 && !this.moving && !this.natTurn) {
         const gone = [];   /* L33.9: a home head's own row, whether or not it sees a mass leave (mesh_mltail.inc) */
         for (const [ek, ev] of this.occ) {
           const c = unck(ek); if (c.pc !== 0 || c.r !== this.coord.r || c.i === 0 || ev === this.id || this.softSitting(ek) || this.firstHandLive(ek)) continue;

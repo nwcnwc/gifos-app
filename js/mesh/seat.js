@@ -493,7 +493,7 @@
     },
     // C++: mesh.cpp:Seat::confirmSeated
     confirmSeated(k, joiner) {
-      let xfer = false; { const it = this.sitting.get(k); xfer = it !== undefined && it.assigner === this.id && it.joiner === joiner && ckPc(k) === 0 && ckI(k) === 0; }
+      let xfer = false; { const it = this.sitting.get(k); xfer = it !== undefined && it.assigner === this.id && it.joiner === joiner && ckPc(k) === 0 && ckI(k) === 0 && this.l4NatOf(joiner) !== E.NAT_TURN; }   /* SUB.13.10.5: a TURN head places nobody: its row's ledger stays with me */
       let sitAt = -1, vouched; { const it = this.sitting.get(k); vouched = it !== undefined && it.joiner === joiner; if (vouched) sitAt = it.at; }
       const l821 = roomTerm(this, 1) && vouched && joiner !== this.id && sitAt >= 0 && this.TICK - sitAt <= (this.f.fabricDoors() ? Seat.L163_CONFIRM_WIN : 2) && this.noChan.has(joiner) && this.hasCoord && this.ownedLinkCell(k) && ckPc(k) !== 0;
       if (l821) this.noChan.delete(joiner);
