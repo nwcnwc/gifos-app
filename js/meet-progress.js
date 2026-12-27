@@ -75,6 +75,10 @@
     farBlocked: { key: 'pgHintFarBlocked', en: 'The other person’s network blocks direct calls, so GifOS gets through their firewall another way, still end-to-end encrypted.' },
     noAnswer:  { key: 'pgHintNoAnswer', en: 'Nobody in the meeting has answered yet. We keep asking.' },
     first:     { key: 'pgHintFirst',    en: 'Nobody else is here yet.' },
+    // the relay service said no for now (f.held: the way through a firewall is refused), and why
+    heldBudget: { key: 'pgHintHeldBudget', en: 'All of this meeting’s connections through firewalls are in use right now. We keep trying, and you join as soon as one is free.' },
+    heldRate: { key: 'pgHintHeldRate', en: 'Many people are getting through firewalls into this meeting at once. We keep trying, and your turn comes soon.' },
+    heldFar: { key: 'pgHintHeldFar', en: 'Nobody in the meeting has a free connection through your firewall yet. We keep trying.' },
     noServer:  { key: 'pgHintNoServer', en: 'Your internet connection may be down. We keep trying.' },
     password:  { key: 'pgHintPassword', en: 'This room is locked. Type its password to go on.' },
     admit:     { key: 'pgHintAdmit',    en: 'The host sees that you are here.' },
@@ -82,6 +86,8 @@
     unreach:   { key: 'pgHintUnreach',  en: 'Your device could not connect to the people in the meeting. A firewall, VPN or strict network may be blocking calls. We keep trying.' },
     long:      { key: 'pgHintLong',     en: 'This is taking longer than it should. Check your connection, or reopen the link.' },
   };
+
+  const HELD = { 'room-budget': 'heldBudget', 'room-rate': 'heldRate', 'no-far': 'heldFar' };   // the service's refusals a person can only wait out
 
   const FLOWS = {
     join:      ['net', 'server', 'door', 'password', 'admit', 'knock', 'seat', 'relay', 'web', 'merge', 'people'],
@@ -178,7 +184,7 @@
     else if (!isSeat) {
       if (f.st === 2) { cur = 'seat'; text = back ? 'seatBack' : 'seat'; }
       else if ((f.greeters | 0) === 0) { cur = 'seat'; text = 'found'; hint = 'first'; }
-      else { cur = 'knock'; text = blocked ? 'knockBlocked' : 'knock'; hint = blocked ? 'blocked' : (f.dp === 'strict' ? 'strict' : ''); }
+      else { cur = 'knock'; text = blocked ? 'knockBlocked' : 'knock'; hint = HELD[f.held] || (blocked ? 'blocked' : (f.dp === 'strict' ? 'strict' : '')); }
     }
     else if (f.turn === 'web') { cur = 'web'; text = 'web'; hint = f.webMine ? 'inspect' : relayHint; }
     else if (f.turn === 'ask' || f.turn === 'dial' || (blocked && (f.live | 0) === 0 && (f.greeters | 0) > 0 && !turnUp)) { cur = 'relay'; text = 'relay'; hint = relayHint; }
@@ -279,7 +285,7 @@
     return out;
   }
 
-  const api = { FLOWS, STEP, HINT, TEMPLATE, PHASE, PHASE_OF, judge, createRun, line, stepOnly, phaseLine, keys };
+  const api = { FLOWS, STEP, HINT, HELD, TEMPLATE, PHASE, PHASE_OF, judge, createRun, line, stepOnly, phaseLine, keys };
   if (typeof module === 'object' && module.exports) module.exports = api;
   const GifOS = root.GifOS = root.GifOS || {};
   GifOS.meetProgress = api;

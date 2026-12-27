@@ -2111,8 +2111,8 @@
           const far = (sub.devPid || {})[a.far.d]; for (const [r, pids] of late) if (pids.indexOf(far) >= 0) late.set(r, pids.filter((p) => p !== far));   // the far end's own pair is the pipe's from here
           const r = lateIn(); if (r != null) { giveBack(a.r, 'a listed door was reached'); log('turn-sub join ' + r); subIdle(now, { join: r }, now + RESEND_MS); return; }
         }
-        if (grant) { subFound(a, who); return; }
-        if (a && a.pending === 'opening') { log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); sub.openAt = now + K.SUB_OPEN_WAIT * tick; sub.held = new Set(sub.heads ? sub.heads.keys() : []); return; }   // SUB.2.8 (4): the door that is opening is looked for on the free list first
+        if (grant) { sub.lastWhy = ''; subFound(a, who); return; }
+        if (a && a.pending === 'opening') { sub.lastWhy = ''; log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); sub.openAt = now + K.SUB_OPEN_WAIT * tick; sub.held = new Set(sub.heads ? sub.heads.keys() : []); return; }   // SUB.2.8 (4): the door that is opening is looked for on the free list first
         if (a && (a.root === 1 || a.closed === 1) && sub.asker === 'repipe') {   // SUB.3: nothing to pipe (my room is the tree's root now, or the other side's ask made the pipe): the ask is closed
           sub.repipe = false; if (sub.seatIn && sub.seatIn.lg) sub.seatIn = null; log('turn-sub re-pipe closed: ' + (a.root ? 'root' : 'nothing cut off')); subIdle(now, null, 0); return;
         }
@@ -2538,6 +2538,9 @@
       refused() { const o = sub.out; return !!(o && o.refused && !ownWhy(o.refused) && io.now() < o.retryAt); },
       // THE SUBROOM ASK's outcome for the page this tick (header): { join }, { found }, { wait }, { refused, retryAt }, or null
       subAsk() { return sub.out; },
+      // why this page is still outside, by the service's last answer to its ask ('' : no answer yet, or the last one was no refusal). It stands
+      // between two asks too: what holds the page has not changed while it asks again.
+      heldBy() { return sub.asker === 'repipe' || ownWhy(sub.lastWhy) ? '' : sub.lastWhy; },
       // the seat's hooks (opts.sub): my room lost a far door (the home-cell seat asks once to re-pipe it); my door's relay
       // forgot it (tag 3: a fresh grant). regrant(): a fresh grant to hand to the seat, once.
       repipe() { sub.repipe = true; },   // SUB.3 (b): my room's fold lost a far door (the home seat of any door, door 0 too)

@@ -12033,7 +12033,7 @@
       const offline = !!netDarkAt || navigator.onLine === false || reachDown;   // reachDown: GifOS proved out of reach (relayConnectFailed)
       return Object.assign({ dp: directPath, relay: relayUp() && !offline, list, greeters, pw: atPwPrompt(),
         wait: atWaitDoor || (typeof iAmWaiting === 'function' && iAmWaiting()),
-        doorUp, st, coord, turn, web: turnWebUp, client: turnClient, webMine, farIn, n, live, nAtRelay: progNAtRelay, offline,
+        doorUp, st, coord, turn, held: turnLinks && relayTv && turnLinks.heldBy ? turnLinks.heldBy() : '', web: turnWebUp, client: turnClient, webMine, farIn, n, live, nAtRelay: progNAtRelay, offline,
         fed: stageFed(), offered: stageOffered(),
         saved: progRun && progRun.flow === 'update', reloaded: !!updateResume }, carryFacts());
     }
@@ -12085,7 +12085,7 @@
       try { if (BROADCAST && !(typeof bcHostStored === 'function' && bcHostStored()) && !adminFace && !myStatus.stg) kind = 'cast'; } catch (e) {}
       const w = P.phaseLine ? P.phaseLine(run, Date.now(), __G.pure.uiText, kind, xOver) : Object.assign(t, { stepOnly: P.stepOnly(run, __G.pure.uiText) });
       w.phase = P.phaseLine ? w.x + '/' + w.y : '';   // the phase's X/Y; x and y stay the run's own steps (the trace's, data-progress)
-      w.step = run.cur(); w.x = run.x(); w.y = run.y; w.flow = run.flow;
+      w.step = run.cur(); w.x = run.x(); w.y = run.y; w.flow = run.flow; w.held = run.hint().startsWith('held');
       return w;
     }
     window.__gifosProgressWords = () => progressWords();
@@ -12162,6 +12162,7 @@
       if (o.offline) return { step: '', title: __G.pure.uiText('meetOfflineTitle', 'You are offline'), body: __G.pure.uiText('meetOfflineBody', 'Meetings and calls need the internet. Everything else on your Home Screen works without it.') + ' ' + __G.pure.uiText('meetOfflineBack', 'This meeting joins by itself when you are back online.'), spin: true, offline: true };
       let why = w ? w.hint : '';
       if (now - o.busyAt < o.busyShowMs) why = __G.pure.uiText('pgHintBusy', 'GifOS is very busy right now. We keep trying, and you will be in the moment it lets new people in.');
+      else if (w && w.held) why = w.hint;   // the service said why this page waits: known, so no guess about the network
       else if (o.unreachAt && now - o.unreachAt < 60000 && waited > 8000) why = __G.pure.uiText('pgHintUnreach', 'Your device could not connect to the people in the meeting. A firewall, VPN or strict network may be blocking calls. We keep trying.');
       else if (waited > 210000 && o.relayUp) why = __G.pure.uiText('pgHintLongUp', 'This is taking longer than it should. You are connected to GifOS, but we could not reach anyone in the meeting yet. We keep trying.');
       else if (waited > 210000) why = __G.pure.uiText('pgHintLong', 'This is taking longer than it should. Check your connection, or reopen the link.');
