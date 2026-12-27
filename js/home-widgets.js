@@ -155,7 +155,7 @@
   const SYS_DEF = {
     'meet/join': { name: 'Join a meeting', sizes: ['medium', 'large', 'wide', 'small'] }, 'meet/recent': { name: 'Recent rooms', sizes: ['medium', 'wide', 'small', 'large'] },
     'rooms/people': { name: 'People', sizes: ['medium', 'wide', 'small', 'large'] }, 'rooms/missed': { name: 'Missed calls', sizes: ['small', 'medium', 'wide'] },
-    'broadcast/live': { name: 'Live', sizes: ['medium', 'wide', 'small'] }, 'appstore/apps': { name: 'Apps', sizes: ['medium', 'wide', 'small'] },
+    'broadcast/live': { name: 'GifOS.tv', sizes: ['medium', 'wide', 'small'] }, 'appstore/apps': { name: 'Apps', sizes: ['medium', 'wide', 'small'] },
   };
   const SYSTEM = {
     'meet/join'(c) {
@@ -181,9 +181,9 @@
     },
     'rooms/missed'(c) { const h = K().api.missedChip(c.data.ppl); return { bare: true, hidden: !h, html: h }; },
     'broadcast/live'(c) {
-      const k = K(), a = k.api, W = k.W, d = c.data;
-      if (c.flavor === 'bold') return { bare: true, html: head(W.live) + a.liveCard() + (c.size === 'small' ? '' : a.tvStrip(3)) };
-      return { html: head(W.onNow) + '<div class="hv-rows">' + a.tvRow() + d.casts.slice(0, c.size === 'small' ? 1 : 3).map((r, i) => a.roomRow(r, i, 'cast')).join('') + '</div>' + (c.size === 'small' ? '' : a.tvStrip(c.size === 'large' ? 8 : 4)) };
+      const small = c.size === 'small';
+      const html = K().api.tvStrip(small ? 3 : c.size === 'large' ? 8 : 4, { casts: c.data.casts, before: small ? 1 : 3 });
+      return { bare: c.flavor === 'bold', hidden: !html, html };
     },
     'appstore/apps'(c) {
       const k = K(), a = k.api, W = k.W, list = a.shortApps(c.size === 'small' ? 4 : 8);
