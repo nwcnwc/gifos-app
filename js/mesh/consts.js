@@ -597,6 +597,7 @@
     MGAP_T0: 0,   // C++: mesh_media.inc:MGAP_T0
     MGAP_PRE: 0,   // C++: mesh_media.inc:MGAP_PRE
     L4_LIAR: false,   // C++: mesh_tierfab.inc:L4_LIAR
+    LG_MIRROR: 0,   // C++: mesh_lguard.inc:LG_MIRROR
     LG_REJOIN: -1,   // C++: mesh_lguard.inc:LG_REJOIN
     LG_MEAS: false,   // C++: mesh_lguard.inc:LG_MEAS
     LG_T0: 0,   // C++: mesh_lguard.inc:LG_T0
