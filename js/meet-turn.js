@@ -2613,6 +2613,8 @@
       // SUB.13 the seat link: a link whose one end walked into the other's door (either end); my holder (I am the TURN seat; up on TURN
       // and my own pc to it reads up: the sim's fabricSeatHolder); the TURN seats I hold (fabricSeatPeers)
       seatLink(pid) { const L = links.get(pid); return !!L && L.in != null && L.state !== 'closed'; },
+      // SUB.13.2.4: a thin seat link (a free link has room for one sound stream each way)
+      oneSound(pid) { const L = links.get(pid); return !!L && L.in != null && L.state !== 'closed' && !L.video; },
       // SUB.13.2 ONE PC, ONE SENDER, TWO SIDES: over a seat link each end sends the other its mix until the far end says on the link
       // that it hears my own stream ('e' b 5, said again until it echoes b 6); the play side lets the mix go when the far person's
       // own voice flows here (the page's rule). hearOwn: I hear pid's own stream now, tell it. ownHeard: pid hears mine.

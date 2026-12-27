@@ -3206,7 +3206,7 @@
       const pj0 = pipeJobs.get(jk), job0 = __C.mosJobs.get(jk);
       // a link whose first codec is not the one encode's sends that codec on this sender if it agreed on it (encCodec); only one that cannot keeps its own encoder
       if (pj0 && pj0.enc && !pj0.mis && job0) { pj0.mis = 1; let ok = false; for (let i = 0; i < job0.senders.length; i++) if (job0.trackList[i] === pj0.carrier.track) ok = encCodec(job0.senders[i]); if (ok) return; }
-      if (pipeJobs.has(jk)) { if (__C.clog) (0, /*()*/__C.clog)('pipe-mismatch', jk, 'content=' + m.mime, 'link=' + m.tmplMime); pipeDenyStamp(jk); pipeDeny.add(jk); (0, /*()*/__C.unshipJob)(jk, true); } // next sweep re-ships transcoded
+      if (pipeJobs.has(jk)) { if (__C.clog) (0, /*()*/__C.clog)('pipe-mismatch', jk, 'content=' + m.mime, 'link=' + m.tmplMime); relanePipe(jk); } // next sweep re-ships transcoded
     });
     yield 2156; // mx-kf sets this for the duration of kfNeed(key)
     const jiggleState = new WeakMap(); // sender -> { base, busy }
@@ -3419,7 +3419,7 @@
       __C.MPipe.stats().then((st) => {
         for (const [jk, pj] of [...pipeJobs]) {
           const job = __C.mosJobs.get(jk);
-          if (!job || !job.active) { pj.w0 = null; continue; }
+          if (!job || !job.active || (__C.turnLinks && __C.turnLinks.videoBlocked && __C.turnLinks.videoBlocked(job.to))) { pj.w0 = null; continue; }   // a picture TURN holds writes nothing: not broken
           const s = st[jk];
           const wrote = s ? (s.wrote + (s.primed || 0)) : 0;
           if (pj.w0 == null) { pj.w0 = wrote; pj.stale = 0; continue; }
@@ -3427,7 +3427,7 @@
           // my own encode-once picture flows while its encoder gives out frames (a paused film, a still screen: quiet, not broken)
           const encMoved = pj.enc && encOut > (pj.o0 == null ? encOut : pj.o0); if (pj.enc) pj.o0 = encOut;
           const flowing = pj.enc ? encMoved : pj.srcTrack && pj.srcTrack.readyState === 'live' && pj.srcTrack.muted === false;
-          if (!advanced && flowing) { if (++pj.stale >= 3) { if (__C.clog) (0, /*()*/__C.clog)('pipe-dead', jk, pj.enc ? 'enc' : 'fwd', 'wrote=' + wrote); pipeDenyStamp(jk); pipeDeny.add(jk); (0, /*()*/__C.unshipJob)(jk, true); continue; } }
+          if (!advanced && flowing) { if (++pj.stale >= 3) { if (__C.clog) (0, /*()*/__C.clog)('pipe-dead', jk, pj.enc ? 'enc' : 'fwd', 'wrote=' + wrote); relanePipe(jk); continue; } }
           else pj.stale = 0;
           // THE PLI TUNNEL, PAGE-SIDE (frza18). A consumer that missed a
           // pipe's birth key PLIs forever and Chromium never latches those
@@ -3604,7 +3604,7 @@
         const job = __C.mosJobs.get(jk);
         if (!job || !job.senders || job.senders.indexOf(sd) < 0) continue;
         if (__C.clog) (0, /*()*/__C.clog)('enc-no-codec', jk);
-        pipeDenyStamp(jk); pipeDeny.add(jk); (0, /*()*/__C.unshipJob)(jk, true);
+        relanePipe(jk);
       }
     }
     function encCodecWhenStable(pc, sd) {
@@ -3646,7 +3646,7 @@
       for (const [jk, pj] of [...pipeJobs]) {
         if (!pj.enc) continue;
         const job = __C.mosJobs.get(jk), p = job ? __C.peers.get(job.to) : null;
-        if (job && !encLinkOk(p)) { if (__C.clog) (0, /*()*/__C.clog)('enc-turn-step', jk); pipeDenyStamp(jk); pipeDeny.add(jk); (0, /*()*/__C.unshipJob)(jk, true); continue; }   // the next sweep ships it with its own encoder
+        if (job && !encLinkOk(p)) { if (__C.clog) (0, /*()*/__C.clog)('enc-turn-step', jk); relanePipe(jk); continue; }   // the next sweep ships it with its own encoder
         any = true;
         if (job) for (let i = 0; i < job.senders.length; i++) if (job.trackList[i] === pj.carrier.track) encCodec(job.senders[i]);
       }
@@ -3674,7 +3674,7 @@
     if (__C.MPipe && typeof __C.MPipe.encOk === 'function') {
       __C.MPipe.on('enc-stat', (m) => { if (m.srcId !== ENC_STG) return; encOut = m.out || 0; if (m.dt == null) return; encDt = m.dt; encSoundSet(); });
       // the one encoder failed: every link takes its own encoder again
-      __C.MPipe.on('enc-dead', (m) => { if (m.srcId !== ENC_STG) return; if (__C.clog) (0, /*()*/__C.clog)('enc-dead', String(m.err || '')); for (const [jk, pj] of [...pipeJobs]) if (pj.enc) { pipeDenyStamp(jk); pipeDeny.add(jk); (0, /*()*/__C.unshipJob)(jk, true); } try { __C.MPipe.encStop(ENC_STG); } catch (e) {} encSoundStop(); encDt = null; });
+      __C.MPipe.on('enc-dead', (m) => { if (m.srcId !== ENC_STG) return; if (__C.clog) (0, /*()*/__C.clog)('enc-dead', String(m.err || '')); for (const [jk, pj] of [...pipeJobs]) if (pj.enc) { relanePipe(jk); } try { __C.MPipe.encStop(ENC_STG); } catch (e) {} encSoundStop(); encDt = null; });
     }
     // Attach ONE source track to a job — the pipe lane first (remote-receiver
     // video only, the one rule), transcode otherwise. The single place a
@@ -3738,6 +3738,15 @@
         return sd;
       } catch (e) { job.attachErr = (e && e.name) || 'error'; }
       return null;
+    }
+    // A dead or mismatched pipe is a PICTURE fault: that one sender changes to its own encoder, the job's sound stays on its pc.
+    function relanePipe(jk) {
+      pipeDenyStamp(jk); pipeDeny.add(jk);
+      const job = __C.mosJobs.get(jk), pj = pipeJobs.get(jk); if (!job || !pj) return;
+      const i = job.trackList.indexOf(pj.carrier.track); if (i < 0) return;
+      const p = __C.peers.get(job.to), tr = job.srcTracks[i];
+      detachTrack(job, jk, p, i);
+      if (p && p.pc) { attachTrack(job, jk, p, tr); kickJob(job.to); }
     }
     // Detach ONE sender from a job — the m-line stops (bounded SDP, same as
     // unshipMos) but the job and its container live on.
@@ -5224,7 +5233,7 @@
       // SUB.13.2 ONE COPY OF A VOICE AT THE HAND-OVER: whose voice a seat link's mix carries to my ear as of THIS sweep (every row
       // mate while I ride my holder's mix; a seat-link person on my play side). Their own streams stay shut in the row bus
       // (applyBuses) until the sweep that lets the mix go, and open right after it: the two switch together, never both, never neither.
-      { const me = (0, /*()*/__C.pipePeers)('ride').length ? '*' : (0, /*()*/__C.pipePeers)('play').join(','); if (me !== mixEar) { mixEar = me; Promise.resolve().then(() => { try { applyBuses(); } catch (e) {} }); } }
+      { const me = (0, /*()*/__C.pipePeers)('ear').length ? '*' : (0, /*()*/__C.pipePeers)('play').join(','); if (me !== mixEar) { mixEar = me; Promise.resolve().then(() => { try { applyBuses(); } catch (e) {} }); } }
       // Container-registry hygiene: a job key's forever-container survives
       // unship ON PURPOSE (same sid on re-ship), but a container whose PEER
       // has left the room can never be shipped again — reap those, bounded
