@@ -787,8 +787,13 @@
   async function aesKey(label, secret) {
     if (!(root.crypto && root.crypto.subtle)) return null;
     const d = await root.crypto.subtle.digest('SHA-256', enc(DS + '|' + label + '|' + secret));
-    return root.crypto.subtle.importKey('raw', d, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    const k = await root.crypto.subtle.importKey('raw', d, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    keyNames.set(k, GifOS.std.hex(new Uint8Array(await root.crypto.subtle.digest('SHA-256', d))));
+    return k;
   }
+  // Two derivations of one key are two objects, and a key cannot be read back: each carries a hash that names it, in this page only.
+  const keyNames = new WeakMap();
+  const sameKey = (a, b) => a === b || (keyNames.has(a) && keyNames.get(a) === keyNames.get(b));
   // App session (join): everything derives from the LINK SECRET lsec — the
   // code=<code> of an app room's link (self-healing alone, owned with its room and verifier). The
   // session id of an OWNED link is "<room>.<verifier>" (the relay's host gate
@@ -1334,7 +1339,7 @@
     steadySocket, relayTicket, warmTicket, solvePow, paySid, proxyFetch, payFetch, payReady, payTicket, BUSY_TEXT, PAY_BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
     FRAG_PART, FRAG_BUDGET, FRAG_PER_SENDER, FRAG_PARTIALS, FRAG_IDLE_MS, sendChunked, chunk, makeDefrag,
     shortCode, hostPassword, hostPasswordOk, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
-    deriveMeet, sidVerifier, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
+    deriveMeet, sidVerifier, deriveMeetKey, sameKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
     edKeysFromSeedHex, edSign, edVerify, edProven,
     seal, open, isSealed, makeChain,
     SCALE, topo,
