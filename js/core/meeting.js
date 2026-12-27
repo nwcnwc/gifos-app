@@ -8292,7 +8292,7 @@
     function txKindAdd(msg, n, p) {
       const m = msg.m, inner = msg.msg;
       const gk = m && m.m && m.m.msg ? (m.m.msg.kind || m.m.msg.k) : null;   // a gossip payload by its own kind (status, chat, tlink...); a seat frame (MW2) by its type
-      const k = String(msg.k) + (msg.k === 'mesh' && m ? ':' + m.t + (gk ? ':' + gk : '') + (m.t === 'MW2' && m.f && m.f.t ? ':' + m.f.t : '') : '') + (msg.k === 'sig' && inner ? ':' + inner.kind : '');
+      const k = String(msg.k) + ((msg.k === 'mesh' || msg.k === 'fmesh') && m ? ':' + m.t + (gk ? ':' + gk : '') + (m.t === 'MW2' && m.f && m.f.t ? ':' + m.f.t : '') : '') + (msg.k === 'sig' && inner ? ':' + inner.kind : '');
       txKindBytes[k] = (txKindBytes[k] || 0) + n;
       try { if (p && p.id && typeof txKindLink !== 'undefined' && turnLinks && turnLinks.isLink(p.id)) { const o = txKindLink[p.id] || (txKindLink[p.id] = {}); o[k] = (o[k] || 0) + n; } } catch (e) {}
     }
@@ -9374,8 +9374,12 @@
     // run through TURN at either hop: mine to the friend, and the friend's to pid (its tc). A friend whose only way to pid is a
     // TURN path (its pipe, or before tc its standby) is no way without TURN: pk42 read A3's standby to B2 as one and closed the
     // pipe A1-B2 three times a second after it came up.
+    // SUB.13.3: the holder of my seat link is my friend (the sim's fabricCutProbe: "my holder is my friend"). I walked in on that link: it is
+    // my seat's one way to its cell, so a mate my holder reaches without TURN is no seat across a cut (singles room 12-27: a seat whose
+    // holder was not the root read the root as cut off twice and left its cell, the holder's channel up all the while).
     function turnFriend(pid) {
-      const c = myConns().filter((r) => r !== pid && !(turnLinks && turnLinks.isLink(r)) && (connsOf.get(r) || []).includes(pid) && !(tcOf.get(r) || []).includes(pid)).sort();
+      const sh = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null;
+      const c = myConns().filter((r) => r !== pid && (r === sh || !(turnLinks && turnLinks.isLink(r))) && (connsOf.get(r) || []).includes(pid) && !(tcOf.get(r) || []).includes(pid)).sort();
       const fp = c.length ? peers.get(c[0]) : null;
       return !!(fp && fp.dc && fp.dc.readyState === 'open');
     }
