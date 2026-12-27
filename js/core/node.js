@@ -418,6 +418,82 @@ function lookAtPath(agent, now, wait) {
   for (const p of agent.checkList.slice()) if (p !== pair && (!agent.replacesWith || agent.replacesWith(p))) check(p);
 }
 
+// A RESTART MAKES THE NEW PATH BEFORE IT GIVES UP THE OLD ONE, as in a browser (RFC 8445 section 9: what an agent sends goes on
+// the pair it had until the restart has selected another). The page restarts ICE on links that work: a link's look in place, a
+// move to another server, a new credential. The restart's own answer and its late addresses travel on that link's channel. werift
+// dropped the selected pair with the answer, closed its TURN allocation and answered the far end's checks for the old name with
+// the new password: the answer never left, the seat stayed 'connecting' for good, the far end read 'disconnected' 6 s later and
+// nothing was heard either way. A bot behind a firewall that lets only TURN through met it on its first link, at the first look.
+// The rule: the pair in use when a restart begins is HELD. It sends while no new pair is selected, it answers the checks for its
+// old name, and its allocation stays open. It is let go when the far end is heard on the new pair, or with the connection. A held
+// pair has a consent of its own, by werift's own class and times: one that stops answering fails the connection as a selected one
+// does. While a pair is held the connection reads connected, because it is (statesThroughRestart). The names used are the pinned
+// werift's own; a port without them is left as it is (page-unit core-restart fails when they go).
+const heldPaths = new WeakMap();   // ICE agent -> { pair, names, consent, heard, closing }
+const HOLD_NAMES = ['restart', 'restartRemote', 'checkIncoming', 'close', 'canSendApplicationData', 'buildRequest'];
+function letGo(agent) {
+  const h = heldPaths.get(agent);
+  if (!h) return;
+  heldPaths.delete(agent); h.consent.stop(); h.heard.unSubscribe();
+  delete h.pair.protocol.close;
+  if (h.closing) Promise.resolve(h.pair.protocol.close()).catch(() => {});   // the restart is done with it (a TURN allocation of the old round)
+}
+function hold(agent) {
+  const pair = agent.nominated;
+  if (!pair || !agent.canSendApplicationData()) return;   // none in use, or its consent is gone: a pair held already stays the one in use
+  letGo(agent);
+  const { localUsername, localPassword, remoteUsername, remotePassword, iceControlling, remoteGeneration } = agent;
+  const h = { pair, names: { [localUsername]: localPassword }, consent: null, heard: null, closing: false };
+  h.consent = new agent.consent.constructor({
+    selected: () => pair, state: () => (heldPaths.get(agent) === h ? 'connected' : 'closed'), iceLite: () => false,
+    setState: () => { const other = !!agent.nominated; letGo(agent); if (!other) agent.setState('failed'); },
+    remoteGeneration: () => remoteGeneration, remotePassword: () => remotePassword, integrityAlgorithm: () => agent.options.messageIntegrity,
+    buildRequest: () => agent.buildRequest({ nominate: false, localUsername, remoteUsername, iceControlling, localCandidate: pair.localCandidate }),
+  });
+  h.heard = agent.onData.subscribe(() => { if (agent.nominated && agent.nominated.packetsReceived && ['connected', 'completed'].includes(agent.state)) letGo(agent); });
+  pair.protocol.close = () => { h.closing = true; return Promise.resolve(); };
+  if (!agent.send.gifosHolds) {
+    const send = agent.send;
+    agent.send = async (data) => {
+      const o = agent.nominated ? null : heldPaths.get(agent);
+      if (!o) return send(data);
+      if (o.consent.fresh) await o.pair.protocol.sendData(data, o.pair.remoteAddr);
+    };
+    agent.send.gifosHolds = true;
+  }
+  heldPaths.set(agent, h); h.consent.start();
+}
+function holdPathInRestart(port) {
+  const P = port && port.Connection && port.Connection.prototype;
+  if (!P || HOLD_NAMES.some((k) => typeof P[k] !== 'function') || P.restart.gifosHolds) return;
+  const { checkIncoming, close } = P;
+  for (const k of ['restart', 'restartRemote']) {
+    const orig = P[k];
+    P[k] = function (...a) {
+      hold(this);
+      const r = orig.apply(this, a), h = heldPaths.get(this);
+      if (h) Object.assign(this.userHistory, h.names);
+      return r;
+    };
+    P[k].gifosHolds = true;
+  }
+  // a check for the old name is answered (it keeps the old pair alive at the far end) and says nothing about the new round
+  P.checkIncoming = function (message, ...a) {
+    if (heldPaths.has(this) && String(message.getAttributeValue('USERNAME')).split(':')[0] !== this.localUsername) return undefined;
+    return checkIncoming.call(this, message, ...a);
+  };
+  P.close = function () { letGo(this); return close.call(this); };
+}
+// The states one connection reports while its restart runs on a held pair: what it read before, until that is no longer so.
+function statesThroughRestart(pc) {
+  const M = pc.secureManager;
+  if (!M || typeof M.setConnectionState !== 'function' || typeof M.updateIceConnectionState !== 'function') return;
+  const { setConnectionState, updateIceConnectionState } = M, up = ['connected', 'completed'];
+  const carried = () => M.iceTransports.every((t) => t.state === 'closed' || up.includes(t.state) || (heldPaths.has(t.connection) && ['new', 'checking'].includes(t.state)));
+  M.setConnectionState = function (s) { if (!(s === 'connecting' && this.connectionState === 'connected' && carried())) setConnectionState.call(this, s); };
+  M.updateIceConnectionState = function () { if (!(up.includes(this.iceConnectionState) && this.connectionState !== 'closed' && carried() && this.iceTransports.some((t) => heldPaths.has(t.connection)))) updateIceConnectionState.call(this); };
+}
+
 // THE DEBUG LOG'S FOLDER (js/meet-debuglog.js diskBackend). The core holds no file system: a host hands it ONE folder through
 // this door, which names nothing but segment files (seg-<10 digits>.ndjson) inside it. `fs` is the host's own (the SDK's core
 // process passes the fs its permission flags allow: write in this folder only). Returns null when the folder cannot be
@@ -597,7 +673,7 @@ function participant(opts) {
   {
     const port = typeof opts.webrtc === 'function' ? opts.webrtc(realmOf(context)) : opts.webrtc;
     for (const k of Object.keys(port || {})) g[k] = port[k];
-    boundIceRequestIds(port);
+    boundIceRequestIds(port); holdPathInRestart(port);
     const PC = g.RTCPeerConnection;
     // the plane sends and hears on the port's RTP tracks: a port with none (data channels only) cannot carry a seat
     if (typeof PC !== 'function' || !(g.MediaStreamTrack && g.RtpPacket)) throw noPlane('a webrtc port with RTCPeerConnection and RTP tracks (MediaStreamTrack, RtpPacket: werift)');
@@ -691,7 +767,7 @@ function participant(opts) {
             catch (e) { super(merged, ...a); ownCert = false; certShared('the option is refused'); }   // a config that is itself wrong throws here again, as it did
           } else super(merged, ...a);
           if (Object.getPrototypeOf(this) !== new.target.prototype) { try { this.close(); } catch (e) {} throw new Error(PORT_CLASS); }   // see PORT_CLASS above
-          pcs.add(this); this._gifosStreams = new Map(); this._gifosOnTrack = null;
+          statesThroughRestart(this); pcs.add(this); this._gifosStreams = new Map(); this._gifosOnTrack = null;
         }
         close() { pcs.delete(this); return super.close(); }
         gatherCandidates() {
@@ -1019,4 +1095,4 @@ function createMeeting(opts) {
   return h;
 }
 
-module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, lookAtPath, browserSocket };
+module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, lookAtPath, holdPathInRestart, browserSocket };
