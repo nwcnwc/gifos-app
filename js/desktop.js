@@ -2054,7 +2054,7 @@
     if (it._identity && GifOS.identityUI && it.fileId !== GifOS.identity.FILE_ID) { GifOS.identityUI.openOlder(it.fileId); return; }   // put aside by this browser: asks for its passphrase
     if (it._identity && GifOS.identityUI) { GifOS.identityUI.manage(); return; }   // My identity: its own sheet, nothing to run
     if (it._receipt) { root.open('receipt.html#id=' + encodeURIComponent(it.fileId) + nsParam('&db='), '_blank'); return; }
-    if (it._isApp) {
+    if (it._isApp || back) {   // an app a person returns to ran here before: known to be one, though this Home may not have read its launcher yet
       openTab('run.html#id=' + encodeURIComponent(it.fileId) + nsParam('&db='));
       return;
     }
