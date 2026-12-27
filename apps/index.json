@@ -787,7 +787,7 @@
       "appId": "beepbox",
       "name": "BeepBox",
       "shortName": "BeepBox",
-      "version": "4.2.3.1",
+      "version": "4.2.3.2",
       "tagline": "The chiptune song lives in the GIF. Invite, and you jam the same track.",
       "author": {
         "name": "John Nesky",
@@ -804,7 +804,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-12-24",
+      "updated": "2026-12-27",
       "categories": [
         "Creativity",
         "Media"
@@ -824,15 +824,15 @@
         255
       ],
       "cover": "/apps/beepbox/cover.jpg",
-      "bytes": 471349,
+      "bytes": 316052,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-27"
       },
-      "sha256": "e7e8e9130bb00bd027ec92ce772889ee3bed42d2e5505d189d3fcd89c1db8a94"
+      "sha256": "4e63cf5e8de75ca488665ba389e6cd045130eec9217ca271a14f1fcddd6b60f9"
     },
     {
       "slug": "besogo",
@@ -5984,7 +5984,7 @@
       "appId": "monkeytype",
       "name": "Monkeytype",
       "shortName": "Monkeytype",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "tagline": "The typing test, offline — personal bests live in the file, one invite is a live race.",
       "author": {
         "name": "Miodec",
@@ -6001,7 +6001,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "categories": [
         "Learning"
       ],
@@ -6019,22 +6019,22 @@
         20
       ],
       "cover": "/apps/monkeytype/cover.jpg",
-      "bytes": 120837,
+      "bytes": 120989,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-26"
+        "ts": "2026-12-27"
       },
-      "sha256": "8d2f6524d25edbcbcd86b0513250955e0d2d49a5c91f60c391746c268257e164"
+      "sha256": "f76e86f588683db2ea9fd24500ea76e16e6c99a72e396cf3c96d6b9079336038"
     },
     {
       "slug": "my-mind",
       "appId": "my-mind",
       "name": "My Mind",
       "shortName": "Mind",
-      "version": "1.3.1",
+      "version": "1.4",
       "tagline": "Mind maps at typing speed: Tab for a child, Enter for a sibling.",
       "author": {
         "name": "Ondřej Žára",
@@ -6051,7 +6051,7 @@
       "minBuild": 5861,
       "offline": true,
       "releaseDate": "2026-08-24",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "categories": [
         "Productivity"
       ],
@@ -6068,15 +6068,15 @@
         221
       ],
       "cover": "/apps/my-mind/cover.jpg",
-      "bytes": 275523,
+      "bytes": 275085,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-26"
+        "ts": "2026-12-27"
       },
-      "sha256": "92e33883243d4f23742c61a6efeeaf351017a6de2fe8b3bbf4752a00931f4b8b"
+      "sha256": "8bdb77f8b5634de587e7341ddbb0888be456eaca1579e33a060ebc432b213c10"
     },
     {
       "slug": "mykonos",
@@ -9991,7 +9991,7 @@
       "appId": "svg-edit",
       "name": "SVG-Edit",
       "shortName": "SVG-Edit",
-      "version": "7.4.2.1",
+      "version": "7.4.2.2",
       "tagline": "Draw SVG on this device — the file is the save, and one invite is a shared canvas.",
       "author": {
         "name": "SVG-Edit authors",
@@ -10008,7 +10008,7 @@
       "minBuild": 947,
       "offline": true,
       "releaseDate": "2026-08-30",
-      "updated": "2026-12-24",
+      "updated": "2026-12-27",
       "categories": [
         "Creativity"
       ],
@@ -10026,15 +10026,15 @@
         1
       ],
       "cover": "/apps/svg-edit/cover.jpg",
-      "bytes": 1478311,
+      "bytes": 1318908,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-12-25"
+        "ts": "2026-12-27"
       },
-      "sha256": "a66c6352ce681ea9452b78d97101abf03d3dd4a5924ab6b00c75486ea4389176"
+      "sha256": "32854bdf15314b5848647270470dcb41c66f5e965fa91d6da8a80ae1a2a23b4f"
     },
     {
       "slug": "svgomg",
