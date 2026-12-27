@@ -9426,10 +9426,13 @@
         woke: () => wakeLastAt, wakeSettleMs: WAKE_SETTLE_MS,   // when this page last came back from a gap its connections do not outlive unanswered (wakeProbe), and how long its pairs get to settle
         seat: () => {
           const r = turnRaw(), v = meshSeat();
-          if (!r || !v || !r.hasCoord || r.state !== 3) return null;
+          // where my seat STANDS: between the two cells of an exchange (L4.3) it holds none for a moment, and keeps its place, its view and its links
+          // (its links closed in that moment took the exchange's own path, and the seat never got its other cell)
+          const at = r && v && r.state === 3 ? v.stand : null;
+          if (!at) return null;
           const view = []; for (const x of v.occ.values()) if (x && x !== myId && view.indexOf(x) < 0) view.push(x);
-          const ck = T.ckey(r.coord);
-          return { head: ck === 0, greeter: r.coord.pc === 0, view, cell: ck };
+          const ck = T.ckey(at);
+          return { head: ck === 0, greeter: at.pc === 0, view, cell: ck };
         },
         greeters: () => {
           const r = turnRaw(); if (!r || r.greetersAt < 0 || r.TICK - r.greetersAt > K.RELAY_TTL) return [];
