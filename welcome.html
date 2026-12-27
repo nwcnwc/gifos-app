@@ -319,7 +319,8 @@ for await (const line of meet.lines({ toMe: true })) {
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/cast" data-i18n="welcome.c3.t1">Start a broadcast</a></li>
         <li><a class="btn" href="/try/broadcast" data-i18n="welcome.c3.t2">Go live from a browser tab</a></li>
-        <li><a class="btn" href="#gifos-tv" data-i18n="welcome.c3.t3">Watch GifOS TV</a></li></ul>
+        <li><a class="btn" id="watch-tv" href="https://gifos.tv/gifos-tv/cc51c5e4f4418c66" rel="noopener" data-i18n="welcome.c3.t3">Watch GifOS TV</a></li></ul>
+      <script>if (window.GifOS && GifOS.env && GifOS.env.tv) document.getElementById('watch-tv').href = GifOS.env.tv + '/gifos-tv/cc51c5e4f4418c66';</script>
       <ul class="coming">
         <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c3.s1">Broadcasts for game streamers: you play and stream yourself on the Stage while the audience listens and talks in the rows.</span></li></ul>
     </section>
