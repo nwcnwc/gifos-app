@@ -257,8 +257,21 @@
       const by = m.id;
       if (by < 0 || by === id || !this.provenEv(m, by)) return;
       if (this.l13('L13.1') && this.linkIs(m, by)) { const ak0 = this.arbCellOf(by); if (ak0 !== null && this.occGet(ak0) === by) { this.liveMark(ak0); this.pongBy.set(ak0, [by, TICK]); } }   // L13.1
+      // SUB.13.10.12 A TURN SEAT'S CONTEST IS ITS HOLDER'S TO JUDGE. I hear the room through my holder alone: no arbiter test and no quorum can hold
+      // for me, and L25's question has no path to a rival that is a TURN seat too. A yield from any other seat is shown to my holder (the seat
+      // the yield keeps and its placement, beside my own placement); my holder's own yield is the verdict whatever cell it sits in (sub1312Judge).
+      const hol1312 = this.moving ? -1 : this.f.fabricSeatHolder(id);
+      const holderRules = hol1312 >= 0 && by === hol1312 && m.nc >= 0 && m.nc !== id && m.nc !== by;
+      if (hol1312 >= 0 && by !== hol1312 && m.nc >= 0 && m.nc !== id && m.nc !== by) {
+        if (TICK - this.challAt > K.L25_WAIT) {
+          this.challAt = TICK; const q = newMsg('CHALLENGE'); q.tag = K.SUB1312_TAG; q.ck = m.ck; q.from = id; q.nc = m.nc; q.pp = m.pp; q.ppAt = m.ppAt; q.ppL = m.ppL;   // the seat the yield keeps and its placement, as the yield names them
+          if (this.pp >= 0 && this.ppCk === ckey(this.coord)) { q.mpK = 3; q.mpBy = this.pp; q.mpAt = this.ppAt; q.mpL = this.ppL; }   // the proof I show for my own cell, kind 3: my placement (a holder outside my cell's rook never had it)
+          this.f.fabricCallFrame(id, hol1312, q); this.trace('SUB.13.10.12-ASK', id, this.coord, 'holder=%d by=%d rival=%d pp=%d', hol1312, by, m.nc, m.pp);
+        }
+        return;
+      }
       // one arbiter's word suffices; a MOVER in dual-hold only rolls back
-      {
+      if (!holderRules) {
         let ok = this.arbOk(by); if (!ok && this.moving) { for (const c of ownedLinks(this.coord)) if (this.occGet(ckey(c)) === by) { ok = true; break; } }
         if (!ok) { const ak = this.arbCellOf(by); if (ak !== null) ok = this.lateQuorum(by, ak, m.ck); }   // two later arbiters agreeing
 
@@ -274,8 +287,7 @@
       if (roomTerm(this, 1) && m.nc >= 0 && m.nc !== id) { const cb = this.l829Bye.get(m.nc); if (cb !== undefined && TICK - cb <= K.RELAY_TTL) { this.trace('L8.29-ANSWER', id, this.coord, 'by=%d named=%d', by, m.nc); this.emit(by, hello(ckey(this.coord), id)); return; } }   // L8.29
       if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && m.pp >= 0 && m.ppL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && m.nc >= 0 && m.nc !== id && l165Earlier(this.ppL, this.pp, id, m.ppL, m.pp, m.nc) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d', by, m.nc); return; }
       if (this.l167Stand(m.nc, m.born) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d rivalBorn=%lld born=%lld', by, m.nc, m.born, this.rmBornAt); return; }
-      // SUB.13.10.12 A TURN SEAT TAKES ITS HOLDER'S RULING: L25's quorum asks the seats that hear me at my cell, and a TURN seat is heard by one, its holder: no majority can ever form.
-      const holderRules = !this.moving && m.nc >= 0 && m.nc !== id && by === this.f.fabricSeatHolder(id);
+      // SUB.13.10.12: my holder's yield, my appeal (L16.5, L16.7) heard, is the verdict of every witness I have
       if (holderRules) this.trace('SUB.13.10.12-RULED', id, this.coord, 'by=%d rival=%d', by, m.nc);
       if (!this.moving && !holderRules && this.l25Yield(m, by)) return;   // L25
       if (!this.moving && this.placer >= 0 && this.placer !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.placer);
@@ -453,8 +465,24 @@
     },
 
     // C++: mesh_seat.inc:Seat::onChallenge
+    // SUB.13.10.12 THE HOLDER JUDGES. The TURN seat I hold shows me a yield it was sent. I order the two placements myself (L16.5): my seat's,
+    // shown on its own question; the rival's, mine if I hold it, else the one shown, and only if its placer is one my view admits for that cell
+    // and my own view names the rival there (a yield's claim alone moves nobody). The later one is my seat's: my yield tells it. Else I say nothing.
+    // C++: mesh_seat.inc:Seat::sub1312Judge
+    sub1312Judge(m) {
+      const id = this.id, t = m.from;
+      if (!this.hasCoord || this.state !== 3 || t < 0 || t === id || m.nc < 0 || m.nc === t || m.nc === id || !cellOk(m.ck) || !this.linkIs(m, t) || this.f.fabricSeatHolder(t) !== id) return;
+      let f1 = -1, a1 = -1, l1 = -1, f2 = m.pp, a2 = m.ppAt, l2 = m.ppL; if (m.mpK === 3) { f1 = m.mpBy; a1 = m.mpAt; l1 = m.mpL; }
+      { const h1 = this.l165Have(m.ck, t); if (h1) { f1 = h1.from; a1 = h1.at; l1 = h1.loc; } const h2 = this.l165Have(m.ck, m.nc); if (h2) { f2 = h2.from; a2 = h2.at; l2 = h2.loc; } }   // a placement I hold myself goes before the one shown
+      const mine = f1 >= 0 && a1 >= 0 && l1 >= 0 && f1 !== t && this.ppAdm(m.ck, f1, t), shown = f2 >= 0 && a2 >= 0 && l2 >= 0 && f2 !== m.nc, adm = shown && this.ppAdm(m.ck, f2, m.nc), named = this.occGet(m.ck) === m.nc;
+      const later = mine && shown && l165Earlier(l2, f2, m.nc, l1, f1, t);
+      this.trace('SUB.13.10.12-JUDGE', id, unckey(m.ck), 'seat=%d rival=%d mine=%d shown=%d adm=%d named=%d later=%d', t, m.nc, mine ? 1 : 0, shown ? 1 : 0, adm ? 1 : 0, named ? 1 : 0, later ? 1 : 0);
+      if (!(later && adm && named)) return;
+      const y = newMsg('YIELD'); y.tag = 1312; y.ck = m.ck; y.id = id; y.nc = m.nc; y.pp = f2; y.ppAt = a2; y.ppL = l2; this.emit(t, y);
+    },
     onChallenge(m) {
       const id = this.id, TICK = this.TICK, LINKMODEL = this.w.lv.LINKMODEL;
+      if (m.tag === K.SUB1312_TAG) { this.sub1312Judge(m); return; }
       if (m.tag === 25 && m.via >= 0 && m.via !== id && m.asker >= 0 && m.asker !== id) {   // the seat that named the rival passes the question on (L25.18: over its own open channel, and only one that came over the asker's own)
         const f = msg.clone(m); f.from = id; if (!LINKMODEL) { this.emit(m.via, f); return; }
         const own = this.linkIs(m, m.asker) && this.f.fabricLinkState(id, m.via) === E.LS_OPEN; this.trace('L25.18-PASS', id, this.hasCoord ? this.coord : null, 'asker=%d rival=%d ok=%d', m.asker, m.via, own ? 1 : 0); if (own) this.f.fabricCallFrame(id, m.via, f); return;
