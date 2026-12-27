@@ -779,7 +779,7 @@
       if (!L.sb && L.l[0] === 'l' && L.in == null && !HANDED.has(why)) sbLeave(L, null);
       if (L.upAt > 0) subChanged('a pipe of mine');
       /* SUB.13.13: a seat link of mine (I am its holder) ended for good: its number is owed to the service, said once (shutStep) */
-      if (L.in != null && L.in !== io.me() && !L.sb && L.upAt > 0 && pipeNo(L.l) > 0 && (why === 'samedoor' || why === 'free' || SEAT_LOST.has(why))) shutOwe(L, why);
+      if (L.in != null && L.in !== io.me() && !L.sb && L.upAt > 0 && pipeNo(L.l) > 0 && (why === 'samedoor' || why === 'free' || why === 'gave-up' || SEAT_LOST.has(why))) shutOwe(L, why);   // gave-up: my seat left its cell; at another door nobody asks me for the number again
       if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && why !== 'free' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;
       // SUB.13.7 A SEAT LINK THAT IS LOST: its TURN seat (me) asks again at once under its number (one ask, a re-pipe; refused: TURN.10's
       // ladder), naming its holder's device (the Worker grants at the door I sit in: the holder while the relay lists it there, else the usual pick)
@@ -2114,6 +2114,8 @@
         if (grant) { sub.lastWhy = ''; subFound(a, who); return; }
         if (a && a.pending === 'opening') { sub.lastWhy = ''; log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); sub.openAt = now + K.SUB_OPEN_WAIT * tick; sub.held = new Set(sub.heads ? sub.heads.keys() : []); return; }   // SUB.2.8 (4): the door that is opening is looked for on the free list first
         if (a && (a.root === 1 || a.closed === 1) && sub.asker === 'repipe') {   // SUB.3: nothing to pipe (my room is the tree's root now, or the other side's ask made the pipe): the ask is closed
+          // SUB.13.7: my seat link's number has ended (its holder said so at another door): I ask for a new one, at whoever of my door has a free end
+          if (a.closed === 1 && sub.seatIn && !sub.seatIn.lg) { sub.seatIn.lg = 1; sub.seatIn.to = null; log('turn-sub seat link ' + sub.seatIn.r + ' has ended: a new number'); subIdle(now, null, 0); return; }
           sub.repipe = false; if (sub.seatIn && sub.seatIn.lg) sub.seatIn = null; log('turn-sub re-pipe closed: ' + (a.root ? 'root' : 'nothing cut off')); subIdle(now, null, 0); return;
         }
         if (a && a.pending === 'subrooms' && typeof a.token === 'string') {
@@ -2174,7 +2176,7 @@
       for (const L of Array.from(links.values())) if (L.opener && L.l === a.link) close(L, 'replaced', true);   // a re-pipe's old pipe of this subroom
       credChanged(pipeNo(a.link), 'granted');   // TURN.10.2: a fresh grant is the named change of a no-pipe
       const L = newLink(a.far.d, a.link, true, a.far.d, a.far.r); L.own = own;
-      if (relink && sub.seatIn && (pipeNo(a.link) === sub.seatIn.r || sub.seatIn.lg) && a.far.r === (io.sub ? io.sub() : 0) && (!sub.seatIn.lg || a.far.d === sub.seatIn.to)) { L.in = io.me(); L.inHeard = false; L.againFails = sub.seatIn.fails || 0; L.againPid = sub.seatIn.far || null; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
+      if (relink && sub.seatIn && (pipeNo(a.link) === sub.seatIn.r || sub.seatIn.lg) && a.far.r === (io.sub ? io.sub() : 0) && (!sub.seatIn.lg || !sub.seatIn.to || a.far.d === sub.seatIn.to)) { L.in = io.me(); L.inHeard = false; L.againFails = sub.seatIn.fails || 0; L.againPid = sub.seatIn.far || null; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
       sub.seatIn = null;
       sendAsk(L); askMine(L);
       if (sub.out.found != null && io.granted) io.granted();
