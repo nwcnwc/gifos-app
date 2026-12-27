@@ -179,9 +179,10 @@
   //                          page) -> false, and fn is not run: the caller goes on as it would.
   //   GifOS.after(null, what) the same as a Promise that settles when the bundle has run, or null when nothing is coming.
   // `what` names a person's own action that now waits (an app opening): the load gate's trace notes it and its onWait
-  // (the meeting's progress line) tells the person.
+  // (the meeting's progress line) tells the person. quiet: something other than this page's person needs it now (a watcher's
+  // ask for a still): fetched at once just the same, and nothing is said on screen.
   const afterQ = [];
-  function after(fn, what) {
+  function after(fn, what, quiet) {
     const g = root.__gifosLoadGate, p = g && g.afterP;
     if (!p || g.afterIn) return fn ? false : null;
     if (fn && afterQ.indexOf(fn) < 0) {
@@ -189,7 +190,7 @@
       afterQ.push(fn);
     }
     // a person waits: the bundle is fetched now if it was still waiting its turn (the call's first sound)
-    if (what) { try { g.trace.push('after-wait ' + what); } catch (e) {} try { if (g.afterGo) g.afterGo(); } catch (e) {} try { if (g.onWait) g.onWait(what); } catch (e) {} }
+    if (what) { try { g.trace.push('after-wait ' + what); } catch (e) {} try { if (g.afterGo) g.afterGo(); } catch (e) {} if (!quiet) { try { if (g.onWait) g.onWait(what); } catch (e) {} } }
     return fn ? true : p;
   }
   GifOS.after = after;

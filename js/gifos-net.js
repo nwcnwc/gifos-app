@@ -1157,11 +1157,12 @@
   const RELAY_PUB_RE = /^[A-Za-z0-9+/]{43}=$/;           // an Ed25519 public key, base64
   const RELAY_ORDER = { sp: { str: 400 }, sig: { str: 88, re: RELAY_SIG_RE }, pub: { str: 44, re: RELAY_PUB_RE } }; // a signed admin order {sp, sig, pub}
   const RELAY_TICKET = { ticketJson: { str: 640, re: /^[\x20-\x7e]{1,640}$/ }, sig: { str: 88, re: RELAY_SIG_RE } }; // a meeting ticket (gifos-sub.js)
+  const RELAY_KNOCK = { gk: { str: 128, re: RELAY_GK_RE, opt: 1 }, gblob: { sealedText: 1, opt: 1 }, dc: { one: ['1'], opt: 1 }, c: { one: ['0', '1', '2'], opt: 1 }, k: { str: 7, re: /^[0-9]{1,7}$/, opt: 1 }, ep: { str: 15, re: /^[0-9]{1,15}$/, opt: 1 } };   // dc: a deep seat called to the door (FHOP.8) registers for the call only; c: a row head on a capable device (a TURN pipe may end there); ep: its room's founding time
   const RELAY_SHAPES = {
     peer: { to: { str: 64, re: RELAY_ID_RE }, ty: { one: RELAY_TYPES }, msg: { sealed: 1 } },
-    knock: { gk: { str: 128, re: RELAY_GK_RE }, gblob: { sealedText: 1, opt: 1 }, dc: { one: ['1'], opt: 1 }, c: { one: ['0', '1', '2'], opt: 1 }, k: { str: 7, re: /^[0-9]{1,7}$/, opt: 1 }, ep: { str: 15, re: /^[0-9]{1,15}$/, opt: 1 } },   // dc: a deep seat called to the door (FHOP.8) registers for the call only; c: a row head on a capable device (a TURN pipe may end there); ep: its room's founding time
+    knock: RELAY_KNOCK,
     unlist: {},                                            // a seat that left Section 1 drops its greeter registration at once
-    setpw: { pw: { str: 64, re: RELAY_PROOF_RE }, w: { obj: RELAY_ORDER, opt: 1 }, a: { one: ['1'], opt: 1 } },   // a: answer me (pwset) when the door has this lock; only to a relay whose `joined` says lk
+    setpw: { pw: { str: 64, re: RELAY_PROOF_RE }, w: { obj: RELAY_ORDER, opt: 1 }, kn: { obj: RELAY_KNOCK, opt: 1 }, a: { one: ['1'], opt: 1 } },   // a: answer me (pwset) when the door has this lock (only to a relay whose `joined` says lk); kn: THE LOCK CARRIES ITS KEEPER, the setter's own knock (only to a relay whose `joined` says kn)
     votekick: { devs: { list: 24, item: { str: 16, re: RELAY_DEV_RE } }, abs: { list: 24, item: { str: 16, re: RELAY_ABS_RE }, opt: 1 } },
     tvouch: { to: { str: 16, re: RELAY_DEV_RE }, l: { str: 3, re: /^[lsc][0-9]{1,2}$/ } },   // a seated greeter asks the relay to vouch for one TURN link (gifos shared/turn-ticket.js)
     capture: { tk: { obj: RELAY_TICKET }, w: { obj: RELAY_ORDER } },   // an open room taken by a $5/$10 subscriber: the meeting ticket and an order signed by its key

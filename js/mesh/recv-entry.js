@@ -53,6 +53,7 @@
       this.lastGreeters = m.list.slice(); this.lastGreetersAt = m.listAt.slice(); this.greetersAt = TICK;
       this.e3Note(m.list);   // E3.A: a stranger on the list wants the next audit listing
       this.ddKnockAt = -1;   // TURN.5.4: the list is here
+      this.l3109Room(m);   // L3.10.9: before anything asks the list: is my remembered cell's room at this door?
       this.l8511Note();   // L8.54.11 (mesh_roomterm.inc): a word with no kind yet
       this.subLead();   // SUB.2.8 (1)
       if (this.doorWordList(m)) return;   // FHOP.8.2 (mesh_island.inc): the friend whose door word I heard is listed: asked now

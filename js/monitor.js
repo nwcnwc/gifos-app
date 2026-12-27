@@ -62,6 +62,14 @@
     const G = (T && T.MON_OFFLINE_GRACE_MS) || 0;
     return t.goneAt > 0 && now - t.goneAt >= G && now - (t.seatedAt || 0) >= G;
   }
+  // WHAT THE SMALL PICTURE IS. picNow(t, now, T): 'ok' a still no older than MON_OFFLINE_GRACE_MS (a camera sends one every
+  // CAM_THUMB_MS); 'wait' none yet, the camera came on (t.camSince) less than that ago; 'none' it does not come (or stopped).
+  // The tile says 'wait' and 'none' in words: a black or old square never passes for a live camera.
+  function picNow(t, now, T) {
+    const G = (T && T.MON_OFFLINE_GRACE_MS) || 0;
+    if (t.thumbAt && now - t.thumbAt <= G) return 'ok';
+    return now - (t.camSince || 0) <= G ? 'wait' : 'none';
+  }
   // prev / cur: Map tileKey -> { name, room, here, off, unknown, camera, rec, cam, ev, dark, thumbAt, label }
   // -> alerts [{ key, kind: 'fall'|'still'|'novideo'|'offline'|'rec'|'back', level: 'alarm'|'warn'|'info', at, text? }]
   function alertsFor(prev, cur, now, T) {
@@ -118,7 +126,7 @@
   // A wall's room is LOST while its page has no state yet (opening, reloading) or its seat is not seated, or while this
   // device is offline: its tiles then keep what they were (unknown), never "offline" from this wall's own trouble.
   const roomLost = (st, online) => !st || online === false || !!(st.door && st.door.seated === false);
-  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue, roomWords, onWall, offNow, roomLost };
+  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue, roomWords, onWall, offNow, picNow, roomLost };
 
   const doc = root.document;
   if (!doc || !doc.getElementById('monitor')) return;   // the rules alone (a test, another page)
@@ -221,7 +229,7 @@
         const was = last.get(k), kind = onWall(p, was);
         if (!kind) continue;   // a camera seat stays once it was one (its picture went off, it went offline); a person is a tile while the camera is on
         const here = p.here !== false;
-        cur.set(k, { k, f, id: p.id, name: p.name, here, goneAt: here ? 0 : (was && !was.here && was.goneAt) || now, seatedAt: f.seatedAt, camera: p.camera, rec: p.rec, cam: p.cam, person: kind === 'person', wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: kind === 'person' ? null : (p.alarm || null), dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, why: p.why || '', opened: p.opened, parked: !p.opened });
+        cur.set(k, { k, f, id: p.id, name: p.name, here, goneAt: here ? 0 : (was && !was.here && was.goneAt) || now, seatedAt: f.seatedAt, camera: p.camera, camSince: here && p.camera ? (was && was.here && !was.unknown && was.camera && was.camSince) || now : 0, rec: p.rec, cam: p.cam, person: kind === 'person', wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: kind === 'person' ? null : (p.alarm || null), dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, why: p.why || '', opened: p.opened, parked: !p.opened });
       }
       // a camera this wall had before it reloaded and that its seated room does not list: on the wall, missing (from now)
       for (const [k, c] of known) if (c.rk === f.k && !cur.has(k) && !last.has(k)) cur.set(k, { k, f, name: c.name, here: false, goneAt: now, seatedAt: f.seatedAt, off: !!(offl.get(k) && offl.get(k).s === 'up'), camera: false, cam: true, person: false, wasCam: true, alarm: null, thumbAt: 0, parked: true });
@@ -361,9 +369,10 @@
       const el = tileEl(t);
       el.querySelector('.nm').textContent = labelOf(t);
       el.querySelector('.rm').textContent = '';
-      const st = t.unknown ? 'Reconnecting\u2026' : !t.here ? (t.off ? 'Offline' : 'Reconnecting\u2026') : !t.camera ? 'Camera off' : t.dark ? 'No picture' : t.moved ? 'Moved ' + ago(now - t.moved) : 'Online';
+      const pic = picNow(t, now, T());
+      const st = t.unknown ? 'Reconnecting\u2026' : !t.here ? (t.off ? 'Offline' : 'Reconnecting\u2026') : !t.camera ? 'Camera off' : t.dark || pic === 'none' ? 'No picture' : pic === 'wait' ? 'Connecting\u2026' : t.moved ? 'Moved ' + ago(now - t.moved) : 'Online';
       el.querySelector('.st').textContent = st;
-      el.dataset.state = t.unknown || (!t.here && !t.off) ? 'reconnecting' : !t.here ? 'offline' : (!t.camera || t.dark) ? 'novideo' : 'online';
+      el.dataset.state = t.unknown || (!t.here && !t.off) ? 'reconnecting' : !t.here ? 'offline' : (!t.camera || t.dark || pic === 'none') ? 'novideo' : pic === 'wait' ? 'connecting' : 'online';
       el.querySelector('.rec').hidden = !t.rec;
       const al = t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up') ? t.alarm : null, off = offl.get(t.k);
       const acked = t.alarm && t.alarm.s === 'ack' ? t.alarm : null;
