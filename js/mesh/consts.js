@@ -32,6 +32,7 @@
     PPL_ROLE: 16,   // C++: mesh.cpp:PPL_ROLE
     ROLE_SIGN_T: 240,   // C++: mesh.cpp:ROLE_SIGN_T
     ROLE_PROOF_T: 600,   // C++: mesh.cpp:ROLE_PROOF_T
+    SUB1312_TAG: 1312,   // C++: mesh.cpp:SUB1312_TAG
     GA_TAG: 41,   // C++: mesh.cpp:GA_TAG
     L10_NEW_WAIT: 16,   // C++: mesh.cpp:L10_NEW_WAIT  (LAW_L10_NEW_WAIT)
     L10_EARLY_GAP: 2,   // C++: mesh.cpp:L10_EARLY_GAP  (LAW_L10_EARLY_GAP)
