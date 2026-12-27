@@ -2,6 +2,21 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.135",
+      "date": "2026-12-26",
+      "headline": "The Home Screen lists the apps you used last, and a meeting no longer takes a returning person for gone",
+      "critical": true,
+      "features": [
+        "The Home Screen lists the apps you used last. Tap one to go back to it. The list stays on your device.",
+        "GifOS.tv has its own widget that opens gifos.tv, apart from the Broadcast app."
+      ],
+      "fixes": [
+        "When someone's connection drops and comes back, the meeting no longer takes them for gone.",
+        "If a reload cuts off a password change, the page tells you to save it again.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.134",
       "date": "2026-12-26",
       "headline": "Sound that stops comes back by itself, and every Monitor camera shows its picture",
