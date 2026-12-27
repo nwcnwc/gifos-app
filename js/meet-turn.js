@@ -1990,9 +1990,12 @@
       }
       if (wo.st === 'busy' && late(wo.askAt)) { wo.askAt = 0; wo.gen++; wo.st = 'idle'; wo.retryAt = now + RESEND_MS; }
     }
-    function subRefuse(now, why) {
+    // told: the service said how long until it can grant again (the room's rate: the wait until a slot frees). The ask goes then, later by a share
+    // of that wait fixed per seat (people refused together do not come back in one instant); no told wait: TURN.10's own.
+    function subRefuse(now, why, told) {
       T.waitRefused(sub.w, sub.sees, why, now);
       sub.lastWhy = why;
+      if (told != null) { sub.ans = true; sub.lookAt = now + RETRY_MS; const at = now + told + waitJit(now, told); subIdle(now, { refused: why, retryAt: at }, at); return; }
       // no door list: my own relay socket gave no answer and the service was never asked. The socket may have lived through
       // the outage (no close, no reopen, no relayBack), so nothing else would say it answers again: the list is read again
       // after a handshake's resend. Every other refusal is the service's (or names it) and waits TURN_RETRY, doubling.
@@ -2120,8 +2123,9 @@
           return;
         }
         const why = (a && a.unavailable) ? String(a.unavailable).slice(0, 40) : 'no-answer';
-        log('turn-sub refused ' + why);
-        subRefuse(now, why); ownLapse(ng, why);
+        const told = why === 'room-rate' && Number.isInteger(a.in) && a.in >= 0 && a.in <= RETRY_MS * RETRY_MAX_X ? a.in : null;
+        log('turn-sub refused ' + why + (told != null ? ': again in ' + Math.round(told / 1000) + ' s' : ''));
+        subRefuse(now, why, told); ownLapse(ng, why);
       }, () => { if (g === sub.gen) { subRefuse(io.now(), 'no-answer'); ownLapse(ng, 'no-answer'); } });
     }
     // The heads the relay's door list names per door, as peer ids (the answer's own map; the signed list holds device
