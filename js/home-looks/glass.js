@@ -14,7 +14,7 @@
     slots: {
       top: { sizes: ['wide', 'medium', 'small'], start: ['clock/now'] },
       first: { sizes: ['medium', 'wide', 'small'], start: ['rooms/missed', 'meet/join', 'rooms/people'] },
-      main: { sizes: ['medium', 'small', 'wide', 'large'], grid: true, start: ['meet/recent', 'broadcast/live', 'calendar/today', 'calendar/month'] },
+      main: { sizes: ['medium', 'small', 'wide', 'large'], grid: true, start: ['meet/recent', 'home/recent', 'calendar/today', 'calendar/month', 'tv/live', 'broadcast/recent'] },
     },
     paint(el, d, api) {
       el.innerHTML = '<div class="hv-scroll"><div class="g-col"><div class="g-side">' +

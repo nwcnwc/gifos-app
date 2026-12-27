@@ -252,7 +252,7 @@
     }
     // C++: mesh_link.inc:linkApply EV_DOWN   [my end saw its pc end; why without a goodbye is a loss]
     function lostNow(x, why, own) {
-      const L = LINKS.get(x); if (!L) return; const e = mine(x);
+      const L = LINKS.get(x); if (!L) return; const e = mine(x), had = L.state === LK_OPEN;
       if (L.view[e] !== LK_DIALING) { L.view[e] = LK_CLOSED; lkCh(L, e); }
       if (L.state === LK_OPEN || L.state === LK_DIALING) { L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; }
       doorEndCount(L);
@@ -269,7 +269,7 @@
       trace('LINK-DOWN', me, null, 'peer=%d why=%s', x, why);
       if (why !== 'door-close' && why !== 'leave-close') { let other = false; for (const [p, O] of LINKS) if (p !== x && O.state === LK_OPEN) { other = true; break; } if (other) s.flapNote(x); }   // L14.15: my pc to x closed under me (not a door's close, not a goodbye) while another pc of mine held: the far end's doing, not my own network's
       if (why === 'disconnected-persist' || why === 'failed-persist' || why === 'leave-close' || why === 'greeter-gone') {
-        s.l13DownAt.push(s.TICK); s.l13DownPeer.push(x); s.l13DownCrash.push(why === 'disconnected-persist' || why === 'failed-persist' || why === 'greeter-gone' ? 1 : 0);
+        s.l13DownAt.push(s.TICK); s.l13DownPeer.push(x); s.l13DownCrash.push(why === 'disconnected-persist' || why === 'failed-persist' || (why === 'greeter-gone' && had) ? 1 : 0);   // no connection of mine to x: the word is no crash I saw
         if (s.l13DownAt.length > 32) { s.l13DownAt.shift(); s.l13DownPeer.shift(); s.l13DownCrash.shift(); }
         if (why === 'disconnected-persist' || why === 'failed-persist') s.l13CrashAt = T();
       }
@@ -620,6 +620,8 @@
         if (!hello && !L.outside && s.hasCoord && s.state === 3) { let named = false; for (const v of s.occ.values()) if (v === x) { named = true; break; } if (!named) hello = true; }   // L13.41.2: a pc between members to a seat my view names nowhere (the page cannot read the far seat's state: a door pc is outside, every other pc is between members)
         if (hello && s.l1341Hello.length < 64) s.l1341Hello.push(x); s.l213HeadPc(x); }
       if (L.wasOpen) trace('LINK-UP', me, null, 'peer=%d', x); L.wasOpen = true;
+      // A "gone" is about the connection it was seen on (lostNow), never the one opened after it: x is here, so an earlier crash note ends.
+      if (s) for (let q = 0; q < s.l13DownPeer.length; q++) if (s.l13DownPeer[q] === x) s.l13DownCrash[q] = 0;
       const q = L.q; L.q = [];
       if (s && q.some((m) => seatM.l13Frame(m)) && seatM.roomTerm(s, -1)) pc.noteCall(me, x);
       for (const m of q) linkDeliver(me, x, m, L);

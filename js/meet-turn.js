@@ -350,7 +350,7 @@
     if (f.q === 'h') return f.b === 0 || f.b === 1 || (f.b === 2 && typeof f.m === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(f.m) && (f.n === undefined || (typeof f.n === 'string' && f.n.length <= 40)));   // b 2: a page that waits speaks for the page at its own door (m: that page, n: its name)
     if (f.q === 'w') return f.m === undefined || (typeof f.m === 'string' && WEB_HOST_RE.test(f.m));
     if (f.q === 'v') return typeof f.e === 'string' && E36_RE.test(f.e) && typeof f.n === 'string' && NONCE_RE.test(f.n) && typeof f.m === 'string' && MAC_RE.test(f.m);
-    if (f.q === 'x') return f.b === undefined || f.b === 1 || f.b === 2 || f.b === 3;   // b 2: a direct standby that found no path (SUB.8.1, refute); b 3: my end walked (SUB.10.4)
+    if (f.q === 'x') return f.b === undefined || f.b === 1 || f.b === 2 || f.b === 3 || f.b === 4;   // b 2: a direct standby that found no path (SUB.8.1, refute); b 3: my end walked (SUB.10.4); b 4: not mine (I hold no link with you at all)
     if (f.q === 'r' || f.q === 'i' || f.q === 't' || f.q === 'd') return true;
     if (f.q === 's') return (f.d === undefined || (typeof f.d === 'string' && DEV_RE.test(f.d))) && (f.e === undefined || (typeof f.e === 'string' && /^[0-9a-z]{1,2}$/.test(f.e))) && (f.n === undefined || (typeof f.n === 'string' && /^[0-9a-z]{1,8}$/.test(f.n)));   // n: the grant tag (an older page lets n through on 's' and ignores it)
     if (f.q === 'p' || f.q === 'b' || f.q === 'n') return f.b === 0 || f.b === 1;
@@ -734,6 +734,15 @@
     }
     let dropWalkX = false;   // DEBUG lever (dropWalkXForTest): the walk's FIRST 'x' b 3 never leaves, as when its relay socket moves door (walkSay says it again)
     const KEEP_PC = new Set(['walked', 'samedoor', 'superseded', 'not-taken']);   // not-taken (SUB.2.6): a grant given back; any pc to its far seat is my seat's own
+    // BOTH ENDS OF A LINK HOLD THE SAME RECORD, OR NEITHER DOES. The Laws keep one record a pipe; a page keeps one per end, and
+    // every seat that holds part of a pipe (its two ends, its standby's two ends) must come to the same reading by words:
+    //   (a) a pipe that ends with no hand-on takes its standby with it at every seat (close, below: the Laws' turnClose);
+    //   (b) the far end's word that the standby is the pipe now makes it the pipe at my end too, up or still dialling (takeover);
+    //   (c) a pipe's traffic from a page I hold no link with is answered "not mine", and that ends the record there (piped).
+    // HANDED: the closes after which the pipe goes on (a takeover, a pipe made again, two doors that became one).
+    const HANDED = new Set(['standby-took-over', 'replaced', 'superseded', 'healed', 'walked', 'samedoor', 'free', 'not-taken']);
+    const notMineAt = new Map();   // pid -> when I last told that page I hold no link with it
+    const keptAt = new Map();      // pid -> when a link with that page ended and left its connection to the room (KEEP_PC)
     const SEAT_LOST = new Set(['lost', 'gone', 'dialfail', 'wake-lost', 'far-closed', 'far-dialfail', 'expired']);   // SUB.13.7: the ends of a seat link that ask again   // SUB.10.4: the link ends, the working pc is the mesh's
     function close(L, why, quiet) {
       if (L.state === 'closed') return;
@@ -755,6 +764,10 @@
       if (L.sb && L.liveEnd && L.liveEnd !== io.me()) { try { tvSend(L.liveEnd, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
       const mineP = L.sb && L.liveEnd === io.me() ? livePipe(pipeNo(L.l)) : null; if (mineP) mineP.sbUp = false;
       log('turn-link closed ' + short(L.far) + ' ' + why);
+      // (a) a pipe that ends with no hand-on takes its standby with it: my side's standby seat is told (it closes its end and tells
+      // the far one), and a standby end I hold myself closes. Left standing, the standby held the pair's one link slot and the
+      // pipe asked again toward that seat was never answered.
+      if (!L.sb && L.l[0] === 'l' && L.in == null && !HANDED.has(why)) sbLeave(L, null);
       if (L.upAt > 0) subChanged('a pipe of mine');
       /* SUB.13.13: a seat link of mine (I am its holder) ended for good: its number is owed to the service, said once (shutStep) */
       if (L.in != null && L.in !== io.me() && !L.sb && L.upAt > 0 && pipeNo(L.l) > 0 && (why === 'samedoor' || why === 'free' || SEAT_LOST.has(why))) shutOwe(L, why);
@@ -766,6 +779,7 @@
       // SUB.10.4 THE WALK KEEPS THE CONNECTION: the pipe ends as a link (credential, vouch, its words), but its pc is a working
       // direct connection to the very seat the walker knocks next, so it is the mesh's to keep or close (its own laws, with their
       // goodbye). Torn down here, the walker's knock rode the dead channel and was lost, and it founded a new door.
+      if (KEEP_PC.has(why) && L.farPid) { if (keptAt.size > 64) keptAt.clear(); keptAt.set(L.far, io.now()); }
       if (why === 'free' && io.freed) { try { io.freed(L.far); } catch (e) {} }   // SUB.13.14: the mesh reads an agreed close and forgets the link's proof first, then the pc is really closed
       if (!KEEP_PC.has(why)) { try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {} }   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
       if (L.farPid && !L.sb) { try { io.publish({ id: L.id, a: L.opener ? io.me() : L.far, b: L.opener ? L.far : io.me(), up: 0, v: 0, gone: 1 }); } catch (e) {} }
@@ -988,6 +1002,11 @@
       if (f.q === 'c') { cutHeard(from, f); return; }   // TURN.5.3
       if (f.q === 'e' && f.b === 4) { walkOutHeard(from, pipeNo(f.l)); return; }   // SUB.13.6: the TURN seat I said "you alone" to founded its door (no link of mine names it)
       let L = links.get(from);
+      // (c) NOT MINE: the far end of my pipe says it holds no link with me. Only the page at the other end of that very record can
+      // say it (L is my link with `from`), and only a pipe that is UP is ended by it: the word answers traffic, which only an
+      // open pipe sends, so a link being opened is never the one it speaks of. The word names no link and reaches nothing else.
+      // (A seat of my own door: a pipe joins two doors, that link ends by the door's own reading and its connection stays.)
+      if (f.q === 'x' && f.b === 4) { const s = io.seat(); if (L && !L.sb && L.state === 'up' && !(s && (s.view || []).indexOf(from) >= 0)) { log('turn-link ' + L.l + ': ' + short(from) + ' holds no link with me'); close(L, 'far-closed', true); } return; }
       // ONE LINK A PAIR: the first answer of a pipe I opened to a person I hold another pipe with: my new pipe is the one
       // (I opened it on a fresh grant); the old link ends (its pc stays). Read on the old link, the answer was an ask for
       // another pipe, and each side's frames replaced the other's link for good.
@@ -1002,7 +1021,17 @@
       if (L && L.sb && L.opener && !L.direct && L.farPid && L.l === f.l && f.q !== 'x' && io.directSeen && io.directSeen(L.farPid)) { setDirect(L); L.dSentAt = io.now(); tvSend(L.far, { k: 'tv', q: 'd', l: L.l }); }
       if (f.q === 'h') return;   // the door's word is the page's to read (heldWord below says what it means for a pipe of mine)
       if (f.q === 'k') { if (f.l[0] === 'l' && io.proofIn) { try { io.proofIn(from, f); } catch (e) {} } return; }   // a member's proof, ahead of its pipe's ask: the page reads it
-      if (f.q === 't') { if (L && L.sb && L.l === f.l) takeover(L, f.b === 1 ? 'healed' : 'the far standby end took over'); return; }
+      if (f.q === 't') {
+        if (L && L.sb && L.l === f.l) takeover(L, f.b === 1 ? 'healed' : 'the far standby end took over');
+        // (b) the word and its echo: the end that took over says it again until the far end says it back; an end that holds the
+        // pipe already says it back (never while it waits for an echo itself, once a resend interval and a few times in all: no
+        // word runs in a circle)
+        else if (L && !L.sb && f.l[0] === 's' && L.l === 'l' + pipeNo(f.l)) {
+          if (L.tSay) L.tSay = null;
+          else if ((L.tEchoN || 0) <= WALK_SAY && io.now() - (L.tEchoAt || -RESEND_MS) >= RESEND_MS) { L.tEchoAt = io.now(); L.tEchoN = (L.tEchoN || 0) + 1; tvSend(from, f.b === 1 ? { k: 'tv', q: 't', l: f.l, b: 1 } : { k: 'tv', q: 't', l: f.l }); }
+        }
+        return;
+      }
       // the far end names its side's standby seat only while it holds no standby up: the opener opens one toward it
       if (f.q === 'o') {   // SUB.8.1, between the two ends of a pipe
         if (!L || L.sb || L.l !== f.l || L.state === 'closed') return;
@@ -1883,12 +1912,17 @@
       // TURN.8, SUB.7 (js/mesh/turn.js takeoverOk): a spare path takes a lost pipe over only when it is up and its seat holds a
       // Section-1 cell (the far seat's own word says the same of its end); one that is not closes with the pipe, and the end
       // that is left asks for the pipe again (SUB.3 a).
-      { const s = io.seat(); if (!healed && !T.takeoverOk({ up: M.state === 'up' }, !!(s && s.greeter), true)) { log('turn-standby ' + sl + ' cannot take the pipe over (not up): it closes with the pipe'); close(M, 'gone'); if ((io.sub ? io.sub() : 0) === r) sub.repipe = true; return; } }
+      // (b) THE FAR END'S WORD: it holds this connection as the pipe and says so. Each end reads its own pc, so the word can reach
+      // an end that still dials: the record is the pipe here too from now on (it comes up, or its dial budget ends it and the
+      // pipe is asked again). Refused, my old pipe record stood toward a seat that holds none.
+      const farWord = why === 'the far standby end took over';
+      { const s = io.seat(); if (!healed && !T.takeoverOk({ up: M.state === 'up' || farWord }, !!(s && s.greeter), true)) { log('turn-standby ' + sl + ' cannot take the pipe over (not up): it closes with the pipe'); close(M, 'gone'); if ((io.sub ? io.sub() : 0) === r) sub.repipe = true; return; } }
       const old = livePipe(r), was = M.liveEnd && M.liveEnd !== io.me() ? M.liveEnd : null;
       if (old && old !== M) { if (healed && !old.direct) demote(old, io.me()); else close(old, 'standby-took-over', true); }
       try { tvSend(M.far, t); } catch (e) {}
       if (was) { try { tvSend(was, t); } catch (e) {} }   // my side's old live end: its part of the pipe ends (healed: its pipe is my standby now)
       M.sb = false; M.l = 'l' + r; M.liveEnd = null; M.mine = null; M.peer = null; M.vAskAt = 0; M.tookOver = !!M.client; M.sbUp = false; M.sbDirect = false; M.sbAt = 0;
+      M.tSay = farWord ? null : t; M.tSaidAt = io.now(); M.tN = 0;   // (b) my word, said again until the far end says it back (mine above was its echo when the word was the far end's)
       sbExpect.delete(sl);
       if (healed) {   // SUB.8: the path the pipe left is my standby: at my old live end (its 'r' says it is up), or here when I held both
         const kept = Array.from(links.values()).find((x) => x !== M && x.sb && x.l === sl && x.liveEnd === io.me() && x.state !== 'closed');
@@ -2288,6 +2322,7 @@
         if (L.direct && L.state !== 'up' && now - L.directAt > ASK_MS) { if (io.directForget) io.directForget(L.far); close(L, 'dialfail'); continue; }
         if (L.state !== 'up' && now - L.askAt > DIAL_BUDGET_MS) { neverUp(L, 'dialfail'); continue; }
         if (L.sb && L.liveEnd && L.liveEnd !== io.me() && sideGone(L.liveEnd)) { takeover(L, 'my live end left'); }   // TURN.8 (c): the pipe's end on my side is gone by my Seat's verdict, or said goodbye
+        if (L.tSay && !L.sb && L.tN < WALK_SAY && now - L.tSaidAt > RESEND_MS) { L.tSaidAt = now; L.tN++; tvSend(L.far, L.tSay); }   // (b) the takeover word, until it is said back
         // A LINK THAT DID NOT SURVIVE MY ABSENCE. My page came back from a gap no connection outlives unanswered (io.woke():
         // a frozen renderer, a device asleep, a network gone dark) and probed its pairs. A link that was up before that
         // return and whose connection is still not up when the wake's own settle time has run is lost first-hand: it is
@@ -2404,6 +2439,19 @@
       netWhy(pid) { if (io.blocked()) return 'mine'; const L = links.get(pid); return L && L.farBlocked ? 'far' : ''; },
       factStaleMs: FACT_STALE_MS,
       holds(pid) { const L = links.get(pid); return !!L && L.state !== 'closed'; },
+      // (c) A pipe's traffic came from pid on its own channel: that page holds a pipe with me. I hold no link with it at all: it is
+      // told so (not mine), once a resend interval, and its record ends. No timer and no server: the answer rides the traffic.
+      piped(pid) {
+        if (links.has(pid)) return;
+        // never to a seat of my own door (its fold is my room's own), nor for a dial budget after a link with that page ended and
+        // left its connection to the room (it walked in, the doors became one: the far end reads the same from its own words)
+        const s = io.seat(), now = io.now(); if (s && (s.view || []).indexOf(pid) >= 0) return;
+        if (now - (keptAt.get(pid) || -DIAL_BUDGET_MS) < DIAL_BUDGET_MS) return;
+        if (now - (notMineAt.get(pid) || -RESEND_MS) < RESEND_MS) return;
+        if (notMineAt.size > 64) notMineAt.clear();
+        notMineAt.set(pid, now); log('turn-link not mine: ' + short(pid) + ' sends a pipe\'s traffic, I hold no link with it');
+        try { io.sendTv(pid, { k: 'tv', q: 'x', l: 'l0', b: 4 }); } catch (e) {}
+      },
       isLink(pid) { const L = links.get(pid); return !!L && (L.state === 'up' || L.state === 'dial'); },
       // The far end of a link of mine, for what a page tells a link end about itself (its name beside a connection's
       // description, its proof of membership): a link that is up or being dialled, and, at the end that only answers, a

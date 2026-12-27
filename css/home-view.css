@@ -62,7 +62,7 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 .hv .hv-quiet, .hv-pop .hv-quiet { color: var(--h-dim); font-size: .8rem; line-height: 1.45; margin: 0; text-align: left; }
 .hv-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin: 0 0 .6rem; }
 .hv .hv-sec-h h2, .hv-pop .hv-sec-h h2 { font-size: 1rem; letter-spacing: -.01em; }
-.hv .hv-link, .hv-pop .hv-link { color: var(--h-acc); font-size: .85rem; font-weight: 600; padding: .3rem .2rem; }
+.hv .hv-link, .hv-pop .hv-link { color: var(--h-acc); font-size: .85rem; font-weight: 600; padding: .3rem .2rem; text-decoration: none; }
 .hv .hv-pill, .hv-pop .hv-pill { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .95rem; border-radius: 99rem; font-size: .88rem; font-weight: 600;
   background: var(--h-card); border: 1px solid var(--h-line); white-space: nowrap; transition: transform .15s ease, background .15s ease; }
 .hv .hv-pill:active, .hv-pop .hv-pill:active { transform: scale(.95); }
@@ -211,6 +211,14 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
   .hv *, .hv::before, .hv::after, .hv-pop-bg, .hv-pop { animation: none !important; transition: none !important; }
 }
 
+/* Recent apps: the app's own picture; in the full list each row has its ✕ */
+.hv-row-ic.pic { background: transparent; background: color-mix(in srgb, var(--h-ink) 7%, transparent); color: var(--h-ink); }
+.hv-row-ic.pic img { width: 2.1rem; height: 2.1rem; object-fit: contain; display: block; }
+.hv-tv-pic { background: linear-gradient(135deg, #5b5bf0, #b14dff); color: #fff; }
+.hv-app-pic.hv-tv-pic .hv-i { width: 1.8rem; height: 1.8rem; }
+.hv-row-x { display: flex; align-items: center; } .hv-row-x .hv-row { flex: 1 1 auto; min-width: 0; }
+.hv-pop .hv-x { width: 2.75rem; height: 2.75rem; border-radius: 50%; color: var(--h-dim); flex: 0 0 auto; }
+.hv .hv-castbefore { margin: .5rem 0 .2rem; }
 .hv-row-ic .hv-tvthumb { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
 
 /* a short screen (a phone on its side): the chip would eat a fifth of it; the bar button still invites */
