@@ -5683,7 +5683,7 @@
       // Paint memo is earView, not the fold key. sdm ships downStream('ear', picture, audio); the same key here would mint a new MediaStream every sweep.
       const earSt = earTr ? downStream('earView', null, earTr) : null;
       if ((iAmHead || actHead) && beyondRow) {
-        const headView = actHead ? __C.mosIn.get('sdm') : null, headFlows = !!headView && !(mosFb.get('sdm') || {}).dark && !headView.deadAt; // a false alarm must not take the heir's own ears off its head's view
+        const headView = actHead ? __C.mosIn.get('sdm') : null, headFlows = !!headView && !(mosFb.get('sdm') || {}).dark && !headView.deadAt && !headView.quiet; // a false alarm must not take the heir's own ears off its head's view
         if (headFlows) paintRoomView(headView.el, blockMeta(headView), headView.stream, c, (headView.meta && headView.meta.alag) || 0);
         else paintRoomView(roomEl, roomMeta, earSt, c, alag);
       }
