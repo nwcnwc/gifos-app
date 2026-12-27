@@ -503,6 +503,8 @@
       const tg = new Set(); const rm = rowMates(this.coord); for (let q = 0; q < C - 1; q++) { const t = this.occGet(ckey(rm[q])); if (t >= 0 && t !== this.id) tg.add(t); }
       const cm = colMates(this.coord); for (let q = 0; q < C - 1; q++) { const t = this.occGet(ckey(cm[q])); if (t >= 0 && t !== this.id) tg.add(t); }
       for (const y of this.s1bP) if (this.s1bHot(y[1])) tg.add(y[0]);   // L2.15: a bridge whose corner is silent carries the section table and the roster
+      // SUB.13.15: the table is the same words for the whole rook, and a TURN seat's every pair rides its one seat link: it syncs the table with its holder alone (and the TURN seats it holds itself), a holder with the TURN seats it holds in Section 1, nobody else with a seat that says turn
+      { const sh = this.f.fabricSeatHolder(this.id), sp = this.f.fabricSeatPeers(this.id); if (sh >= 0) { tg.clear(); tg.add(sh); } else for (const t of Array.from(tg)) if (this.l4NatOf(t) === E.NAT_TURN && sp.indexOf(t) < 0) tg.delete(t); for (const [ek, ev] of this.occ) if (ckPc(ek) === 0 && sp.indexOf(ev) >= 0) tg.add(ev); }
       // § G ROOT FOLD: the digest table rides S1SYNC, relayed at the author's stamp and a grown relative age.
       this.pipeBeat();   // the state beat (and its early send) carries my fold to the far end of each joining connection
       const digs = this.l10Digs();

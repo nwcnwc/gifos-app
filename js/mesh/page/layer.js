@@ -246,15 +246,27 @@
     const gseqOf = (gid, src) => +gid.slice(src.length + 1);
     const gstale = (gid, src) => { const mk = gmark.get(src); if (mk === undefined) return false; const n = gseqOf(gid, src); return Number.isFinite(n) && n < mk - GMARK_BEHIND; };
     const gmarkUp = (gid, src) => { const n = gseqOf(gid, src); if (!Number.isFinite(n) || gmark.get(src) > n) return; gmark.set(src, n); if (gmark.size > 4096) gmark.delete(gmark.keys().next().value); };
+    // SUB.13.15 A FLOOD CROSSES A SEAT LINK ONCE. A TURN seat's one channel is its seat link: a copy for each of its link peers, and
+    // each of theirs for it, all rode that link (carried), several times what the free pool passes. It hears and tells the room
+    // through its holder alone: its fan is its holder; a holder's fan has the TURN seats it holds; nobody else fans to a seat that
+    // says turn (SUB.13.10.4). A section's own frames below Section 1, where no holder sits, go as before. pc: the frame's section.
+    function seatEnds() { const s = raw(), f = s && s.hasCoord ? s.f : null, out = []; if (!f || !f.fabricSeatHolder) return null; out.h = P(f.fabricSeatHolder(s.id)); for (const x of f.fabricSeatPeers(s.id)) out.push(x); return out; }
+    function seatFan(out, pc) {
+      const s = raw(), e = pc === undefined || pc === 0 ? seatEnds() : null; if (!e) return out;
+      if (e.h != null) out = new Set([e.h]);   // (and the seats it holds itself, below: a chain)
+      else for (const p of out) { const x = ids.nid(p); if (e.indexOf(x) < 0 && s.l4NatOf(x) === (GifOS.meshConsts ? GifOS.meshConsts : require("../consts.js")).enums.NAT_TURN) out.delete(p); }
+      for (const [k, x] of pc === undefined ? e.entries() : s.occ) { const p = P(x); if (p != null && e.indexOf(x) >= 0 && (pc === undefined || Math.floor(k / 65536) === pc)) out.add(p); }
+      return out;
+    }
     function sectionPeers() {
       const s = raw(), out = new Set(); if (!s || !s.hasCoord) return out;
       for (const olc of o.ownedLinks(s.coord)) { if (olc.pc !== s.coord.pc) continue; const x = s.occ.get(olc.pc * 65536 + olc.r * 256 + olc.i); const p = P(x); if (p != null && p !== me) out.add(p); }
-      return out;
+      return seatFan(out, s.coord.pc);
     }
     // Room-wide traffic crosses to the other rooms of the meeting like any connection: the fan is my link peers and the far
     // ends of my joining connections that are up (o.pipes(): the set my seat reads at the start of the tick; a warm standby
     // carries nothing). Ids dedupe; a frame is never sent back to the peer it came from.
-    const roomPeers = () => { const out = linkSet(15); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) out.add(p); return out; };
+    const roomPeers = () => { const out = linkSet(15); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) out.add(p); return seatFan(out); };
     const peersFor = (sc) => (sc !== undefined ? sectionPeers() : roomPeers());
     function frameOf(e) { const f = { t: e.sc !== undefined ? 'GSPS' : 'GSP', gid: e.gid, src: e.src, m: e.m }; if (e.sc !== undefined) f.sc = e.sc; if (e.eph) f.eph = 1; if (e.st) f.st = 1; if (e.nf) f.nf = 1; if (e.s4) f.s4 = e.s4; const ag = (e.ag0 || 0) + (e.at != null ? Math.max(0, T() - e.at) : 0); if (ag > 0) f.ag = ag; return f; }
     function remember(gid, src, m, sc, ag0, s4, tx) { const e = { gid, src, m, at: T(), tx: tx || new Map() }; if (sc !== undefined) e.sc = sc; if (ag0) e.ag0 = ag0; if (s4) e.s4 = s4; grecent.push(e); if (grecent.length > 64) grecent.shift(); }
@@ -393,7 +405,7 @@
     // SUB.9: a bridge (o.pipes(): a joining connection to another subroom) gets each room-wide frame ONCE, as it happens:
     // no refan copy (its channel is reliable and ordered) and no backlog replay when it comes up or a standby takes it
     // over (the far subroom holds its own room's recent past; pk42: 13-53 KB in one second at pipe up and takeover).
-    const bridgeSet = () => { const s = new Set(); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) s.add(p); return s; };
+    const bridgeSet = () => { const s = new Set(), e = seatEnds(); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) s.add(p); if (e) { if (e.h != null) s.add(e.h); for (const x of e) s.add(P(x)); } return s; };   // (a seat link too, SUB.13.15: once)
     function refan() {
       grecent = grecent.filter((e) => T() - e.at <= 256);
       const br = bridgeSet();

@@ -8955,7 +8955,8 @@
             if (prod && typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.seatPeers === 'function' && turnLinks.seatPeers().indexOf(String(v)) >= 0) continue;   // SUB.13.10.3: a TURN seat I hold sends me its row in its mix, no product
             const made = slot === 'sdm' || prod || (slot === 'sub' && q.i === 0 && q.pc !== 0);
             const pc = T.unck(k).pc;   // the sender's section, from the cell key
-            out.push([String(v), slot, k, made, { audio: made, video: made && !prod && (slot === 'sub' || pc === 0) }]);
+            const held = typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.videoBlocked === 'function' && turnLinks.videoBlocked(String(v));   // TURN.11: what is owed over a link is what the link carries. A TURN link whose video is held brings no picture: its sender owes sound only (a walked-in seat read its holder-head mute and put it out)
+            out.push([String(v), slot, k, made, { audio: made, video: made && !prod && !held && (slot === 'sub' || pc === 0) }]);
           }
         }
       } catch (e) { return []; }
