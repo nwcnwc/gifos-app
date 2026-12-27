@@ -6948,7 +6948,7 @@
       const S = rpState(), ac = __C.ac;
       if (S.bus && S.bus.context === ac) return true;
       if (!ac) return false;
-      if (__C.DEBUG_ON) { window.__replayProbe = rpProbe; window.__replayDump = replayDump; window.__replayTapForTest = replayTap; }   // TEST ONLY (DEBUG=on)
+      if (__C.DEBUG_ON) { window.__replayProbe = rpProbe; window.__replayDump = replayDump; }   // TEST ONLY (DEBUG=on)
       try {
         S.rate = ac.sampleRate;
         S.ring = new Int16Array(Math.ceil(S.rate * GifOS.timings.REPLAY10_RING_MS / 1000)); S.w = 0; S.n = 0;
