@@ -130,7 +130,7 @@
         const at = this.lkAt.get(k); if (at === undefined) continue;
         proven++;
         if (TICK - at <= K.DARK_LEAVE) fresh++;
-        else if (!this.unreachPair(x) || this.f.fabricSeatLinked(this.id)) blip++;   /* SUB.13.3: a TURN seat's pairs are its holder's to carry while its seat link is up */   // FHOP typing: a stale channel to a peer I am not typed unreachable from is a blip friend-hop carries, not a dark link
+        else if (!this.unreachPair(x)) blip++;     // FHOP typing: a stale channel to a peer I am not typed unreachable from is a blip friend-hop carries, not a dark link
       }
       return proven > 0 && fresh === 0 && blip === 0 && this.unpAnyAt >= 0 && TICK - this.unpAnyAt <= 16;
     },
@@ -158,7 +158,7 @@
     },
 
     // C++: mesh_seat.inc:Seat::unreachPair
-    unreachPair(x) { return !this.f.fhopActive() || this.f.fabricUnreachable(this.id, x); },   // THE FHOP TYPING, one predicate: my pair with x is seating's (true) or friend-hop's (false)
+    unreachPair(x) { return !this.f.fabricSeatLinked(this.id) && this.l4NatOf(x) !== E.NAT_TURN /* SUB.13.3, both ends: a pair with a TURN seat is its holder's to carry */ && (!this.f.fhopActive() || this.f.fabricUnreachable(this.id, x)); },   // THE FHOP TYPING, one predicate: my pair with x is seating's (true) or friend-hop's (false)
 
     // C++: mesh_seat.inc:Seat::retireDead
     retireDead() {
@@ -178,7 +178,7 @@
         const streak = since !== undefined && (TICK - since > K.DARK_LEAVE || since - at <= 16);   // no silence between the last proof and the streak: it runs from the proof
         if (age <= K.CHAN_UP) recent++;
         if (age <= K.DARK_LEAVE) fresh++;
-        if (hearing && age > K.DARK_LEAVE && streak && this.unreachPair(x) && !this.f.fabricSeatLinked(this.id)) dead.push(x);   // SUB.13.3: a TURN seat dials no pair of its cell: its holder carries them all while its seat link is up
+        if (hearing && age > K.DARK_LEAVE && streak && this.unreachPair(x)) dead.push(x);  
       }
       if (!fresh || dead.length === 0) return false;
       let move = false;

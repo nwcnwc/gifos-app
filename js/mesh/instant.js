@@ -131,7 +131,7 @@
     // C++: mesh_instant.inc:Seat::l31Door
     l31Door(w, h) {
       const lv = this.w.lv;
-      if (!w.l31 || w.knock || w.via >= 0 || w.from < 0 || w.from === this.id || this.natTurn || this.l31DoorLeft(w.from, true) || !(this.l31On() || this.l31Alone(w.from))) return false;   // SUB.13.10.5; FHOP.8.3.2: a carried ask stands at no door of mine   // PAIR.1: the room of one places its first knocker at the door too (small mode or not)
+      if (!w.l31 || w.knock || w.via >= 0 || w.from < 0 || w.from === this.id || this.natTurn || (this.f.fabricTurnOn() && this.l31DoorLeft(w.from, true)) || !(this.l31On() || this.l31Alone(w.from))) return false;   // SUB.13.10.5; FHOP.8.3.2: a carried ask stands at no door of mine   // PAIR.1: the room of one places its first knocker at the door too (small mode or not)
       for (const e of this.sitting.values()) if (e.joiner === w.from && e.assigner === this.id && e.pl.t === 'PLACE' && this.TICK - e.at <= K.SIT_TTL) return false;
       for (const p of this.l31Pend) if (p.nc === w.from) return true;
       const p = state.newStruct('L31Pend'); p.nc = w.from; p.home = true; p.hm = msg.clone(h);
@@ -208,8 +208,8 @@
     // C++: mesh_instant.inc:Seat::l31PendTick
     // C++: mesh_instant.inc:Seat::l31DoorLeft
     // FHOP.8.3.2: my door placement lives on my channel to the knocker; once it reads closed the knocker left my door.
-    // C++: mesh_instant.inc:l31Chain  (L31.4.2: the answer comes from the cell's admitter in my view or one further up the same chain)
-    l31Chain(k, x) { const c = unckey(k); for (let r = c.r + C - (c.i > 0 ? 0 : 1), n = C; n--; r--) if (this.occGet(ckey({ pc: 0, r: r % C, i: 0 })) === x) return true; return false; },
+    // C++: mesh_instant.inc:l31Chain  (L31.4.2: the answer comes from the cell's admitter in my view; in a meeting with TURN from any row head, whose own view named it)
+    l31Chain(k, x) { if (!this.f.fabricTurnOn()) return this.occGet(ckey(this.s1Adm(unckey(k)))) === x; for (let r = 0; r < C; r++) if (this.occGet(ckey({ pc: 0, r, i: 0 })) === x) return true; return false; },
     l31DoorLeft(nc, home) { return !!home && this.f.fabricDoors() && !this.f.fabricLinkOpen(this.id, nc); },
     l31PendTick() {
       const lv = this.w.lv;

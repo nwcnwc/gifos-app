@@ -20,7 +20,7 @@
     // C++: mesh_burst.inc:Seat::l44Stay
     l44Stay() {
       const c = this.coord;
-      const ac = c.i > 0 ? { pc: 0, r: c.r, i: 0 } : { pc: 0, r: (c.r + C - 1) % C, i: 0 }; const ak = ckey(ac);
+      const ac = this.s1Adm(c); const ak = ckey(ac);
       if (this.occGet(ak) < 0 || this.occGet(ak) === this.id || !this.firstHandLive(ak)) return false;
       this.trace('L44-STAY', this.id, c, 'by=%d adm=%d', this.myPlacer, this.occGet(ak));
       this.w.lv.L44_STAY++;
