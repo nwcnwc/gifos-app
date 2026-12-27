@@ -534,8 +534,8 @@
     // C++: mesh_seat.inc:Seat::l861Found
     // L8.61 A FOUNDER HAS NO ROOM BEHIND IT: a word belongs to the room it was said in, and a room begins at its founding. From
     // that step the seat is what a page that has just loaded and knocked at the empty door is: its identity and its knock, and
-    // nothing it held as a seat of the room before (no table, member, mark, hold or memory of a cell), and no connection it held
-    // as a seat (the doors of this knock are the founding's own).
+    // nothing it held as a seat of the room before (no table, member, mark, hold or memory of a cell), and no connection at
+    // all: the door it knocked at was empty, and a page with no seat refuses every dial.
     l861Found() {
       const id = this.id; const n = this.f.fabricFound(id);
       const sat = this.wasSeated; const f = new Seat(id, this.w);
