@@ -12,7 +12,6 @@
       "fixes": [
         "When a speaker's connection drops and recovers, everybody keeps hearing them.",
         "The sixth person comes into a hosted meeting at once instead of waiting about half a minute.",
-        "After a new password, the number of people shown is right.",
         "When two people set a new password at almost the same moment, everybody who has the newer one gets in.",
         "The Home Screen shows its words even when its dictionary fails to load.",
         "When you make a device one of yours from a saved file, the contacts on it are kept.",
