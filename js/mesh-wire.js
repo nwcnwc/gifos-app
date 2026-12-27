@@ -141,10 +141,11 @@
   // before L29.5 reads every LGCOMP as an L29.4 own-feed complaint (its lgRecv has no tag branch), so a duty complaint
   // must never reach one: on the wire it carries one more key, `l295`, which no older msg.js knows, so an older page drops
   // the frame whole (rejectUnknown) and nothing else changes; fromWire takes the key off, so the seat and its signature
-  // core read the seat's frame (fromWire(toWire(o)) is o).
-  function toWire(o) { eachDig(o, goOut); const pp = pplOut(o); if (pp) PP.set(o, pp); if (o && o.t === 'LGCOMP' && o.tag === 1) o.l295 = 1; return o; }
+  // core read the seat's frame (fromWire(toWire(o)) is o). Its taking back (L29.5.1, tag 2) carries `l2951` for the same
+  // reason: a page that knows only `l295` would read it as an own-feed complaint.
+  function toWire(o) { eachDig(o, goOut); const pp = pplOut(o); if (pp) PP.set(o, pp); if (o && o.t === 'LGCOMP' && o.tag > 0) o[o.tag === 1 ? 'l295' : 'l2951'] = 1; return o; }
   function fromWire(o, pp) {
-    if (o && o.l295 !== undefined) { o = Object.assign({}, o); delete o.l295; }
+    if (o && (o.l295 !== undefined || o.l2951 !== undefined)) { o = Object.assign({}, o); delete o.l295; delete o.l2951; }
     let has = !!(pp && typeof pp === 'object' && !Array.isArray(pp)); const names = has;
     eachDig(o, (d) => { if (Array.isArray(d.doors) && d.doors.some((e) => e && ((e.f | 0) & 2))) has = true; if (d && d.ppl !== undefined) has = true; });
     if (!has) return o;
