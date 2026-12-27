@@ -1316,7 +1316,7 @@
         if (!L.vouched && !cl && L.paidMe) { L.paidMe = false; tvSend(L.far, { k: 'tv', q: 'p', l: L.l, b: 0 }); }
         // the web path's connection never moves (its 'p' goes out at the credential, onCred), so its video waits for no move
         const v = L.vouched && L.paidMe && L.paidFar && (!L.client || L.web || L.paidSaid);
-        if (v !== L.video) { L.video = v; L.ts = L.ts ? { step: 0, busy: false, voice: L.ts.voice, vOkSince: L.ts.vOkSince, vProbation: L.ts.vProbation, vProbeN: L.ts.vProbeN, vClean: L.ts.vClean, vHist: L.ts.vHist } : null; log('turn-video ' + short(L.far) + ' ' + (v ? 'on' : 'off')); if (!v) setThrottle(L, null); io.changed(L.far); }
+        if (v !== L.video) { L.video = v; L.ts = L.ts ? { step: 0, busy: false, voice: L.ts.voice, vOkSince: L.ts.vOkSince, vProbation: L.ts.vProbation, vProbeN: L.ts.vProbeN, vClean: L.ts.vClean, vHist: L.ts.vHist } : null; log('turn-video ' + short(L.far) + ' ' + (v ? 'on' : 'off')); if (!v) { setThrottle(L, null); if (L.in != null) { L.ownHeard = L.hearOwn = L.hearEcho = false; L.hearN = 0; } } io.changed(L.far); }   // (a seat link thin again: the hand-over starts over)
       }
     }
     function factOf(L) {
@@ -2430,7 +2430,7 @@
         // SUB.13.5 A SEAT LINK HEALS AWAY IN PLACE (TURN.7.2): its opener looks at its own pair in place on the probe's pace; direct both ways, the
         // link ends and its pc is the room's ordinary connection (a plain seat: no credential, no re-ask)
         if (L.state === 'up' && !L.sb && L.in != null && !L.direct && L.opener) probeRound(L, now, [io.me()], [L.far]);
-        if (L.state === 'up' && !L.sb && L.in != null && L.direct && seatPlain(L, s0)) { log('sub-seat ' + L.l + ' direct in place: a plain seat (SUB.13.5)'); close(L, 'samedoor', true); continue; }
+        if (L.state === 'up' && !L.sb && L.in != null && L.direct && seatPlain(L, s0) && !(io.mixOn && io.mixOn(L.far))) {   /* the mix still carries the voices: the link's record goes after the hand-over */ log('sub-seat ' + L.l + ' direct in place: a plain seat (SUB.13.5)'); close(L, 'samedoor', true); continue; }
         if (L.state === 'up' && !L.sb && L.in == null && !(!L.opener && L.farR === (io.sub ? io.sub() : 0))) warmStandby(L, now);   /* SUB.13.7: a link whose far end asked from MY OWN door is its seat link from the ask (a pipe joins two doors), before its 'e' word is heard: no pipe standby is warmed on it (warmed in that moment, the standby's second path on the one pc met the seat's move to its paid pool: the move went unseen and the Stage feed did not flow) */   // SUB.8: a direct pipe keeps its standby too (the bridging seat may leave). (A seat link's standby, SUB.13.4, is not built on the page yet: a room of two needs none)
         if (L.look && L.state === 'up' && L.mineRelay !== null && now - L.nSentAt > RETRY_MS) { L.nSentAt = now; tvSend(L.far, { k: 'tv', q: 'n', l: L.l, b: L.mineRelay ? 0 : 1 }); }   // TURN.7.2: my half of the path, said again now and then (a lost word would leave the two ends apart)
         if (L.state === 'up' || L.state === 'dial') io.keep(L.far);

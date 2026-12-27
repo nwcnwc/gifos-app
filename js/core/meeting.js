@@ -2658,7 +2658,7 @@
       oneSound = (pid) => !BROADCAST && !!turnLinks?.oneSound?.(pid),
       thinSeat = (h) => oneSound(h) && turnLinks.seatPeers().includes(h) && pipePeers('send').includes(h),   // a TURN seat I hold on such a link, my mix its ear
       voiceOnPc = (q) => ownVoiceFlows(q) || !!statusOf.get(q.id)?.muted || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length),
-      mixStays = (h) => h === ridePeer() && (oneSound(h) || rowMates().some((m) => m !== h && m !== myId && !stageIds().includes(m) && (connsOf.get(h) || []).includes(m) && !carryOwnFlows(m) && !(peers.has(m) && voiceOnPc(peers.get(m))))),
+      mixStays = (h) => h === ridePeer() && (oneSound(h) || rowMates().some((m) => m !== h && m !== myId && !stageIds().includes(m) && (connsOf.get(h) || []).includes(m) && !carryOwnFlows(m) && !peers.get(m)?.bare && !(peers.has(m) && voiceOnPc(peers.get(m))))),
       rideHolder = () => { const h = mixHolder(); return h && !(meshCoord() && mixStays(h)) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat)
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
@@ -9500,6 +9500,7 @@
         // capable (not on cellular data: the beat's link class; the page knows no phone flag of a peer), direct (my own pc to it is open and no TURN link or
         // standby: the page reads no selected pair of a plain pc, a plain pc is built with no TURN servers, a gathered relay candidate says otherwise), conns
         // (its last status beat's connections, less those it reaches through TURN: the way turnFriend reads a friend)
+        mixOn: (pid) => rowMates().indexOf(pid) >= 0 && pipePeers().indexOf(pid) >= 0,   // SUB.13.2: one of us still hears the other in a mix
         friendSeats: () => {
           if (!meshNode || !myId) return [];
           const c = meshCoord(); if (!c || c.pc !== 0) return [];
@@ -15768,6 +15769,7 @@
         if (rv && rv.pending && relayVia.get(pid) === rv) claimRelayStreams();   // SUB.13.14: a carry held beside the live seat link finishes when its media flows (or its pc closes)
         // SUB.13.14.5: the seat link I let go for a free friend is owed back at once when its pair holds no pc, no carry and nobody I could ask (no connected seat lists it, a refusal hold or not)
         if (!p.connected && !relayVia.has(pid) && !myConns().some((r) => r !== pid && (connsOf.get(r) || []).includes(pid))) { try { typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.unfriended === 'function' && turnLinks.unfriended(pid); } catch (e) {} }
+        const rc = relayVia.get(pid); if (rc && rc.via === ridePeer() && oneSound(rc.via)) stopRelayFor(pid, true);   // SUB.13.2.4: a link thin again carries the mix, no carry beside it
         // No direct route for a while → ask the best mutual friend to
         // forward their media to us (a volunteer TURN made of friends).
         // FHOP.9: the best carrier score first (its link class, my pc's own
@@ -18105,6 +18107,7 @@
         // (nostream: no camera, no microphone): that is this end's "my carried leg is here". Said to the link once (carryHere); the refusal hold above stands, and
         // when the person sends media later the ordinary ask carries it. Only from a friend I asked for that person, and only while the link names a free friend.
         if (m.why === 'nostream') {
+          if (peers.has(String(m.target))) peers.get(String(m.target)).bare = true;
           const tq = peers.get(String(m.target || '')), asked = !!(tq && tq.relayAsked && tq.relayAsked.has(p.id));
           let fr = null; try { fr = asked && turnLinks && turnLinks.seatFree ? turnLinks.seatFree(String(m.target)) : null; } catch (e) {}
           // the friend has nothing of that person to carry and neither do I receive anything from it: nothing to wait for. If that person does send me media on
@@ -21751,7 +21754,7 @@
         if (sdmH && !sdmH.deadAt && sdmH.via === headPid) for (let j = 1; j < C; j++) {
           if (j === c.i) continue;
           const mate = occPid({ pc: c.pc, r: c.r, i: j });
-          if (!mate || mate === sdmH.via) continue;
+          if (!mate || mate === sdmH.via || thinSeat(mate)) continue;
           const mq = peers.get(mate); if (!mq || !mq.connected) continue;
           emitFull('sdm', mate, null, Object.assign({ src: String(sdmH.via) }, blockMeta(sdmH)), 'sdm', sdmH.stream, false);   // src: whose mix this copy carries
         }
@@ -22086,6 +22089,7 @@
           if (holdOnly && headPipeMixFlows(h)) continue;   // carryIn forwards my head's mix for this end
           const parts0 = mixOf(true, 'u' + h).filter((pt) => !(pt[1] && pt[1].seat === h));   // never that seat's own voice (a seat link's TURN seat that sits in my row now)
           const parts = h === upHolder ? noProducts(parts0) : parts0;   // SUB.13.10.1: up my uplink goes my branch, never the room it brings me
+          if (whole && thinSeat(h)) parts.push(['u' + whole, { in: 'subu:' + whole }]);   // SUB.13.9: a seat I hold on a thin link hears the room through my ear's mix
           // SUB.4.1.2 (WALKSOUND): in the fail-back hold my head is back and its voice flows to me again; until its own mix for this end
           // flows (carryIn forwards that, and this mix stands down) my mix carries its voice too, as SUB.4.1.3's own mix of a non-acting
           // end does: a held end never sends the far end its room without the head that just came back (standinmix: 6.5 s without it).
@@ -22146,6 +22150,7 @@
             const ref = fp === myId ? { own: 'mic' } : { seat: fp };
             if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]);
           }
+          if (whole && thinSeat(h)) parts.push(['u' + whole, { in: 'subu:' + whole }]);
           if (pipe && !pipeVideo(h) && !BROADCAST) stageParts(parts, h);   // a served seat gets the Stage as its own feeds (stgServed)
           // the row's picture rides along when my l14 pack holds one (addProd lists no second sdn to a served seat)
           const pk = (0, /*()*/__M.packFor)('l14', h), video = pk && pk.track ? { pack: 'l14', skip: h } : null;
@@ -22510,7 +22515,8 @@
     // side: none = both sides (the union), 'play', 'send'; 'ride' = my holder while my seat rides it with no cell (SUB.13.2)
     function pipePeers(side) {
       if (side === 'play' || side === 'send') return pipeSide(side === 'send');
-      if (side === 'ride' || side === 'ear') { const h = side === 'ride' ? rideHolder() : mixHolder(); return h ? [h] : []; }
+      if (side === 'ride') { const h = rideHolder(); return h ? [h] : []; }
+      if (side === 'ear') { const h = mixHolder(); return h && (!meshCoord() || mosIn.has('subu:' + h)) ? [h] : []; }   // (seated: only once its mix is here)
       const a = pipeSide(false); for (const t of pipeSide(true)) if (a.indexOf(t) < 0) a.push(t); return a.sort();
     }
     const isPipePeer = (pid, side) => !!pid && pipePeers(side).indexOf(pid) >= 0,
