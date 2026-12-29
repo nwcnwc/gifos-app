@@ -13,6 +13,7 @@
         "Bots stay in the meeting when a firewall makes them rebuild their connection.",
         "A bot that loses one of its networks is heard again within seconds.",
         "When the person others are connected through leaves, newcomers hear everybody sooner.",
+        "When two hosts join at the same moment, everyone now ends up in the same room.",
         "Everyone must be on this release to meet, so older tabs update at once."
       ]
     },
