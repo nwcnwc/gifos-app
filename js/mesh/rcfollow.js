@@ -13,7 +13,7 @@
   const hash = req('./hash.js', 'meshHash');
   const dig = req('./dig.js', 'meshDig');
   const K = C_.consts;
-  const { ckey, ownedLinks, pcDepth } = topo;
+  const { ckey, ownedLinks } = topo;
 
   Seat.unit('mesh_rcfollow.inc', {
     // C++: mesh_rcfollow.inc:Seat::l191Loop

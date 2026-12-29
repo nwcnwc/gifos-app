@@ -29,7 +29,7 @@
   const { cellOk, coordStr } = req('./shared.js', 'meshShared');
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, unckey, ownedLinks, rowMates, colMates, up, down, pcDepth, parentPath, lastDigit } = topo;
+  const { ckey, unckey, ownedLinks, rowMates, colMates, up, down, parentPath, lastDigit } = topo;
   const C = topo.C;
   const { H_INIT, hmix, hmix64, fmix32 } = hash;
   const newMsg = (t) => msg.newMsg(t);

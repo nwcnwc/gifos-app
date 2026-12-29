@@ -31,7 +31,7 @@
   const { Seat, FREE, roomTerm, signedBy, placeBefore, l165Earlier, MW_BYE, MW_RELOAD } = sm;
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, ckPc, ckR, ckI, unckey, ownedLinks, rowMates, colMates, down, up, cc } = topo;
+  const { ckey, ckPc, unckey, ownedLinks, rowMates, colMates, down, up, cc } = topo;
   const C = topo.C;
   const LS_OPEN = E.LS_OPEN, LS_DIALING = E.LS_DIALING;
   const newMsg = (t) => msg.newMsg(t);

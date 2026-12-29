@@ -44,7 +44,7 @@
   const K = C_.consts, E = C_.enums;
   const C = topo.C;
   const { ckey, ownedLinks, parentPath } = topo;
-  const { LK_NONE, LK_DIALING, LK_OPEN, LK_CLOSED, LS_NONE, LS_DIALING, LS_OPEN } = E;
+  const { LK_NONE, LK_DIALING, LK_OPEN, LK_CLOSED, LS_NONE, LS_OPEN } = E;
   const MT_INDEX = new Map(msg.MT_NAMES.map((n, i) => [n, i]));
   const LINK_QCAP = 64;            // C++: mesh_link.inc:LINK_QCAP
   const LINK_DC_MIN = 0, LINK_DC_MAX = 1, LINK_DISC_DEAD = 196, LINK_ICE_FAIL = 60, LINK_FAILED_PERSIST = 18, LINK_ASK_GAP = 8;

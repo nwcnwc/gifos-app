@@ -99,12 +99,29 @@ function minify(src, sourcefile) {
   return { code, map: JSON.parse(r.map) };
 }
 
+// A core part names its published names three times: in its accessor table, in the maps of what the other parts need of it,
+// and in its "exports" map. Only the part tool and its checks read that last one, in the source files; no host does (guard:
+// page-guards core-parts). It stays out of the bundles. The accessor table itself is written there as a literal's own getters
+// and setters: the same properties (enumerable, configurable), a third of the letters, every line where it was.
+function partMaps(file, src) {
+  if (!/\n  var api = \{ name: "[a-z]+", run: part, /.test(src)) return src;
+  const out = src.replace(/(\n  var api = \{ name: "[a-z]+", run: part, count: \d+), exports: \{[^{}]*\}(, needs: \{)/, '$1$2');
+  if (out === src) throw new Error(file + ': the core part\'s "exports" map was not found where parts.js writes it');
+  let n = 0;
+  return out.replace(/(Object\.defineProperties\(__L\.[a-z]+, )(\{\n(?: {6}"[^\n]*\n)+ {4}\})(\);)/, (all, a, table, z) => {
+    const t = table.replace(/^ {6}("[\w$]+"): \{ get: function \(\) (\{ return [\w$]+; \})(?:, set: function \(v\) (\{ [\w$]+ = v; \}))?, enumerable: true, configurable: true \}(,?)$/gm,
+      (l, name, get, set, comma) => { n++; return 'get ' + name + '() ' + get + (set ? ', set ' + name + '(v) ' + set : '') + comma; });
+    if (n !== table.split('\n').length - 2) throw new Error(file + ': an accessor line is not in the shape parts.js writes');
+    return a + 'Object.getOwnPropertyDescriptors(' + t + ')' + z;
+  });
+}
+
 function build(name, list) {
   let out = 'var G=self.__gifosRan=self.__gifosRan||{};\n';
   let line = 1;
   const sections = [];
   for (const f of list) {
-    const src = fs.readFileSync(path.join(SITE, f), 'utf8');
+    const src = partMaps(f, fs.readFileSync(path.join(SITE, f), 'utf8'));
     check(f, src);
     const { code, map } = minify(src, path.posix.relative('js', f));
     delete map.sourcesContent;   // the source files are published beside the bundle

@@ -30,9 +30,9 @@
   const { Seat, FREE, signedBy } = req('./seat.js', 'meshSeat');
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, ckPc, unckey, ownedLinks, down, pcDepth, parentPath, lastDigit } = topo;
+  const { ckey, unckey, ownedLinks, down, pcDepth, parentPath, lastDigit } = topo;
   const C = topo.C;
-  const { H_INIT, hmix, hmix64 } = hash;
+  const { H_INIT, hmix64 } = hash;
   const { K_HAND, K_STAGE, K_APP } = dig;
   const newMsg = (t) => msg.newMsg(t);
   const cc = topo.cc;
