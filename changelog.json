@@ -7,7 +7,7 @@
       "headline": "Nobody loses the speaker's sound when the speaker's connection recovers",
       "critical": true,
       "features": [
-        "Everybody is back together faster after someone's network changes or drops out."
+        "When someone's network changes, a connection that is just coming back is no longer cut off."
       ],
       "fixes": [
         "When a speaker's connection drops and recovers, everybody keeps hearing them.",
