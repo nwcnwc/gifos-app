@@ -73,7 +73,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.137';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.138';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const VOTE_SIGN_MS = TM.VOTE_SIGN_MS, VOTE_LIVE_MS = TM.VOTE_LIVE_MS;   // L27.1: a standing vote is signed again this often; its newest signature counts this long
   const VOTE_BURST = 256, VOTE_RATE = 8;   // vote signatures one channel can make me verify: at once, and more per second
@@ -1330,6 +1330,10 @@
       // grant); tag 4, door 0 is empty while other doors of the meeting live (the seat asks before founding). The seat decides.
       if ((m.tag === 3 || m.tag === 4) && penv) { regPendingAt = 0; if (m.tag === 3) doorEmptyAt = Date.now(); /* the relay answered: this socket is alive (unanswered, the watchdog rebuilt it 12 s later) */ if (!stopped && seat) penv.relayFrame({ t: 'greeters', list: [], tag: m.tag, sr: m.atDoor }); return; }
       const list = m.list || [], step = steps;
+      // A LIST IS READ WITH THE KEY I AM MOVING TO. The door says in one breath whether it is locked and who is behind it; an
+      // open door sends my page to the open key, and that key takes a moment to derive. Read before it is here, the list
+      // looks sealed by a stranger: a page with the right password saved was told its password is wrong.
+      for (let mv; (mv = opts.keyMoving && opts.keyMoving());) await mv;
       const ids = [], sealedFps = [], fa = [], behind = [];
       const ep = new Map(), atOf = (l) => l.map((p) => (ep.has(p) ? ep.get(p) : -1));   // each greeter's word of when its room was founded (-1: not said)
       const ntm = new Map(), ntOf = (l) => l.map((p) => ntm.get(p) || '');   // each greeter's network word: its tag and, after a colon, its kind ('': not said)
@@ -1848,6 +1852,7 @@
       massLeave() { return layer && layer.massLeave ? layer.massLeave() : null; },   // L13: seats heard going within a lease while the mass-leave sense is armed (null: not armed)   // the people in the other rooms joined to mine (0: none)
       members() { return layer && typeof layer.members === 'function' ? layer.members() : []; },   // LAW M: [{ pid, state, why, at }] from the seat's member state
       hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : null; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role; null (H.3.1) while the seat holds no row: cannot say
+      hostsKnown() { return !!(layer && typeof layer.hostsKnown === 'function' && layer.hostsKnown()); },   // false: a member I see is not in the fold yet, hosts() cannot rule out that he is one
       heard(pid) { if (!penv || typeof penv.heard !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.heard(x); },   // LAW M.1: a frame this peer authored on its own authenticated channel
       // LAW M.7, the Fabric's words: what the Core's transport plane knows about a peer and no frame gives the Seat. w: 'bye' (a goodbye
       // on the pair), 'refuse' (the Core refuses this peer; stands until unsaid), 'view' (a verdict of the Core's own view; the peer's
