@@ -64,7 +64,7 @@
   function keyVpwAt(room, v) { return 'gifos_vpwat_' + room + '.' + v; }
   function keyVadm(room, v) { return 'gifos_vadm_' + room + '.' + v; }
   // everything the meeting keeps on this device for one room (the host key, the room password, when it was set, its epoch)
-  function dropRoom(s, room, v) { if (!s) return; ['gifos_vadm_', 'gifos_vpw_', 'gifos_vpwat_', 'gifos_vpwep_'].forEach(function (p) { drop(s, p + room + '.' + v); }); }
+  function dropRoom(s, room, v) { if (!s) return; ['gifos_vadm_', 'gifos_vpw_', 'gifos_vpwat_', 'gifos_vpwep_', 'gifos_vpwsaid_'].forEach(function (p) { drop(s, p + room + '.' + v); }); }
 
   // ---- the home computer --------------------------------------------------------------------------------------------
   // The session room from H: its name and its guest password (the phone derives the same two once it is given H).

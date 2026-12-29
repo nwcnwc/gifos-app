@@ -2,6 +2,18 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.138",
+      "date": "2026-12-29",
+      "headline": "In a hosted room, a saved password stays saved and gets set",
+      "critical": true,
+      "features": [],
+      "fixes": [
+        "In a hosted room, your saved password is no longer forgotten by mistake when you join before the room's password is set.",
+        "When two hosts join at the same moment, the room now gets its password.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.137",
       "date": "2026-12-27",
       "headline": "Nobody loses the speaker's sound when the speaker's connection recovers",
