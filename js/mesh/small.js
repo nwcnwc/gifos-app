@@ -55,7 +55,7 @@
         if (this.TICK - since > K.L30_SILENT && !this.translost.has(k)) qx.push(x);
       }
       if (heard < 1) { this.nlAt = this.TICK; return; }   // D5.4, the fast detector's own reading
-      for (let i = 0; i < qx.length; i++) { this.l30SilN++; this.transportLost(qx[i], true, true); }
+      for (let i = 0; i < qx.length; i++) { this.l30SilN++; this.transportLost(qx[i], !this.carried(qx[i]), true); }
     },
 
     // C++: mesh_small.inc:Seat::noLink

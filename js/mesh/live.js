@@ -88,6 +88,7 @@
         // First beat of a run, or the previous beat was a gap. Silence writes nothing.
         if (!this.unpSince.has(x) || prevAt < 0 || TICK - prevAt > 16) this.unpSince.set(x, TICK);
         this.unpAt.set(x, TICK);
+        if (this.carried(x)) this.d5Ans.set(ckey(m.coord), TICK), this.probeAck.set(ckey(m.coord), TICK);
       }
       if (this.unp.has(x)) return;
       if (this.unp.size >= 64) eraseFirst(this.unp);
@@ -156,6 +157,10 @@
       if (this.selfLeaseAt < 0) { this.selfLeaseAt = this.lkAnyAt >= 0 ? this.lkAnyAt : this.TICK; this.d6Mark = true; this.trace('SELF-LEASE', this.id, this.hasCoord ? this.coord : null, 'd6 at tick %lld, lease from the last proof %lld', this.TICK, this.selfLeaseAt); }   // the lease runs from my LAST PROOF, the clock my neighbours' lease of my cell runs on
       return this.TICK - this.selfLeaseAt <= K.LEASE_T;
     },
+
+    // C++: mesh_seat.inc:Seat::carried
+    // SUB.13.3: a pair with a TURN seat and no pc of its own: its silence is a quiet loss under the lease.
+    carried(x) { return this.f.fabricSeatHolder(this.id) !== x && this.f.fabricSeatPeers(this.id).indexOf(x) < 0 && (this.natTurn || this.l4NatOf(x) === E.NAT_TURN); },
 
     // C++: mesh_seat.inc:Seat::unreachPair
     unreachPair(x) { return !this.f.fabricSeatLinked(this.id) && this.l4NatOf(x) !== E.NAT_TURN /* SUB.13.3, both ends: a pair with a TURN seat is its holder's to carry */ && (!this.f.fhopActive() || this.f.fabricUnreachable(this.id, x)); },   // THE FHOP TYPING, one predicate: my pair with x is seating's (true) or friend-hop's (false)
