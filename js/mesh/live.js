@@ -130,7 +130,7 @@
         const at = this.lkAt.get(k); if (at === undefined) continue;
         proven++;
         if (TICK - at <= K.DARK_LEAVE) fresh++;
-        else if (!this.unreachPair(x) || this.f.fabricSeatLinked(this.id)) blip++;   /* SUB.13.3: a TURN seat's pairs are its holder's to carry while its seat link is up */   // FHOP typing: a stale channel to a peer I am not typed unreachable from is a blip friend-hop carries, not a dark link
+        else if (!this.unreachPair(x)) blip++;     // FHOP typing: a stale channel to a peer I am not typed unreachable from is a blip friend-hop carries, not a dark link
       }
       return proven > 0 && fresh === 0 && blip === 0 && this.unpAnyAt >= 0 && TICK - this.unpAnyAt <= 16;
     },
@@ -158,7 +158,7 @@
     },
 
     // C++: mesh_seat.inc:Seat::unreachPair
-    unreachPair(x) { return !this.f.fhopActive() || this.f.fabricUnreachable(this.id, x); },   // THE FHOP TYPING, one predicate: my pair with x is seating's (true) or friend-hop's (false)
+    unreachPair(x) { return !this.f.fabricSeatLinked(this.id) && this.l4NatOf(x) !== E.NAT_TURN /* SUB.13.3, both ends: a pair with a TURN seat is its holder's to carry */ && (!this.f.fhopActive() || this.f.fabricUnreachable(this.id, x)); },   // THE FHOP TYPING, one predicate: my pair with x is seating's (true) or friend-hop's (false)
 
     // C++: mesh_seat.inc:Seat::retireDead
     retireDead() {
@@ -178,7 +178,7 @@
         const streak = since !== undefined && (TICK - since > K.DARK_LEAVE || since - at <= 16);   // no silence between the last proof and the streak: it runs from the proof
         if (age <= K.CHAN_UP) recent++;
         if (age <= K.DARK_LEAVE) fresh++;
-        if (hearing && age > K.DARK_LEAVE && streak && this.unreachPair(x) && !this.f.fabricSeatLinked(this.id)) dead.push(x);   // SUB.13.3: a TURN seat dials no pair of its cell: its holder carries them all while its seat link is up
+        if (hearing && age > K.DARK_LEAVE && streak && this.unreachPair(x)) dead.push(x);  
       }
       if (!fresh || dead.length === 0) return false;
       let move = false;
@@ -506,6 +506,8 @@
       const tg = new Set(); const rm = rowMates(this.coord); for (let q = 0; q < C - 1; q++) { const t = this.occGet(ckey(rm[q])); if (t >= 0 && t !== this.id) tg.add(t); }
       const cm = colMates(this.coord); for (let q = 0; q < C - 1; q++) { const t = this.occGet(ckey(cm[q])); if (t >= 0 && t !== this.id) tg.add(t); }
       for (const y of this.s1bP) if (this.s1bHot(y[1])) tg.add(y[0]);   // L2.15: a bridge whose corner is silent carries the section table and the roster
+      // SUB.13.15: the table is the same words for the whole rook, and a TURN seat's every pair rides its one seat link: it syncs the table with its holder alone (and the TURN seats it holds itself), a holder with the TURN seats it holds in Section 1, nobody else with a seat that says turn
+      { const sh = this.f.fabricSeatHolder(this.id), sp = this.f.fabricSeatPeers(this.id); if (sh >= 0) { tg.clear(); tg.add(sh); } else for (const t of Array.from(tg)) if (this.l4NatOf(t) === E.NAT_TURN && sp.indexOf(t) < 0) tg.delete(t); for (const [ek, ev] of this.occ) if (ckPc(ek) === 0 && sp.indexOf(ev) >= 0) tg.add(ev); }
       // § G ROOT FOLD: the digest table rides S1SYNC, relayed at the author's stamp and a grown relative age.
       this.pipeBeat();   // the state beat (and its early send) carries my fold to the far end of each joining connection
       const digs = this.l10Digs();
@@ -515,7 +517,7 @@
     // C++: mesh_seat.inc:Seat::l13MateGone
     l13MateGone(k) {
       const TICK = this.TICK;
-      if (!(this.l13('L13.33') || this.l33MateArm(k) || this.l33ColArm(k)) || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || TICK - this.seatedAt < 60) return false;
+      if (!(this.l13('L13.33') || this.l33MateArm(k) || this.l33ColArm(k)) || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || TICK - this.seatedAt < 60 || this.natTurn) return false;   // SUB.13.10.8: a TURN seat judges nobody by its dial
       const c = unck(k); if (c.pc !== 0 || k === ckey(this.coord)) return false;
       const mine = this.coord.i === 0 && c.r === this.coord.r && c.i !== 0;   // a mate cell of my own row (I am its head): my dial is evidence too
       const x = this.occGet(k); if (x < 0 || x === this.id || this.softSitting(k) || this.firstHandLive(k)) return false;
@@ -543,7 +545,7 @@
       // ...and a DEEP row cell I have NEVER heard: an occ entry with no live stamp, believed for longer than the same horizon.
       if (this.coord.pc !== 0) for (const [ek, ev] of this.occ) { const c = unck(ek); if (c.pc !== this.coord.pc || c.r !== this.coord.r || c.i === 0 || ev === this.id || this.live.has(ek)) continue; const b = this.born.get(ek); if (b !== undefined && this.LT() - b <= 50) continue; del.push(ek); }
       // L13.33 (mass leave): a HOME row cell I have never heard since I sat, 60 ticks after I sat, whose occupant my own dial cannot reach, is gone.
-      if ((this.l13('L13.33') || this.l33MateArm(ALLK)) && this.coord.pc === 0 && !this.moving) {
+      if ((this.l13('L13.33') || this.l33MateArm(ALLK)) && this.coord.pc === 0 && !this.moving && !this.natTurn) {
         const gone = [];   /* L33.9: a home head's own row, whether or not it sees a mass leave (mesh_mltail.inc) */
         for (const [ek, ev] of this.occ) {
           const c = unck(ek); if (c.pc !== 0 || c.r !== this.coord.r || c.i === 0 || ev === this.id || this.softSitting(ek) || this.firstHandLive(ek)) continue;

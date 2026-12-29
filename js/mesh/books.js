@@ -40,8 +40,6 @@
     fails(x) { const it = this.recs.get(x); return it === undefined ? 0 : it.fails; }
     // C++: mesh.cpp:pathFailedWithin
     pathFailedWithin(x, hold, now) { const it = this.recs.get(x); return it !== undefined && it.lastFailAt >= 0 && now - it.lastFailAt <= hold; }
-    // C++: mesh.cpp:failAge
-    failAge(x, now) { const it = this.recs.get(x); return (it === undefined || it.lastFailAt < 0) ? -1 : now - it.lastFailAt; }
     // C++: mesh.cpp:failed
     failed(x, now, path) { const r = ins(this.recs, x, newRec); r.fails++; if (path) r.lastFailAt = now; }
     // C++: mesh.cpp:opened
@@ -89,8 +87,6 @@
     ringFresh(x, hold, now) { const it = this.ring.get(x); return it !== undefined && now - it[1] <= hold; }
     // C++: mesh.cpp:rested
     rested(x, now) { const it = this.ring.get(x); return it !== undefined && it[0] >= 2 && now - it[1] < LEASE_T; }
-    // C++: mesh.cpp:ringCalled
-    ringCalled(x) { return this.ring.has(x); }
     // C++: mesh.cpp:noteIn
     noteIn(x, now) { const c = ins(this.in, x, () => [0, 0]); if (c[1] < 0 || now - c[1] > CALL_HOLD) c[0] = now; c[1] = now; if (this.in.size > 128) this.in.clear(); }
     // C++: mesh.cpp:inKnown

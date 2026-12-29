@@ -8292,7 +8292,7 @@
     function txKindAdd(msg, n, p) {
       const m = msg.m, inner = msg.msg;
       const gk = m && m.m && m.m.msg ? (m.m.msg.kind || m.m.msg.k) : null;   // a gossip payload by its own kind (status, chat, tlink...); a seat frame (MW2) by its type
-      const k = String(msg.k) + (msg.k === 'mesh' && m ? ':' + m.t + (gk ? ':' + gk : '') + (m.t === 'MW2' && m.f && m.f.t ? ':' + m.f.t : '') : '') + (msg.k === 'sig' && inner ? ':' + inner.kind : '');
+      const k = String(msg.k) + ((msg.k === 'mesh' || msg.k === 'fmesh') && m ? ':' + m.t + (gk ? ':' + gk : '') + (m.t === 'MW2' && m.f && m.f.t ? ':' + m.f.t : '') : '') + (msg.k === 'sig' && inner ? ':' + inner.kind : '');
       txKindBytes[k] = (txKindBytes[k] || 0) + n;
       try { if (p && p.id && typeof txKindLink !== 'undefined' && turnLinks && turnLinks.isLink(p.id)) { const o = txKindLink[p.id] || (txKindLink[p.id] = {}); o[k] = (o[k] || 0) + n; } } catch (e) {}
     }
@@ -8955,7 +8955,8 @@
             if (prod && typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.seatPeers === 'function' && turnLinks.seatPeers().indexOf(String(v)) >= 0) continue;   // SUB.13.10.3: a TURN seat I hold sends me its row in its mix, no product
             const made = slot === 'sdm' || prod || (slot === 'sub' && q.i === 0 && q.pc !== 0);
             const pc = T.unck(k).pc;   // the sender's section, from the cell key
-            out.push([String(v), slot, k, made, { audio: made, video: made && !prod && (slot === 'sub' || pc === 0) }]);
+            const held = typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.videoBlocked === 'function' && turnLinks.videoBlocked(String(v));   // TURN.11: what is owed over a link is what the link carries. A TURN link whose video is held brings no picture: its sender owes sound only (a walked-in seat read its holder-head mute and put it out)
+            out.push([String(v), slot, k, made, { audio: made, video: made && !prod && !held && (slot === 'sub' || pc === 0) }]);
           }
         }
       } catch (e) { return []; }
@@ -9374,8 +9375,12 @@
     // run through TURN at either hop: mine to the friend, and the friend's to pid (its tc). A friend whose only way to pid is a
     // TURN path (its pipe, or before tc its standby) is no way without TURN: pk42 read A3's standby to B2 as one and closed the
     // pipe A1-B2 three times a second after it came up.
+    // SUB.13.3: the holder of my seat link is my friend (the sim's fabricCutProbe: "my holder is my friend"). I walked in on that link: it is
+    // my seat's one way to its cell, so a mate my holder reaches without TURN is no seat across a cut (singles room 12-27: a seat whose
+    // holder was not the root read the root as cut off twice and left its cell, the holder's channel up all the while).
     function turnFriend(pid) {
-      const c = myConns().filter((r) => r !== pid && !(turnLinks && turnLinks.isLink(r)) && (connsOf.get(r) || []).includes(pid) && !(tcOf.get(r) || []).includes(pid)).sort();
+      const sh = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null;
+      const c = myConns().filter((r) => r !== pid && (r === sh || !(turnLinks && turnLinks.isLink(r))) && (connsOf.get(r) || []).includes(pid) && !(tcOf.get(r) || []).includes(pid)).sort();
       const fp = c.length ? peers.get(c[0]) : null;
       return !!(fp && fp.dc && fp.dc.readyState === 'open');
     }
@@ -9421,10 +9426,13 @@
         woke: () => wakeLastAt, wakeSettleMs: WAKE_SETTLE_MS,   // when this page last came back from a gap its connections do not outlive unanswered (wakeProbe), and how long its pairs get to settle
         seat: () => {
           const r = turnRaw(), v = meshSeat();
-          if (!r || !v || !r.hasCoord || r.state !== 3) return null;
+          // where my seat STANDS: between the two cells of an exchange (L4.3) it holds none for a moment, and keeps its place, its view and its links
+          // (its links closed in that moment took the exchange's own path, and the seat never got its other cell)
+          const at = r && v && r.state === 3 ? v.stand : null;
+          if (!at) return null;
           const view = []; for (const x of v.occ.values()) if (x && x !== myId && view.indexOf(x) < 0) view.push(x);
-          const ck = T.ckey(r.coord);
-          return { head: ck === 0, greeter: r.coord.pc === 0, view, cell: ck };
+          const ck = T.ckey(at);
+          return { head: ck === 0, greeter: at.pc === 0, view, cell: ck };
         },
         greeters: () => {
           const r = turnRaw(); if (!r || r.greetersAt < 0 || r.TICK - r.greetersAt > K.RELAY_TTL) return [];
@@ -9520,16 +9528,20 @@
         probeEnd: (pid) => { const p = peers.get(pid); if (!p || p.connected || seatLinks(pid) || turnHolds(pid)) return; seatAskAt.delete(pid); seatMark.delete(pid); p.envClosing = Date.now(); turnNote('turn-probe end ' + String(pid).slice(0, 8)); pcCloseNow(pid, p); },
         probeDoor: (r, pids) => {
           const now = Date.now(), tick = meshNode.tickMs(), verdict = K.FHOP_RELAY_ASK * tick;
-          let pending = false;
+          let pending = false, late = false;
           for (const pid of pids || []) {
             if (doorNoWay(pid)) continue;   // a room that itself waits outside the meeting is no door of it for me (doorWordIn)
             const p = peers.get(pid);
             if (p && p.connected) return true;
+            // SUB.2.9: the head's own word of its network, against mine. Two networks that never meet: no dial. A firewall at one end:
+            // the dial runs, and nobody waits for it ('late'). My own network, an open one, or no word: the dial's full verdict.
+            const nw = meshNode.headNet ? meshNode.headNet(pid) : -1;
+            if (nw === 0) continue;
             const at = turnProbeAt.get(pid);
-            if (!at || now - at > K.RELAY_TTL * tick) { turnProbeAt.set(pid, now); if (turnProbeAt.size > 64) turnProbeAt.delete(turnProbeAt.keys().next().value); seatAskAt.set(pid, now); seatMark.set(pid, cleanMark({ s: 1 })); seatDial(pid); pending = true; continue; }
-            if (now - at < verdict) pending = true;
+            if (!at || now - at > K.RELAY_TTL * tick) { turnProbeAt.set(pid, now); if (turnProbeAt.size > 64) turnProbeAt.delete(turnProbeAt.keys().next().value); seatAskAt.set(pid, now); seatMark.set(pid, cleanMark({ s: 1 })); seatDial(pid); } else if (now - at >= verdict) continue;
+            if (nw === 3) late = true; else pending = true;
           }
-          return pending ? 'pending' : false;
+          return pending ? 'pending' : late ? 'late' : false;
         },
         sub: () => (meshNode ? meshNode.sub : 0),
         knownSub: (r) => !!(meshNode && meshNode.knownSub(r)),
@@ -9596,6 +9608,7 @@
         webClose: (pid) => { const w = turnWeb.get(pid); if (w) { turnWeb.delete(pid); try { w.close('link closed'); } catch (e) {} } },
         log: turnNote,
         changed: (pid) => { const p = peers.get(pid); if (p) turnApplyVideo(p); changed('turnPaint'); },
+        granted: () => { if (turnLinks) turnSubApply(turnLinks.subAsk()); },   // SUB.2.9: everybody else who asks waits for my door to open: my seat goes there now, not at the next step
         // SUB.8: a pipe of mine is its own standby from now on (the pipe moved to a better path): nothing media rides this pc
         // any more, and a standby's channel carries no 'mx-end'. So each end ends, by itself, what the pipe carried: my jobs
         // toward that peer, its announces and what I claimed from it; then it claims again (the same branch comes in through
@@ -12023,7 +12036,7 @@
       const offline = !!netDarkAt || navigator.onLine === false || reachDown;   // reachDown: GifOS proved out of reach (relayConnectFailed)
       return Object.assign({ dp: directPath, relay: relayUp() && !offline, list, greeters, pw: atPwPrompt(),
         wait: atWaitDoor || (typeof iAmWaiting === 'function' && iAmWaiting()),
-        doorUp, st, coord, turn, web: turnWebUp, client: turnClient, webMine, farIn, n, live, nAtRelay: progNAtRelay, offline,
+        doorUp, st, coord, turn, held: turnLinks && relayTv && turnLinks.heldBy ? turnLinks.heldBy() : '', web: turnWebUp, client: turnClient, webMine, farIn, n, live, nAtRelay: progNAtRelay, offline,
         fed: stageFed(), offered: stageOffered(),
         saved: progRun && progRun.flow === 'update', reloaded: !!updateResume }, carryFacts());
     }
@@ -12075,7 +12088,7 @@
       try { if (BROADCAST && !(typeof bcHostStored === 'function' && bcHostStored()) && !adminFace && !myStatus.stg) kind = 'cast'; } catch (e) {}
       const w = P.phaseLine ? P.phaseLine(run, Date.now(), __G.pure.uiText, kind, xOver) : Object.assign(t, { stepOnly: P.stepOnly(run, __G.pure.uiText) });
       w.phase = P.phaseLine ? w.x + '/' + w.y : '';   // the phase's X/Y; x and y stay the run's own steps (the trace's, data-progress)
-      w.step = run.cur(); w.x = run.x(); w.y = run.y; w.flow = run.flow;
+      w.step = run.cur(); w.x = run.x(); w.y = run.y; w.flow = run.flow; w.held = run.hint().startsWith('held');
       return w;
     }
     window.__gifosProgressWords = () => progressWords();
@@ -12152,6 +12165,7 @@
       if (o.offline) return { step: '', title: __G.pure.uiText('meetOfflineTitle', 'You are offline'), body: __G.pure.uiText('meetOfflineBody', 'Meetings and calls need the internet. Everything else on your Home Screen works without it.') + ' ' + __G.pure.uiText('meetOfflineBack', 'This meeting joins by itself when you are back online.'), spin: true, offline: true };
       let why = w ? w.hint : '';
       if (now - o.busyAt < o.busyShowMs) why = __G.pure.uiText('pgHintBusy', 'GifOS is very busy right now. We keep trying, and you will be in the moment it lets new people in.');
+      else if (w && w.held) why = w.hint;   // the service said why this page waits: known, so no guess about the network
       else if (o.unreachAt && now - o.unreachAt < 60000 && waited > 8000) why = __G.pure.uiText('pgHintUnreach', 'Your device could not connect to the people in the meeting. A firewall, VPN or strict network may be blocking calls. We keep trying.');
       else if (waited > 210000 && o.relayUp) why = __G.pure.uiText('pgHintLongUp', 'This is taking longer than it should. You are connected to GifOS, but we could not reach anyone in the meeting yet. We keep trying.');
       else if (waited > 210000) why = __G.pure.uiText('pgHintLong', 'This is taking longer than it should. Check your connection, or reopen the link.');
@@ -15189,7 +15203,7 @@
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
-      if (m.t === 'tdoors') { const w = turnDoorsWait.splice(0); const ans = typeof m.v === 'string' ? { v: m.v, p: m.p && typeof m.p === 'object' ? m.p : {}, h: m.h && typeof m.h === 'object' ? m.h : {} } : null; for (const res of w) res(ans); return; }   // the relay's signed door list (the subroom ask)   // the relay's seated vouch for one of my TURN links
+      if (m.t === 'tdoors') { const w = turnDoorsWait.splice(0); const ans = typeof m.v === 'string' ? { v: m.v, p: m.p && typeof m.p === 'object' ? m.p : {}, h: m.h && typeof m.h === 'object' ? m.h : {} } : null; const go = () => { for (const res of w) res(ans); }; if (ans && Array.isArray(m.e) && meshNode && meshNode.headWords) meshNode.headWords(m.e).then(go, go); else go(); return; }   // the relay's signed door list (the subroom ask)   // the relay's seated vouch for one of my TURN links
       if (m.t === 'joined') {
         updateStatus(); broadcastStatus();
         // admins[] comes from VERIFIED signatures (adminsNow, \u00a79), never the relay
@@ -18454,7 +18468,7 @@
         if (m.m && (m.m.f || m.m).t === 'WHOHOME' && dc && dc.__authBy === p.id && turnLinks && turnLinks.knocked) { try { turnLinks.knocked(p.id); } catch (e) {} }
         // a pipe's fold from a page on its own channel: it holds a pipe with me; my link manager answers when I hold none (both ends
         // of a link hold the same record, or neither does)
-        if (m.m && (m.m.f || m.m).t === 'PIPE' && dc && dc.__authBy === p.id && turnLinks && turnLinks.piped) { try { turnLinks.piped(p.id); } catch (e) {} }
+        if (m.m && (m.m.f || m.m).t === 'PIPE' && dc && dc.__authBy === p.id && turnLinks && turnLinks.piped) { try { turnLinks.piped(p.id, (m.m.f || m.m).sr); } catch (e) {} }
         if (meshNode && m.m) { const direct = !!dc && dc.__authBy === p.id; if (direct && meshNode.heard) meshNode.heard(p.id); meshNode.recvCtl(m.m, p.id, direct); }   // LAW M.1: a mesh, pipe or door frame on this peer's own channel (direct); a relay or sponsor copy is not
       } else if (m.k === 'fmesh') {
         // Sponsor-forwarded mesh control (mirrors fsig): mine ⇒ hand to the

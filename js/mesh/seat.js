@@ -217,8 +217,6 @@
       if (!this.kall) { for (const t of this.kyes) if (t !== this.id) k.yes.push(t); for (const t of this.kabsT) if (t !== this.id) k.abs.push(t); }
       return k;
     },
-    // C++: mesh.cpp:Seat::kAddOwn
-    kAddOwn(d, k) { for (const t of k.yes) if (t !== k.voter) dig.kickAdd(d.kick, [{ tgt: t, up: 1, dn: 0 }], -1); for (const t of k.abs) if (t !== k.voter) dig.kickAdd(d.kick, [{ tgt: t, up: 0, dn: 1 }], -1); if (k.all) d.kabs += 1; },
     // C++: mesh.cpp:Seat::kUpLink
     kUpLink(t) {
       if (!this.hasCoord || this.coord.pc === 0 || t < 0) return false;
@@ -242,8 +240,6 @@
     },
     // C++: mesh.cpp:Seat::talkEntered
     talkEntered() { return this.talkSince >= 0 && (this.talkOffAt < 0 ? this.TICK - this.talkSince >= K.TALK_ON : this.talkOffAt - this.talkSince >= K.TALK_ON); },
-    // C++: mesh.cpp:Seat::ownStage
-    ownStage() { return !!this.pinT || (this.talkSince >= 0 && (this.talkOffAt < 0 || (this.talkEntered() && this.TICK - this.talkOffAt <= K.TALK_HOLD))); },
     // C++: mesh.cpp:Seat::talkEntry
     // the LE, or null
     talkEntry() {
@@ -304,8 +300,6 @@
       let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     },
-    // C++: mesh.cpp:Seat::shuf
-    shuf(a) { for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(this.rng() * (k + 1)); const tmp = a[k]; a[k] = a[j]; a[j] = tmp; } },
     // C++: mesh.cpp:Seat::occGet
     occGet(k) { const it = this.occ.get(k); return it === undefined ? -1 : it; },
     // C++: mesh.cpp:Seat::occDrop
@@ -441,8 +435,6 @@
       if (this.TICK - it.at > K.SIT_TTL) { this.sitting.delete(k); return false; }
       return true;
     },
-    // C++: mesh.cpp:Seat::cellTaken
-    cellTaken(k) { return this.occ.has(k) || this.softSitting(k); },
     // C++: mesh.cpp:Seat::occIsPhantom
     occIsPhantom(k) {
       const x = this.occGet(k); if (x < 0) return false;
@@ -479,8 +471,6 @@
       if (this.firstHandLive(k)) return true;
       return !this.occIsPhantom(k);
     },
-    // C++: mesh.cpp:Seat::cellSeated
-    cellSeated(k) { if (this.hasCoord && ckey(this.coord) === k) return true; return this.firstHandLive(k) && this.occ.has(k); },
     // C++: mesh.cpp:Seat::clearSoft
     clearSoft(k, why = '?') { void why; if (this.sitting.has(k)) this.sitting.delete(k); },
     // C++: mesh.cpp:Seat::markSitting
@@ -493,7 +483,7 @@
     },
     // C++: mesh.cpp:Seat::confirmSeated
     confirmSeated(k, joiner) {
-      let xfer = false; { const it = this.sitting.get(k); xfer = it !== undefined && it.assigner === this.id && it.joiner === joiner && ckPc(k) === 0 && ckI(k) === 0; }
+      let xfer = false; { const it = this.sitting.get(k); xfer = it !== undefined && it.assigner === this.id && it.joiner === joiner && ckPc(k) === 0 && ckI(k) === 0 && this.l4NatOf(joiner) !== E.NAT_TURN; }   /* SUB.13.10.5: a TURN head places nobody: its row's ledger stays with me */
       let sitAt = -1, vouched; { const it = this.sitting.get(k); vouched = it !== undefined && it.joiner === joiner; if (vouched) sitAt = it.at; }
       const l821 = roomTerm(this, 1) && vouched && joiner !== this.id && sitAt >= 0 && this.TICK - sitAt <= (this.f.fabricDoors() ? Seat.L163_CONFIRM_WIN : 2) && this.noChan.has(joiner) && this.hasCoord && this.ownedLinkCell(k) && ckPc(k) !== 0;
       if (l821) this.noChan.delete(joiner);
@@ -757,8 +747,6 @@
     ppSigned(k, x) { const it = this.ppNotes.get(k); if (it === undefined) return false; for (const n of it) if (n.x === x) return n.from >= 0 && n.from !== x; return false; },
     // C++: mesh.cpp:Seat::strangerOk
     strangerOk(x) { const it = this.xrOk.get(x); return it !== undefined && this.TICK - it <= 2 * K.RELAY_TTL; },
-    // C++: mesh.cpp:Seat::lowestSurvivor
-    lowestSurvivor() { for (let j = 1; j < this.coord.i; j++) { const k = ckey({ pc: this.coord.pc, r: this.coord.r, i: j }); const x = this.occGet(k); if (x < 0 || x === this.id) continue; if (this.coord.pc !== 0 || this.s1Fresh(k)) return false; } return true; },
     // C++: mesh.cpp:Seat::hasDownChild
     hasDownChild(c) { if (this.occGet(ckey(down(c))) >= 0) return true; const it = this.childOf.get(ckey(c)); return it !== undefined && it >= 0; },
     // C++: mesh.cpp:Seat::join
