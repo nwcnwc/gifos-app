@@ -18271,7 +18271,7 @@
         const stripReorder = m.key === 'sgs' && !!prevAnn && !annNew
           && ((prevAnn.ids || []).join(',') !== (annIds || []).join(',') || prevAnn.n !== m.n || prevAnn.cols !== m.cols);
         mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), mv: (m.mv === 1 ? 1 : undefined), ids: annIds, vo: mxIds(m.vo, MX_IDS_MAX), alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
-        if (annNew || stripReorder) (0, /*()*/__M.schedReconcile)(); else (0, /*()*/__M.schedClaim)();
+        if (annNew || stripReorder || String(prevAnn.vo) !== String(mosAnn.get(ak).vo)) (0, /*()*/__M.schedReconcile)(); else (0, /*()*/__M.schedClaim)();
       } else if (m.k === 'mx-beat') {
         stgBeatIn(p, m);
       } else if (m.k === 'mx-end' && typeof m.key === 'string') {
@@ -21721,6 +21721,7 @@
       }
       function blockMeta(f) {
         const m = {};
+        if (f && f.meta && f.meta.vo) m.vo = f.meta.vo;
         if (!(f && f.meta && f.meta.n)) return m;
         m.n = f.meta.n; m.cols = f.meta.cols || f.meta.n;
         if (Array.isArray(f.meta.ids) && f.meta.ids.length === m.n) m.ids = f.meta.ids.slice();
@@ -22076,10 +22077,10 @@
       // SUB.13.2.4: the holder whose mix is my whole ear: I play it and pass it to nobody (the room has every voice in it already)
       const whole = pipePeers('ear').find(mixStays) || null, has = whole ? mixVo('subu:' + whole) : [], room = has.length > 0 && !has.includes('room');
       const flows = (ref) => { const st = (0, /*()*/__M.partStream)(ref), t = st && st.getAudioTracks && st.getAudioTracks()[0]; return !!t && !t.muted; };
-      const people = (parts) => parts.flatMap((p) => (!flows(p[1]) ? [] : p[0] === 'dm' ? ['room'] : p[0][0] === 'g' ? [p[0].slice(1)] : p[1].in ? mixVo(p[1].in) : [p[1].own ? myId : p[1].seat]));
+      const people = (parts, all) => ({ vo: [...new Set(parts.flatMap((p) => (!flows(p[1]) ? [] : p[0] === 'dm' ? ['room'] : p[0][0] === 'g' ? [p[0].slice(1)] : p[1].in ? mixVo(p[1].in) : [p[1].own ? myId : p[1].seat])).concat(all || []))] });   // all: 'room', a head's mix has all of it
       const rides = (h) => h !== whole && !!(turnLinks && turnLinks.seatLink && turnLinks.seatLink(h) && h !== ridePeer()) && rowMates().includes(h);   // a seat I hold in my row, never my holder
       // what goes beside my holder's mix, in my ear and to the seats I hold: only what that mix lacks
-      const less = (parts) => parts.filter((p) => (p[0][0] === 'f' ? !has.includes(p[1].seat) : room));
+      const less = (parts) => parts.filter((p) => (p[0][0] === 'f' ? !has.includes(p[1].seat) : room || 'us'.includes(p[0][0])));   // (my own branch always)
       const held = () => (whole ? rowMates().filter((m) => rides(m) && !has.includes(m) && !stagers.includes(m) && !modMutedSeat(m)).map((m) => (flows({ seat: m }) || !mosIn.has('subu:' + m) ? ['f' + m, { seat: m }] : ['u' + m, { in: 'subu:' + m }])).filter((p) => (0, /*()*/__M.partStream)(p[1])) : []);   // the seats I hold reach nobody but through me
       const through = (pt, h) => { const v = pt[1].seat && relayVia.get(pt[1].seat); return !!v && v.via === h; };   // a voice h carries to me: h adds it itself
       const headPipeMixFlows = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };   // as carryIn's
@@ -22184,7 +22185,7 @@
         const upHolder = (() => { try { const h = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null; return h && rowMates().indexOf(h) < 0 ? h : null; } catch (e) { return null; } })();   // (a lifted mix plan has no TURN links)
         const noProducts = (parts) => parts.filter((pt) => !/^(q|rap)\d/.test(pt[0]));
         const earParts = upHolder ? noProducts(mixOf(false, null)) : mixOf(false, null);
-        push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]].concat(less(earParts), held()) : earParts });
+        push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]].concat(less(earParts), held().filter((p) => !earParts.some((q) => q[0] === 'u' + p[0].slice(1)))) : earParts });
         if (roomV) for (let j = 1; j < Cn; j++) {
           const mate = occPid({ pc: c.pc, r: c.r, i: j });
           if (mate && !thinSeat(mate)) push('sdm', mate, roomMeta, roomPic, { mix: 'ear', parts: earParts });
@@ -22230,7 +22231,7 @@
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
           const meta = video ? Object.assign({}, pk.meta || {}, { alag: 0 }) : { n: 0, cols: 0, alag: 0 };
-          if (rides(h)) meta.vo = people(parts).concat('room');
+          if (rides(h) || h === whole) Object.assign(meta, people(parts, 'room'));
           // A live fold still has a track when its context exists and the parts are empty. Parts alone list the row; a null ship is not a diff.
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
@@ -22238,7 +22239,7 @@
           if (mk.indexOf('subu:') !== 0) continue;
           const h = mk.slice(5);
           if (l14Heads.indexOf(h) >= 0 || matePipes.indexOf(h) >= 0 || !uf || uf.via === h || !rowMatePid(uf.via)) continue;
-          push('sdxu:' + h, uf.via, Object.assign({ via: h }, roomMeta), roomPic, { mix: 'r' + h, parts: mixOf(true, minus(h)) });
+          const parts = mixOf(true, minus(h)); push('sdxu:' + h, uf.via, Object.assign({ via: h }, roomMeta, people(parts, 'room')), roomPic, { mix: 'r' + h, parts });
         }
         for (let i = 0; i < matePipes.length; i++) {
           const h = matePipes[i], uf = mosIn.get('subu:' + h);
@@ -22248,7 +22249,7 @@
           if (!kidV && !BROADCAST) stageParts(parts, h);
           const pk = kidV ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
-          const meta = Object.assign({ via: h }, video ? (pk.meta || {}) : { n: 0, cols: 0 }, { alag: 0 });
+          const meta = Object.assign({ via: h }, video ? (pk.meta || {}) : { n: 0, cols: 0 }, { alag: 0 }, people(parts, 'room'));
           if (video || parts.length || ready) push('sdxu:' + h, uf.via, meta, video, { mix: 'r' + h, parts: parts });
         }
       }
@@ -22289,7 +22290,7 @@
           // the row's picture rides along when my l14 pack holds one (addProd lists no second sdn to a served seat)
           const pk = (0, /*()*/__M.packFor)('l14', h), video = pk && pk.track ? { pack: 'l14', skip: h } : null;
           const meta = video ? { n: (pk.meta || {}).n, cols: (pk.meta || {}).cols, alag: 0 } : { n: 0, cols: 0, alag: 0 };
-          if (rides(h)) meta.vo = people(parts);
+          if (rides(h) || h === whole) Object.assign(meta, people(parts));
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
         // SUB.4.1.5 (WALKSOUND2): THE END'S OWN EAR. My Stadium is my head's room view ('sdm'), and the far side reaches my ear in
