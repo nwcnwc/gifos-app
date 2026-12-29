@@ -164,5 +164,6 @@
   "runtime.calRemind.join": "Unirse",
   "runtime.calRemind.snooze": "Posponer 5 min",
   "runtime.calRemind.dismiss": "Descartar",
-  "runtime.calRemind.meeting": "Reunión"
+  "runtime.calRemind.meeting": "Reunión",
+  "runtime.calRemind.alarm": "Alarma"
 }

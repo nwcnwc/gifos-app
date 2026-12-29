@@ -164,5 +164,6 @@
   "runtime.calRemind.join": "Присоединиться",
   "runtime.calRemind.snooze": "Отложить на 5 мин",
   "runtime.calRemind.dismiss": "Закрыть",
-  "runtime.calRemind.meeting": "Встреча"
+  "runtime.calRemind.meeting": "Встреча",
+  "runtime.calRemind.alarm": "Будильник"
 }

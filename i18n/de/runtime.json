@@ -164,5 +164,6 @@
   "runtime.calRemind.join": "Beitreten",
   "runtime.calRemind.snooze": "5 Min. später erinnern",
   "runtime.calRemind.dismiss": "Schließen",
-  "runtime.calRemind.meeting": "Besprechung"
+  "runtime.calRemind.meeting": "Besprechung",
+  "runtime.calRemind.alarm": "Wecker"
 }

@@ -164,5 +164,6 @@
   "runtime.calRemind.join": "加入",
   "runtime.calRemind.snooze": "稍后 5 分钟再提醒",
   "runtime.calRemind.dismiss": "关闭",
-  "runtime.calRemind.meeting": "会议"
+  "runtime.calRemind.meeting": "会议",
+  "runtime.calRemind.alarm": "闹钟"
 }

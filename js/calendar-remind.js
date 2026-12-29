@@ -7,6 +7,10 @@
  * incoming-call ring three times, and a system notification when the tab is hidden and the person has already
  * allowed notifications. It never asks for that permission. One tab of this browser shows it (a Web Lock). The
  * Doorbell and a tab that is fully closed are not this page's job.
+ *
+ * Clock's alarms ring here too, while Clock is closed. They are a list of their own (gifos_clock_alarms), so neither app
+ * can take the other's away. While Clock is open its page holds a Web Lock (CLOCK_OPEN) and rings by itself. What rang
+ * here is kept (gifos_clock_rang) until Clock opens and asks, so it can tell an alarm that rang from one that was missed.
  * Layer: Views.
  */
 (function (root) {
@@ -18,6 +22,9 @@
   const SHOWN = 'gifos_calendar_shown';
   const CLAIM = 'gifos_calendar_claim';   // this browser's claim for one reminder; not a setting that follows a person
 
+  const CLOCK = 'gifos_clock_alarms', RANG = 'gifos_clock_rang', CLOCK_OPEN = 'gifos-clock-open';
+  const CLOCK_MAX = 200, RING_MS = 120000;   // rows Clock may leave; how long an alarm goes on by itself
+
   function edgeBuild() {
     if (root.GIFOS_VERSION === 'edge') return true;
     if (root.GIFOS_VERSION) return false;
@@ -27,9 +34,43 @@
     } catch (e) {}
     return true;
   }
-  function read() { try { const v = JSON.parse(root.localStorage.getItem(ALARMS) || 'null'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-  function write(rows) { try { root.localStorage.setItem(ALARMS, JSON.stringify(rows)); } catch (e) {} }
-  const keyOf = (a) => String(a.uid || '') + ':' + a.atMs;
+  function read(k) { try { const v = JSON.parse(root.localStorage.getItem(k || ALARMS) || 'null'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function write(rows, k) { try { root.localStorage.setItem(k || ALARMS, JSON.stringify(rows)); } catch (e) {} }
+  const keyOf = (a) => (a.clock ? 'clock:' : '') + String(a.uid || '') + ':' + a.atMs;
+
+  // ---- Clock's list
+  // The seeded default Clock only, by the same mark as the seeded Calendar. A store app that copies the manifest gets nothing.
+  function seededClock(file, manifest) {
+    const caps = manifest && manifest.capabilities;
+    return !!(file && file.isApp && file.isDefault && file.appId === 'clock' && caps && caps.alarms);
+  }
+  // rows [{ id, atMs, title }]. Answers whether this page rings them.
+  function setClock(list) {
+    if (!edgeBuild()) return { ok: false };
+    const out = [];
+    for (const a of (Array.isArray(list) ? list : []).slice(0, CLOCK_MAX)) {
+      if (!a || typeof a.atMs !== 'number' || !isFinite(a.atMs)) continue;
+      out.push({ clock: true, uid: String(a.id || '').slice(0, 80), atMs: a.atMs, startMs: a.atMs, first: a.atMs, title: String(a.title || '').slice(0, 200) });
+    }
+    write(out, CLOCK); write([], RANG);
+    return { ok: true };
+  }
+  function clockRang() { return read(RANG); }
+  function noteRang(a, next) { write(read(RANG).filter((r) => r.id !== a.uid || r.atMs !== a.first).concat([{ id: a.uid, atMs: a.first, next: next || 0 }]).slice(-CLOCK_MAX), RANG); }
+  // Clock's page is open: it rings by itself. The lock goes with the page, however it ends. Answers what lets it go.
+  function clockOpen() {
+    const locks = root.navigator && root.navigator.locks; let drop = () => {};
+    if (!locks || typeof locks.request !== 'function') return drop;
+    const held = new Promise((r) => { drop = r; });
+    try { locks.request(CLOCK_OPEN, { mode: 'shared' }, () => held).catch(() => {}); } catch (e) {}
+    return drop;
+  }
+  // Rings here only while Clock is closed, and only while it is still on this computer.
+  async function clockIsMine() {
+    try { const q = await root.navigator.locks.query(); if ((q.held || []).some((l) => l.name === CLOCK_OPEN)) return false; } catch (e) {}
+    try { const f = await GifOS.store.allFileMeta(); if (!f.some((x) => x && x.isApp && x.isDefault && x.appId === 'clock')) { write([], CLOCK); return false; } } catch (e) {}
+    return true;
+  }
   function shownSet() { try { const v = JSON.parse(root.sessionStorage.getItem(SHOWN) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } }
   function mark(k) { const s = shownSet(); s.add(k); try { root.sessionStorage.setItem(SHOWN, JSON.stringify(Array.from(s).slice(-200))); } catch (e) {} }
   const esc = (s) => GifOS.std.escapeHtml(s);
@@ -46,6 +87,13 @@
       for (const f of [440, 480]) { const o = ac.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + 2); }
     } catch (e) {}
   }
+  // An alarm goes on until somebody answers it, two minutes at most.
+  function ringOn(bg) {
+    const until = root.Date.now() + RING_MS;
+    const step = () => { if (sheet !== bg || root.Date.now() > until) return; try { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) {} tone(); root.setTimeout(step, 2600); };
+    step();
+  }
+  function timeText(ms) { try { return GifOS.i18n.fmt.time(new root.Date(ms), { hour: 'numeric', minute: '2-digit' }); } catch (e) { return new root.Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } }
   function chime() {
     if (GifOS.myRoomRing && GifOS.myRoomRing.brief) { GifOS.myRoomRing.brief(3); return; }
     let left = 3;
@@ -70,38 +118,40 @@
     const doc = root.document; if (!doc || !doc.body) return;
     closeSheet();
     const soon = root.Date.now() < a.startMs;
-    const line = soon ? tx('soon', 'starts in 5 min') : tx('now', 'starts now');
+    const name = a.title || (a.clock ? tx('alarm', 'Alarm') : tx('meeting', 'Meeting'));
+    const line = a.clock ? esc(timeText(a.first)) : soon ? tx('soon', 'starts in 5 min') : tx('now', 'starts now');
     const bg = doc.createElement('div');
     bg.className = 'modal-bg'; bg.id = 'cal-remind'; bg.style.zIndex = '2147483000';   // above every card of the Home Screen
     const join = a.link ? '<button type="button" data-cal-join>' + esc(tx('join', 'Join')) + '</button>' : '';
-    bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h3>' + esc(a.title || tx('meeting', 'Meeting')) + '</h3><p>' + line + '</p><div class="dlg-actions">' + join + '<button type="button" data-cal-snooze>' + esc(tx('snooze', 'Snooze 5 min')) + '</button><button type="button" data-cal-dismiss>' + esc(tx('dismiss', 'Dismiss')) + '</button></div></div>';
+    bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h3>' + esc(name) + '</h3><p>' + line + '</p><div class="dlg-actions">' + join + '<button type="button" data-cal-snooze>' + esc(tx('snooze', 'Snooze 5 min')) + '</button><button type="button" data-cal-dismiss>' + esc(tx('dismiss', 'Dismiss')) + '</button></div></div>';
     doc.body.appendChild(bg);
     { const m = bg.querySelector('.modal'); if (m) { m.style.maxWidth = 'calc(100vw - 16px)'; m.style.boxSizing = 'border-box'; const a = m.querySelector('.dlg-actions'); if (a) { a.style.display = 'flex'; a.style.flexWrap = 'wrap'; a.style.gap = '8px'; a.style.justifyContent = 'center'; } } }
     sheet = bg; bg.__a = a;
     const j = bg.querySelector('[data-cal-join]');
     if (j) j.onclick = () => { closeSheet(); go(a.link); };
     bg.querySelector('[data-cal-snooze]').onclick = () => {
-      const rows = read();
+      const rows = read(a.clock && CLOCK);
       const hit = rows.find((r) => keyOf(r) === keyOf(a));
       if (hit) hit.atMs = root.Date.now() + (T().CAL_SNOOZE_MS || 0);
-      write(rows);
+      if (hit && a.clock) { hit.startMs = hit.atMs; noteRang(a, hit.atMs); }
+      write(rows, a.clock && CLOCK);
       closeSheet();
     };
     bg.querySelector('[data-cal-dismiss]').onclick = () => {
       mark(keyOf(a));
-      write(read().filter((r) => keyOf(r) !== keyOf(a)));
+      write(read(a.clock && CLOCK).filter((r) => keyOf(r) !== keyOf(a)), a.clock && CLOCK);
       closeSheet();
     };
-    if (!again) chime();
+    if (!again) { if (a.clock) { noteRang(a, 0); ringOn(bg); } else chime(); }
     try {
-      if (!again && doc.hidden && root.Notification && root.Notification.permission === 'granted') new root.Notification(a.title || tx('meeting', 'Meeting'), { body: line });
+      if (!again && doc.hidden && root.Notification && root.Notification.permission === 'granted') new root.Notification(name, { body: line });
     } catch (e) {}
   }
 
   function due(now) {
     const late = (T().CAL_LATE_MS || 0);
     const seen = shownSet();
-    const rows = read().filter((a) => a && typeof a.atMs === 'number' && typeof a.startMs === 'number' && a.atMs <= now && now < a.startMs + late && !seen.has(keyOf(a)));
+    const rows = read().concat(read(CLOCK)).filter((a) => a && typeof a.atMs === 'number' && typeof a.startMs === 'number' && a.atMs <= now && now < a.startMs + late && !seen.has(keyOf(a)));
     rows.sort((a, b) => a.atMs - b.atMs);
     return rows[0] || null;
   }
@@ -122,12 +172,20 @@
     return won;
   }
   let showing = false;
+  // An alarm that comes before the next look gets a look of its own, so it rings on the minute.
+  let aimed = 0;
+  function aim(now) {
+    let best = 0; for (const r of read(CLOCK)) if (r && r.atMs > now && (!best || r.atMs < best)) best = r.atMs;
+    if (!best || best === aimed || best - now > (T().CAL_REMIND_MS || 0)) return;
+    aimed = best; root.setTimeout(() => { check(); }, best - now + 5);
+  }
   async function check() {
     if (showing || sheet) return;
-    const a = due(root.Date.now()); if (!a) return;
+    const now = root.Date.now(); aim(now);
+    const a = due(now); if (!a) return;
     const k = keyOf(a);
     showing = true;
-    const won = await claim(k);
+    const won = (!a.clock || await clockIsMine()) && await claim(k);
     showing = false;
     if (!won || sheet || shownSet().has(k)) return;
     mark(k);
@@ -144,7 +202,7 @@
     check();
   }
 
-  GifOS.calendarRemind = { start, tone };
+  GifOS.calendarRemind = { start, tone, seededClock, setClock, clockRang, clockOpen };
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.calendarRemind;
   if (root.document) {
     const boot = () => { try { start(); } catch (e) {} };

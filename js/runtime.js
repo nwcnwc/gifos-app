@@ -868,7 +868,13 @@
   }
 
   // ---- app-facing shim injected into the sandboxed iframe -----------------
-  function clientShim(gen, nonce, withCalendar) {
+  function clientShim(gen, nonce, withCalendar, withClock) {
+    // Present only for the seeded system Clock: its alarms ring while it is closed (js/calendar-remind.js).
+    const clockApi = withClock ? `,
+        alarms: {
+          set: function(list){ return rpc({ type:'sys', op:'alarms.set', list: list }); },
+          rang: function(){ return rpc({ type:'sys', op:'alarms.rang' }); }
+        }` : '';
     // Present only for the seeded system Calendar. A store app that copies the manifest gets an empty string here.
     const calendarApi = withCalendar ? `,
         rooms: {
@@ -1748,7 +1754,7 @@
           speakers: function(id, on){ return rpc({ type:'meet', op:'speakers', meetingId: id, on: !!on }); },
           speakerClips: function(id){ return rpc({ type:'meet', op:'speakerClips', meetingId: id }); },
           shots: function(id){ return rpc({ type:'meet', op:'shots', meetingId: id }); }
-        }${calendarApi}
+        }${calendarApi}${clockApi}
       };
     })();`;
   }
@@ -1840,7 +1846,7 @@
   const baseTag = (doc) => { const b = doc.createElement('base'); b.setAttribute('href', 'about:srcdoc'); return b; };
 
   // ---- build a runnable, self-contained HTML doc from the archive ----------
-  function buildAppHtml(files, manifest, gen, nonce, entry, withCalendar) {
+  function buildAppHtml(files, manifest, gen, nonce, entry, withCalendar, withClock) {
     const withAgent = abilityOn(manifest, 'agent');
     const CSP = appCsp(manifest);
     const main = !(entry && files[entry]);
@@ -1868,7 +1874,7 @@
       meta.setAttribute('http-equiv', 'Content-Security-Policy');
       meta.setAttribute('content', CSP);
       const shim = doc.createElement('script');
-      shim.textContent = clientShim(gen, nonce, !!withCalendar);
+      shim.textContent = clientShim(gen, nonce, !!withCalendar, !!withClock);
       doc.head.insertBefore(shim, doc.head.firstChild);
       doc.head.insertBefore(baseTag(doc), doc.head.firstChild);
       doc.head.insertBefore(meta, doc.head.firstChild);
@@ -1877,7 +1883,7 @@
     }
     // Non-DOM fallback (tooling): best-effort inject into <head> if present.
     const head = '<meta http-equiv="Content-Security-Policy" content="' + CSP + '">' +
-      APP_BASE_TAG + '<script>' + clientShim(gen, nonce, !!withCalendar) + '</script>';
+      APP_BASE_TAG + '<script>' + clientShim(gen, nonce, !!withCalendar, !!withClock) + '</script>';
     const tail = withAgent ? '<script>' + agentBootstrap() + '</script>' : '';
     const withHead = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + head) : head + html;
     return withHead + tail;
@@ -5233,6 +5239,10 @@
     mountFileId = mountFileId || null; // set for host mounts — lets gifos.assets() serve the icon's asset cache
     // Calendar's bridge is the seeded system app only. A guest, a provider, and a store copy get none of it.
     const calendarOn = !!(root.GifOS && root.GifOS.calendarBridge && root.GifOS.calendarBridge.seededCalendar(calendarFile, manifest));
+    // The seeded Clock hands GifOS its alarms, which ring while it is closed (js/calendar-remind.js).
+    const remind = root.GifOS && root.GifOS.calendarRemind;
+    const clockOn = !!(remind && remind.seededClock && remind.seededClock(calendarFile, manifest));
+    let clockShut = null;
     // The gate: gifos.launch() answers from here, and only once someone has
     // said yes. asked=[] resolves null immediately, so an app that always calls
     // launch() never waits for a sheet that isn't coming.
@@ -5283,6 +5293,7 @@
       identFrames.delete(iframe);
       if (capWatch) { clearInterval(capWatch); capWatch = null; }
       try { if (calendarOn && root.GifOS && root.GifOS.calendarBridge) root.GifOS.calendarBridge.setActive(false); } catch (e) {}
+      if (clockShut) { clockShut(); clockShut = null; }
       root.removeEventListener('message', handler);
       try {
         const mh = root.GifOS && root.GifOS.meetHost;
@@ -5304,7 +5315,7 @@
       if (granted === true) { live = 0; retry = true; } else if (++remounts > 6) { teardown(); return; }
       const g = ++gen;
       grantFrame();
-      try { iframe.srcdoc = buildAppHtml(files, manifest, g, nonce, undefined, calendarOn); } catch (e) { teardown(); return; }
+      try { iframe.srcdoc = buildAppHtml(files, manifest, g, nonce, undefined, calendarOn, clockOn); } catch (e) { teardown(); return; }
       if (retry) setTimeout(() => { if (retry && !torn && gen === g && live !== g) { retry = false; remount(); } }, 5000);
     };
     const payAsk = () => { const no = abilityNo(manifest, 'pay'); return no ? Promise.reject(no) : Promise.resolve(); };
@@ -5520,7 +5531,9 @@
         const bridge = root.GifOS && root.GifOS.calendarBridge;
         const op = String(d.op || '');
         const done = (p) => Promise.resolve(p).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
-        if (!calendarOn || !bridge || !bridge.seededCalendar(calendarFile, manifest)) reply({ ok: false, error: 'This is not available to this app.' });
+        if (clockOn && op === 'alarms.set' && abilityOn(manifest, 'alarms')) done(remind.setClock(d.list));
+        else if (clockOn && op === 'alarms.rang' && abilityOn(manifest, 'alarms')) done(remind.clockRang());
+        else if (!calendarOn || !bridge || !bridge.seededCalendar(calendarFile, manifest)) reply({ ok: false, error: 'This is not available to this app.' });
         else if (op === 'rooms.create' && abilityOn(manifest, 'rooms')) done(bridge.newRoom({ mode: d.mode }));
         else if (op === 'rooms.draft' && abilityOn(manifest, 'rooms')) done(bridge.draft());
         else if (op === 'alarms.set' && abilityOn(manifest, 'alarms')) done(bridge.setAlarms(d.list));
@@ -5750,7 +5763,8 @@
     grantFrame();
     // While the seeded Calendar is open its page keeps listening doors, so messages from contacts arrive.
     if (calendarOn) { try { root.GifOS.calendarBridge.setActive(true); } catch (e) {} }
-    startFrame(iframe, buildAppHtml(files, manifest, gen, nonce, undefined, calendarOn));
+    if (clockOn) clockShut = remind.clockOpen();
+    startFrame(iframe, buildAppHtml(files, manifest, gen, nonce, undefined, calendarOn, clockOn));
     return release;
   }
 
