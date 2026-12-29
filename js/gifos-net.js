@@ -204,7 +204,7 @@
         const code = ev && ev.code;
         s.closes.push({ code: code == null ? 0 : code, at: Date.now() });
         if (s.closes.length > CLOSES_KEPT) s.closes.shift();
-        if (onClose) { try { onClose(code == null ? 0 : code); } catch (e) {} }
+        if (onClose) { try { onClose(code == null ? 0 : code, String((ev && ev.reason) || '')); } catch (e) {} }
         if (!opened) connectFailed();
         const needsToken = code === 4010 && prep && /join token/.test(String((ev && ev.reason) || ''));
         if (code === 4016 || needsToken) { if (onTokenRefused) { try { onTokenRefused(code, String((ev && ev.reason) || '')); } catch (e) {} } }
