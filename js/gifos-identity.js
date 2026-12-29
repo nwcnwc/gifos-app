@@ -553,7 +553,7 @@
   const canBecome = (copy) => okCopy(copy) && opened.has(copy) && okSealOf(copy) && kin(copy) === 'other' && !rcNo();
   // about(copy) -> what a file says about whose it is (its own word, for the person to know it by).
   function about(copy) {
-    const recs = fair(copy.recs), live = (c) => Object.keys(recs).filter((rid) => classOf(rid) === c && !recs[rid].d), sh = shadow();
+    const recs = fair(copy.recs, Date.now()), live = (c) => Object.keys(recs).filter((rid) => classOf(rid) === c && !recs[rid].d), sh = shadow();
     const name = recs['set/gifos_name'], mine = recs.mine, m = collect().mine;
     const text = (x) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '').slice(0, NAME_MAX()) : '');
     return { name: text(name && name.v), mine: mine && !mine.d ? text(mine.v.room) : '', sameRoom: !!(mine && !mine.d && m && keyId(rkOf(m)) === keyId(rkOf(mine.v))), born: +copy.born || 0, here: sh ? sh.id : '', contacts: live('contact').length, privates: live('private').length,
@@ -597,8 +597,9 @@
   //     back, on the other devices of this device's own identity.
   // had: { atrest, rk, K, pub }: the key of its encrypted files, and its personal room's own key, by which its private rooms
   // from before member keys, and the cards bound to it, know it (js/meet-myroom.js seedFor).
-  function fair(recs) {   // a file's records: what their ids say, plain, none from the future
-    const now = Date.now(), out = mergeRecs({}, honestRecs(recs)).recs;
+  // now: the caller's own, so that what it writes after that now is later than every stamp of the file's (moved).
+  function fair(recs, now) {   // a file's records: what their ids say, plain, none from the future
+    const out = mergeRecs({}, honestRecs(recs)).recs;
     for (const rid of Object.keys(out)) {
       const r = out[rid]; let v = r.v;
       if (!r.d && LISTS.some((x) => x.cls === classOf(rid))) { if (!plain(v)) { delete out[rid]; continue; } v = Object.assign({}, v); for (const f of ['at', 'last']) if (f in v) v[f] = Math.min(Math.max(+v[f] || 0, 0), now); }
@@ -607,7 +608,7 @@
     return out;
   }
   function moved(sh, theirs, had) {
-    const s = store(), now = Date.now(), mine = records(sh, collect()), file = fair(theirs.recs), bring = {};
+    const s = store(), now = Date.now(), mine = records(sh, collect()), file = fair(theirs.recs, now), bring = {};
     const back = !!(sh.was && sh.was[theirs.id]), came = (back && sh.came) || {}, self = 'device/' + sh.dev;
     const home = file.mine && !file.mine.d ? keyId(rkOf(file.mine.v)) : had.rk;   // the personal room from here on
     mine['atrest/' + sh.id] = { t: now, w: sh.dev, v: { k: had.atrest } };

@@ -3836,8 +3836,6 @@
     data: osData,
     dataScan: scanDataProviders,
     dataAssign: assignDataProvider,
-    dataAssigned: (role) => { const c = dataConfig()[role]; return (c && c.app) ? c : null; },
-    dataResolve: (role) => resolveDataProvider(role).then((p) => (p ? { key: p.key, name: p.name, kind: p.kind, recognised: !!p.recognised, networky: !!p.networky } : null)),
     deliver,
     // the page that carries the My Room channel hands in its sender: { send(contactId, { to, msg }) -> { state } }
     transport: (t) => { contactsTransport = t && typeof t.send === 'function' ? t : null; },
@@ -5810,24 +5808,15 @@
 
   // ---- connection resilience -------------------------------------------------
   // Phones freeze tabs and kill sockets the instant the user glances away.
-  // That must never end a session, and it must not raise alarms either:
-  //   up   (green)       — link healthy
-  //   soft (light green) — blip, down < SOFT ms; no cause for concern
-  //   warn (yellow)      — down but recoverable; we keep retrying
-  //   lost (red)         — down past LOST ms; genuinely gone
+  // That must never end a session, and it must not raise alarms either.
   // AUTO_TAKEOVER: how long a host must be gone before mirrored clients heal
   // the session themselves. CAND_LEAD: how far ahead of that they gossip
   // candidacies (mirror freshness) to rank who goes first. RANK_STEP: stagger
   // between ranked candidates so backups only claim if the leader stalls.
   // root.GIFOS_CONN lets tests shrink these without waiting out real clocks.
   const CONN = Object.assign(
-    { SOFT: 4000, LOST: 60000, PEER_DROP: 120000, TAKEOVER_HINT: 5000, AUTO_TAKEOVER: 25000, CAND_LEAD: 6000, RANK_STEP: 4000 },
+    { PEER_DROP: 120000, TAKEOVER_HINT: 5000, AUTO_TAKEOVER: 25000, CAND_LEAD: 6000, RANK_STEP: 4000 },
     root.GIFOS_CONN || {});
-  function gradeOf(downSince) {
-    if (!downSince) return 'up';
-    const d = Date.now() - downSince;
-    return d < CONN.SOFT ? 'soft' : d < CONN.LOST ? 'warn' : 'lost';
-  }
   // Structured connection state for the page chrome (the compact pill). The
   // verbose sentence still goes to #status; this event carries the colors.
   function announceConn(detail) {

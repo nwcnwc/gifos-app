@@ -405,6 +405,7 @@
     // C++: mesh_seat.inc:Seat::onS1Sync
     onS1Sync(m) {
       const TICK = this.TICK, id = this.id;
+      if (!(this.hasCoord && this.state === 3)) return;   // L8.61.1: a page with no seat is in no room yet and reads no table
       if (m.fhd.length) this.d52Told(m);   // D5.2
       if (m.ent.length > C * C || m.digs.length > C * C) return;   // Section-1 gossip: at most one entry per home cell
       this.s1SyncDigs(m);

@@ -25,7 +25,7 @@
   const KEY = 'gifos_home_view';
   const LOOK_IDS = ['glass', 'orbit', 'pulse'];   // THE REGISTRY: one id per look file in js/home-looks/
   const TV = { room: 'gifos-tv', v: 'cc51c5e4f4418c66aa52a486' };   // the GifOS TV channel: never a "watched before" row, it is in the live list
-  const available = () => true;   // every build offers the looks; Glass is the default
+  const available = () => wordsIn !== null;   // every build offers the looks; Glass is the default. Without their words (the dictionary did not load) there are none on this visit: the Desktop, never a word's key
   // The try-out line (W.pickFoot) is for the edge build only: a release Home Screen is a /versions/<x>/ snapshot (its
   // document base, set by archive-version.sh), and people on a release are never told they are on a test build.
   const testBuild = () => { let b = ''; try { b = doc.baseURI || ''; } catch (e) {} return !/\/versions\/[^/]+\//.test(b) && String(root.location && root.location.pathname || '').indexOf('/versions/') < 0; };
@@ -45,8 +45,8 @@
   // Words: i18n/<locale>/home.json. W.name reads 'home.name'.
   const T = (k, p) => (GifOS.i18n ? GifOS.i18n.t('home.' + k, p) : k);
   const W = new Proxy({}, { get: (o, k) => T(String(k)) });
-  let wordsReady = null, wordsIn = false;   // wordsIn: nothing is painted before the words are here; apply() paints when they are
-  const needWords = () => wordsReady || (wordsReady = (GifOS.i18n && GifOS.i18n.load ? Promise.resolve(GifOS.i18n.load(['home', 'common'])).catch(() => {}) : Promise.resolve()).then(() => { wordsIn = true; }));
+  let wordsReady = null, wordsIn = false;   // wordsIn: nothing is painted before the words are here; apply() paints when they are. null: they did not load
+  const needWords = () => wordsReady || (wordsReady = (GifOS.i18n && GifOS.i18n.load ? Promise.resolve(GifOS.i18n.load(['home', 'common'])).catch(() => {}) : Promise.resolve()).then(() => { wordsIn = !GifOS.i18n || GifOS.i18n.has('home.menu') || null; }));
 
   // ---- the registry ---------------------------------------------------------------------------------------------------
   const looks = new Map(), lookWait = {};
@@ -664,7 +664,7 @@
     const btn = doc.getElementById('view-btn');
     if (btn) { btn.style.display = available() ? '' : 'none'; }
     let meBtn = doc.getElementById('hv-me-btn');
-    needWords().then(paintBar);
+    needWords().then(() => { if (btn && !available()) btn.style.display = 'none'; paintBar(); });
     if (!on) { if (host) { if (HW()) HW().unmount(host); host.remove(); host = null; frameSig = ''; } if (meBtn) meBtn.remove(); return; }
     if (!meBtn && btn) {   // Me & My Contacts: in the bar, beside the look button
       meBtn = doc.createElement('button'); meBtn.type = 'button'; meBtn.id = 'hv-me-btn'; meBtn.className = 'hv-me-btn';
@@ -680,9 +680,9 @@
     if (HW()) HW().ready();
     Promise.all([needWords(), needLook(id)]).then((r) => {
       if (current() !== id) return;
-      // The look's file did not load (valid() already knows every look this build has): the Desktop for this paint
-      // only. The person's choice stays, and the next paint asks for the file again.
-      if (!r[1]) {
+      // The look's file did not load (valid() already knows every look this build has), or its words did not: the Desktop
+      // for this paint only. The person's choice stays, and the next paint asks for the file again (the next visit for the words).
+      if (!r[1] || !available()) {
         delete lookWait[id];
         doc.body.classList.remove('hv-on'); delete doc.body.dataset.hv;
         if (host) { if (HW()) HW().unmount(host); host.remove(); host = null; frameSig = ''; }
