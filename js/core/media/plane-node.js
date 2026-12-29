@@ -1362,7 +1362,7 @@
         if (C.pipePeers('send').indexOf(t) < 0) return false;   // SUB.13.2: a pipe whose mix I send
         if (C.pipeStg && typeof C.pipeStg.get === 'function' && C.pipeStg.get(owner) === t) return true;
         if (C.mosAnn && typeof C.mosAnn.has === 'function' && C.mosAnn.has(t + '|' + key)) return true;
-        if (typeof C.stgOver === 'function' ? !C.stgOver(owner, t) : typeof C.pipeVideo === 'function' && !C.pipeVideo(t)) return true;
+        if (C.pipePeers('stg', owner).indexOf(t) >= 0) return true;
         return false;
       } catch (e) { return false; }
     }
@@ -1640,7 +1640,7 @@
         if (!t || seen.has(t)) return false;
         seen.add(t); out.push({ path, who, name, track: t, g: 1 }); return true;
       };
-      const mates = C.rowMates(), stg = C.stageIds(), has = typeof C.mixHas === 'function' ? C.mixHas() : [];   // SUB.13.2.4: whom the mix that is my ear carries
+      const mates = C.rowMates(), stg = C.stageIds(), has = C.stageIds('mix');   // SUB.13.2.4: whom the mix that is my ear carries
       for (const pid of mates) {
         const p = C.peers.get(pid);
         if (!p || stg.includes(pid) || C.isHeld(pid) || has.includes(pid)) continue;
