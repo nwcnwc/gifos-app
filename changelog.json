@@ -2,6 +2,21 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.139",
+      "date": "2026-12-29",
+      "headline": "Bots stay in the meeting, and you are in a meeting once",
+      "critical": true,
+      "features": [
+        "Open a meeting you are already in, in a second tab, and you move to that tab. A recording in the old tab is saved there; a screen share there ends with a note."
+      ],
+      "fixes": [
+        "Bots stay in the meeting when a firewall makes them rebuild their connection.",
+        "A bot that loses one of its networks is heard again within seconds.",
+        "When the person others are connected through leaves, newcomers hear everybody sooner.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.138",
       "date": "2026-12-29",
       "headline": "In a hosted room, a saved password stays saved and gets set",
