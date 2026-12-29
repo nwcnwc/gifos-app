@@ -13223,7 +13223,7 @@
     // does not is handled exactly as before (healStaleFrom, else dropped).
     // Nothing is held when no re-key is running. Bounded: REKEY_HOLD_MAX
     // frames, each at most REKEY_HOLD_MS.
-    let rekeysPending = 0;
+    let rekeysPending = 0, keyMove = null;   // keyMove: my key's move under way, null when it stands (the wire reads a door list after it)
     const rekeyHeld = [];
     const REKEY_HOLD_MAX = 64, REKEY_HOLD_MS = __G.timings.REKEY_HOLD_MS;
     // THE MESH NODE (mesh.js + mesh-wire.js): the ported sim brain that owns
@@ -14446,7 +14446,7 @@
       pwLog('rekey ep=' + pwEpoch + ' pw=' + (roomPw ? 'set' : '') + (restarting ? ' (node being replaced)' : ''));
       rekeysPending++; // frames that open under neither key wait for this derivation (rekeyHeld)
       const landed = () => { rekeysPending = Math.max(0, rekeysPending - 1); replayRekeyHeld(); };
-      return net.deriveMeetKey(room, av, roomPw).then((k) => {
+      const moved = net.deriveMeetKey(room, av, roomPw).then((k) => {
         try {
           if (k && roomE2E && k !== roomE2E) { prevRoomE2E = roomE2E; rekeyAt = Date.now(); roomGen++; } // keep ONE generation for stale-neighbour healing (§LOCK)
           if (k) { roomE2E = k; seatRekey(); lineShut(); }   // (L53.4: a listener hears on once it spoke under the new key)
@@ -14458,6 +14458,8 @@
           if (typeof clog === 'function') clog('rekey ' + (roomPw ? 'locked' : 'open'));
         } finally { landed(); }
       }, (err) => { landed(); throw err; });
+      const mv = keyMove = moved.catch(() => {}).then(() => { if (keyMove === mv) keyMove = null; });
+      return moved;
     }
 
     // THE FRONT DOOR (mesh-v2): the wire layer (mesh-wire.js) owns the ONE
@@ -14691,6 +14693,7 @@
           const at = Date.now();
           return admSigned('hostknock', { sid: sessId }).then((w) => { if (w && amAdmin) admSigned.hk = { at, by: myId, q: '&hp=' + encodeURIComponent(JSON.stringify(w)) }; }, () => {});
         },
+        keyMoving: () => keyMove,
         lock: () => pwLock,   // the lock that waits for the door's answer (pwDoorTakes)
         urlParams: () => '&pw=' + encodeURIComponent(pwLock && pwLock.shown ? pwLock.pw : pwProof) + '&dev=' + encodeURIComponent(myDevHash) + (amAdmin && admSigned.hk && admSigned.hk.by === myId ? admSigned.hk.q : '') + subsRightParam(),   // THE MEETING RIGHT: the permissions this browser holds for this meeting ride the joining connection
         onFull: (o) => { try { subsFullSaid(o); } catch (e) {} },   // the meeting service turned this page away: the meeting is full (the full screen, stand aside, knock again)
@@ -14747,7 +14750,9 @@
           }
           // A locked door asks a host as it asks anyone: an equal host presents the room's current password.
           pwLog('R6-LOCKED → pw modal');
-          if (pwFromStore || pwProbe === 'restored') forgetPw('neither it nor the open key reads this room');
+          // A SAVED PASSWORD IS FORGOTTEN ONLY WHEN THE DOOR REFUSED IT: this very password, shown as its proof. A list I could
+          // not read is no refusal: its writer may be on its way to another key.
+          if (door && roomPw && (pwFromStore || pwProbe === 'restored')) forgetPw('the door refused it');
           pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); askPw(pwChangedWhy());
         },
         // THE DOOR SAID NO, IN A CLOSE CODE: 4007 is a vote-off's verdict; every other policy code keeps its own path.

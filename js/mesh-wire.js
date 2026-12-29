@@ -1330,6 +1330,10 @@
       // grant); tag 4, door 0 is empty while other doors of the meeting live (the seat asks before founding). The seat decides.
       if ((m.tag === 3 || m.tag === 4) && penv) { regPendingAt = 0; if (m.tag === 3) doorEmptyAt = Date.now(); /* the relay answered: this socket is alive (unanswered, the watchdog rebuilt it 12 s later) */ if (!stopped && seat) penv.relayFrame({ t: 'greeters', list: [], tag: m.tag, sr: m.atDoor }); return; }
       const list = m.list || [], step = steps;
+      // A LIST IS READ WITH THE KEY I AM MOVING TO. The door says in one breath whether it is locked and who is behind it; an
+      // open door sends my page to the open key, and that key takes a moment to derive. Read before it is here, the list
+      // looks sealed by a stranger: a page with the right password saved was told its password is wrong.
+      for (let mv; (mv = opts.keyMoving && opts.keyMoving());) await mv;
       const ids = [], sealedFps = [], fa = [], behind = [];
       const ep = new Map(), atOf = (l) => l.map((p) => (ep.has(p) ? ep.get(p) : -1));   // each greeter's word of when its room was founded (-1: not said)
       const ntm = new Map(), ntOf = (l) => l.map((p) => ntm.get(p) || '');   // each greeter's network word: its tag and, after a colon, its kind ('': not said)
