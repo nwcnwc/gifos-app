@@ -14860,7 +14860,8 @@
           // A seat moves on no door blob: anyone can register one. Only the door's own refusal is the password change.
           if (seated && !door) { pwLog('R6 from door blobs, seated: stays seated'); pwBlocked = true; askPw(pwChangedWhy()); return; }
           // An admin room's change that never reached me, and the door now refuses me: leave and re-enter. Entry asks for the password.
-          if (seated && !!av && !(admKey || amAdmin)) { pwLog('door refused a seated guest: leaving for the door'); pwLeaveForDoor(); return; }
+          // A host who holds no password either (another host locked the door in the same moment, L8.56.5): the saved one is shown there.
+          if (seated && !!av && (!(admKey || amAdmin) || !roomPw)) { pwLog('door refused a seated page: leaving for the door'); pwLeaveForDoor(); return; }
           if (door && !seated && pwSentShow()) return;
           if (pwProbe === 'probing' && pwHeld) {
             pwLog('open-key probe refused at the door → the room IS locked; restoring the remembered password');
@@ -14890,7 +14891,8 @@
           pwLog('R6-LOCKED → pw modal');
           // A SAVED PASSWORD IS FORGOTTEN ONLY WHEN THE DOOR REFUSED IT: this very password, shown as its proof. A list I could
           // not read is no refusal: its writer may be on its way to another key.
-          if (door && roomPw && (pwFromStore || pwProbe === 'restored')) forgetPw('the door refused it');
+          // A host's stays: it is the host's own word for this room, and another host's lock takes nothing from it.
+          if (door && roomPw && (pwFromStore || pwProbe === 'restored')) { if (admKey || amAdmin) pwFromStore = false; else forgetPw('the door refused it'); }
           pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); askPw(pwChangedWhy());
         },
         // THE DOOR SAID NO, IN A CLOSE CODE: 4007 is a vote-off's verdict; every other policy code keeps its own path.
