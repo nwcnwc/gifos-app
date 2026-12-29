@@ -99,12 +99,22 @@ function minify(src, sourcefile) {
   return { code, map: JSON.parse(r.map) };
 }
 
+// A core part names its published names three times: in its accessor table, in the maps of what the other parts need of it,
+// and in its "exports" map. Only the part tool and its checks read that last one, in the source files; no host does (guard:
+// page-guards core-parts). It stays out of the bundles.
+function partMaps(file, src) {
+  if (!/\n  var api = \{ name: "[a-z]+", run: part, /.test(src)) return src;
+  const out = src.replace(/(\n  var api = \{ name: "[a-z]+", run: part, count: \d+), exports: \{[^{}]*\}(, needs: \{)/, '$1$2');
+  if (out === src) throw new Error(file + ': the core part\'s "exports" map was not found where parts.js writes it');
+  return out;
+}
+
 function build(name, list) {
   let out = 'var G=self.__gifosRan=self.__gifosRan||{};\n';
   let line = 1;
   const sections = [];
   for (const f of list) {
-    const src = fs.readFileSync(path.join(SITE, f), 'utf8');
+    const src = partMaps(f, fs.readFileSync(path.join(SITE, f), 'utf8'));
     check(f, src);
     const { code, map } = minify(src, path.posix.relative('js', f));
     delete map.sourcesContent;   // the source files are published beside the bundle

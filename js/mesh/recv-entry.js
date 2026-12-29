@@ -26,7 +26,7 @@
   const { eraseFirst } = req('./util.js', 'meshUtil');
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, ckPc, unckey, down, pcDepth, lastDigit, parentPath, rowMates } = topo;
+  const { ckey, ckPc, unckey, down, pcDepth } = topo;
   const C = topo.C;
   const newMsg = (t) => msg.newMsg(t);
   const kvCopy = (a) => a.map((e) => ({ k: e.k, v: e.v }));

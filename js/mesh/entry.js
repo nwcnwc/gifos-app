@@ -29,7 +29,7 @@
   const { eraseFirst } = req('./util.js', 'meshUtil');
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, ckPc, ckR, ckI, unckey, ownedLinks, down, up, pcDepth, lastDigit, parentPath } = topo;
+  const { ckey, ckPc, unckey, ownedLinks, down, up, pcDepth } = topo;
   const C = topo.C;
   const newMsg = (t) => msg.newMsg(t);
 

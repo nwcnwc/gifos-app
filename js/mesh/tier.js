@@ -18,7 +18,7 @@
   const hash = req('./hash.js', 'meshHash');
   const { Seat, l25OrdKey } = seatM;
   const K = C_.consts, E = C_.enums;
-  const { ckey, unckey, ownedLinks, C, parentPath, lastDigit } = topo;
+  const { ckey, unckey, ownedLinks, C } = topo;
   const newMsg = (t) => msg.newMsg(t);
   const cpKV = (a) => a.map((e) => ({ k: e.k, v: e.v }));
   const newL4Order = () => ({ a: -1, b: -1, ca: 0, cb: 0, rdyA: 0, rdyB: 0, nbA: [], nbB: [], at: -1000, go: false });

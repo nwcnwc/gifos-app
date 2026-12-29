@@ -27,7 +27,7 @@
   const { ckey } = req('../topo.js', 'meshTopo');
 
   const K = C_.consts, E = C_.enums;
-  const { LK_NONE, LK_DIALING, LK_OPEN, LK_CLOSED, LS_NONE, LS_OPEN } = E;
+  const { LK_NONE, LK_DIALING, LK_OPEN, LK_CLOSED, LS_OPEN } = E;
   const { lEnd, newLink } = PCL;
   const MT_INDEX = new Map(msg.MT_NAMES.map((n, i) => [n, i]));
   const mtI = (t) => MT_INDEX.get(t);
