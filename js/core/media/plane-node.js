@@ -1640,15 +1640,15 @@
         if (!t || seen.has(t)) return false;
         seen.add(t); out.push({ path, who, name, track: t, g: 1 }); return true;
       };
-      const mates = C.rowMates(), stg = C.stageIds();
+      const mates = C.rowMates(), stg = C.stageIds(), has = typeof C.mixHas === 'function' ? C.mixHas() : [];   // SUB.13.2.4: whom the mix that is my ear carries
       for (const pid of mates) {
         const p = C.peers.get(pid);
-        if (!p || stg.includes(pid) || C.isHeld(pid)) continue;
+        if (!p || stg.includes(pid) || C.isHeld(pid) || has.includes(pid)) continue;
         add(p.relayed ? 'friend' : 'direct', String(pid).slice(0, 8), nm(pid), p.relayed ? (C.relayVia.get(pid) || {}).stream : p.stream);
       }
       let stad = false; const line = C.lineVoice(); if (line) add('stage', 'door', null, line.ear || line.stream);   // L53.4: a door's one voice, or my cell's feeds
       for (const [k, f] of C.mosIn) {
-        if (k.indexOf('stg:') === 0) { if (!line) add('stage', 'stage', null, f && (f.ear || f.stream)); }   // the ear's copy (claimRedun f.ear)
+        if (k.indexOf('stg:') === 0) { if (!line && !has.includes(k.slice(4).split('^')[0])) add('stage', 'stage', null, f && (f.ear || f.stream)); }   // the ear's copy (claimRedun f.ear)
         else if ((k === 'sdm' || k === 'sd') && !(k === 'sdm' && ((f && f.quiet) || slotDark('sdm')) && downStreams.get('earView')) && add('stadium', k, null, f && f.stream)) stad = true;   // SUB.4.1.5, L29.5.2: a dark or quiet head's view gives way to my own ear
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
