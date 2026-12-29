@@ -2661,7 +2661,9 @@
       thinSeat = (h) => oneSound(h) && turnLinks.seatPeers().includes(h) && pipePeers('send').includes(h),   // a TURN seat I hold on such a link, my mix its ear
       voiceOnPc = (q) => ownVoiceFlows(q) || !!statusOf.get(q.id)?.muted || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length),
       mixStays = (h) => h === ridePeer() && (oneSound(h) || rowMates().some((m) => m !== h && m !== myId && !stageIds().includes(m) && (connsOf.get(h) || []).includes(m) && !carryOwnFlows(m) && !peers.get(m)?.bare && !(peers.has(m) && voiceOnPc(peers.get(m))))),
-      mixHas = () => { const h = pipePeers('ear')[0], u = h && mosIn.get('subu:' + h); return (u && !u.deadAt && u.meta && u.meta.vo) || []; },   // SUB.13.2.4: whom the mix that is my ear carries (its maker's word: vo). Everybody else I hold I add myself
+      // SUB.13.2.4: whom a mix I hold carries (its maker's word: vo; 'room': the room past the row too), and whom the mixes my ear plays carry
+      mixVo = (k) => { const u = mosIn.get(k); return (u && !u.deadAt && u.meta && u.meta.vo) || []; },
+      mixHas = () => (meshCoord() ? (mixIn().find((j) => j.key === 'ear') || { audio: { parts: [] } }).audio.parts.map((p) => p[1].in) : pipePeers('ear').map((h) => 'subu:' + h)).flatMap((k) => (k ? mixVo(k) : [])),
       rideHolder = () => { const h = mixHolder(); return h && !(meshCoord() && mixStays(h)) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat)
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
@@ -18268,7 +18270,7 @@
         // down, and a deeper seat would crop them with the old order.
         const stripReorder = m.key === 'sgs' && !!prevAnn && !annNew
           && ((prevAnn.ids || []).join(',') !== (annIds || []).join(',') || prevAnn.n !== m.n || prevAnn.cols !== m.cols);
-        mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), mv: (m.mv === 1 ? 1 : undefined), ids: annIds, alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
+        mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), mv: (m.mv === 1 ? 1 : undefined), ids: annIds, vo: mxIds(m.vo, MX_IDS_MAX), alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
         if (annNew || stripReorder) (0, /*()*/__M.schedReconcile)(); else (0, /*()*/__M.schedClaim)();
       } else if (m.k === 'mx-beat') {
         stgBeatIn(p, m);
@@ -22072,9 +22074,13 @@
         out.push({ key: key, to: to == null ? null : to, upKey: null, meta: meta || {}, active: !chainBornParked(key, null), video: video || null, audio: audio });
       }
       // SUB.13.2.4: the holder whose mix is my whole ear: I play it and pass it to nobody (the room has every voice in it already)
-      const whole = pipePeers('ear').find(mixStays) || null, has = whole ? mixHas() : [];
-      const people = (parts) => parts.map((p) => (p[0][0] === 'g' ? p[0].slice(1) : p[1].own ? myId : p[1].seat)).filter(Boolean).concat(has);
-      const rides = (h) => !!(turnLinks && turnLinks.seatLink && turnLinks.seatLink(h)) && rowMates().includes(h);   // a seat I hold, or my holder, in my row
+      const whole = pipePeers('ear').find(mixStays) || null, has = whole ? mixVo('subu:' + whole) : [], room = has.length > 0 && !has.includes('room');
+      const flows = (ref) => { const st = (0, /*()*/__M.partStream)(ref), t = st && st.getAudioTracks && st.getAudioTracks()[0]; return !!t && !t.muted; };
+      const people = (parts) => parts.flatMap((p) => (!flows(p[1]) ? [] : p[0] === 'dm' ? ['room'] : p[0][0] === 'g' ? [p[0].slice(1)] : p[1].in ? mixVo(p[1].in) : [p[1].own ? myId : p[1].seat]));
+      const rides = (h) => h !== whole && !!(turnLinks && turnLinks.seatLink && turnLinks.seatLink(h) && h !== ridePeer()) && rowMates().includes(h);   // a seat I hold in my row, never my holder
+      // what goes beside my holder's mix, in my ear and to the seats I hold: only what that mix lacks
+      const less = (parts) => parts.filter((p) => (p[0][0] === 'f' ? !has.includes(p[1].seat) : room));
+      const held = () => (whole ? rowMates().filter((m) => rides(m) && !has.includes(m) && !stagers.includes(m) && !modMutedSeat(m)).map((m) => (flows({ seat: m }) || !mosIn.has('subu:' + m) ? ['f' + m, { seat: m }] : ['u' + m, { in: 'subu:' + m }])).filter((p) => (0, /*()*/__M.partStream)(p[1])) : []);   // the seats I hold reach nobody but through me
       const through = (pt, h) => { const v = pt[1].seat && relayVia.get(pt[1].seat); return !!v && v.via === h; };   // a voice h carries to me: h adds it itself
       const headPipeMixFlows = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };   // as carryIn's
       // the column of my row whose child row that seat heads or stands in for (the down cell's seat, or the child the beat names), else -1
@@ -22090,7 +22096,7 @@
         for (const [mk, sf] of mosIn) {
           if (mk.indexOf('stg:') !== 0 || stgEnded(mk) || !sf || !sf.stream) continue;
           const o = mk.slice(4).split('^')[0];
-          if (h && rides(h) && has.includes(o)) continue;
+          if (modMutedSeat(o) || (h && (rides(h) || h === whole) && has.includes(o))) continue;
           if (o === myId || o === h || pipeStg.get(o) === h || stgPath(sf).indexOf(vpId(h)) >= 0 || parts.some((p) => p[0] === 'g' + o)) continue;
           parts.push(['g' + o, { in: mk }]);
         }
@@ -22178,7 +22184,7 @@
         const upHolder = (() => { try { const h = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null; return h && rowMates().indexOf(h) < 0 ? h : null; } catch (e) { return null; } })();   // (a lifted mix plan has no TURN links)
         const noProducts = (parts) => parts.filter((pt) => !/^(q|rap)\d/.test(pt[0]));
         const earParts = upHolder ? noProducts(mixOf(false, null)) : mixOf(false, null);
-        push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]] : earParts });
+        push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]].concat(less(earParts), held()) : earParts });
         if (roomV) for (let j = 1; j < Cn; j++) {
           const mate = occPid({ pc: c.pc, r: c.r, i: j });
           if (mate && !thinSeat(mate)) push('sdm', mate, roomMeta, roomPic, { mix: 'ear', parts: earParts });
@@ -22214,7 +22220,7 @@
           const h = pipesS[i];
           if (holdOnly && headPipeMixFlows(h)) continue;   // carryIn forwards my head's mix for this end
           const parts0 = mixOf(true, 'u' + h).filter((pt) => !(pt[1] && (pt[1].seat === h || through(pt, h))));   // never that seat's own voice (a seat link's TURN seat that sits in my row now)
-          const parts = h === upHolder ? noProducts(parts0) : parts0;   // SUB.13.10.1: up my uplink goes my branch, never the room it brings me
+          const parts = h === upHolder ? noProducts(parts0) : whole && (rides(h) || h === whole) ? less(parts0) : parts0;   // SUB.13.10.1: up my uplink goes my branch, never the room it brings me
           if (whole && rides(h)) parts.push(['u' + whole, { in: 'subu:' + whole }]);   // SUB.13.9: a seat I hold on a thin link hears the room through my ear's mix
           // SUB.4.1.2 (WALKSOUND): in the fail-back hold my head is back and its voice flows to me again; until its own mix for this end
           // flows (carryIn forwards that, and this mix stands down) my mix carries its voice too, as SUB.4.1.3's own mix of a non-acting
@@ -22224,7 +22230,7 @@
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
           const meta = video ? Object.assign({}, pk.meta || {}, { alag: 0 }) : { n: 0, cols: 0, alag: 0 };
-          if (rides(h)) meta.vo = people(parts);
+          if (rides(h)) meta.vo = people(parts).concat('room');
           // A live fold still has a track when its context exists and the parts are empty. Parts alone list the row; a null ship is not a diff.
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
@@ -22274,7 +22280,7 @@
           for (let j = 0; j < Cn; j++) {
             const fp = j === c.i ? myId : occPid({ pc: c.pc, r: c.r, i: j });
             if (!fp || fp === h || stagers.indexOf(fp) >= 0) continue;   // never that seat's own voice (a served seat that has since moved into my row)
-            if (has.includes(fp) || (whole && modMutedSeat(fp))) continue;
+            if (modMutedSeat(fp) || ((rides(h) || h === whole) && has.includes(fp))) continue;
             const ref = fp === myId ? { own: 'mic' } : { seat: fp };
             if (!through([0, ref], h) && (0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]);
           }
@@ -22294,7 +22300,7 @@
         if (whole || !(dmE && dmE.stream && !dmE.deadAt && !(0, /*()*/__M.slotDark)('sdm'))) {
           const own = [];
           for (const h of whole ? [whole] : pipePeers('play')) { const uf = mosIn.get('subu:' + h); if (uf && uf.stream && !uf.deadAt && !(0, /*()*/__M.slotDark)('subu:' + h)) own.push(['u' + h, { in: 'subu:' + h }]); }
-          if (whole) for (const m of turnLinks.seatPeers()) if (rowMates().includes(m) && !has.includes(m) && !stagers.includes(m) && !modMutedSeat(m) && (0, /*()*/__M.partStream)({ seat: m })) own.push(['f' + m, { seat: m }]);   // the seats I hold reach nobody but through me
+          own.push(...held());
           if (own.length) push('ear', null, {}, null, { mix: 'ear', parts: own });
         }
       }
@@ -27479,11 +27485,12 @@
       const add = (st) => { const t = st && (0, /*()*/__M.stageEarLiveTrack)(st); if (t && t.readyState === 'live' && out.indexOf(t) < 0) { out.push(t); return true; } return false; };
       const mates = rowMates(), stg = stageIds();
       if (who !== 'room') { const p = peers.get(who); if (p && mates.includes(who) && !stg.includes(who)) add(p.relayed ? (relayVia.get(who) || {}).stream : p.stream); return out; }
-      for (const pid of mates) { const p = peers.get(pid); if (p && !stg.includes(pid) && !isHeld(pid)) add(p.relayed ? (relayVia.get(pid) || {}).stream : p.stream); }
+      const mixed = pipePeers('ear').some(mixStays), has = mixHas();   // SUB.13.2.4: my holder's mix is my whole ear
+      if (!mixed) for (const pid of mates) { const p = peers.get(pid); if (p && !stg.includes(pid) && !isHeld(pid)) add(p.relayed ? (relayVia.get(pid) || {}).stream : p.stream); }
       const own = __M.downStreams && __M.downStreams.get('earView');
       let stad = false; const line = lineVoice(); if (line) add(line.ear || line.stream);   // L53.4: a door's one voice, or my cell's feeds: never both (syncStageEar's rule)
       for (const [k, f] of mosIn) {
-        if (k.indexOf('stg:') === 0) { if (!line) add(f && (f.ear || f.stream)); }   // the stage ear's copy (claimRedun: a dead primary's woken standby)
+        if (k.indexOf('stg:') === 0) { if (!line && !has.includes(k.slice(4).split('^')[0])) add(f && (f.ear || f.stream)); }   // the stage ear's copy (claimRedun: a dead primary's woken standby)
         else if (k === 'sdm' && own && f && (f.quiet || (0, /*()*/__M.slotDark)('sdm'))) continue;   // L29.5.2, SUB.4.1.5: a head's copy that does not arrive gives way to the mix I hold
         else if ((k === 'sdm' || k === 'sd') && add(f && f.stream)) stad = true;
       }

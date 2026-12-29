@@ -107,8 +107,11 @@ function partMaps(file, src) {
   if (!/\n  var api = \{ name: "[a-z]+", run: part, /.test(src)) return src;
   const out = src.replace(/(\n  var api = \{ name: "[a-z]+", run: part, count: \d+), exports: \{[^{}]*\}(, needs: \{)/, '$1$2');
   if (out === src) throw new Error(file + ': the core part\'s "exports" map was not found where parts.js writes it');
+  // the "needs" maps ({ name: 0 | 1 }) keep every entry; they are written as two lists of names, which pack smaller
+  const lists = out.replace(/\{("[\w$]+":[01],?)+\}/g, (m) => { const o = JSON.parse(m), of = (v) => JSON.stringify(Object.keys(o).filter((k) => o[k] === v).join(' ')); return '__names(' + of(0) + ', ' + of(1) + ')'; })
+    .replace('\n  var api = ', '\n  function __names(a, b) { var o = {}; [a, b].forEach(function (l, v) { if (l) l.split(" ").forEach(function (k) { o[k] = v; }); }); return o; } var api = ');
   let n = 0;
-  return out.replace(/(Object\.defineProperties\(__L\.[a-z]+, )(\{\n(?: {6}"[^\n]*\n)+ {4}\})(\);)/, (all, a, table, z) => {
+  return lists.replace(/(Object\.defineProperties\(__L\.[a-z]+, )(\{\n(?: {6}"[^\n]*\n)+ {4}\})(\);)/, (all, a, table, z) => {
     const t = table.replace(/^ {6}("[\w$]+"): \{ get: function \(\) (\{ return [\w$]+; \})(?:, set: function \(v\) (\{ [\w$]+ = v; \}))?, enumerable: true, configurable: true \}(,?)$/gm,
       (l, name, get, set, comma) => { n++; return 'get ' + name + '() ' + get + (set ? ', set ' + name + '(v) ' + set : '') + comma; });
     if (n !== table.split('\n').length - 2) throw new Error(file + ': an accessor line is not in the shape parts.js writes');
@@ -117,7 +120,7 @@ function partMaps(file, src) {
 }
 
 function build(name, list) {
-  let out = 'var G=self.__gifosRan=self.__gifosRan||{};\n';
+  let out = 'var G=self.__gifosRan=self.__gifosRan||{};function __gifosFirst(f){return !G[f]&&(G[f]=1)}\n';
   let line = 1;
   const sections = [];
   for (const f of list) {
@@ -126,7 +129,7 @@ function build(name, list) {
     const { code, map } = minify(src, path.posix.relative('js', f));
     delete map.sourcesContent;   // the source files are published beside the bundle
     // each script runs once, whichever bundle (or retry) reaches it first
-    out += 'if(!G[' + JSON.stringify(f) + ']){G[' + JSON.stringify(f) + ']=1;try{\n';
+    out += 'if(__gifosFirst(' + JSON.stringify(f) + ')){try{\n';
     line += 1;
     sections.push({ offset: { line, column: 0 }, map });
     out += code + '\n}catch(e){self.reportError?reportError(e):setTimeout(function(){throw e})}}\n';
