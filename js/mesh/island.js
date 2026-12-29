@@ -585,7 +585,8 @@
     // C++: mesh_island.inc:Seat::l853Dated   (L8.53.1: a greeter the door dates to another founding is a stranger at its first listing)
     l853Dated(x) {
       if (x < 0 || x === this.id || this.lineAt < 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
-      const at = this.epOf(x); if (at < 0 || at === this.lineAt) return false;
+      const at = this.epOf(x); if (at < 0) return false;
+      if (at === this.lineAt) { const l = this.lineOf(x); if (l === this.line) return false; if (l < 0) for (const v of this.occ.values()) if (v === x) return false; }   // L8.53.5: my own epoch is a mate's only if its lineage is mine, or my view holds it
       for (const [k, v] of this.occ) if (v === x && this.firstHandLive(k)) return false;   // a seat I hear first-hand at its cell is of my ring, whatever it registered
       return true;
     },
@@ -611,7 +612,7 @@
 
     // C++: mesh_island.inc:Seat::l853Second   (L8.53.2 / L8.53.3: one voucher short: ask the second through the first, or the door first)
     l853Second(m, theirs, tAt) {
-      if (m.from !== m.id || !this.linkIs(m, m.id) || this.lineAt < 0 || m.lineAt < 0 || tAt !== m.lineAt || m.lineAt >= this.lineAt) return false;
+      if (m.from !== m.id || !this.linkIs(m, m.id) || this.lineAt < 0 || m.lineAt < 0 || tAt !== m.lineAt || m.lineAt > this.lineAt) return false;   // (equal epochs: the caller's ringOlder has ordered the two by name)
       this.l853From = m.id; this.l853Ring = theirs; this.l853Ep = m.lineAt; this.l853At = this.TICK;
       if (!this.l853Ask() && this.TICK - this.l853KnockAt >= K.E3_PERIOD) { this.l853KnockAt = this.TICK; this.trace('L8.53-KNOCK', this.id, this.coord, 'from=%d ring=%d at=%d', m.id, theirs, m.lineAt); this.emitRelay(this.genKey); }
       return false;
@@ -620,7 +621,7 @@
     // C++: mesh_island.inc:Seat::l853Door
     l853Door() {
       if (this.l853From < 0) return;
-      if (this.TICK - this.l853At > K.RELAY_TTL || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || this.lineAt < 0 || this.l853Ep >= this.lineAt || this.l853Ring === this.ringName()) { this.l853From = -1; return; }
+      if (this.TICK - this.l853At > K.RELAY_TTL || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || this.lineAt < 0 || this.l853Ep > this.lineAt || this.l853Ring === this.ringName()) { this.l853From = -1; return; }
       if (!roomTerm(this, 1) || this.TICK - this.c7At < K.RELAY_TTL) return;
       this.l853Ask();
     },
