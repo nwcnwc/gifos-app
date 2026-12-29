@@ -13288,7 +13288,7 @@
       if (pwLeaveForDoor.going) return;   // once: the order's copies and the door's own refusal can both arrive while the order is being passed on
       pwLeaveForDoor.going = true;
       heldGrant = null; grantHoldUntil = 0; retainedGrant = null;
-      holdPw('');   // out of this page, not off the device: the order does not say whether the password is another one, the door does. The page that loads next shows it what I saved
+      storePw('', true);   // out of this page, not off the device: the order does not say whether the password is another one, the door does. The page that loads next shows it what I saved
       pwBlocked = true;
       mediaJoined = false; (0, /*()*/__M.quietAtDoor)();
       // The same identity comes back (ensureIdentity): one peer id, so the
@@ -14425,13 +14425,11 @@
       if (stored && !at) touchPw(); // age unknown → start the clock now (see PW_TTL)
       try { const st = parseInt(localStorage.getItem(pwEpochKey()), 10); pwEpoch = Math.max(pwEpoch, pwEpInt(st) ? st : 0); myStatus.pwEp = pwEpoch; } catch (e) {} // a poisoned store reads as 0 (pwEpInt)
     }
-    function holdPw(v) {   // what this page holds in memory; what the device has saved is storePw's
+    function storePw(v, memory) {   // memory: this page's only; what the device has saved stays
       roomPw = v || ''; pwSince = Date.now(); pwProvisional = false; /* every explicit adoption (grant, admin set, typed challenge) ends provisionality */
       pwRedo = null;   // the room's word since then is newer than the change this page sent before its reload
       pwFromStore = false; pwHeld = ''; // an EXPLICIT adoption is this room's own word — never a candidate
-    }
-    function storePw(v) {
-      holdPw(v);
+      if (memory) return;
       try {
         if (roomPw) { localStorage.setItem(pwKey(), roomPw); localStorage.setItem(pwAtKey(), String(Date.now())); }
         else { localStorage.removeItem(pwKey()); localStorage.removeItem(pwAtKey()); }
