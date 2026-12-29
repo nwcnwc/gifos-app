@@ -23,7 +23,7 @@
   const CLAIM = 'gifos_calendar_claim';   // this browser's claim for one reminder; not a setting that follows a person
 
   const CLOCK = 'gifos_clock_alarms', RANG = 'gifos_clock_rang', CLOCK_OPEN = 'gifos-clock-open';
-  const CLOCK_MAX = 200, RING_MS = 120000;   // rows Clock may leave; how long an alarm goes on by itself
+  const CLOCK_MAX = 200, RINGS = 40;   // rows Clock may leave; how often an alarm rings by itself, every three seconds: two minutes
 
   function edgeBuild() {
     if (root.GIFOS_VERSION === 'edge') return true;
@@ -89,8 +89,8 @@
   }
   // An alarm goes on until somebody answers it, two minutes at most.
   function ringOn(bg) {
-    const until = root.Date.now() + RING_MS;
-    const step = () => { if (sheet !== bg || root.Date.now() > until) return; try { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) {} tone(); root.setTimeout(step, 2600); };
+    let left = RINGS;
+    const step = () => { if (sheet !== bg || left-- <= 0) return; try { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) {} tone(); root.setTimeout(step, (T().MYROOM_TICK_MS || 0) * 3); };
     step();
   }
   function timeText(ms) { try { return GifOS.i18n.fmt.time(new root.Date(ms), { hour: 'numeric', minute: '2-digit' }); } catch (e) { return new root.Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } }
