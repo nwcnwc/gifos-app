@@ -314,6 +314,8 @@
   //   {k:'tv', q:'x', l}          the link is closed at my end; b 1: refused, the meeting is at its plan's limit
   //   THE WARM STANDBY of pipe l<r> (its standby s<r>, between other seats of the same two subrooms):
   //   {k:'tv', q:'s', l:'l<r>', d}         the far live end to the opener: my side's standby seat is device d
+  //   {k:'tv', q:'s', l:'l<r>'}            the opener to the far live end: I hold no name of your side's standby seat, say it
+  //                                         (again); said every resend interval for at most a dial budget
   //   {k:'tv', q:'s', l:'s<r>', d, e}      a live end to a seat of its own subroom: open the standby toward device d,
   //                                         in subroom e (base 36)
   //   {k:'tv', q:'s', l:'s<r>'}            a live end to a seat of its own subroom: you are this pipe's standby end
@@ -716,7 +718,10 @@
     // that left asks for a pipe to a seat it held a plain connection to: offices room 2026-11-20, the opener never heard
     // 'ready', closed the link as gone and stood TURN_RETRY at the door, pipe up at +80 s). So a word for a page I hold no
     // live connection to goes by the door (the relay), as the question of a cut does (TURN.5.3).
-    const tvSend = (to, f) => ((io.sendTvDoor && io.pcUp && !io.pcUp(to)) ? io.sendTvDoor(to, f) : io.sendTv(to, f));
+    // A WORD SAID AGAIN GOES BY THE DOOR (door: true). Each end reads its own connection: after a network change one end
+    // reads the pair up again while the other still reads it down, and the channel carries nothing either way. A word that
+    // was not answered is said again exactly then, so its repeat never takes the way the first one was lost on.
+    const tvSend = (to, f, door) => ((io.sendTvDoor && (door || (io.pcUp && !io.pcUp(to)))) ? io.sendTvDoor(to, f) : io.sendTv(to, f));
 
     // newLink(far, l, opener, farDev, farR): a pipe I opened knows its far end's device tag and subroom from the grant and
     // is addressed by that tag until the far end answers (then by its peer id); a pipe I was asked for knows its opener.
@@ -1042,6 +1047,9 @@
         return;
       }
       if (f.q === 's' && L && !L.sb && L.l === f.l && f.d === undefined && typeof f.n === 'string') { farTagHeard(L, f.n); return; }   // the far end's re-grant (the grant tag)
+      // the opener asks for my side's standby seat (a bare 's': it lacks the name): the name of this warm again, by the door
+      // (the way the first one took carried nothing); a seat that has not said its device yet is named when it does
+      if (f.q === 's' && L && !L.sb && !L.opener && L.l === f.l && f.d === undefined) { if (L.sbDev && L.sbSeat && L.state === 'up') tvSend(L.far, { k: 'tv', q: 's', l: L.l, d: L.sbDev }, true); return; }
       if (f.q === 's') { if (L && !L.sb && L.opener && L.l === f.l && f.d) { L.sbUp = false; L.sbAt = 0; if (L.farSb !== f.d) L.farSb = f.d; } return; }   // (sbAt 0: ask my side's seat at once; a standby already up answers 'r' at once, bindStandby)
       if (f.q === 'x') {
         if (L && L.l === f.l) {
@@ -1467,16 +1475,26 @@
       if (L.sbKey !== key) { L.sbKey = key; L.sbFail = 0; L.sbNext = 0; } else if (L.sbAt) sbFailed(L, now);
       L.sbAt = 0;
       if (now < (L.sbNext || 0)) return;
-      log('turn-standby warm ' + L.l + (L.opener ? ' opener far-seat=' + (L.farSb || '-') : ' target') + ' my-seat=' + (S ? short(S.pid) + '/' + S.dev : 'self'));
+      if (!(L.opener && !L.farSb && L.nameAskT0)) log('turn-standby warm ' + L.l + (L.opener ? ' opener far-seat=' + (L.farSb || '-') : ' target') + ' my-seat=' + (S ? short(S.pid) + '/' + S.dev : 'self'));   // (a warm that waits for the far seat's name logs once, not every tick)
       L.sbSelf = !S;
       sbLeave(L, S ? S.pid : io.me());   // one standby a pipe: a seat I named before and name no more (it never answered within a dial budget) is told
       if (!L.opener) {
-        L.sbAt = now; L.sbSeat = S ? S.pid : io.me();
+        L.sbAt = now; L.sbSeat = S ? S.pid : io.me(); L.sbDev = S ? null : io.dev();   // sbDev: the device I named to the far end for this warm (asked again: said again)
         // my side's standby seat names its own device (its answer, onSide); with none I keep that end myself
         if (S) tvSend(S.pid, tagged(r, { k: 'tv', q: 's', l: sl })); else { sbExpect.set(sl, io.me()); tvSend(L.far, { k: 'tv', q: 's', l: L.l, d: io.dev() }); }
         return;
       }
-      if (!L.farSb) return;   // the far end has not named its side's standby seat yet
+      // THE OPENER ASKS FOR THE NAME IT LACKS. The far end names its side's standby seat once a warm; said while no way to me
+      // was open (my network changed), the name is lost and no standby is dialled until the far end warms again, a dial
+      // budget later. The end that lacks the word knows it: it asks (a bare 's' on the pipe), again every resend interval,
+      // until the name arrives, the link ends, or a dial budget has passed (the far end's own next warm names it then).
+      // The first ask takes the pair's own way, every later one the door.
+      if (!L.farSb) {
+        if (!L.nameAskT0) { L.nameAskT0 = now; L.nameAskAt = now; L.nameAskN = 0; }   // (the far end names its seat within a tick or two of its warm: nothing is asked before a resend interval has passed without it)
+        if (now - L.nameAskT0 <= DIAL_BUDGET_MS && now - L.nameAskAt >= RESEND_MS) { L.nameAskAt = now; tvSend(L.far, { k: 'tv', q: 's', l: L.l }, L.nameAskN++ > 0); }
+        return;
+      }
+      L.nameAskT0 = 0;
       L.sbAt = now; L.sbSeat = S ? S.pid : io.me();
       if (S) { tvSend(S.pid, tagged(r, { k: 'tv', q: 's', l: sl, d: L.farSb, e: L.farR.toString(36) })); return; }
       if (L.farSb === L.farDev) return;   // both subrooms are one seat: no other pair exists
@@ -1506,7 +1524,7 @@
       }
       if (f.q === 's' && f.d && f.e === undefined) {   // my standby seat's device: name it to the far side
         const P = livePipe(r);
-        if (P && !P.opener && P.sbSeat === from) tvSend(P.far, { k: 'tv', q: 's', l: P.l, d: f.d });
+        if (P && !P.opener && P.sbSeat === from) { P.sbDev = f.d; tvSend(P.far, { k: 'tv', q: 's', l: P.l, d: f.d }); }
         return true;
       }
       if (f.q === 's' && f.d) {   // open the standby toward f.d in subroom f.e
@@ -2322,7 +2340,7 @@
         if (L.direct && L.state !== 'up' && now - L.directAt > ASK_MS) { if (io.directForget) io.directForget(L.far); close(L, 'dialfail'); continue; }
         if (L.state !== 'up' && now - L.askAt > DIAL_BUDGET_MS) { neverUp(L, 'dialfail'); continue; }
         if (L.sb && L.liveEnd && L.liveEnd !== io.me() && sideGone(L.liveEnd)) { takeover(L, 'my live end left'); }   // TURN.8 (c): the pipe's end on my side is gone by my Seat's verdict, or said goodbye
-        if (L.tSay && !L.sb && L.tN < WALK_SAY && now - L.tSaidAt > RESEND_MS) { L.tSaidAt = now; L.tN++; tvSend(L.far, L.tSay); }   // (b) the takeover word, until it is said back
+        if (L.tSay && !L.sb && L.tN < WALK_SAY && now - L.tSaidAt > RESEND_MS) { L.tSaidAt = now; L.tN++; tvSend(L.far, L.tSay, true); }   // (b) the takeover word, until it is said back
         // A LINK THAT DID NOT SURVIVE MY ABSENCE. My page came back from a gap no connection outlives unanswered (io.woke():
         // a frozen renderer, a device asleep, a network gone dark) and probed its pairs. A link that was up before that
         // return and whose connection is still not up when the wake's own settle time has run is lost first-hand: it is

@@ -139,6 +139,7 @@
       if (this.l4Hold) return false;
       if (this.l4MassNow()) return false;
       if (this.TICK - this.lastChurn < this.w.lv.L4_QUIET || this.TICK - this.healAt < this.w.lv.L4_QUIET || this.TICK - this.seatedAt < this.w.lv.L4_QUIET) return false;
+      this.l4Why = this.lgWord() !== 2;   // L29.5.1: is this exchange my own ask?
       return true;
     },
 
@@ -252,19 +253,20 @@
       if (this.l4ExecAt >= 0) {
         if (this.l4Pinged < 0) { this.l4Pinged = this.TICK; const p = newMsg('SWAPRDY'); p.id = this.id; p.tag = 2; this.emit(this.l4Partner, p); }
         if (this.l4Pinged === this.TICK) for (const e of this.l4Nb) { if (e.v < 0 || e.v === this.id || e.v === this.l4Partner) continue; const ls = this.f.fabricLinkState(this.id, e.v); if (ls === E.LS_CLOSED || ls === E.LS_NONE) { this.f.fabricDial(this.id, e.v); this.trace('SWAP-DIAL', this.id, this.coord, 'peer=%d cell=%s', e.v, coordStr(unckey(e.k))); } }   // L4.3.1: the links of the cell I am to enter are dialled ahead, so they are open when I sit
+        const moot = this.l4Why && this.lgWord() === 2;   // L29.5.1: I asked for this exchange and its reason has ended: I withdraw, at the vote, or as the first party at the step itself
         if (!this.l4Acked && this.TICK >= this.l4ExecAt - 3) {
-          const ok = this.l4PartnerPing >= 0 && this.lastChurn === this.l4GoChurn && this.TICK - this.healAt >= 2 && !this.moving && !this.l4Hold;
+          const ok = this.l4PartnerPing >= 0 && this.lastChurn === this.l4GoChurn && this.TICK - this.healAt >= 2 && !this.moving && !this.l4Hold && !moot;
           const v = newMsg('SWAPRDY'); v.id = this.id; v.tag = ok ? 3 : 4; if (ok && this.l4SeenAt !== this.l4GoSeen) { this.l4Links(v.nbrs); this.trace('L4.3.10-NBRS', this.id, this.coord, 'to=%d n=%d', this.l4Partner, v.nbrs.length); } this.emit(this.l4Partner, v);   // L4.3.10
-          if (!ok) { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d: I withdrew (heard=%d churned=%d)', this.l4Partner, this.l4PartnerPing >= 0, this.lastChurn !== this.l4GoChurn); return; }
+          if (!ok) { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d: I withdrew (heard=%d churned=%d moot=%d)', this.l4Partner, this.l4PartnerPing >= 0, this.lastChurn !== this.l4GoChurn, moot); return; }
           this.l4Acked = true;
         }
         if (this.TICK >= this.l4ExecAt) {
-          if (this.l4First && this.l4Acked && this.l4PartnerAck >= 0) {
+          if (this.l4First && this.l4Acked && this.l4PartnerAck >= 0 && !moot) {
             const o = newMsg('SWAPRDY'); o.id = this.id; o.tag = 5; this.emit(this.l4Partner, o); this.trace('SWAP-OUT', this.id, this.coord, 'partner=%d', this.l4Partner);
             this.l4Out = true; this.l4OutAt = this.TICK; this.l4OutExec = this.l4ExecAt; this.l4ExecAt = -1; this.hasCoord = false; this.f.wake(this.id);
-          } else if (this.TICK - this.l4ExecAt > (this.l4First ? this.w.lv.L4_LEAD : 2 * this.w.lv.L4_LEAD)) {
+          } else if ((this.l4First && moot) || this.TICK - this.l4ExecAt > (this.l4First ? this.w.lv.L4_LEAD : 2 * this.w.lv.L4_LEAD)) {
             if (this.l4First) { const v = newMsg('SWAPRDY'); v.id = this.id; v.tag = 4; this.emit(this.l4Partner, v); }
-            this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d did not answer', this.l4Partner);
+            this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, moot ? 'partner=%d: my reason ended' : 'partner=%d did not answer', this.l4Partner);
           } else this.f.wake(this.id);
         }
         return;

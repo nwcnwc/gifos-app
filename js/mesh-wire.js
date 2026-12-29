@@ -73,7 +73,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.136';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.137';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const VOTE_SIGN_MS = TM.VOTE_SIGN_MS, VOTE_LIVE_MS = TM.VOTE_LIVE_MS;   // L27.1: a standing vote is signed again this often; its newest signature counts this long
   const VOTE_BURST = 256, VOTE_RATE = 8;   // vote signatures one channel can make me verify: at once, and more per second
@@ -141,10 +141,11 @@
   // before L29.5 reads every LGCOMP as an L29.4 own-feed complaint (its lgRecv has no tag branch), so a duty complaint
   // must never reach one: on the wire it carries one more key, `l295`, which no older msg.js knows, so an older page drops
   // the frame whole (rejectUnknown) and nothing else changes; fromWire takes the key off, so the seat and its signature
-  // core read the seat's frame (fromWire(toWire(o)) is o).
-  function toWire(o) { eachDig(o, goOut); const pp = pplOut(o); if (pp) PP.set(o, pp); if (o && o.t === 'LGCOMP' && o.tag === 1) o.l295 = 1; return o; }
+  // core read the seat's frame (fromWire(toWire(o)) is o). Its taking back (L29.5.1, tag 2) carries `l2951` for the same
+  // reason: a page that knows only `l295` would read it as an own-feed complaint.
+  function toWire(o) { eachDig(o, goOut); const pp = pplOut(o); if (pp) PP.set(o, pp); if (o && o.t === 'LGCOMP' && o.tag > 0) o[o.tag === 1 ? 'l295' : 'l2951'] = 1; return o; }
   function fromWire(o, pp) {
-    if (o && o.l295 !== undefined) { o = Object.assign({}, o); delete o.l295; }
+    if (o && (o.l295 !== undefined || o.l2951 !== undefined)) { o = Object.assign({}, o); delete o.l295; delete o.l2951; }
     let has = !!(pp && typeof pp === 'object' && !Array.isArray(pp)); const names = has;
     eachDig(o, (d) => { if (Array.isArray(d.doors) && d.doors.some((e) => e && ((e.f | 0) & 2))) has = true; if (d && d.ppl !== undefined) has = true; });
     if (!has) return o;
@@ -273,6 +274,16 @@
     };
   }
 
+  // THE PAGE'S JOIN TICKET FOR A ROOM (gifos-net.js relayTicket) outlives its node: a page turned away at a full door knocks again
+  // with a new node, and a token that still lives is shown again, with no new proof of work. onBusy: the newest node's.
+  const pageTickets = new Map();   // relay base + room id -> { t, onBusy }
+  function pageTicket(relayBase, sid, onBusy) {
+    const key = relayBase + '|' + sid;
+    let k = pageTickets.get(key);
+    if (!k) { const n = k = { onBusy }; k.t = net.relayTicket({ relayBase, sid, onBusy: () => n.onBusy() }); pageTickets.set(key, k); }
+    k.onBusy = onBusy;
+    return k.t;
+  }
   // WHAT A PAGE SHOWS AT THE DOOR, and what it takes from the door's answers: the one address, join ticket, place in line and
   // socket rules of every page with a door socket, a seat's (createMeshNode) and a carried page's (js/meet-carry.js createDoor).
   // opts: the page's own (createMeshNode's): relayUrl, sid, tok, urlParams, prepareUrl, onRelayFail, onBusy, onFull
@@ -334,7 +345,7 @@
     // token, for THIS room and THIS device tag. The upgrade carries it as &jt=.
     // Minting starts as soon as the device tag is known (startTicket), so the
     // work is usually done before the first knock.
-    const ticket = net.relayTicket && relayBase ? net.relayTicket({ relayBase, sid: opts.sid, onBusy: () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } } }) : null;
+    const ticket = net.relayTicket && relayBase ? pageTicket(relayBase, opts.sid, () => { if (opts.onBusy) { try { opts.onBusy(); } catch (e) {} } }) : null;
     const devOf = (extra) => {
       const m = /[&?]dev=([^&]*)/.exec(extra);
       if (m) return decodeURIComponent(m[1]);
@@ -455,7 +466,6 @@
   //                   (multi-genesis OR same-key torn greeter halves).
   //                   opts = [{id, gkey, gateway, faces, tier, n}, …];
   //                   call node.chooseFork(id). Faces: Stage, else Stadium.
-  //   homeFaces()     optional: greeter attaches {stage:[pid], stadium:[pid]}
   //                   on HOME for the pick-one UI
   //   onGossip(src,m,ageMs) room-wide app traffic delivery (exact-once); ageMs = time held by relays
   //   onRelayMsg(m)   every relay frame the wire does not consume — 'whoami',
@@ -897,6 +907,13 @@
     // The last few frames are kept and delivered when the page says the sender is in (replayHeld: a proof, an Admit),
     // so an honest seat whose proof is a frame behind its first word loses nothing.
     const heldFrames = new Map();   // sender -> [deliver, at] of its last frames kept back
+    // L8.61 A FOUNDER HAS NO ROOM BEHIND IT (the wire's half; env.js calls it in the seat's founding step). What I keep back for later
+    // was said in the room before: a goodbye held for its page's return, a withheld ask, frames kept from an outsider. None of it
+    // reaches the room that begins now.
+    function foundGone() {
+      for (const t of byeHeld.values()) clearTimeout(t);
+      byeHeld.clear(); byeArmed.clear(); byeMark.clear(); heldAsks.clear(); heldFrames.clear();
+    }
     function outsiderHolds(snd, deliver) {
       if (typeof opts.outsider !== 'function' || !raw || !snd) return false;
       if (Array.from(raw.occ.values()).includes(layer.ids.nid(snd))) return false;
@@ -1731,6 +1748,7 @@
         trace: opts.trace || null,
         onLinks: opts.onLinks || null,
         onLeft: (reload) => { if (opts.onLeft) { try { opts.onLeft(reload); } catch (e) {} } },
+        onFound: foundGone,   // L8.61
       });
       raw = penv.newSeat ? penv.newSeat() : new GifOS.meshSeat.Seat(penv.me, penv.world);   // the seat is mine (A3); env.seat() reads it back
       penv.world.onRecv = () => { if (!stopped) netEdge(); };
@@ -1972,7 +1990,7 @@
       // holding the new password can't decrypt any greeter blob (R6 reads as
       // "wrong password") until every greeter's E3 re-knock… which would also
       // have used the stale key, locking them out until a reload.
-      setKey(k) { if (k) { if (lockKey && net.sameKey(k, lockKey.k)) lockKey = null;   /* my own key has moved to the lock's: the door's entry and the room's key are one again (doorKey) */ if (k !== roomKey) { oldKeys.unshift(roomKey); if (oldKeys.length > 4) oldKeys.length = 4; keySetAt = Date.now(); lockedFired = false; doorFired = false; /* a new key re-arms the door challenge: a seated page re-keys in place (no new node), and a later change it misses must still ask */ } roomKey = k; sealedSoloRuns = 0; /* the counter means "sealed replies under MY CURRENT key" — evidence gathered under the old key must not fire a challenge past a re-key */ try { if (sock && sock.rejected) sock.kick(); } catch (e) {} /* credential change: the ONE sanctioned re-arm of a policy-rejected socket */ try { if (seat && seat.hasCoord && seat.state === 3 && seat.coord.pc === 0) { lastRegAt = 0; /* the old key's blob is what the door serves until this lands: never wait out the throttle */ reregister('setkey'); } } catch (e) {} } },
+      setKey(k) { if (k) { if (lockKey && (net.sameKey(k, lockKey.k) || (lockKey.took && !net.sameKey(k, roomKey)))) lockKey = null;   /* my own key has moved to the lock's, or past it to a newer password once the door had the lock: the door's entry and the room's key are one again (doorKey) */ if (k !== roomKey) { oldKeys.unshift(roomKey); if (oldKeys.length > 4) oldKeys.length = 4; keySetAt = Date.now(); lockedFired = false; doorFired = false; /* a new key re-arms the door challenge: a seated page re-keys in place (no new node), and a later change it misses must still ask */ } roomKey = k; sealedSoloRuns = 0; /* the counter means "sealed replies under MY CURRENT key" — evidence gathered under the old key must not fire a challenge past a re-key */ try { if (sock && sock.rejected) sock.kick(); } catch (e) {} /* credential change: the ONE sanctioned re-arm of a policy-rejected socket */ try { if (seat && seat.hasCoord && seat.state === 3 && seat.coord.pc === 0) { lastRegAt = 0; /* the old key's blob is what the door serves until this lands: never wait out the throttle */ reregister('setkey'); } } catch (e) {} } },
       stats() { return { peer, state: seat ? seat.state : 0, coord: (seat && seat.hasCoord) ? { pc: seat.coord.pc, r: seat.coord.r, i: seat.coord.i } : null, stranded: !!(seat && seat.stranded), tick: env.TICK, relayRefused, relayUnsent, adapter: (penv && penv.stats) ? penv.stats() : null, closes: relayCloses.slice() }; },
       // Greeter-list forensics: ring of recent onGreeters outcomes (listLen /
       // open / founded / action). See greeterTrace push in onGreeters.

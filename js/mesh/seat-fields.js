@@ -1053,6 +1053,7 @@
     ["l4PartnerAck", "i64"],   // long long = -1  (line 2071)
     ["l4GoChurn", "i32"],   // int = 0  (line 2071)
     ["l4Acked", "bool"],   // bool = false  (line 2071)
+    ["l4Why", "bool"],   // bool = false  (line 2071)
     ["l4Nb", "[KV]"],   // vector<KV>  (line 2071)
     ["l4First", "bool"],   // bool = false  (line 2071)
     ["l4Out", "bool"],   // bool = false  (line 2071)
@@ -1096,6 +1097,7 @@
     ["l295LiarT", "i32"],   // int = -1  (line 2078)
     ["l295HeadK", "i32"],   // int = -2  (line 2078)
     ["l295CellK", "u64"],   // uint64_t = 0  (line 2078)
+    ["l295QCk", "u64"],   // uint64_t = 0  (line 2078)
     ["l295Mu", "{i32:i64}"],   // OMap<int,long long>  (line 2079)
     ["l295Sent", "{i32:i64}"],   // OMap<int,long long>  (line 2079)
     ["l295Comp", "{i32:i64}"],   // OMap<int,long long>  (line 2079)
@@ -1685,6 +1687,7 @@
     l4PartnerAck: -1,
     l4GoChurn: 0,
     l4Acked: false,
+    l4Why: false,
     l4First: false,
     l4Out: false,
     l4OutAt: -1,
@@ -1718,6 +1721,7 @@
     l295LiarT: -1,
     l295HeadK: -2,
     l295CellK: 0,
+    l295QCk: 0,
     l828At: -1,
     oldLineAt: -1,
     oldSr: 0,

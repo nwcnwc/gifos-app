@@ -2,6 +2,24 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.137",
+      "date": "2026-12-27",
+      "headline": "Nobody loses the speaker's sound when the speaker's connection recovers",
+      "critical": true,
+      "features": [
+        "When someone's network changes, a connection that is just coming back is no longer cut off."
+      ],
+      "fixes": [
+        "When a speaker's connection drops and recovers, everybody keeps hearing them.",
+        "The sixth person comes into a hosted meeting at once instead of waiting about half a minute.",
+        "When two people set a new password at almost the same moment, everybody who has the newer one gets in.",
+        "The Home Screen shows its words even when its dictionary fails to load.",
+        "When you make a device one of yours from a saved file, the contacts on it are kept.",
+        "Bots come back to the meeting after a network break.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.136",
       "date": "2026-12-27",
       "headline": "After someone is removed from a meeting, a new password lets everyone else back in",

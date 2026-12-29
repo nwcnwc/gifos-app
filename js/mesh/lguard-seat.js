@@ -30,6 +30,13 @@
       return out;
     },
 
+    // C++: mesh_lguard_seat.inc:Seat::l295Wit
+    // L29.5: does x owe me a hot duty slot, at a cell where I list it? Returns that cell's key or null (the C++ returns bool and fills xk).
+    l295Wit(x) { const ol = ownedLinks(this.coord); for (const o of ol) { const k = ckey(o); if (this.occGet(k) !== x) continue; const dc = this.l295DutyCells(o); for (const z of dc) if (z === ckey(this.coord)) return k; } return null; },
+    // C++: mesh_lguard_seat.inc:Seat::l295Agree
+    // L29.5: do enough of the duty receivers I list (w of them) stand by a complaint about me?
+    l295Agree() { let w = 0, agree = 0; for (const k of this.l295DutyCells(this.coord)) { const x = this.occGet(k); if (x < 0 || x === this.id || !this.linkRole(x, Seat.LR_OWNED)) continue; w++; if (this.l295Comp.has(x)) agree++; } return { w, agree, stands: w >= 2 && agree >= Math.max(K.L29_QMIN, Math.trunc(w / 2) + 1) }; },
+
     // C++: mesh_lguard_seat.inc:Seat::headMute
     // My head's owed slot is mute in my own reading (L29.5): the duties pass to me as if it were gone (headOut), and nothing else changes.
     headMute() {
@@ -116,6 +123,7 @@
           else { if (this.l295Mu.delete(m.id)) this.trace('L295-BACK', this.id, this.hasCoord ? this.coord : null, 'from=%d', m.id); this.l295Sent.delete(m.id); }
           return;
         }
+        if (m.tag === 2) { const xk = this.hasCoord && this.state === 3 ? this.l295Wit(m.id) : null; if (xk !== null) { const c = newMsg('LGCOMP'); c.tag = 2; c.id = this.id; c.ck = ckey(this.coord); c.child = m.id; c.oCk = xk; c.sig = true; c.sigAt = this.TICK; this.emit(m.id, c); this.trace('L295-TAKEBACK', this.id, this.coord, 'about=%d', m.id); } return; }   // L29.5.1: a slot I read mute arrives again: I take my complaint back at once
         if (m.hold) { if (!this.lgStv.has(m.id)) this.lgStv.set(m.id, this.TICK - K.L29_STARVE); } else { this.lgStv.delete(m.id); this.lgSentAt.delete(m.id); }
         return;
       }
@@ -132,6 +140,11 @@
         const dc = this.l295DutyCells(this.coord); let ok = false; for (const k of dc) if (k === m.ck && this.occGet(m.ck) === m.id) ok = true; if (ok && !this.linkRole(m.id, Seat.LR_OWNED)) ok = false;
         if (!ok) return;   // only a seat I list at one of my duty receiver cells is a witness
         this.l295Comp.set(m.id, this.TICK); return;
+      }
+      if (m.t === 'LGCOMP' && m.tag === 2) {   // L29.5.1: a receiver takes its duty complaint back: what I owe it arrives. Its own word over its own link, never a carried one (a copy played again would silence a true complaint)
+        if (m.child !== this.id || m.oCk !== ckey(this.coord) || !this.linkIs(m, m.id) || !this.l295Comp.delete(m.id)) return;
+        if (this.l295Q && this.l295QCk === m.oCk) { const q = this.l295Agree(); if (!q.stands) { this.l295Q = false; this.trace('L295-HEARD', this.id, this.coord, 'agree=%d of %d after=%lld', q.agree, q.w, this.TICK - this.l295QAt); } }   // the quorum of this cell stands no more, and I delivered: the mark goes with it
+        return;
       }
       if (m.t === 'LGCOMP') {
         if (m.child !== this.id || m.oCk !== ckey(this.coord)) return;
@@ -174,26 +187,24 @@
       }
       if (this.lgLiarT >= 0 && this.lgLiarT !== this.id && this.TICK - this.lgLiarAt >= K.L29_REPEAT) { const xk = this.lgIsWit(this.lgLiarT); const wit = xk !== null; const c = newMsg('LGCOMP'); c.id = this.id; c.ck = ckey(this.coord); c.child = this.lgLiarT; c.oCk = wit ? xk : 0; c.sig = true; c.sigAt = this.TICK; if (wit) this.emit(this.lgLiarT, c); this.lgLiarAt = this.TICK; this.lgCompN++; }
       // L29.5 the witness: a duty slot I am owed reads mute: a signed complaint to its sender at once and every L29_REPEAT
-      const witOf = (x) => { const ol = ownedLinks(this.coord); for (const o of ol) { const k = ckey(o); if (this.occGet(k) !== x) continue; const dc = this.l295DutyCells(o); for (const z of dc) if (z === ckey(this.coord)) return k; } return null; };
       for (const [x, since] of this.l295Mu) {
-        const xk = witOf(x);
+        const xk = this.l295Wit(x);
         if (xk === null || !this.linkRole(x, Seat.LR_OWNED)) continue;
         const s = this.l295Sent.get(x); if (s !== undefined && this.TICK - s < K.L29_REPEAT) continue;
         const c = newMsg('LGCOMP'); c.tag = 1; c.id = this.id; c.ck = ckey(this.coord); c.child = x; c.oCk = xk; c.sig = true; c.sigAt = this.TICK; this.emit(x, c); this.l295Sent.set(x, this.TICK); this.l295CompN++; this.trace('L295-COMPLAIN', this.id, this.coord, 'about=%d mute=%lld', x, this.TICK - since);
       }
       if (this.l295LiarT >= 0 && this.l295LiarT !== this.id && this.TICK - this.l295LiarAt >= K.L29_REPEAT) {   // `lguard dliar`: a hostile receiver's false duty complaint
-        const x = this.l295LiarT; const xk = witOf(x);
+        const x = this.l295LiarT; const xk = this.l295Wit(x);
         if (xk !== null) { const c = newMsg('LGCOMP'); c.tag = 1; c.id = this.id; c.ck = ckey(this.coord); c.child = x; c.oCk = xk; c.sig = true; c.sigAt = this.TICK; this.emit(x, c); } this.l295LiarAt = this.TICK; this.l295CompN++;
       }
       // L29.5 me: do enough of my duty receivers agree that I deliver nothing? Then I ask to move (word 5).
       {
         for (const [k, v] of this.l295Comp) { if (this.TICK - v > K.L29_WIN) this.l295Comp.delete(k); }
-        const dc = this.l295DutyCells(this.coord); let w = 0, agree = 0;
-        for (const k of dc) { const x = this.occGet(k); if (x < 0 || x === this.id || !this.linkRole(x, Seat.LR_OWNED)) continue; w++; if (this.l295Comp.has(x)) agree++; }
+        const { w, agree, stands } = this.l295Agree();
         if (w >= 1) { if (this.l295DutyAt < 0) this.l295DutyAt = this.TICK; } else this.l295DutyAt = -1;   // the hold runs only while a duty receiver is there to read me
-        const q = w >= 2 && agree >= Math.max(K.L29_QMIN, Math.trunc(w / 2) + 1) && !this.l295Deaf;   // `lguard mutehold`: a hostile head ignores its receivers
+        const q = stands && !this.l295Deaf; if (q) this.l295QCk = ckey(this.coord);   // `lguard mutehold`: a hostile head ignores its receivers
         if (q && !this.l295Q) { this.l295Q = true; this.l295QAt = this.TICK; this.trace('L295-QUORUM', this.id, this.coord, 'agree=%d of %d', agree, w); }
-        // The reading is refuted only by delivering: it clears only after L295_HOLD with a duty receiver there all along and no complaint.
+        // The reading is refuted only by delivering: it clears when my receivers take their complaints back (L29.5.1, lgRecv), or after L295_HOLD with a duty receiver there all along and no complaint.
         else if (this.l295Q && w >= 1 && this.l295DutyAt >= 0 && this.l295Comp.size === 0 && this.TICK - this.l295DutyAt > K.L295_HOLD) { this.l295Q = false; this.trace('L295-CLEAR', this.id, this.coord, 'held=%lld', this.TICK - this.l295QAt); }
       }
       if (this.lgComp.size && !this.lgQuit) {

@@ -653,6 +653,14 @@
       if (!fn) unwired.push(n);
       F[n] = fn ? guard(n, fn) : guard(n, () => { throw new Error('mesh env: ' + n + ' is not wired'); });
     }
+    // L8.61 A FOUNDER HAS NO ROOM BEHIND IT, the page's half. The laws close every connection my seat held as a seat (fabricFound in
+    // pclaws.js). What the page still holds of the room before goes in the same step: the frames that came off those connections
+    // since the last tick and wait here for the seat, the first-hand "heard" stamps of their senders, and what the wire keeps
+    // back for later (onFound: goodbyes held for a return, withheld asks and frames), and the page's own words about them (saidQ,
+    // M.7: a "bye" said in the tick of the founding marked a deep seat gone at the host for good). A refusal still in force the page
+    // says again to every new seat (memberDeaths in js/core/meeting.js). foundN tells the delivery loop of this tick that the seat it was feeding has founded.
+    let foundN = 0;
+    { const laws = F.fabricFound; F.fabricFound = (x) => { const n = laws(x) | 0; foundN++; inbox = []; heardQ = new Set(); saidQ = []; if (typeof o.onFound === 'function') { try { o.onFound(); } catch (e) {} } return n; }; }
     w.f = F;
     // the pc laws' own helpers fabricSend reads (not seat calls): L18's route test and cell
     for (const n of ['l18Route', 'l18Cell']) F[n] = guard(n, (pcw.fns && pcw.fns[n]) || (() => (n === 'l18Route' ? false : null)));
@@ -676,8 +684,9 @@
         const due = [];
         for (const t of [...bus.keys()].sort((a, b) => a - b)) { if (t > w.TICK) break; due.push(...bus.get(t)); bus.delete(t); }
         const ib = inbox; inbox = [];
-        for (const m of due) recvOne(s, m);
-        for (const [m, at, envl] of ib) { const d = w.TICK - at;   /* 0: the first boundary after arrival (the sim's 1-tick hop) */ st.delay[d <= 0 ? 0 : d === 1 ? 1 : 2]++; if (fh && !envl && m.routing && fhopRouteDrop(s, m)) continue; /* C++: mesh_fhop.inc:fhopIntercept: an envelope for me is the seat's, as it is */ recvOne(s, m); }
+        const f0 = foundN;   // L8.61: once my seat founds, the frames still in hand were said in the room before
+        for (const m of due) { if (foundN !== f0) break; recvOne(s, m); }
+        for (const [m, at, envl] of ib) { if (foundN !== f0) break; const d = w.TICK - at;   /* 0: the first boundary after arrival (the sim's 1-tick hop) */ st.delay[d <= 0 ? 0 : d === 1 ? 1 : 2]++; if (fh && !envl && m.routing && fhopRouteDrop(s, m)) continue; /* C++: mesh_fhop.inc:fhopIntercept: an envelope for me is the seat's, as it is */ recvOne(s, m); }
         if (heardQ.size) { const q = heardQ; heardQ = new Set(); if (!s.dead) for (const x of q) if (typeof s.heardFab === 'function') guard('seat.heardFab', () => s.heardFab(x))(); }   // C++: mesh_member.inc:Seat::heardFab
         if (saidQ.length) { const q = saidQ; saidQ = []; if (!s.dead) for (const [x, c] of q) { if (c < 0) { if (typeof s.unsaidFab === 'function') guard('seat.unsaidFab', () => s.unsaidFab(x))(); } else if (typeof s.saidFab === 'function') guard('seat.saidFab', () => s.saidFab(x, c))(); } }   // C++: mesh_member.inc:Seat::saidFab / unsaidFab. M.7's order: after this tick's frames and heard stamps, in arrival order, before the Seat's tick
         guard('unreachTick', () => unreachTick(s))();   // LAW M.8
@@ -692,14 +701,14 @@
     }
     // L29, the fabric's half (sim mesh_lguard.inc lguardFabTick): the duties my cell owes in load units, the budget my
     // device shows it can carry, the ladder, the inbound watch, and the leave when my receivers and my own reading agree.
-    let lgCap = -1, lgReadAt = 0, lgLeft = false; const lgStarved = new Set(), lgMuted = new Set();
+    let lgCap = -1, lgReadAt = 0, lgLeft = false; const lgStarved = new Set(), lgMuted = new Set(), lgOpen = new Set();   // lgOpen: the peers I read mute and have not heard since (L29.5.1)
     function lgFabric(s) {
       const K = C_.consts, full = s.tier === C_.enums.TIER_MOBILE ? K.L29_BUD_M : K.L29_BUD_D;
       if (s.lgQuit && !lgLeft) { lgLeft = true; if (measure.lgLeave) measure.lgLeave(); return; }
       if (!s.hasCoord || s.state !== 3) {   // no cell: no duty is owed me and I owe none; my readings end with my seat
         s.l295No = false;
         for (const pid of [...lgMuted]) { const m = msg.newMsg('LGSTARVE'); m.tag = 1; m.id = ID.nid(pid); m.to = me; m.from = -1; m.hold = 0; busAt(w.TICK + 1, m); }
-        lgMuted.clear(); s.lgLadder(); return;
+        lgMuted.clear(); lgOpen.clear(); s.lgLadder(); return;
       }
       const c = s.coord, held = (x) => { const v = s.occGet(topo.ckey(x)); return v >= 0 && v !== s.id; };
       let rx = 0;
@@ -734,8 +743,9 @@
       if (measure.lgNoMake) s.l295No = !!measure.lgNoMake();
       if (measure.lgDutyMute) {
         const mu = new Set(measure.lgDutyMute());
-        for (const pid of mu) if (!lgMuted.has(pid)) { lgMuted.add(pid); say(pid, true, 1); }
+        for (const pid of mu) if (!lgMuted.has(pid)) { lgMuted.add(pid); lgOpen.add(pid); say(pid, true, 1); }
         for (const pid of [...lgMuted]) if (!mu.has(pid)) { lgMuted.delete(pid); say(pid, false, 1); }
+        if (lgOpen.size && measure.lgDutyHeard) for (const pid of measure.lgDutyHeard()) if (lgOpen.delete(pid)) say(pid, false, 2);   // L29.5.1: it arrives again, in fact (a reading that lapsed with its link is no hearing)
       }
       if (!measure.lgStarve) return;
       const now = new Set(measure.lgStarve());
