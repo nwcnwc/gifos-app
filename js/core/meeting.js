@@ -115,6 +115,7 @@
       "meters": { get: function () { return meters; }, enumerable: true, configurable: true },
       "micLockWords": { get: function () { return micLockWords; }, enumerable: true, configurable: true },
       "micPeer": { get: function () { return micPeer; }, enumerable: true, configurable: true },
+      "mixHas": { get: function () { return mixHas; }, enumerable: true, configurable: true },
       "mixIn": { get: function () { return mixIn; }, enumerable: true, configurable: true },
       "modBlurOn": { get: function () { return modBlurOn; }, enumerable: true, configurable: true },
       "modOf": { get: function () { return modOf; }, enumerable: true, configurable: true },
@@ -208,6 +209,7 @@
       "stgEnded": { get: function () { return stgEnded; }, enumerable: true, configurable: true },
       "stgFedBy": { get: function () { return stgFedBy; }, enumerable: true, configurable: true },
       "stgHop": { get: function () { return stgHop; }, enumerable: true, configurable: true },
+      "stgOver": { get: function () { return stgOver; }, enumerable: true, configurable: true },
       "stgPath": { get: function () { return stgPath; }, enumerable: true, configurable: true },
       "stgPicTab": { get: function () { return stgPicTab; }, enumerable: true, configurable: true },
       "stgServed": { get: function () { return stgServed; }, enumerable: true, configurable: true },
@@ -2659,6 +2661,7 @@
       thinSeat = (h) => oneSound(h) && turnLinks.seatPeers().includes(h) && pipePeers('send').includes(h),   // a TURN seat I hold on such a link, my mix its ear
       voiceOnPc = (q) => ownVoiceFlows(q) || !!statusOf.get(q.id)?.muted || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length),
       mixStays = (h) => h === ridePeer() && (oneSound(h) || rowMates().some((m) => m !== h && m !== myId && !stageIds().includes(m) && (connsOf.get(h) || []).includes(m) && !carryOwnFlows(m) && !peers.get(m)?.bare && !(peers.has(m) && voiceOnPc(peers.get(m))))),
+      mixHas = () => { const h = pipePeers('ear')[0], u = h && mosIn.get('subu:' + h); return (u && !u.deadAt && u.meta && u.meta.vo) || []; },   // SUB.13.2.4: whom the mix that is my ear carries (its maker's word: vo). Everybody else I hold I add myself
       rideHolder = () => { const h = mixHolder(); return h && !(meshCoord() && mixStays(h)) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat)
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
@@ -20733,7 +20736,7 @@
     // the row+column fabric, two link-disjoint paths. Structural relay slots
     // (sub/x1/x2) keep the plain single sticky claim.
     const isRedun = (rk) => rk === 'sdm' || rk === 'sdx' || rk === 'sdn' || rk === 'sgs' || rk === 'ldm' || rk.indexOf('stg:') === 0 || rk.indexOf('sdrow:') === 0;
-    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm, mv: ann.mv }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
+    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm, mv: ann.mv, vo: Array.isArray(ann.vo) ? ann.vo : undefined }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
     // The strip's CELL ORDER (STAGE-FACES): who sits in cell 0..n-1, as the
     // compositing seat packed it. At most C peer ids, each a short string;
     // anything else is dropped, and a receiver without it falls back to the
@@ -21984,7 +21987,7 @@
           };
           // plane 5792: each Section 1 neighbour. a pipe that already carries this feed is left to the plane's pipe mix
           for (const t of s1peers) {
-            if (owner && pipesNow.indexOf(t) >= 0 && (pipeStg.get(owner) === t || mosAnn.has(t + '|' + key) || (!BROADCAST && !pipeVideo(t)))) continue;
+            if (owner && pipesNow.indexOf(t) >= 0 && (pipeStg.get(owner) === t || mosAnn.has(t + '|' + key) || (!BROADCAST && !stgOver(owner, t)))) continue;
             const picked = pick(t); if (!picked) continue;
             emitFull(key, t, slot, hopMeta(picked.h, picked.vp), slot, picked.stream, picked.sb);
           }
@@ -22007,7 +22010,7 @@
           const pipesNow = pipePeers('send');   // SUB.13.2: a pipe whose mix I send carries the Stage
           const skipOwn = (t) => !t || t === myId;
           for (const t of s1peers) {
-            if (pipesNow.indexOf(t) >= 0 && (pipeStg.get(myId) === t || mosAnn.has(t + '|' + ok) || (!BROADCAST && !pipeVideo(t)))) continue;   // PAIDSOUND: a broadcast viewer plays the Stage lane only (never a pipe's mix): its pipe gets the feed, sound first
+            if (pipesNow.indexOf(t) >= 0 && (pipeStg.get(myId) === t || mosAnn.has(t + '|' + ok) || (!BROADCAST && !stgOver(myId, t)))) continue;   // PAIDSOUND: a broadcast viewer plays the Stage lane only (never a pipe's mix): its pipe gets the feed, sound first
             if (skipOwn(t)) continue;
             pushOwn(ok, t, ok, (direct && !direct.has(t)) ? { h: 0, sb: 1 } : hm0, false);
           }
@@ -22069,7 +22072,10 @@
         out.push({ key: key, to: to == null ? null : to, upKey: null, meta: meta || {}, active: !chainBornParked(key, null), video: video || null, audio: audio });
       }
       // SUB.13.2.4: the holder whose mix is my whole ear: I play it and pass it to nobody (the room has every voice in it already)
-      const whole = pipePeers('ear').find(mixStays) || null;
+      const whole = pipePeers('ear').find(mixStays) || null, has = whole ? mixHas() : [];
+      const people = (parts) => parts.map((p) => (p[0][0] === 'g' ? p[0].slice(1) : p[1].own ? myId : p[1].seat)).filter(Boolean).concat(has);
+      const rides = (h) => !!(turnLinks && turnLinks.seatLink && turnLinks.seatLink(h)) && rowMates().includes(h);   // a seat I hold, or my holder, in my row
+      const through = (pt, h) => { const v = pt[1].seat && relayVia.get(pt[1].seat); return !!v && v.via === h; };   // a voice h carries to me: h adds it itself
       const headPipeMixFlows = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };   // as carryIn's
       // the column of my row whose child row that seat heads or stands in for (the down cell's seat, or the child the beat names), else -1
       const kidCol = (pid) => { if (!pid) return -1; for (let j = 0; j < Cn; j++) { const cell = { pc: c.pc, r: c.r, i: j }; const kv = s0.childOf ? s0.childOf.get(T.ckey(cell)) : null; if (occPid(T.down(cell)) === pid || (kv != null && kv === pid)) return j; } return -1; };
@@ -22084,6 +22090,7 @@
         for (const [mk, sf] of mosIn) {
           if (mk.indexOf('stg:') !== 0 || stgEnded(mk) || !sf || !sf.stream) continue;
           const o = mk.slice(4).split('^')[0];
+          if (h && rides(h) && has.includes(o)) continue;
           if (o === myId || o === h || pipeStg.get(o) === h || stgPath(sf).indexOf(vpId(h)) >= 0 || parts.some((p) => p[0] === 'g' + o)) continue;
           parts.push(['g' + o, { in: mk }]);
         }
@@ -22206,9 +22213,9 @@
         for (let i = 0; i < pipesS.length; i++) {
           const h = pipesS[i];
           if (holdOnly && headPipeMixFlows(h)) continue;   // carryIn forwards my head's mix for this end
-          const parts0 = mixOf(true, 'u' + h).filter((pt) => !(pt[1] && pt[1].seat === h));   // never that seat's own voice (a seat link's TURN seat that sits in my row now)
+          const parts0 = mixOf(true, 'u' + h).filter((pt) => !(pt[1] && (pt[1].seat === h || through(pt, h))));   // never that seat's own voice (a seat link's TURN seat that sits in my row now)
           const parts = h === upHolder ? noProducts(parts0) : parts0;   // SUB.13.10.1: up my uplink goes my branch, never the room it brings me
-          if (whole && thinSeat(h)) parts.push(['u' + whole, { in: 'subu:' + whole }]);   // SUB.13.9: a seat I hold on a thin link hears the room through my ear's mix
+          if (whole && rides(h)) parts.push(['u' + whole, { in: 'subu:' + whole }]);   // SUB.13.9: a seat I hold on a thin link hears the room through my ear's mix
           // SUB.4.1.2 (WALKSOUND): in the fail-back hold my head is back and its voice flows to me again; until its own mix for this end
           // flows (carryIn forwards that, and this mix stands down) my mix carries its voice too, as SUB.4.1.3's own mix of a non-acting
           // end does: a held end never sends the far end its room without the head that just came back (standinmix: 6.5 s without it).
@@ -22217,6 +22224,7 @@
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
           const meta = video ? Object.assign({}, pk.meta || {}, { alag: 0 }) : { n: 0, cols: 0, alag: 0 };
+          if (rides(h)) meta.vo = people(parts);
           // A live fold still has a track when its context exists and the parts are empty. Parts alone list the row; a null ship is not a diff.
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
@@ -22258,7 +22266,7 @@
           if (headPipeMixFlows(h)) continue;
           const pipe = pipes.indexOf(h) >= 0;
           const parts = [];
-          if (!pipe || thinSeat(h)) {   // SUB.13.2.4: a thin seat I hold hears the room in this mix alone
+          if (!pipe || rides(h)) {   // SUB.13.2.4: a seat I hold in my row hears the room in this mix alone while it lasts
             const dm = mosIn.get('sdm'), mine = mosIn.get('sdxu:' + h);
             // and never while that seat is the child of a cell of my row: its product is in my head's room mix by that way
             if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(mine && mine.stream) && kidCol(h) < 0 && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]);
@@ -22266,14 +22274,16 @@
           for (let j = 0; j < Cn; j++) {
             const fp = j === c.i ? myId : occPid({ pc: c.pc, r: c.r, i: j });
             if (!fp || fp === h || stagers.indexOf(fp) >= 0) continue;   // never that seat's own voice (a served seat that has since moved into my row)
+            if (has.includes(fp) || (whole && modMutedSeat(fp))) continue;
             const ref = fp === myId ? { own: 'mic' } : { seat: fp };
-            if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]);
+            if (!through([0, ref], h) && (0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]);
           }
-          if (whole && thinSeat(h)) parts.push(['u' + whole, { in: 'subu:' + whole }]);
+          if (whole && rides(h)) parts.push(['u' + whole, { in: 'subu:' + whole }]);
           if (pipe && !pipeVideo(h) && !BROADCAST) stageParts(parts, h);   // a served seat gets the Stage as its own feeds (stgServed)
           // the row's picture rides along when my l14 pack holds one (addProd lists no second sdn to a served seat)
           const pk = (0, /*()*/__M.packFor)('l14', h), video = pk && pk.track ? { pack: 'l14', skip: h } : null;
           const meta = video ? { n: (pk.meta || {}).n, cols: (pk.meta || {}).cols, alag: 0 } : { n: 0, cols: 0, alag: 0 };
+          if (rides(h)) meta.vo = people(parts);
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
         // SUB.4.1.5 (WALKSOUND2): THE END'S OWN EAR. My Stadium is my head's room view ('sdm'), and the far side reaches my ear in
@@ -22284,6 +22294,7 @@
         if (whole || !(dmE && dmE.stream && !dmE.deadAt && !(0, /*()*/__M.slotDark)('sdm'))) {
           const own = [];
           for (const h of whole ? [whole] : pipePeers('play')) { const uf = mosIn.get('subu:' + h); if (uf && uf.stream && !uf.deadAt && !(0, /*()*/__M.slotDark)('subu:' + h)) own.push(['u' + h, { in: 'subu:' + h }]); }
+          if (whole) for (const m of turnLinks.seatPeers()) if (rowMates().includes(m) && !has.includes(m) && !stagers.includes(m) && !modMutedSeat(m) && (0, /*()*/__M.partStream)({ seat: m })) own.push(['f' + m, { seat: m }]);   // the seats I hold reach nobody but through me
           if (own.length) push('ear', null, {}, null, { mix: 'ear', parts: own });
         }
       }
@@ -22689,7 +22700,8 @@
       };
     // TURN.11-13: the pipe carries video only while vouched (and not paused for a busy server). Unvouched: no picture is
     // composited for it at all, only its sound.
-    const pipeVideo = (pid) => !!(turnLinks && turnLinks.video(pid) && !turnVideoBlocked({ id: pid }));
+    const pipeVideo = (pid) => !!(turnLinks && turnLinks.video(pid) && !turnVideoBlocked({ id: pid })),
+      stgOver = (o, t) => pipeVideo(t) || (o === myId && t === ridePeer() && oneSound(t) && rowMates().includes(t));   // SUB.13.2.4: my own Stage feed goes up to my holder beside my mix, until it is heard there (voiceHere) and the mix ends
     // SPLIT HORIZON for the stage: a stager whose feed a pipe peer announced to me sits on that pipe's side (a pipe end
     // never sends back what came over it, so only that side can hold the feed first-hand). That feed never goes back over
     // that pipe, whichever mate my copy comes from. Forgotten when the pipe ends.
@@ -31110,7 +31122,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2068, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"lineVoice":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2068, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"lineVoice":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixHas":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgOver":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

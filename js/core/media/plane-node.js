@@ -1362,7 +1362,7 @@
         if (C.pipePeers('send').indexOf(t) < 0) return false;   // SUB.13.2: a pipe whose mix I send
         if (C.pipeStg && typeof C.pipeStg.get === 'function' && C.pipeStg.get(owner) === t) return true;
         if (C.mosAnn && typeof C.mosAnn.has === 'function' && C.mosAnn.has(t + '|' + key)) return true;
-        if (typeof C.pipeVideo === 'function' && !C.pipeVideo(t)) return true;
+        if (typeof C.stgOver === 'function' ? !C.stgOver(owner, t) : typeof C.pipeVideo === 'function' && !C.pipeVideo(t)) return true;
         return false;
       } catch (e) { return false; }
     }
