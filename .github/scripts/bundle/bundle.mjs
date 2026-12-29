@@ -105,6 +105,9 @@ function minify(src, sourcefile) {
 // and setters: the same properties (enumerable, configurable), a third of the letters, every line where it was.
 function partMaps(file, src) {
   if (!/\n  var api = \{ name: "[a-z]+", run: part, /.test(src)) return src;
+  // a call of another part's function, `(0, /*()*/__M.f)(`: that form hands it no `this`, and none of them reads one (guard: page-guards
+  // core-parts), so the bundle calls it plainly
+  src = src.replace(/\(0, \/\*\(\)\*\/(__\w+\.[\w$]+)\)\(/g, '$1(');
   const out = src.replace(/(\n  var api = \{ name: "[a-z]+", run: part, count: \d+), exports: \{[^{}]*\}(, needs: \{)/, '$1$2');
   if (out === src) throw new Error(file + ': the core part\'s "exports" map was not found where parts.js writes it');
   // the "needs" maps ({ name: 0 | 1 }) keep every entry; they are written as two lists of names, which pack smaller
