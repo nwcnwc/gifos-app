@@ -11209,11 +11209,14 @@
           try { const r = p.pc.addIceCandidate(null); if (r && r.catch) r.catch(() => {}); } catch (e) {}
         }
       } else if (msg.kind === 'status') {
-        // LAW ST.4: a section link's beat carries its table's hash; mine differs (and this pair of hashes is not answered yet):
+        // LAW ST.4: a section link's beat carries its table's hash; mine differs:
         // my pairs go back on that channel, and it pushes me each frame I lack.
         if (sigVia === 'dc' && typeof msg.sh === 'string' && meshNode && meshNode.stIsSection(from)) {
-          const q = peers.get(from), mine = meshNode.stHash(), k = msg.sh + '|' + mine;
-          if (msg.sh !== mine && q && q.dc && q.dc.readyState === 'open' && q.dc.__stSv !== k) { q.dc.__stSv = k; dcSend(q, { k: 'sig', msg: { kind: 'stsv', pairs: meshNode.stPairs() } }); }
+          const q = peers.get(from), d = q && q.dc, k = msg.sh + '|' + meshNode.stHash();
+          if (msg.sh !== meshNode.stHash() && d && d.readyState === 'open') {   // the ask may be lost: again on the 2nd, 4th, 8th.. beat of the same pair
+            d.__stSvN = d.__stSv === k ? d.__stSvN + 1 : 1; d.__stSv = k;
+            if (!(d.__stSvN & d.__stSvN - 1)) dcSend(q, { k: 'sig', msg: { kind: 'stsv', pairs: meshNode.stPairs() } });
+          }
         }
         // LAW ST.2: a stub names the whole status by its hash. The one I hold: the same word again (its receipt only). One I
         // cannot match: not taken; I ask on our channel, at most once a beat period, and the answer is the whole status.
