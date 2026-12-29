@@ -569,6 +569,9 @@
       }
       return out;
     }
+    // hostsKnown(): does hosts() speak for everybody I see? The fold names the hosts, and a seat just taken sees people its fold
+    // does not count yet: until it does, a host may be among them and hosts() cannot rule one out.
+    function hostsKnown() { const own = meetingPeople().find((d) => d.here), p = people(); return !!(own && p && own.n >= p.near); }
     // meetingPeople(): SUB.11 the people of my room and of the other rooms of the meeting by name, read from the fold that counts them (one
     // report, one clock): per door { door, here, n: its count, people: [{ id, nm, dv, muted, camOff, hand, bot }] } (SUB.11.1: the person's own status, the byte of its name entry) (here: my own room) (id null, nm '' until that person's
     // facts are here). n - people.length people are a count only ("and N more").
@@ -720,7 +723,7 @@
     const seen = (gid, lk, st) => { if (typeof gid !== 'string') return false; const a = gid.slice(0, gid.lastIndexOf(':')); if (st) { const k = kept.get(a), n = gseqOf(gid, a); return !!k && Number.isFinite(n) && n <= k.n; } return gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, a); };
     // DEBUG: the raw app list of my fold and the facts I hold of the ones it names
     const adFacts = () => { const s = raw(), d = s && s.rootDig; return !d ? null : { t: s.TICK, at: d.at, raw: (d.apps || []).map((e) => [String(P(e.id)).slice(0, 8), e.k, (() => { const f = facts.get(e.id); return !f ? 'no-fact' : [f.v, f.a ? f.a.ts : 'no-ad']; })()]), all: Array.from(facts.values(), (f) => [String(f.p).slice(0, 8), f.v, f.a ? f.a.ts : 0]) }; };
-    return { adFacts, ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, stAckOut, stAck, stHash, stPairs, stPush, stKeeps, stForget, stIsSection, stStats, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
+    return { adFacts, ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, stAckOut, stAck, stHash, stPairs, stPush, stKeeps, stForget, stIsSection, stStats, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, hostsKnown, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });
