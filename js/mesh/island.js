@@ -530,7 +530,7 @@
       return false;
     },
     // C++: mesh_island.inc:Seat::ringAlone   (L8.5.2: my view holds no Section-1 seat but me)
-    ringAlone() { if (!this.hasCoord || this.state !== 3 || this.coord.pc !== 0) return false; for (const [k, v] of this.occ) if (v >= 0 && v !== this.id && ckPc(k) === 0) return false; return true; },
+    ringAlone() { if (!this.hasCoord || this.state !== 3 || this.coord.pc !== 0) return false; for (const [k, v] of this.occ) if (v >= 0 && v !== this.id && ckPc(k) === 0) { const l = this.lineOf(v); if (l < 0 || this.line < 0 || l === this.line) return false; } return true; },   // a seat whose own frames stamp another founding is none of my ring, whichever cell my view put it in
 
     // C++: mesh_island.inc:Seat::l850Lone
     // L8.50.3: on the cell I founded (or the room's first page), and I have admitted nobody since
@@ -551,7 +551,7 @@
         this.trace('L8.50-ROOM', this.id, this.coord, 'to=%d line=%d', m.id, m.line); const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; h.c7Min = this.ringName(); h.c7Held = true; h.c7One = false; this.emit(m.id, h);   // one answer per HELLO received
         return true;
       }
-      const lone = this.l850Lone(), left = !lone && this.ringAlone() && !this.moving && this.lineAt >= 0 && m.lineAt >= 0 && m.lineAt < this.lineAt;   // L8.52.4 (mesh_ring.inc): the last seat of the younger room, alone on its ring, follows on the older room's one word
+      const lone = this.l850Lone(), left = !lone && this.ringAlone() && !this.moving && (this.line === this.id || !(this.lineAt >= 0 && m.lineAt >= 0 && this.lineAt < m.lineAt));   // L8.52.4 (mesh_ring.inc): the last seat of a room, alone on its ring, follows on the other room's one word exactly when that room stays (L8.50.1, L8.52.5): I founded my lineage, or mine is not the older
       if (m.c7Min < 0 || !(lone || left)) return false;   // L8.50.2
       this.trace(lone ? 'L8.50-LONE' : 'L8.52-LEFT', this.id, this.coord, 'via=%d ring=%d', m.id, m.c7Min);
       this.c7Yield(this.ringName(), 'L8.50-lone'); this.c7Old.clear(); this.l851Up = -1; return true;
@@ -604,6 +604,7 @@
       let n = 0;
       for (let k = 0; k < this.lastGreeters.length && k < this.lastGreetersAt.length && n < C; k++) {
         const g = this.lastGreeters[k]; if (g < 0 || g === this.id || g === this.l853From || this.lastGreetersAt[k] !== this.l853Ep || !this.l853Dated(g)) continue;
+        { const lg = this.lineOf(g), lf = this.lineOf(this.l853From); if (lg >= 0 && lf >= 0 && lg !== lf) continue; }   // L8.53.5: of the voucher's age, not of its room: a third founding
         if (this.l849Pick === g) this.l849Pick = -1;   // this greeting rides a friend (the voucher), it is not the listing's dial
         this.trace('L8.53-ASK', this.id, this.coord, 'via=%d to=%d at=%d', this.l853From, g, this.l853Ep); const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(g, h); n++;
       }
