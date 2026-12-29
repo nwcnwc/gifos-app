@@ -22211,7 +22211,7 @@
         push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]].concat(less(earParts), held().filter((p) => !earParts.some((q) => q[0] === 'u' + p[0].slice(1)))) : earParts });
         if (roomV) for (let j = 1; j < Cn; j++) {
           const mate = occPid({ pc: c.pc, r: c.r, i: j });
-          if (mate && !thinSeat(mate)) push('sdm', mate, roomMeta, roomPic, { mix: 'ear', parts: earParts });
+          if (mate && !thinSeat(mate)) push('sdm', mate, roomMeta, roomPic, { mix: whole ? 'sdm' : 'ear', parts: earParts });   // SUB.13.2.4: my own ear is another mix then
         }
         const heirOf = (cell) => { const sv = meshSeat(); if (!sv || !sv.childOf) return null; const v = sv.childOf.get(T.ckey(cell)); return v == null ? null : v; };
         for (let i = 0; i < Cn; i++) {
@@ -27516,7 +27516,7 @@
       let stad = false; const line = lineVoice(); if (line) add(line.ear || line.stream);   // L53.4: a door's one voice, or my cell's feeds: never both (syncStageEar's rule)
       for (const [k, f] of mosIn) {
         if (k.indexOf('stg:') === 0) { if (!line && !has.includes(k.slice(4).split('^')[0])) add(f && (f.ear || f.stream)); }   // the stage ear's copy (claimRedun: a dead primary's woken standby)
-        else if (k === 'sdm' && own && f && (f.quiet || (0, /*()*/__M.slotDark)('sdm'))) continue;   // L29.5.2, SUB.4.1.5: a head's copy that does not arrive gives way to the mix I hold
+        else if (k === 'sdm' && own && f && (mixed || f.quiet || (0, /*()*/__M.slotDark)('sdm'))) continue;   // L29.5.2, SUB.4.1.5, SUB.13.2.4: a head's copy that does not arrive, or lacks my row, gives way to the mix I hold
         else if ((k === 'sdm' || k === 'sd') && add(f && f.stream)) stad = true;
       }
       // A head plays its own ear fold as the Stadium (mixIn 'ear': the rows past its own, its pipes and subs). A seat

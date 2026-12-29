@@ -1649,7 +1649,7 @@
       let stad = false; const line = C.lineVoice(); if (line) add('stage', 'door', null, line.ear || line.stream);   // L53.4: a door's one voice, or my cell's feeds
       for (const [k, f] of C.mosIn) {
         if (k.indexOf('stg:') === 0) { if (!line && !has.includes(k.slice(4).split('^')[0])) add('stage', 'stage', null, f && (f.ear || f.stream)); }   // the ear's copy (claimRedun f.ear)
-        else if ((k === 'sdm' || k === 'sd') && !(k === 'sdm' && ((f && f.quiet) || slotDark('sdm')) && downStreams.get('earView')) && add('stadium', k, null, f && f.stream)) stad = true;   // SUB.4.1.5, L29.5.2: a dark or quiet head's view gives way to my own ear
+        else if ((k === 'sdm' || k === 'sd') && !(k === 'sdm' && ((f && f.quiet) || slotDark('sdm') || C.pipePeers('ear').length) && downStreams.get('earView')) && add('stadium', k, null, f && f.stream)) stad = true;   // SUB.4.1.5, L29.5.2: a dark or quiet head's view gives way to my own ear
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
       for (const c of C.carryHosts.values()) if (c.voice && c.voice.output) out.push({ path: 'carry', who: String(c.far).slice(0, 8), name: c.name || 'carried', node: c.voice.output, g: 1 });

@@ -5905,8 +5905,8 @@
       // construction (a neighbour's mix would contain MY row), so the old
       // verbatim re-fan of the shared 'sd' is gone with the shared 'sd'.
       // Non-heads: my head's room pack ('sdm') is my Stadium, less my row (hidden here, by the ids it carries).
-      // SUB.4.1.5: while my head's view does not flow, my own ear (the far side's mix I hold first-hand, mixIn's 'ear') is its sound.
-      if (!iAmHead && !actHead) { const sdm = __C.mosIn.get('sdm'), sdmFlows = !!sdm && !!sdm.stream && !sdm.deadAt && !(mosFb.get('sdm') || {}).dark, snd = !sdmFlows && earSt ? earSt : (sdm ? sdm.stream : null); paintRoomView(sdm ? sdm.el : null, sdm ? blockMeta(sdm) : null, snd, c, sdm && sdm.meta && snd === sdm.stream ? (sdm.meta.alag || 0) : 0); }
+      // Its sound is my own ear when mixIn makes me one: my head's view does not flow (SUB.4.1.5), or my holder's mix is all I hear (SUB.13.2.4).
+      if (!iAmHead && !actHead) { const sdm = __C.mosIn.get('sdm'), snd = earSt || (sdm ? sdm.stream : null); paintRoomView(sdm ? sdm.el : null, sdm ? blockMeta(sdm) : null, snd, c, sdm && sdm.meta && snd === sdm.stream ? (sdm.meta.alag || 0) : 0); }
       // STAGE EAR: sum the per-stager feeds I hold, skipping my own.
       if (stagers.length || (0, /*()*/__C.lineVoice)()) ensureStageEar();
       syncStageEar(stagers);
