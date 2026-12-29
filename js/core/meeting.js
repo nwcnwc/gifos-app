@@ -13278,15 +13278,16 @@
     // password exactly as it asks a newcomer. So a room taken over by
     // unwanted guests is cleared by one password change; the admin tells the
     // people they want the new password some other way. The generation is
-    // recorded (a replay of the same order is spent) and the password I held
-    // is forgotten: it is not this room's any more. The page reloads, so it
+    // recorded (a replay of the same order is spent) and this page holds no
+    // password any more; what the device saved is shown to the door once, for
+    // the order does not say whether it changed. The page reloads, so it
     // knocks as a newcomer with nothing left over from its old seat, and the
     // prompt says why it is being asked (PW_CHANGED_KEY).
     const PW_CHANGED_KEY = 'gifos_pw_changed';
     function pwBootToDoor(m, p) {
       pwLog('pwreset-boot from=' + String((p && p.id) || '?').slice(0, 6) + ' ep=' + m.ep + ' myEp=' + pwEpoch);
       if (typeof clog === 'function') clog('pw-boot ep=' + m.ep + ' (admin changed the password)');
-      storePwEpoch(m.ep);
+      storePwEpoch(m.ep); pwSaidAt(m.ep, 2);
       pwLeaveForDoor(m.ep, p && p.id, m);
     }
     function pwLeaveForDoor(ep, from, order) {   // order: the host's signed frame that sent me (a page passes it on before it leaves)
@@ -13294,7 +13295,7 @@
       if (pwLeaveForDoor.going) return;   // once: the order's copies and the door's own refusal can both arrive while the order is being passed on
       pwLeaveForDoor.going = true;
       heldGrant = null; grantHoldUntil = 0; retainedGrant = null;
-      if (roomPw) storePw('');   // held none (a hosted room before its host): what I saved is still a candidate for the door the host just locked
+      storePw('', true);   // out of this page, not off the device: the order does not say whether the password is another one, the door does. The page that loads next shows it what I saved
       pwBlocked = true;
       mediaJoined = false; (0, /*()*/__M.quietAtDoor)();
       // The same identity comes back (ensureIdentity): one peer id, so the
@@ -13746,7 +13747,7 @@
           if (!o || String(o.by) !== String(pid) || !roleVer.has(key)) { checked(); return; }   // a statement proves the member it names, beside that member's name only
           const ts = +o.ts || 0, was = roleBy.get(pid);
           if (was === undefined || ts > was) {
-            roleBy.delete(pid); roleBy.set(pid, ts); roleHold.delete(pid); roleHold.set(pid, 'hold' in o ? o.hold : null); rolePw.set(pid, pwSaidOk(o.pw));   // null: this statement has no hold field (an older page)
+            roleBy.delete(pid); roleBy.set(pid, ts); roleHold.delete(pid); roleHold.set(pid, 'hold' in o ? o.hold : null); rolePw.set(pid, o.pw && o.pw[1] === 2 ? null : pwSaidOk(o.pw));   // null: this statement has no hold field (an older page)
             if (roleBy.size > ROLE_VER_MAX) { const old = roleBy.keys().next().value; roleBy.delete(old); roleHold.delete(old); rolePw.delete(old); }
           }
           const had = admins.slice(); admins = adminsNow();
@@ -14354,18 +14355,20 @@
     // check here. That grant must not then read as a replay.
     function raisePwFloor(ep) { pwEpoch = ep; try { myStatus.pwEp = ep; } catch (e) {} try { localStorage.setItem(pwEpochKey(), String(ep)); } catch (e) {} mirrorRoomState({ pwEp: ep }); }
     function storePwEpoch(ep) { pwHeldEp = ep; pwEpoch = ep; try { myStatus.pwEp = ep; } catch (e) {} try { localStorage.setItem(pwEpochKey(), String(ep)); } catch (e) {} mirrorRoomState({ pwEp: ep }); }
-    // WHAT THIS DEVICE LAST HEARD DECIDED ABOUT THE ROOM'S PASSWORD: [generation, 1 a password | 0 taken off], kept beside the
+    // WHAT THIS DEVICE LAST HEARD DECIDED ABOUT THE ROOM'S PASSWORD: [generation, 1 a password | 0 taken off | 2 a password, and
+    // whether the one saved here is it only the door can say: a host's order names none], kept beside the
     // saved password (its own key: a password taken off leaves nothing else behind). Written only with a decision itself: a
     // host's signed order or removal, my own, or the password I typed (generation 0 when no order named one). Never from a
     // pulse: a guest can raise the floor above, not this. A host's statement carries it (refreshRoleSig), so the hosts of a
-    // room know whose password is the newest (pwBringRoom).
+    // room know whose password is the newest (pwBringRoom). At 2 this page has no word to give and brings nothing: what it saved
+    // may be the password that order retired. The door that takes it makes it a 1.
     const pwSaidKey = () => 'gifos_vpwsaid_' + roomKey();
     let pwSaidRec = null;
-    function pwSaidAt(ep, on) { pwSaidRec = [ep, on ? 1 : 0]; try { localStorage.setItem(pwSaidKey(), JSON.stringify(pwSaidRec)); } catch (e) {} }
-    const pwSaidOk = (r) => (Array.isArray(r) && r.length === 2 && pwEpInt(r[0]) && (r[1] === 0 || r[1] === 1) ? r : null);
+    function pwSaidAt(ep, on) { pwSaidRec = [ep, on === 2 ? 2 : on ? 1 : 0]; try { localStorage.setItem(pwSaidKey(), JSON.stringify(pwSaidRec)); } catch (e) {} }
+    const pwSaidOk = (r) => (Array.isArray(r) && r.length === 2 && pwEpInt(r[0]) && (r[1] === 0 || r[1] === 1 || r[1] === 2) ? r : null);
     // A password decided on counts only while I hold it, a removal also when a password from before it is still saved here; a
     // password saved before this record existed is of generation 0.
-    const pwSaidNow = () => (roomPw || pwBring ? pwSaidRec || [0, 1] : pwSaidRec && !pwSaidRec[1] ? pwSaidRec : null);
+    const pwSaidNow = () => (pwSaidRec && pwSaidRec[1] === 2 ? null : roomPw || pwBring ? pwSaidRec || [0, 1] : pwSaidRec && !pwSaidRec[1] ? pwSaidRec : null);
     // Typing the password at the door: the door takes only the room's current
     // password, so a page the admin's SIGNED order for generation g sent here
     // holds at least g (the order's ep rides the door note, pwLeaveForDoor).
@@ -14429,10 +14432,11 @@
       if (stored && !at) touchPw(); // age unknown → start the clock now (see PW_TTL)
       try { const st = parseInt(localStorage.getItem(pwEpochKey()), 10); pwEpoch = Math.max(pwEpoch, pwEpInt(st) ? st : 0); myStatus.pwEp = pwEpoch; } catch (e) {} // a poisoned store reads as 0 (pwEpInt)
     }
-    function storePw(v) {
+    function storePw(v, memory) {   // memory: this page's only; what the device has saved stays
       roomPw = v || ''; pwSince = Date.now(); pwProvisional = false; /* every explicit adoption (grant, admin set, typed challenge) ends provisionality */
       pwRedo = null;   // the room's word since then is newer than the change this page sent before its reload
       pwFromStore = false; pwHeld = ''; // an EXPLICIT adoption is this room's own word — never a candidate
+      if (memory) return;
       try {
         if (roomPw) { localStorage.setItem(pwKey(), roomPw); localStorage.setItem(pwAtKey(), String(Date.now())); }
         else { localStorage.removeItem(pwKey()); localStorage.removeItem(pwAtKey()); }
@@ -14892,10 +14896,11 @@
           }
           // A locked door asks a host as it asks anyone: an equal host presents the room's current password.
           pwLog('R6-LOCKED → pw modal');
-          // A SAVED PASSWORD IS FORGOTTEN ONLY WHEN THE DOOR REFUSED IT: this very password, shown as its proof. A list I could
+          // A HOSTED ROOM'S SAVED PASSWORD IS NEVER FORGOTTEN AT A REFUSAL: the lock that refused it may be gone a moment later
+          // (two hosts set the password together), and the page is not told. It is replaced when the door takes another one, and
+          // it expires (PW_TTL). An open room's goes when the door refused this very password, shown as its proof; a list I could
           // not read is no refusal: its writer may be on its way to another key.
-          // A host's stays: it is the host's own word for this room, and another host's lock takes nothing from it.
-          if (door && roomPw && (pwFromStore || pwProbe === 'restored')) { if (admKey || amAdmin) pwFromStore = false; else forgetPw('the door refused it'); }
+          if (door && roomPw && (pwFromStore || pwProbe === 'restored')) { if (av) pwFromStore = false; else forgetPw('the door refused it'); }
           pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); askPw(pwChangedWhy());
         },
         // THE DOOR SAID NO, IN A CLOSE CODE: 4007 is a vote-off's verdict; every other policy code keeps its own path.
@@ -15244,7 +15249,7 @@
             net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; });
             rekeyRoom();
             reactRoomState();
-          } else if (m.locked) pwLog('stored pw validated by the gated door');
+          } else if (m.locked) { pwLog('stored pw validated by the gated door'); if (pwSaidRec && pwSaidRec[1] === 2) { pwHeldEp = Math.max(pwHeldEp, pwSaidRec[0]); pwSaidAt(pwSaidRec[0], 1); } }
         }
         if (!!av && amAdmin) {
           const bootGen = meshBootGen;
@@ -16092,6 +16097,7 @@
         if ((js && js.state === 'connecting') || hostWait()) return;   // cannot know yet who is here: the seat tick calls again
         if (!meshNode.hostsKnown()) { if (!pwBringRoom.said) { pwBringRoom.said = true; pwLog('bring: waiting until the room\'s list names everybody here'); } return; }   // just seated: a host may be among those the fold does not name yet, so "no host" means nothing (the wait ends by itself: layer.js hostsKnown)
         let top = myId, best = pwSaidNow();
+        if (!best) { pwBring = ''; pwLog('bring: a host set another password since, and the door never took mine'); return; }
         for (const id of adminsNow()) { const r = id === myId ? null : rolePw.get(id); if (r && (r[0] > best[0] || (r[0] === best[0] && id < top))) { top = id; best = r; } }
         if (!best[1]) { pwBring = ''; pwLog('bring: a host took the password off, the room stays open'); return; }
         if (top !== myId) return;   // he brings it; the seat tick calls again

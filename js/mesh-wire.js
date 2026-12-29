@@ -417,7 +417,9 @@
         if (l && l.check && l.at) l.done(true);
         // Let in on the proof of my own lock, whose answer never came: that password is the door's. It is not locked a second
         // time (the room behind the door may be another host's by now): my seat knocks, as after an answered lock (L8.56.5).
-        else if (l && l.shown && l.door) { l.over = true; if (me.lockTaken) me.lockTaken(l); l.done(true); }
+        // Only a door that says it is LOCKED: the lock lives in the connections, and everybody it put out may have gone before
+        // I came back. Such a door is open to anybody's proof, and the lock goes out again on this connection.
+        else if (l && l.shown && l.door && m.locked === true) { l.over = true; if (me.lockTaken) me.lockTaken(l); l.done(true); }
         if (l) l.asks = false;
         return false;
       }
