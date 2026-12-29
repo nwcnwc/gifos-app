@@ -15958,7 +15958,7 @@
         let js = null;
         try { js = joinState(); } catch (e) {}
         if ((js && js.state === 'connecting') || hostWait()) return;   // cannot know yet who is here: the seat tick calls again
-        if (!meshNode.hostsKnown()) return;   // just seated: the fold that names the hosts does not count everybody I see yet, so "no host" from it means nothing
+        if (!meshNode.hostsKnown()) { if (!pwBringRoom.said) { pwBringRoom.said = true; pwLog('bring: waiting until the room\'s list names everybody here'); } return; }   // just seated: a host may be among those the fold does not name yet, so "no host" means nothing (the wait ends by itself: layer.js hostsKnown)
         let top = myId, best = pwSaidNow();
         for (const id of adminsNow()) { const r = id === myId ? null : rolePw.get(id); if (r && (r[0] > best[0] || (r[0] === best[0] && id < top))) { top = id; best = r; } }
         if (!best[1]) { pwBring = ''; pwLog('bring: a host took the password off, the room stays open'); return; }

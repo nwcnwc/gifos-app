@@ -412,7 +412,7 @@
 
     // ---- leaf: my facts into the seat, and the people the seat's digest names ---------------------------------
     const leaf = newLeaf(); let refuses = false, fedSeat = null, fedGen = 0, leafGen = 1;
-    const KC = () => (GifOS.meshConsts ? GifOS.meshConsts.consts : { LEASE_T: 220 });
+    const KC = () => (GifOS.meshConsts ? GifOS.meshConsts.consts : { LEASE_T: 220, DIG_TTL: 60, K_NAMED: 12, MEMBER_LIVE_T: 28 });
     const TP = () => GifOS.meshTopo;
     const facts = new Map(), tags = new Map();   // seat id -> { p, v, nm, dv, a, seen }; tag int -> { t, seen }
     const sent = new Map(), wants = new Map();   // peer -> Map(what -> { v, at }): what it has from me; peer -> Set(what): what it lacks from me
@@ -569,9 +569,34 @@
       }
       return out;
     }
-    // hostsKnown(): does hosts() speak for everybody I see? The fold names the hosts, and a seat just taken sees people its fold
-    // does not count yet: until it does, a host may be among them and hosts() cannot rule one out.
-    function hostsKnown() { const own = meetingPeople().find((d) => d.here), p = people(); return !!(own && p && own.n >= p.near); }
+    // hostsKnown(): does hosts() speak for everybody of my room? The fold names the hosts, and a seat just taken holds people its
+    // fold does not name yet: a host may be among them. Asked per person: wait while a seat of my own room that is neither late
+    // nor gone is not named by my fresh fold. Where the names are cut at K_NAMED (claimants are named first) the count stands in.
+    // Never for ever: a lease after the wait began the answer is yes, whatever one seat hides from the fold. Even then it needs a
+    // fresh fold and a cell held for MEMBER_LIVE_T: a seat that has just moved has no list yet (M.4.1: my view is being learned).
+    let unknownSince = -1;
+    function hostsKnown() {
+      const s = raw(); if (!s || s.state !== 3 || !s.hasCoord) return false;
+      if (hostsCovered(s)) { unknownSince = -1; return true; }
+      if (unknownSince < 0 || s.TICK < unknownSince) unknownSince = s.TICK;
+      return s.TICK - unknownSince >= KC().LEASE_T && foldFresh(s) && s.TICK - s.seatedAt >= KC().MEMBER_LIVE_T;
+    }
+    const foldFresh = (s) => { const d = s.rootDig; return !!d && d.at >= 0 && s.LT() - d.rx <= KC().DIG_TTL; };
+    function hostsCovered(s) {
+      if (!foldFresh(s)) return false;   // an old fold names nobody
+      const d = s.rootDig;
+      const SM = GifOS.meshSeat || (typeof require === 'function' ? require('../seat.js') : null);
+      let live = 0, unnamed = false;
+      for (const x of new Set(s.occ.values())) {
+        if (x < 0 || x === s.id) continue;
+        const st = s.mSt.get(x); if (st === SM.MS_LATE || st === SM.MS_GONE) continue;
+        live++; if (!s.mNamedNow(x)) unnamed = true;
+      }
+      if (!unnamed) return true;
+      let named = 0; for (const e of d.ppl) if (e.k < 0) named++;
+      const seats = Math.max(0, Math.max(0, d.n) + d.leased);
+      return named >= KC().K_NAMED && named < seats && 1 + live <= seats;
+    }
     // meetingPeople(): SUB.11 the people of my room and of the other rooms of the meeting by name, read from the fold that counts them (one
     // report, one clock): per door { door, here, n: its count, people: [{ id, nm, dv, muted, camOff, hand, bot }] } (SUB.11.1: the person's own status, the byte of its name entry) (here: my own room) (id null, nm '' until that person's
     // facts are here). n - people.length people are a count only ("and N more").
