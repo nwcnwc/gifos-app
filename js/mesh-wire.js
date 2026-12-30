@@ -73,7 +73,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.139';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.140';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const VOTE_SIGN_MS = TM.VOTE_SIGN_MS, VOTE_LIVE_MS = TM.VOTE_LIVE_MS;   // L27.1: a standing vote is signed again this often; its newest signature counts this long
   const VOTE_BURST = 256, VOTE_RATE = 8;   // vote signatures one channel can make me verify: at once, and more per second
@@ -1158,7 +1158,7 @@
           if (atDoor !== doorNow()) return;   // a door's answer counts only while that door is mine: my door moved since this socket knocked there
           askedAt = 0;
           if (lockEnds()) return;   // L8.56: from my lock's leaving to my seat's step through the door, the door's words are about the room that ends ("your door is empty" at a door past the first one, tag 3, has the page ask the service for a grant for it; an entry under the new key reads as a wrong password). My seat's own knock is answered after the step
-          if (lockedFired && !(seat && seat.state === 3)) return;   // a bad password is the lock prompt: an empty list here would mint a founder
+          if (doorFired && !(seat && seat.state === 3)) return;   // the door refused my password: an empty list here would mint a founder. (Entries I could not read are no refusal: I read on, and get in when somebody I can read is there, or nobody is)
           m.atDoor = atDoor;   // SUB.1.1: the answer names the door this socket knocked
           onGreeters(m);
           if (opts.onDoor) { try { opts.onDoor('seated', m); } catch (e) {} }
@@ -1347,7 +1347,7 @@
       if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift();
     }
 
-    function fireLocked(door) { if (!lockedFired || (door && !doorFired)) { lockedFired = true; if (door) doorFired = true; if (opts.onLocked) opts.onLocked(!!door); } }   // door: the door itself refused me; else only blobs I cannot open
+    function fireLocked(door) { if (!lockedFired || (door && !doorFired)) { lockedFired = true; if (door) doorFired = true; if (opts.onLocked && opts.onLocked(!!door) === false) lockedFired = false; } }   // door: the door itself refused me; else only blobs I cannot open (false: no refusal, the page holds the password: I read on)
 
     const entryWord = (o) => (typeof o.nw === 'string' && /^[0-9a-f]{8}[012]?$/.test(o.nw) ? o.nw.slice(0, 8) + ':' + o.nw.slice(8) : '');   // an opened door entry's network word
     // SUB.2.9: the network words of the greeters the door list names at the meeting's other doors, from their sealed entries. An entry my key
@@ -1499,7 +1499,7 @@
       }
       if (list.length && !ids.length) {
         action = preState !== 3 ? 'locked' : 'drop-seated-sealed';
-        if (preState !== 3) fireLocked(); // R6: sealed list I can't read — wrong password (joiners only)
+        if (preState !== 3) { fireLocked(); if (!lockedFired) doorAsked(); } // R6: sealed list I can't read — wrong password (joiners only). No refusal: my knock is not answered yet, and goes again like any other (DOOR_PONG_WAIT_MS)
       } else if (!ids.length && !m.founded) {
         action = 'hold-mint-gap';                                         // hold; the join loop re-knocks
         if (preState === 3) penv.relayFrame({ t: 'greeters', list: [], sr: m.atDoor });   // ...but a SEATED seat learns nobody else is registered: its old list may name the departed

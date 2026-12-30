@@ -36,6 +36,15 @@
     }
     yield 38;
     const BC_WATCH_COPY = 'Watching the broadcast. You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.',
+      // One line that stays until it is read: this page has come from a room with a password into the open one (pwLeaveForDoor).
+      pwGoneNote = (words) => {
+        const had = document.getElementById('pwgone-note'); if (had) had.remove();
+        const el = document.createElement('div'), t = document.createElement('p'), row = document.createElement('div'), ok = document.createElement('button');
+        el.id = 'pwgone-note'; el.className = 'dlg-box'; el.setAttribute('role', 'alertdialog');
+        el.style.cssText = 'position:fixed;left:50%;bottom:calc(88px + var(--inset-bottom,0px));transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,440px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:12px 16px;font:15px/1.4 system-ui,sans-serif';
+        t.textContent = words; row.className = 'dlg-actions'; ok.type = 'button'; ok.id = 'pwgone-ok'; ok.style.cssText = 'min-height:44px;padding:8px 24px;border-radius:var(--r-pill);border:1px solid var(--c-gray);font:inherit;font-weight:700;cursor:pointer;background:var(--c-white);color:var(--c-ink)'; ok.textContent = __G.pure.uiText('appStageOk', 'OK'); ok.onclick = () => el.remove();
+        row.append(ok); el.append(t, row); document.body.appendChild(el);
+      },
       // THE VIEW'S PAINTS (THINZERO): every repaint the core asks of this view is a topic on the link's paint bus, named
       // after its painter (thin-page.json routes.paints); subscribed here, at the view's first value, before any paint.
       viewPaints = __L.bus.on(Object.freeze({
@@ -165,6 +174,7 @@
         placeFit,
         placeHandq,
         placeQaBand,
+        pwGoneNote,
         pwPromptFill,
         reassertVisLift,
         refreshAudioBtn,
