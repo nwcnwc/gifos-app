@@ -2674,7 +2674,8 @@
       mixVo = (k) => { const u = mosIn.get(k); return (u && !u.deadAt && u.meta && u.meta.vo) || []; },
       mixHas = () => (meshCoord() ? (mixIn().find((j) => j.key === 'ear') || { audio: { parts: [] } }).audio.parts.map((p) => p[1].in) : pipePeers('ear').map((h) => 'subu:' + h)).flatMap((k) => (k ? mixVo(k) : [])).concat(broughtVo()),
       mixOnly = (r) => oneSound(r),   // a thin link whose one stream is a mix: no friend's carry beside it
-      broughtVo = () => (turnLinks && turnLinks.seatPeers ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat([...relayVia].filter(([m, r]) => rowMates().includes(m) && !rowMates().includes(r.via) && (turnLinks && turnLinks.seatHolder && turnLinks.seatHolder() === r.via || (meshSeat() || {}).turnWord && meshSeat().turnWord(m))).map(([m]) => m)),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice
+      outHolder = () => { const h = turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null; return h && !rowMates().includes(h) ? h : null; },   // SUB.13.10.1: my holder, outside my row: my seat link is my uplink
+      broughtVo = () => (turnLinks && turnLinks.seatPeers ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat(rowMates().filter((m) => { const v = (relayVia.get(m) || {}).via; return v && !rowMates().includes(v) && (v === outHolder() || meshSeat().turnWord(m)); })),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice
       rideHolder = () => { const h = mixHolder(); return h && !(meshCoord() && (mixStays(h) || (((mosJobs.get('sdn>' + h) || {}).meta || {}).vo || []).includes('far'))) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat); nor while my last word on my mix still says 'far' and I bring nobody any more: my holder waits for the next word
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
@@ -22244,7 +22245,7 @@
         // comes to me in my holder's mix ('u' + holder), my branch goes up to it in mine; I take part in no other rows' product
         // exchange (addProd ships none), so another row's product that reaches me anyway (my holder acting as its row's head) is no
         // part of my ear or of what I send my holder: one copy of each voice, never my holder's own row sent back to it.
-        const upHolder = (() => { try { const h = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null; return h && rowMates().indexOf(h) < 0 ? h : null; } catch (e) { return null; } })();   // (a lifted mix plan has no TURN links)
+        const upHolder = outHolder();
         const noProducts = (parts) => parts.filter((pt) => !/^(q|rap)\d/.test(pt[0]));
         const earParts = upHolder ? noProducts(mixOf(false, null)) : mixOf(false, null);
         push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]].concat(less(earParts), held().filter((p) => !earParts.some((q) => q[0] === 'u' + p[0].slice(1)))) : earParts });
@@ -22398,8 +22399,7 @@
             // SUB.13.10.3 (WALKSOUND): a TURN seat feeds nobody through its cell. While my seat link is my uplink (my holder outside
             // my row), my row's sound goes up that link (my mix to my holder, which it passes on, 13.10.2), so no product of my row
             // leaves here: a second copy would reach my holder's row twice and come back to me in its mix.
-            let sh = null; try { sh = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null; if (sh && rowMates().indexOf(sh) >= 0) sh = null; } catch (e) { sh = null; }   // (a lifted mix plan has no TURN links)
-            if (sh) return;
+            if (outHolder()) return;
             const direct = { row: c.r, h: 0, src: myId };
             // MOVE.2: MIX-MINUS BY BRANCH. A seat whose branch I fold into my product (subu:<seat>: a talker that left my row's tree
             // for another Section-1 row keeps its voice coming up to me until its own row's product carries) gets my product less
