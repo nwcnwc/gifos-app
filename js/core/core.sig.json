@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.139",
+ "build": "0.9.28.140",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "07dbc9c4880d0c47dab90d6e86054d812262df5021cd0ffef303e9e502926495",
@@ -15,7 +15,7 @@
   "js/core/media/nones.json": "d5ba628b27d7327b7682545cc82c3128641b5b6b97c5bdbb14730dee5413fbb7",
   "js/core/media/plane-node.js": "3799eaa6c057d0dd237a9d8bbcf7ac9cb306ea66732c5e62d55aa57effd9faef",
   "js/core/media/xvcheck.js": "af115c98991cc415b49e06a3d2f5ac4120c8db581010510980319835cda84862",
-  "js/core/meeting.js": "d6f8db1b091f6f7257344f93b48298e2a3a80c0c801f4c9b933b5166bf893423",
+  "js/core/meeting.js": "7ba7f07593e89065f625db8edfaf6be910cf61ce96b72777c1d7eef0cdcede31",
   "js/core/node.js": "288d2b16a4c7c6083853a5d9253dcd863a785a763866ac8b37eb003636d2f163",
   "js/core/platform.json": "94d23e4aa654f78eec46a3331a0f48f1f43c84a5941b3af8be97eb465ef3d9fc",
   "js/core/ports/h264.js": "1f25f0793e41f6401b5b93b7ff7482827ddfa19659acb722bcddb4d21bbc6f9f",
@@ -61,7 +61,7 @@
   "js/meet-zones.js": "f8868d9dcb14887fd4388b4b3a53d13320762db59fd6ee1e3b8103d24e82eeb9",
   "js/mesh-identity.js": "354225d57158a7d92b88fe9c657d3ab954c5ed7724186db448dd283cb56bd218",
   "js/mesh-media.js": "93c15dbe1ec75e901558c3d82e910c2e3881b4d27ead2e64a98e76994bd792f5",
-  "js/mesh-wire.js": "c6a6ae8ad6d4848f536316efd0359c6001c1be8ddc1ed51460117e7e38db803c",
+  "js/mesh-wire.js": "28e406d028977479e9210b916c184d81e0dcc3a31d2778cd95ccdc4f6cdb1fc1",
   "js/mesh/books.js": "e3766bd67bc4e1aed3481ac33a10f46f61b1eee09c5388f06e7c8cd901f357f7",
   "js/mesh/burst.js": "4d8965774c53a3894833d9b4d3903c86f5604608d94be2a50cc78f563cd06f43",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -130,5 +130,5 @@
   "js/site-env.js": "4380e23bd3aff4439bc97980e16efdce6aa733e3ca59bf2e190a385e801aa21d",
   "js/timings.js": "db1b8183b808a64073a693373080874ce59219101beb28ee8801fc50c0d5a69e"
  },
- "sig": "TBERkcYpjLMOEpvOKUO7J9SVVgLPQkmwaNnYIn1hmE1GdgVuSTApDNU08mm2EqyptvU5IU8Cgmb3AYL0uoclDg=="
+ "sig": "XWPbpv1TJ8Emeqa6n9IXpV5Ym3pZ3/UJU+0bAPxZtMLm/8fZkxisMT7TrISKFR2DP98DZms0UevFERzN+YIEAQ=="
 }
