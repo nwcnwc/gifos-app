@@ -1468,7 +1468,7 @@
     // composite (a head, i = 0, keeps its own), a Section-1 seat owns its Stage strip. No tile here, so no paint.
     function repaintRedun(rk) {
       const c = C.meshCoord();
-      if (rk === 'sdm') { if (c && C.leads(c)) return; schedReconcile(); }
+      if (rk === 'sdm') { if (c && c.i === 0 && C.rowHeadPid(c) === C.myId) return; schedReconcile(); }
       else if (rk === 'sgs') { if (c && c.pc === 0) return; schedReconcile(); }
       else if (String(rk).indexOf('stg:') === 0 || rk === 'sdn' || rk === 'sdx') schedReconcile();
     }
