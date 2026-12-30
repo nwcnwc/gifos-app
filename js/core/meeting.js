@@ -2675,9 +2675,9 @@
       mixHas = () => (meshCoord() ? (mixIn().find((j) => j.key === 'ear') || { audio: { parts: [] } }).audio.parts.map((p) => p[1].in) : pipePeers('ear').map((h) => 'subu:' + h)).flatMap((k) => (k ? mixVo(k) : [])).concat(broughtVo()),
       mixOnly = (r) => oneSound(r),   // a thin link whose one stream is a mix: no friend's carry beside it
       // whose room I hand down: who sends me my child row's product (its head may hang on somebody else's seat link), else who sits in its head cell (one on a seat link has the room from its holder)
-      kidPid = (c) => ((mosIn.get(leads(c) || iActAsHead() ? 'sub:' + c.i : 'subraw') || {}).via) || [occPid(net.topo.down(c))].find((p) => p && !(meshSeat().turnWord && meshSeat().turnWord(p))) || null,
-      outHolder = () => { const h = turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null; return h && !rowMates().includes(h) ? h : null; },   // SUB.13.10.1: my holder, outside my row: my seat link is my uplink
-      broughtVo = () => (turnLinks && turnLinks.seatPeers ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat(rowMates().filter((m) => { const v = (relayVia.get(m) || {}).via; return v && !rowMates().includes(v) && (v === outHolder() || meshSeat().turnWord(m)); })),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice
+      kidPid = (c) => ((mosIn.get(leads(c) || iActAsHead() ? 'sub:' + c.i : 'subraw') || {}).via) || [occPid(net.topo.down(c))].find((p) => !meshSeat().turnWord(p)),
+      outHolder = () => { const h = turnLinks && turnLinks.seatHolder(); return rowMates().includes(h) ? null : h; },   // SUB.13.10.1: my holder, outside my row: my seat link is my uplink
+      broughtVo = () => (turnLinks ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat(rowMates().filter((m) => { const v = (relayVia.get(m) || {}).via; return v && !rowMates().includes(v) && (v === outHolder() || meshSeat().turnWord(m)); })),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice
       rideHolder = () => { const h = mixHolder(); return h && !(meshCoord() && (mixStays(h) || (((mosJobs.get('sdn>' + h) || {}).meta || {}).vo || []).includes('far'))) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat); nor while my last word on my mix still says 'far' and I bring nobody any more: my holder waits for the next word
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
@@ -22259,7 +22259,7 @@
         for (let i = 0; i < Cn; i++) {
           const childPid = i === c.i ? kidPid(c) : occPid(T.down({ pc: c.pc, r: c.r, i: i })) || heirOf({ pc: c.pc, r: c.r, i: i });
           if (!childPid || !roomV) continue;
-          const piped = i !== c.i && s0.turnWord && s0.turnWord(childPid);
+          const piped = i !== c.i && s0.turnWord(childPid);
           const parts = mixOf(true, piped ? ['s' + i] : ['s' + i, 'u' + childPid]), audio = { mix: 'c' + i, parts: parts };
           if (i === c.i) push('sdn', childPid, roomMeta, roomPic, audio);
           else {
