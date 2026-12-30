@@ -817,7 +817,15 @@ function participant(opts) {
           if (Object.getPrototypeOf(this) !== new.target.prototype) { try { this.close(); } catch (e) {} throw new Error(PORT_CLASS); }   // see PORT_CLASS above
           statesThroughRestart(this); pcs.add(this); this._gifosStreams = new Map(); this._gifosOnTrack = null;
         }
-        close() { pcs.delete(this); return super.close(); }
+        // A CONNECTION THE PAGE CLOSES ITSELF SAYS NOTHING (W3C close(): the states read 'closed', no event is fired). werift fires
+        // 'connectionstatechange' inside close(), while the page still holds the old connection: a door dialled again after 4 s
+        // (rebuildPc) then read as a lost link, the mesh ended the dial and threw the newcomer's question away with it, and the
+        // new connection opened with nobody asking on it until the retry's knock. In a browser the question rides the new one.
+        close() {
+          pcs.delete(this);
+          for (const n of ['connectionstatechange', 'iceconnectionstatechange', 'signalingstatechange']) { this['on' + n] = null; if (typeof this.removeAllListeners === 'function') this.removeAllListeners(n); }
+          return super.close();
+        }
         gatherCandidates() {
           gathersApart = true;
           Promise.resolve(super.gatherCandidates()).catch(() => {});   // closed under it: nobody waits for its end
