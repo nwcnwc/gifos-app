@@ -144,7 +144,8 @@
     for (let i = 0; i < DOCK_DRAG_PROPS.length; i++) keep[DOCK_DRAG_PROPS[i]] = bar.style[DOCK_DRAG_PROPS[i]];
     for (let i = 0; i < DOCK_DRAG_PROPS.length; i++) bar.style[DOCK_DRAG_PROPS[i]] = '';
     try {
-      out.top = restingTop(bar);
+      // The slide away is an !important rule, which no inline style takes off: the bar's drawn place is not its home then, its layout place is.
+      out.top = restingTop(bar) && getComputedStyle(bar).position === 'fixed' ? Math.max(0, bar.offsetTop) : restingTop(bar);
       const nodes = bar.querySelectorAll('#cam, #mic, #reactbtn, #bartoggle, #leavebtn');
       for (let i = 0; i < nodes.length; i++) {
         const t = restingTop(nodes[i]);

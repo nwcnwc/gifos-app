@@ -37,12 +37,14 @@
     yield 38;
     const BC_WATCH_COPY = 'Watching the broadcast. You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.',
       // One line that stays until it is read: this page has come from a room with a password into the open one (pwLeaveForDoor).
-      // It stands on the bar's own measured height (--dockh), never on the controls; OK is beside the words, so it stays low.
+      // It stands on the bar's own measured place (--dockrest), also while the bar is away: a line that dropped there would have its OK
+      // where Leave comes back under the finger. OK is beside the words, so it stays low. 480px: the longest wording takes four
+      // lines, so a window 360 high keeps a part of the Open under it, and the next Open is not touched.
       pwGoneNote = (words) => {
         const had = document.getElementById('pwgone-note'); if (had) had.remove();
         const el = document.createElement('div'), t = document.createElement('p'), row = document.createElement('div'), ok = document.createElement('button');
         el.id = 'pwgone-note'; el.className = 'dlg-box'; el.setAttribute('role', 'alertdialog');
-        el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--dockh,76px) + 14px);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(calc(100vw - 16px),440px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:8px 12px;font:14px/1.35 system-ui,sans-serif';
+        el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--dockrest,76px) + 14px);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(calc(100vw - 16px),480px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:8px 12px;font:14px/1.35 system-ui,sans-serif';
         t.textContent = words; t.style.cssText = 'flex:1;margin:0'; row.className = 'dlg-actions'; row.style.cssText = 'display:flex;align-items:center;gap:12px'; ok.type = 'button'; ok.id = 'pwgone-ok'; ok.style.cssText = 'min-height:44px;padding:8px 18px;border-radius:var(--r-pill);border:1px solid var(--c-gray);font:inherit;font-weight:700;cursor:pointer;background:var(--c-white);color:var(--c-ink)'; ok.textContent = __G.pure.uiText('appStageOk', 'OK'); ok.onclick = () => el.remove();
         row.append(t, ok); el.append(row); document.body.appendChild(el);
       },
@@ -10744,10 +10746,8 @@
       const setBarH = () => {
         try {
           const away = document.body.classList.contains('chrome-away');
-          let dock;
-          if (away || !bar.offsetHeight) {   // slid away, or not on this page at all
-            dock = safeBottomPx();
-          } else {
+          let atRest = safeBottomPx();
+          if (bar.offsetHeight) {   // (else not on this page at all)
             // Where the dock RESTS: a fixed box's offsetTop skips the slide
             // transform, so there is nothing to wait out. Measured fresh each
             // time. Keeping the largest height ever seen let one stale reading
@@ -10758,8 +10758,10 @@
             const MV = window.GifOS && GifOS.meetViews;
             const home = MV && typeof MV.dockRest === 'function' ? MV.dockRest(document).top : 0;
             const rest = home > 0 ? home : (getComputedStyle(bar).position === 'fixed' ? bar.offsetTop : bar.getBoundingClientRect().top);
-            dock = Math.max(0, Math.min(window.innerHeight, Math.round(window.innerHeight - rest)));
+            atRest = Math.max(0, Math.min(window.innerHeight, Math.round(window.innerHeight - rest)));
           }
+          const dock = away ? safeBottomPx() : atRest;
+          document.documentElement.style.setProperty('--dockrest', atRest + 'px');   // the same while the bar has slid away
           document.documentElement.style.setProperty('--dockh', dock + 'px');
           if (dock !== lastDock) {
             lastDock = dock;
@@ -12986,7 +12988,7 @@
       if (__C.model.apps.appStageConsent() !== null || document.getElementById('appstage-ask')) return;
       const el = document.createElement('div');
       el.id = 'appstage-ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
-      el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--dockh,76px) + 14px);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,520px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font:15px/1.35 system-ui,sans-serif';
+      el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--dockrest,76px) + 14px);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,520px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font:15px/1.35 system-ui,sans-serif';
       const name = ((__C.model.apps.findSharedApp()) || {}).name || __G.pure.uiText('appStageThisApp', 'This app');
       const t = document.createElement('span'); t.style.cssText = 'flex:1 1 220px';
       t.textContent = __G.pure.uiText('appStageAsk', '{app} may put you on stage when it’s your turn.').split('{app}').join(name);
