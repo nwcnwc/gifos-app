@@ -2674,6 +2674,8 @@
       mixVo = (k) => { const u = mosIn.get(k); return (u && !u.deadAt && u.meta && u.meta.vo) || []; },
       mixHas = () => (meshCoord() ? (mixIn().find((j) => j.key === 'ear') || { audio: { parts: [] } }).audio.parts.map((p) => p[1].in) : pipePeers('ear').map((h) => 'subu:' + h)).flatMap((k) => (k ? mixVo(k) : [])).concat(broughtVo()),
       mixOnly = (r) => oneSound(r),   // a thin link whose one stream is a mix: no friend's carry beside it
+      // whose room I hand down: who sends me my child row's product (its head may hang on somebody else's seat link), else who sits in its head cell (one on a seat link has the room from its holder)
+      kidPid = (c) => ((mosIn.get(leads(c) || iActAsHead() ? 'sub:' + c.i : 'subraw') || {}).via) || [occPid(net.topo.down(c))].find((p) => p && !(meshSeat().turnWord && meshSeat().turnWord(p))) || null,
       outHolder = () => { const h = turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null; return h && !rowMates().includes(h) ? h : null; },   // SUB.13.10.1: my holder, outside my row: my seat link is my uplink
       broughtVo = () => (turnLinks && turnLinks.seatPeers ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat(rowMates().filter((m) => { const v = (relayVia.get(m) || {}).via; return v && !rowMates().includes(v) && (v === outHolder() || meshSeat().turnWord(m)); })),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice
       rideHolder = () => { const h = mixHolder(); return h && !(meshCoord() && (mixStays(h) || (((mosJobs.get('sdn>' + h) || {}).meta || {}).vo || []).includes('far'))) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat); nor while my last word on my mix still says 'far' and I bring nobody any more: my holder waits for the next word
@@ -21837,7 +21839,7 @@
       if (!iAmHead && !actHead) {
         const headPid = rowHeadPid(c);
         const pipesU = beyondRow ? pipePeers() : [], pipes = beyondRow ? pipePeers('play') : [];   // SUB.13.2: pm/mm name the play side, the sdn sends the send side
-        const l14Heads = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipesU.indexOf(h) < 0).concat(beyondRow ? pipePeers('send') : []);
+        const l14Heads = l14DownHeads(meshSeat(), beyondRow, kidPid(c)).filter((h) => pipesU.indexOf(h) < 0).concat(beyondRow ? pipePeers('send') : []);
         // plane 5601: subl:<h> to the row head, every subu claim
         const heldNow = pipePeers('ear').some(mixStays) || brings(ridePeer());   // SUB.13.2.4: what a held seat brings goes up in its one mix, to its holder
         if (!heldNow) for (const [mk, uf] of mosIn) {
@@ -21929,7 +21931,7 @@
         const fwdV = vts[0] || null;
         const ats = sdx && sdx.stream && typeof sdx.stream.getAudioTracks === 'function' ? sdx.stream.getAudioTracks() : [];
         const fwdA = ats[0] || null;
-        if (fwdV) push('sdn', occPid(T.down(c)), 'sdx', blockMeta(sdmF), { video: { in: 'sdm' }, audio: fwdA ? { in: 'sdx' } : null });
+        if (fwdV) push('sdn', kidPid(c), 'sdx', blockMeta(sdmF), { video: { in: 'sdm' }, audio: fwdA ? { in: 'sdx' } : null });
         // plane 5659: sdx^x born parked, no deadAt test
         for (const [mk, xc] of mosIn) {
           if (mk.indexOf('sdxc:') !== 0) continue;
@@ -22148,7 +22150,7 @@
       const through = (pt, h) => { const v = pt[1].seat && relayVia.get(pt[1].seat); return !!v && v.via === h; };   // a voice h carries to me: h adds it itself
       const headPipeMixFlows = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };   // as carryIn's
       // the column of my row whose child row that seat heads or stands in for (the down cell's seat, or the child the beat names), else -1
-      const kidCol = (pid) => { if (!pid) return -1; for (let j = 0; j < Cn; j++) { const cell = { pc: c.pc, r: c.r, i: j }; const kv = s0.childOf ? s0.childOf.get(T.ckey(cell)) : null; if (occPid(T.down(cell)) === pid || (kv != null && kv === pid)) return j; } return -1; };
+      const kidCol = (pid) => { if (!pid) return -1; for (let j = 0; j < Cn; j++) { const cell = { pc: c.pc, r: c.r, i: j }; const kv = s0.childOf ? s0.childOf.get(T.ckey(cell)) : null; if ((j === c.i ? kidPid(c) : occPid(T.down(cell))) === pid || (kv != null && kv === pid)) return j; } return -1; };
       const stagers = stageIds(), amStager = stagers.indexOf(myId) >= 0;
       // SUB.4.1: a free pipe's one mix carries the Stage, whichever Section-1 seat ends it: my own stage and every live stage
       // feed I hold, but never a feed that came over that pipe (split horizon). At my own end I know that side from the far
@@ -22177,7 +22179,7 @@
       if (head && beyondRow) {
         const ready = (0, /*()*/__M.mixReady)();
         const pipes = pipePeers(), pipesS = pipePeers('send');   // SUB.13.2: the ear plays the play side, the pipe sends the send side
-        const l14Heads = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipes.indexOf(h) < 0).concat(pipePeers('play'));
+        const l14Heads = l14DownHeads(meshSeat(), beyondRow, kidPid(c)).filter((h) => pipes.indexOf(h) < 0).concat(pipePeers('play'));
         const rowMatePid = (pid) => { if (!pid) return false; for (let j = 0; j < Cn; j++) { if (j === c.i) continue; if (occPid({ pc: c.pc, r: c.r, i: j }) === pid) return true; } return false; };
         const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && rowMatePid(uf.via)) || (!!uf && !!uf.meta && uf.meta.mv === 1);   // MOVE.2: a moved talker's kept voice
         let roomV = false, roomMeta = null, roomPic = null;
@@ -22255,9 +22257,10 @@
         }
         const heirOf = (cell) => { const sv = meshSeat(); if (!sv || !sv.childOf) return null; const v = sv.childOf.get(T.ckey(cell)); return v == null ? null : v; };
         for (let i = 0; i < Cn; i++) {
-          const childPid = occPid(T.down({ pc: c.pc, r: c.r, i: i })) || (i !== c.i ? heirOf({ pc: c.pc, r: c.r, i: i }) : null);
+          const childPid = i === c.i ? kidPid(c) : occPid(T.down({ pc: c.pc, r: c.r, i: i })) || heirOf({ pc: c.pc, r: c.r, i: i });
           if (!childPid || !roomV) continue;
-          const parts = mixOf(true, ['s' + i, 'u' + childPid]), audio = { mix: 'c' + i, parts: parts };
+          const piped = i !== c.i && s0.turnWord && s0.turnWord(childPid);
+          const parts = mixOf(true, piped ? ['s' + i] : ['s' + i, 'u' + childPid]), audio = { mix: 'c' + i, parts: parts };
           if (i === c.i) push('sdn', childPid, roomMeta, roomPic, audio);
           else {
             const colPid = occPid({ pc: c.pc, r: c.r, i: i });
@@ -22332,7 +22335,7 @@
         const ready = (0, /*()*/__M.mixReady)();
         const pipes = pipePeers();
         const far = (no) => pipePeers('play').filter((p) => { const uf = p !== no && (!rides(p) || brings(p)) && mosIn.get('subu:' + p); return !!(uf && uf.stream && !uf.deadAt && !(0, /*()*/__M.slotDark)('subu:' + p)); }).map((p) => ['u' + p, { in: 'subu:' + p }]);
-        const served = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipes.indexOf(h) < 0).concat(pipePeers('send'));   // SUB.13.2: the send side
+        const served = l14DownHeads(meshSeat(), beyondRow, kidPid(c)).filter((h) => pipes.indexOf(h) < 0).concat(pipePeers('send'));   // SUB.13.2: the send side
         for (const h of served) {
           if (headPipeMixFlows(h)) continue;
           const pipe = pipes.indexOf(h) >= 0, up = !rides(h) && brings(h);   // up: my one mix to my holder, with what I bring, from the first beat (its mix may not be here yet)
@@ -22349,7 +22352,7 @@
             const ref = fp === myId ? { own: 'mic' } : { seat: fp };
             if (!through([0, ref], h) && (0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]);
           }
-          if (whole || up) parts.push(...far(h));   // what a held seat brings goes up, its holder's room to who it brings
+          if (whole || up || outHolder()) parts.push(...far(h));   // what a held seat brings goes up, its holder's room to who it brings
           if (pipe && !pipeVideo(h) && !BROADCAST) stageParts(parts, h);   // a served seat gets the Stage as its own feeds (stgServed)
           // the row's picture rides along when my l14 pack holds one (addProd lists no second sdn to a served seat)
           const pk = (0, /*()*/__M.packFor)('l14', h), video = pk && pk.track ? { pack: 'l14', skip: h } : null;
@@ -22491,7 +22494,7 @@
       const tiny = (0, /*()*/__M.overlayTiny)();
       const stadLbl = (pid) => { const l = labelFor(pid); return tiny ? { dot: true, talking: l.talking, hand: l.hand, react: l.react } : l; };
       const pipes = beyondRow ? pipePeers() : [];
-      const l14Heads = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipes.indexOf(h) < 0).concat(pipes);
+      const l14Heads = l14DownHeads(meshSeat(), beyondRow, kidPid(c)).filter((h) => pipes.indexOf(h) < 0).concat(pipes);
       const rowMatePid = (pid) => { if (!pid) return false; for (let j = 0; j < Cn; j++) { if (j === c.i) continue; if (occPid({ pc: c.pc, r: c.r, i: j }) === pid) return true; } return false; };
       const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && (iAmHead || actHead) && rowMatePid(uf.via)) || (!!uf && !!uf.meta && uf.meta.mv === 1 && (iAmHead || actHead));   // MOVE.2
       function faceTile(id, ord, pid, mute) {
