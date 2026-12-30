@@ -5517,14 +5517,11 @@
           paintRoomView(null, null, null, c, 0);
         }
       } else {
-        // A seat that left the head must not keep the head packers. Receivers re-claim the new head's mixes.
+        // A seat that left the head must not keep the head packers. Its mixes stay while this sweep's plan names them (foldsKeep): a mate that holds a seat, or is held, plays or sends one, and a mix cleared here was silent for a moment every sweep.
         if (prodPack) { prodPack.stop(); prodPack = null; }
         if (roomPack) { roomPack.stop(); roomPack = null; }
         pipePacksStop();
         packLoopStop();
-        for (const f of downFolds.values()) f.clear();
-        downFolds.clear();
-        for (const k of [...downStreams.keys()]) if (k !== 'fwd') downStreams.delete(k);
       }
       // The plan names every packer this sweep fills. A key that left the plan is stopped. keepAdd stays here: it is this plane's side effect for a carried sdrow copy, not a plan decision.
       const ensurePack = (key, shape) => {
