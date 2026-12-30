@@ -2,6 +2,18 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.140",
+      "date": "2026-12-29",
+      "headline": "No needless password prompts",
+      "critical": true,
+      "fixes": [
+        "You are no longer asked for a password your device already has.",
+        "A password prompt that isn't needed any more goes away by itself.",
+        "If a hosted room has lost its password, you go in with your microphone and camera off and your screen share ended, and are told so. A recording in progress is saved and stops.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.139",
       "date": "2026-12-29",
       "headline": "Bots stay in the meeting, and you are in a meeting once",
