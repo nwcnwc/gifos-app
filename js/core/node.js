@@ -41,8 +41,9 @@
  *
  * THE MEDIA PLANE (opts.media, required = { Opus, opusNative, libav, libavModule }: an Opus codec constructor, opusscript-
  * shaped; opusNative, a factory for opusscript's own wasm module (() => its build/opusscript_native_wasm.js required
- * and called); and, when a mosaic must be painted, libav, the path of the VP8 wasm build, with libavModule that
- * path already required. opusNative and libavModule are needed only when this host's own require cannot see those
+ * and called); and libav, the path of the VP8 wasm build, with libavModule that path already required: a row's sound mix
+ * ships only beside its picture mix, so a seat without libav sends neither (opts.log says so once), and a row whose seats
+ * all lack it has no mix. opusNative and libavModule are needed only when this host's own require cannot see those
  * installed packages itself (a host linked from a FETCHED site's code loads Node builtins only — see opusCodec
  * below — so the caller resolves each with its own real require and hands the result in); needs a webrtc port with
  * real tracks, werift. The host builds
@@ -1028,7 +1029,7 @@ function participant(opts) {
       try {
         g.xvPort = hostModule(site, nm.xv).port({ host: media.xv, catalog: site.read(nm.xvCatalog), vp8: g.vp8Port || null, timings: GifOS.timings });
       } catch (e) { g.xvPort = null; if (log) log('warn', 'GifOS core: the explicit-content check did not start: ' + String((e && e.message) || e)); }
-    }
+    } else if (log) log('warn', 'GifOS core: no video library (opts.media.libav): this seat paints no picture mix, and the sound mix ships only beside one, so it sends no row mix; another seat of its row has to');
     if (!GifOS.planeNode) throw new Error('GifOS core: ' + nm.plane + ' did not define the media plane');
     plane = GifOS.planeNode.install(meeting.media, meeting.core);
   }
