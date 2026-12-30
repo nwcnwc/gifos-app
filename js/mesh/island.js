@@ -586,10 +586,20 @@
     l853Dated(x) {
       if (x < 0 || x === this.id || this.lineAt < 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
       const at = this.epOf(x); if (at < 0) return false;
-      if (at === this.lineAt) { const l = this.lineOf(x); if (l === this.line) return false; if (l < 0) for (const v of this.occ.values()) if (v === x) return false; }   // L8.53.5: my own epoch is a mate's only if its lineage is mine, or my view holds it
+      if (at === this.lineAt) { const l = this.lineOf(x); if (l < 0 || l === this.line) return false; }   // L8.53.5: my own epoch is another room's only by the seat's own stamp
       for (const [k, v] of this.occ) if (v === x && this.firstHandLive(k)) return false;   // a seat I hear first-hand at its cell is of my ring, whatever it registered
       return true;
     },
+
+    // C++: mesh_island.inc:Seat::l853Unheard   (L8.53.5: listed under my own epoch, and neither its frames nor my view say whose it is: a seat to ask, never one to judge)
+    l853Unheard(x) {
+      if (x < 0 || x === this.id || this.lineAt < 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL || this.epOf(x) !== this.lineAt || this.lineOf(x) >= 0) return false;
+      for (const v of this.occ.values()) if (v === x) return false;
+      return true;
+    },
+
+    // C++: mesh_island.inc:Seat::l853Greet   (L8.53.5: a second founding of my epoch is news for one listing's life after the founding)
+    l853Greet(x) { return this.l853Dated(x) || (this.TICK - this.lineAt <= K.RELAY_TTL && this.l853Unheard(x)); },
 
     // C++: mesh_island.inc:Seat::l853Greeter
     l853Greeter(voucher, ep) {
@@ -603,7 +613,7 @@
       if (this.l853From < 0 || this.TICK - this.l853AskAt < K.ISLAND_WAIT) return this.l853From >= 0;
       let n = 0;
       for (let k = 0; k < this.lastGreeters.length && k < this.lastGreetersAt.length && n < C; k++) {
-        const g = this.lastGreeters[k]; if (g < 0 || g === this.id || g === this.l853From || this.lastGreetersAt[k] !== this.l853Ep || !this.l853Dated(g)) continue;
+        const g = this.lastGreeters[k]; if (g < 0 || g === this.id || g === this.l853From || this.lastGreetersAt[k] !== this.l853Ep || !(this.l853Dated(g) || this.l853Unheard(g))) continue;
         { const lg = this.lineOf(g), lf = this.lineOf(this.l853From); if (lg >= 0 && lf >= 0 && lg !== lf) continue; }   // L8.53.5: of the voucher's age, not of its room: a third founding
         if (this.l849Pick === g) this.l849Pick = -1;   // this greeting rides a friend (the voucher), it is not the listing's dial
         this.trace('L8.53-ASK', this.id, this.coord, 'via=%d to=%d at=%d', this.l853From, g, this.l853Ep); const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(g, h); n++;
