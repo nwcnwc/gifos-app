@@ -37,13 +37,14 @@
     yield 38;
     const BC_WATCH_COPY = 'Watching the broadcast. You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.',
       // One line that stays until it is read: this page has come from a room with a password into the open one (pwLeaveForDoor).
+      // It stands on the bar's own measured height (--dockh), never on the controls; OK is beside the words, so it stays low.
       pwGoneNote = (words) => {
         const had = document.getElementById('pwgone-note'); if (had) had.remove();
         const el = document.createElement('div'), t = document.createElement('p'), row = document.createElement('div'), ok = document.createElement('button');
         el.id = 'pwgone-note'; el.className = 'dlg-box'; el.setAttribute('role', 'alertdialog');
-        el.style.cssText = 'position:fixed;left:50%;bottom:calc(88px + var(--inset-bottom,0px));transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,440px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:12px 16px;font:15px/1.4 system-ui,sans-serif';
-        t.textContent = words; row.className = 'dlg-actions'; ok.type = 'button'; ok.id = 'pwgone-ok'; ok.style.cssText = 'min-height:44px;padding:8px 24px;border-radius:var(--r-pill);border:1px solid var(--c-gray);font:inherit;font-weight:700;cursor:pointer;background:var(--c-white);color:var(--c-ink)'; ok.textContent = __G.pure.uiText('appStageOk', 'OK'); ok.onclick = () => el.remove();
-        row.append(ok); el.append(t, row); document.body.appendChild(el);
+        el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--dockh,76px) + 14px);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(calc(100vw - 16px),440px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:8px 12px;font:14px/1.35 system-ui,sans-serif';
+        t.textContent = words; t.style.cssText = 'flex:1;margin:0'; row.className = 'dlg-actions'; row.style.cssText = 'display:flex;align-items:center;gap:12px'; ok.type = 'button'; ok.id = 'pwgone-ok'; ok.style.cssText = 'min-height:44px;padding:8px 18px;border-radius:var(--r-pill);border:1px solid var(--c-gray);font:inherit;font-weight:700;cursor:pointer;background:var(--c-white);color:var(--c-ink)'; ok.textContent = __G.pure.uiText('appStageOk', 'OK'); ok.onclick = () => el.remove();
+        row.append(t, ok); el.append(row); document.body.appendChild(el);
       },
       // THE VIEW'S PAINTS (THINZERO): every repaint the core asks of this view is a topic on the link's paint bus, named
       // after its painter (thin-page.json routes.paints); subscribed here, at the view's first value, before any paint.
@@ -10744,7 +10745,7 @@
         try {
           const away = document.body.classList.contains('chrome-away');
           let dock;
-          if (away) {
+          if (away || !bar.offsetHeight) {   // slid away, or not on this page at all
             dock = safeBottomPx();
           } else {
             // Where the dock RESTS: a fixed box's offsetTop skips the slide
@@ -12985,7 +12986,7 @@
       if (__C.model.apps.appStageConsent() !== null || document.getElementById('appstage-ask')) return;
       const el = document.createElement('div');
       el.id = 'appstage-ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
-      el.style.cssText = 'position:fixed;left:50%;bottom:calc(88px + var(--inset-bottom,0px));transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,520px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font:15px/1.35 system-ui,sans-serif';
+      el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--dockh,76px) + 14px);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,520px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font:15px/1.35 system-ui,sans-serif';
       const name = ((__C.model.apps.findSharedApp()) || {}).name || __G.pure.uiText('appStageThisApp', 'This app');
       const t = document.createElement('span'); t.style.cssText = 'flex:1 1 220px';
       t.textContent = __G.pure.uiText('appStageAsk', '{app} may put you on stage when it’s your turn.').split('{app}').join(name);
