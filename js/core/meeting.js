@@ -2655,10 +2655,10 @@
       mixHolder = () => { const h = ridePeer(); return h && (!meshCoord() || (pipePeers('play').indexOf(h) >= 0 && rowMates().indexOf(h) >= 0)) ? h : null; },   // SUB.13.2: the holder whose mix is my whole ear
       // SUB.13.2.4 ONE SOUND EACH WAY ON A THIN SEAT LINK: the holder's mix (mine, less me) stays until the link is direct or vouched; then
       // until every voice it brought me arrives by itself (a mate only my holder reaches: asked of a friend once the link is no longer thin).
-      oneSound = (pid) => !BROADCAST && !!turnLinks?.oneSound?.(pid),
+      oneSound = (pid) => !BROADCAST && !!(turnLinks && turnLinks.oneSound && turnLinks.oneSound(pid)),
       thinSeat = (h) => oneSound(h) && turnLinks.seatPeers().includes(h) && pipePeers('send').includes(h),   // a TURN seat I hold on such a link, my mix its ear
-      voiceOnPc = (q) => ownVoiceFlows(q) || !!statusOf.get(q.id)?.muted || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length),
-      mixStays = (h) => h === ridePeer() && (oneSound(h) || rowMates().some((m) => m !== h && m !== myId && !stageIds().includes(m) && (connsOf.get(h) || []).includes(m) && !carryOwnFlows(m) && !peers.get(m)?.bare && !(peers.has(m) && voiceOnPc(peers.get(m))))),
+      voiceOnPc = (q) => ownVoiceFlows(q) || !!(statusOf.get(q.id) || {}).muted || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length),
+      mixStays = (h) => h === ridePeer() && (oneSound(h) || rowMates().some((m) => m !== h && m !== myId && !stageIds().includes(m) && (connsOf.get(h) || []).includes(m) && !carryOwnFlows(m) && !(peers.get(m) || {}).bare && !(peers.has(m) && voiceOnPc(peers.get(m))))),
       // SUB.13.2.4: whom a mix I hold carries (its maker's word: vo; 'room': the room past the row too), and whom the mixes my ear plays carry
       mixVo = (k) => { const u = mosIn.get(k); return (u && !u.deadAt && u.meta && u.meta.vo) || []; },
       mixHas = () => (meshCoord() ? (mixIn().find((j) => j.key === 'ear') || { audio: { parts: [] } }).audio.parts.map((p) => p[1].in) : pipePeers('ear').map((h) => 'subu:' + h)).flatMap((k) => (k ? mixVo(k) : [])),
