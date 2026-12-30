@@ -2653,16 +2653,16 @@
     const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : (s && s.stand) || null; },   // L4.3.12: between the two cells of a swap I work on in the old one
       // SUB.13.2 THE SEAT LINK CARRIES ITS TURN SEAT'S SOUND WITH OR WITHOUT A CELL: my seat walked through its pipe (or left its cell) and my seat
       // link is up: the holder it rides until its placement lands, else null. The media plane holds as it stands meanwhile (reconcileMosaic)
-      ridePeer = () => (turnLinks && typeof turnLinks.ridePeer === 'function' ? turnLinks.ridePeer() : null),
+      ridePeer = () => (turnLinks ? turnLinks.ridePeer() : null),
       mixHolder = () => { const h = ridePeer(); return h && (!meshCoord() || (pipePeers('play').indexOf(h) >= 0 && rowMates().indexOf(h) >= 0)) ? h : null; },   // SUB.13.2: the holder whose mix is my whole ear
       // SUB.13.2.4 ONE SOUND EACH WAY ON A THIN SEAT LINK: the holder's mix (mine, less me) stays until the link is direct or vouched; then
       // until every voice it brought me arrives by itself (a mate only my holder reaches: asked of a friend once the link is no longer thin).
-      oneSound = (pid) => !BROADCAST && !!(turnLinks && turnLinks.oneSound && turnLinks.oneSound(pid)),
+      oneSound = (pid) => !BROADCAST && !!turnLinks && turnLinks.oneSound(pid),
       thinSeat = (h) => (oneSound(h) || brings(h)) && turnLinks.seatPeers().includes(h) && pipePeers('send').includes(h),   // a TURN seat I hold on such a link, my mix its ear
       // A HELD SEAT THAT ENDS A PIPE BRINGS THE FAR SIDE IN ITS ONE MIX UP: its own voice and all it ends, its microphone resting; its holder hands
       // that on as one branch and gives it the room less that branch, and it sends the far side that room and its own voice. So long as it does,
       // both sides of its seat link stay (pipeSide). h my holder: do I; h a seat I hold: does it (its mix says 'far').
-      brings = (h) => !BROADCAST && !!turnLinks && !!turnLinks.seatHolder && !!h && (h === turnLinks.seatHolder() ? turnLinks.pipeEnds().some((e) => e.up && !e.standby && e.peer !== h) : turnLinks.seatPeers().includes(h) && ((mosAnn.get(h + '|sdn') || {}).vo || []).includes('far')),
+      brings = (h) => !BROADCAST && !!turnLinks && !!h && (h === turnLinks.seatHolder() ? turnLinks.pipeEnds().some((e) => e.up && !e.standby && e.peer !== h) : turnLinks.seatPeers().includes(h) && ((mosAnn.get(h + '|sdn') || {}).vo || []).includes('far')),
       voiceOnPc = (q) => ownVoiceFlows(q) || !!(statusOf.get(q.id) || {}).muted || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length),
       mixStays = (h) => h === ridePeer() && (oneSound(h) || brings(h) || rowMates().some((m) => m !== h && m !== myId && ((connsOf.get(h) || []).includes(m) || mixVo('subu:' + h).includes(m)) && (stageIds().includes(m) ? ![...mosIn].some(([k, f]) => k.indexOf('stg:' + m) === 0 && f.stream && !f.deadAt) : !carryOwnFlows(m) && !(peers.get(m) || {}).bare && !(peers.has(m) && voiceOnPc(peers.get(m)))))),
       // SUB.13.2.4 A HELD SEAT HEADS NOBODY: it hears and speaks through its holder alone, so in the head cell it makes nothing for its
@@ -22761,12 +22761,12 @@
         return voiceOnPc(q);
       },
       pipeSide = (send) => {
-        if (!turnLinks || typeof turnLinks.pipeEnds !== 'function') return [];
+        if (!turnLinks) return [];
         const c = meshCoord(); if (!c) return [];
         const out = [];
         for (const e of turnLinks.pipeEnds()) {
           if (!e || (c.pc !== 0 && !e.in) || !e.up || e.standby || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer);
-          if (e.in && q && !brings(e.peer) && (send ? typeof turnLinks.ownHeard === 'function' && turnLinks.ownHeard(e.peer) : (typeof turnLinks.hearsOwn === 'function' && turnLinks.hearsOwn(e.peer)) || voiceHere(q))) continue;   // play: once heard here (the latch), the feed may move on (SUB.13.14)
+          if (e.in && q && !brings(e.peer) && (send ? turnLinks.ownHeard(e.peer) : turnLinks.hearsOwn(e.peer) || voiceHere(q))) continue;   // play: once heard here (the latch), the feed may move on (SUB.13.14)
           if (q && q.connected) out.push(e.peer);
         }
         return out.sort();
