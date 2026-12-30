@@ -1955,7 +1955,7 @@
     doorKids = function () {
       const sv = meshSeat(), out = [];
       if (!sv || typeof sv.doorServed !== 'function') return out;
-      const now = Date.now(), K = __G.meshConsts.consts, V = __G.meshConsts.levers, cap = Math.min(IS_MOBILE ? V.L53_LINES_MOBILE : V.L53_LINES, turnLinks && typeof turnLinks.seatHolder === 'function' && turnLinks.seatHolder() ? V.L53_LINES_TURN : V.L53_LINES);
+      const now = Date.now(), K = __G.meshConsts.consts, V = __G.meshConsts.levers, cap = Math.min(IS_MOBILE ? V.L53_LINES_MOBILE : V.L53_LINES, turnLinks && turnLinks.seatHolder() ? V.L53_LINES_TURN : V.L53_LINES);
       const open = sv.doorServed();   // a knocker is one until it says it SITS: a greeter that already names it for a cell of its own row (seatLinks) speaks to it too, as in the sim
       let n = 0; for (const [t, l] of doorLines) { const j = mosJobs.get('ldm>' + t); if (!l.done && (!j || j.active)) n++; }   // a voice its hearer keeps parked beside another door's takes no place
       // L53.4: at most so many listeners a page, by class, and only one who may hear takes a place. Its time runs from the first time I spoke
@@ -5794,7 +5794,7 @@
       let mos = null;
       try { mos = mosIn && typeof mosIn.get === 'function' ? mosIn : null; } catch (e) { mos = null; }
       const holdsStage = (id) => !!mos && id !== 'me' && id !== myId && !!mos.get('stg:' + id) && !!stgNow() && stgSet.has(id);
-      const pipeOne = (id) => !!mos && id !== 'me' && id !== myId && !!mos.get('subu:' + id) && !!turnLinks && typeof turnLinks.farOne === 'function' && turnLinks.farOne(id) && isPipePeer(id, 'play');   // the link's room mix is that person's voice alone
+      const pipeOne = (id) => !!mos && id !== 'me' && id !== myId && !!mos.get('subu:' + id) && !!turnLinks && turnLinks.farOne(id) && isPipePeer(id, 'play');   // the link's room mix is that person's voice alone
       // The same verdict frames a person's own Stage picture (the view's Stage tile, its 'stageView' sink).
       const frameStage = (pid, on) => {
         const s = sinks.get('stageView:' + pid), el = s && s.el;
@@ -8189,7 +8189,7 @@
     // SUB.9: a bridge (a TURN link that joins my subroom to another: a pipe, its warm standby, the subroom of one seat)
     // carries no mesh upkeep (js/meet-turn.js bridgeHolds); the far subroom runs its own mesh.
     function bridgeHolds(p, msg) {
-      try { if (p && turnLinks && turnLinks.outTo && turnLinks.outTo(p.id) && msg && msg.k === 'mesh' && msg.m && msg.m.t === 'MW2' && msg.m.f && msg.m.f.t === 'LEAVE') return false;   // SUB.13.6: my walk-out goodbye reaches the door I leave
+      try { if (p && turnLinks && turnLinks.outTo(p.id) && msg && msg.k === 'mesh' && msg.m && msg.m.t === 'MW2' && msg.m.f && msg.m.f.t === 'LEAVE') return false;   // SUB.13.6: my walk-out goodbye reaches the door I leave
         return !!(p && turnLinks && turnLinks.isLink(p.id) && !turnSeat(p.id) && __G.meetTurn.bridgeHolds(msg)); } catch (e) { return false; }
     }
     // SUB.9.3: what does cross a bridge goes in its bridge form (a status beat without my subroom's own words).
@@ -8525,7 +8525,7 @@
       if (own && p.stream === own && !p.relayed && !metered(own)) meterFor(p.id, own);
       // SUB.13.2 ONE COPY OF A VOICE AT THE HAND-OVER: over a seat link the far person's voice rides the link's mix until their own
       // stream flows; the moment its audio track carries sound (unmute) the mix is let go (pipeWatch -> pipePeers), not at the next tick
-      if (own && p.stream === own && turnLinks && typeof turnLinks.seatLink === 'function' && turnLinks.seatLink(p.id)) {
+      if (own && p.stream === own && turnLinks && turnLinks.seatLink(p.id)) {
         const at = own.getAudioTracks()[0];
         if (at && !at.__seatVoice) { at.__seatVoice = true; if (!at.muted) pipeWatch(); else at.addEventListener('unmute', () => { try { pipeWatch(); } catch (e) {} }, { once: true }); }
       }
@@ -8958,10 +8958,10 @@
             const prod = slot.indexOf('sdrow:') === 0;
             if (slot === 'sdm' && (oneSound(String(v)) || brings(String(v)))) continue;   // SUB.13.2.4: over a thin seat link the mix is the room
             if ((slot === 'sdm' || prod) && typeof viewRests === 'function' && viewRests(slot)) continue;   // my own word: the row view ends at my seat unused, so it rests and is not owed (owed anew from my want)
-            if (prod && typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.seatPeers === 'function' && turnLinks.seatPeers().indexOf(String(v)) >= 0) continue;   // SUB.13.10.3: a TURN seat I hold sends me its row in its mix, no product
+            if (prod && typeof turnLinks !== 'undefined' && turnLinks && turnLinks.seatPeers().indexOf(String(v)) >= 0) continue;   // SUB.13.10.3: a TURN seat I hold sends me its row in its mix, no product
             const made = slot === 'sdm' || prod || (slot === 'sub' && q.i === 0 && q.pc !== 0);
             const pc = T.unck(k).pc;   // the sender's section, from the cell key
-            const held = typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.videoBlocked === 'function' && turnLinks.videoBlocked(String(v));   // TURN.11: what is owed over a link is what the link carries. A TURN link whose video is held brings no picture: its sender owes sound only (a walked-in seat read its holder-head mute and put it out)
+            const held = typeof turnLinks !== 'undefined' && turnLinks && turnLinks.videoBlocked(String(v));   // TURN.11: what is owed over a link is what the link carries. A TURN link whose video is held brings no picture: its sender owes sound only (a walked-in seat read its holder-head mute and put it out)
             out.push([String(v), slot, k, made, { audio: made, video: made && !prod && !held && (slot === 'sub' || pc === 0) }]);
           }
         }
@@ -9274,7 +9274,7 @@
           turnTrace('ice-pair ' + String(p.id).slice(0, 8) + ' local=' + lc.candidateType + ' remote=' + rc.candidateType + ' proto=' + (lc.relayProtocol || lc.protocol || '?') + ' was=' + was + ' (' + why + ')');
         }).catch(() => {});
       };   // TURNTRACE-END
-    const turnHolds = (pid) => !!(turnLinks && turnLinks.holds(pid)), turnSeat = (pid) => !!(turnLinks && turnLinks.seatLink && turnLinks.seatLink(pid)), turnPipe = (pid) => turnHolds(pid) && !turnSeat(pid);   // SUB.13: a seat link (one end walked into the other's door) is an ordinary mesh link of my room: no pipe, no bridge, a row mate when the cells say so
+    const turnHolds = (pid) => !!(turnLinks && turnLinks.holds(pid)), turnSeat = (pid) => !!(turnLinks && turnLinks.seatLink(pid)), turnPipe = (pid) => turnHolds(pid) && !turnSeat(pid);   // SUB.13: a seat link (one end walked into the other's door) is an ordinary mesh link of my room: no pipe, no bridge, a row mate when the cells say so
     // SUB.5: peers a plain pc of mine (no TURN link, no relay-only settings) reached 'connected' with: a proven direct path,
     // until my network changes ('online'). It only picks a standby's transport; the standby's own dial is the proof.
     // The proof is the pair the connection selected, never my own settings alone: the FAR end may dial on relay-only
@@ -12035,7 +12035,7 @@
       // whose network needs the relay: my end is the link's TURN client (my network), and my end found no relay path (the web path's
       // reason is mine); otherwise the far network is the one that blocks, and the reason shown says so (never "your network")
       let turnClient = false, webMine = false;
-      try { for (const L of (turnLinks ? turnLinks.dump().links : [])) { if (L.client) turnClient = true; if (L.web && turnLinks.webMine && turnLinks.webMine(L.far)) webMine = true; if (L.state === 'up') { turn = 'up'; turnWebUp = !!L.web; break; } if (L.web) turn = 'web'; else if (turn !== 'web' && (L.state === 'ask' || L.state === 'dial')) turn = L.state; } } catch (e) {}
+      try { for (const L of (turnLinks ? turnLinks.dump().links : [])) { if (L.client) turnClient = true; if (L.web && turnLinks.webMine(L.far)) webMine = true; if (L.state === 'up') { turn = 'up'; turnWebUp = !!L.web; break; } if (L.web) turn = 'web'; else if (turn !== 'web' && (L.state === 'ask' || L.state === 'dial')) turn = L.state; } } catch (e) {}
       // no link to read a state from yet (the ask is out, or the old pipe's loss is not judged): the relayed link is being asked for
       if (!turn && ((turnLinks && relayTv && turnLinks.making()) || wayBack())) turn = 'ask';
       const st = s ? s.state : 0, coord = !!(s && s.hasCoord);
@@ -15025,17 +15025,17 @@
             return turnLinks.held(was) ? 2 : 1;
           },
           probe: () => !!(turnLinks && relayTv && turnLinks.probe()),   // JOIN.2: my first ask stalled: dial the heads of the other doors the relay lists (no Worker call)
-          probeOut: () => !!(turnLinks && relayTv && turnLinks.probeOut && turnLinks.probeOut()),   // JOIN.1.2: my stall probe has something out (the Worker is asked only once it has not)
+          probeOut: () => !!(turnLinks && relayTv && turnLinks.probeOut()),   // JOIN.1.2: my stall probe has something out (the Worker is asked only once it has not)
           look: () => { if (turnLinks && relayTv && turnLinks.look()) turnSubWantAt = Date.now(); },   // SUB.2.5.1: my seat is a held newcomer: its ask stays alive (it goes when the wait is over) and the page looks at the door list on tag 4's pace
           pipeEnds: () => (turnLinks ? turnLinks.pipeEnds() : []),
           seatHolder: () => (turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null),
           seatPeers: () => (turnLinks && turnLinks.seatPeers ? turnLinks.seatPeers() : []),   // SUB.13.11: the TURN seats I hold   // SUB.13.10: my seat link's holder (I am a TURN seat), up on TURN with my pc to it up
           seatNumber: () => (turnLinks && turnLinks.seatNumber ? turnLinks.seatNumber() : -1),   // SUB.13.6: my seat link's number while I am a TURN seat (-1)
-          relayed: (pid) => !!(turnLinks && turnLinks.relayed && turnLinks.relayed(pid)),   // SUB.13.6: my pc to pid rides TURN
+          relayed: (pid) => !!(turnLinks && turnLinks.relayed(pid)),   // SUB.13.6: my pc to pid rides TURN
           alone: (pid) => { if (turnLinks && turnLinks.alone) turnLinks.alone(pid); },   // SUB.13.6: a knocker my referral named said "you alone"
           go: () => (turnLinks && turnLinks.go ? turnLinks.go() : -1),   // SUB.10: the door my pipe end says my subroom walks to
-          walk: (n, p) => !!(turnLinks && turnLinks.walk && turnLinks.walk(n, p)),   // SUB.10: may my seat walk now
-          walked: () => !!(turnLinks && turnLinks.walked && turnLinks.walked()),   // SUB.10.6: my seat walked lately
+          walk: (n, p) => !!(turnLinks && turnLinks.walk(n, p)),   // SUB.10: may my seat walk now
+          walked: () => !!(turnLinks && turnLinks.walked()),   // SUB.10.6: my seat walked lately
           on: () => !!(turnLinks && relayTv),   // TURN.5.3: this meeting has a TURN service
           cut: (pid) => (turnLinks && turnLinks.cut ? turnLinks.cut(pid) : 0),   // TURN.5.3: the probe of a cut (0 / 1 a path / 2 answered, no path)
           repipe: () => { if (turnLinks) turnLinks.repipe(); },   // my room's fold lost a far door: re-pipe my room (asked once, by the home-cell seat)
