@@ -22744,7 +22744,9 @@
         // and no stream that arrives on the pc plays in its place (a direct voice plays only on my row bus). Read as here, the far
         // end's own stream ended both sides of a walked-in Section-1 seat's link the moment it walked (turn-links standinmix/
         // standincrash: deaf to the whole room 6-25 s, both ways). A broadcast viewer plays the Stage lane only: its rule below.
-        if (!(BROADCAST && !canStage(myId)) && rowMates().indexOf(q.id) < 0) return false;
+        // And only one my seat map has: my mixes are made from the map, and somebody I just placed is my row mate a beat or two before it is in
+        // there. Let go in between, the voice was in no mix at all: everybody but me lost it for up to 2.3 s.
+        if (!(BROADCAST && !canStage(myId)) && (rowMates().indexOf(q.id) < 0 || ![...meshSeat().occ.values()].includes(q.id))) return false;
         if (!BROADCAST && mixStays(q.id)) return false;   // SUB.13.2.4
         const live = (st) => { const ts = st && typeof st.getAudioTracks === 'function' ? st.getAudioTracks() : []; return !!st && (!ts.length || ts.some((t) => t.readyState === 'live' && !t.muted)); };
         // PAIDSOUND: the stager's feed that arrived ON THIS PC (via it), never a copy another seat carried: a gone friend's copy of the
