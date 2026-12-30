@@ -29,7 +29,7 @@
   const { eraseFirst } = req('./util.js', 'meshUtil');
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, ckPc, ckR, ckI, unckey, ownedLinks, down, up, pcDepth, lastDigit, parentPath } = topo;
+  const { ckey, ckPc, unckey, ownedLinks, down, up, pcDepth } = topo;
   const C = topo.C;
   const newMsg = (t) => msg.newMsg(t);
 
@@ -115,6 +115,7 @@
           }
         }
       }
+      if (owner >= 0 && c.pc !== 0 && c.i !== 0) { const hk = ckey({ pc: c.pc, r: c.r, i: 0 }); const x = this.occGet(hk); if (x >= 0 && x !== id) { const rm = this.relMark.get(x); const bi = this.byeIds.get(x); const rel = rm !== undefined && TICK - rm <= K.RELOAD_MARK_T, bye = bi !== undefined && TICK - bi <= K.RELOAD_MARK_T; if (rel || bye) { this.trace('L3.15.3-READ', id, c, 'bye=%d by=%d sat=0', x, owner); if (rel) { this.relMark.delete(x); this.noteBye(x); } this.occDrop(hk, 'leave'); this.live.delete(hk); this.goodbyeHeal(hk, false); } } }   // L3.15.3 (c): my placer's pass overtook its PLACE: the head this PLACE names said goodbye and I hold its word: the cell is empty and its goodbye is mine
       if (owner >= 0 && c.pc === 0) {
         let nr = 0;
         for (const e of nbrsRow) {

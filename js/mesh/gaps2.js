@@ -11,7 +11,7 @@
   const C_ = req('./consts.js', 'meshConsts');
   const topo = req('./topo.js', 'meshTopo');
   const K = C_.consts;
-  const { ckey, unckey: unck, C } = topo;
+  const { unckey: unck, C } = topo;
 
   Seat.unit('mesh_gaps2.inc', {
     // L38.1: a FIND that died on the way is not spread again (the seeker's later FINDs carry the spread budget spent).
