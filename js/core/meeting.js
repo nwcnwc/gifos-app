@@ -19888,8 +19888,7 @@
     // down-child. That child rides the sdx -> sdn relay (the head's mix-minus for my column), and one down pipe
     // has one source.
     function l14DownHeads(sv, beyondRow, ownChild) {
-      if (!sv || !beyondRow || typeof sv.l14Served !== 'function') return [];
-      return sv.l14Served().filter((h) => h !== ownChild);
+      return sv && beyondRow ? sv.l14Served().filter((h) => h !== ownChild) : [];
     }
     yield 2134;
     const occPid = (c) => { const s = meshSeat(); return s ? s.occGet(net.topo.ckey(c)) : null; },
@@ -22143,7 +22142,7 @@
       const flows = (ref) => { const st = (0, /*()*/__M.partStream)(ref), t = st && st.getAudioTracks && st.getAudioTracks()[0]; return !!t && !t.muted; };
       const people = (parts, all) => ({ vo: [...new Set(parts.flatMap((p) => (!flows(p[1]) ? [] : p[0] === 'dm' ? ['room'] : p[0][0] === 'g' ? [p[0].slice(1)] : p[1].in ? mixVo(p[1].in) : [p[1].own ? myId : p[1].seat])).concat(all || []))] });   // all: 'room', a head's mix has all of it
       const brought = broughtVo();
-      const rides = (h) => h !== whole && !!(turnLinks && turnLinks.seatLink && turnLinks.seatLink(h) && h !== ridePeer()) && rowMates().includes(h);   // a seat I hold in my row, never my holder
+      const rides = (h) => h !== whole && !!turnLinks && turnLinks.seatLink(h) && h !== ridePeer() && rowMates().includes(h);   // a seat I hold in my row, never my holder
       // what goes beside my holder's mix, in my ear and to the seats I hold: only what that mix lacks
       const less = (parts) => parts.filter((p) => (p[0][0] === 'f' ? !has.includes(p[1].seat) : room || 'us'.includes(p[0][0])));   // (my own branch always)
       const held = () => (whole ? rowMates().filter((m) => (rides(m) || (m !== whole && flows({ seat: m }))) && !has.includes(m) && !brought.includes(m) && !stagers.includes(m) && !modMutedSeat(m)).map((m) => (flows({ seat: m }) || !mosIn.has('subu:' + m) ? ['f' + m, { seat: m }] : ['u' + m, { in: 'subu:' + m }])).filter((p) => (0, /*()*/__M.partStream)(p[1])) : []);   // the seats I hold reach nobody but through me, and a mate I hear myself may be in no mix of my holder's (it hears that mate through me)
