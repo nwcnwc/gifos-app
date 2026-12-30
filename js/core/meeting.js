@@ -4582,7 +4582,7 @@
       try { meshNode && meshNode.stop(); } catch (e) {}
       try { releaseAllCapture(true); } catch (e) {}
       try { stopRoomClocks(); } catch (e) {}
-      for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} } if (typeof clearRosterTiles === 'function') clearRosterTiles();
+      for (const pid of Array.from(peers.keys())) { try { dropPeer(pid, false, 'leave'); } catch (e) {} } if (typeof clearRosterTiles === 'function') clearRosterTiles();
       try { releaseAudioContext(); } catch (e) {}
       changed('showClosedDialog');   // it names the next room when a host made one (movedLink)
     }
@@ -6057,7 +6057,7 @@
         // the person left meanwhile (Leave, voted out, a full room, a password door), or another start owns the mesh now:
         // no knock comes back behind that screen
         if (gen !== meshBootGen || leaving || bannedOut || pwBlocked || capClosed || subsRefused) { try { changed('lgNote', false); } catch (e) {} return; }
-        for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} }
+        for (const pid of Array.from(peers.keys())) { try { dropPeer(pid, false, 'boot'); } catch (e) {} }
         clearRosterTiles();
         clog('lg-rejoin');
         startMesh();
@@ -10225,7 +10225,7 @@
       if (moved) { try { changed('layout'); } catch (e) {} }
       return moved;
     }
-    function dropPeer(peerId, stillHere) {
+    function dropPeer(peerId, stillHere, why) {
       const p = peers.get(peerId);
       if (!p) return;
       // A pc the page closes on its own (not the seat's world asking) is an orderly close: a goodbye on its channel,
@@ -10238,9 +10238,11 @@
       try { meshDefrag.forget('dc|' + peerId); } catch (e) {}   // its channel is gone: its half-sent messages can never finish
       try { if (p.doorRetry) clearTimeout(p.doorRetry); } catch (e) {}
       p.doorRetry = 0;
-      if (p.bootOut) doorsShut.set(peerId, Date.now()); // a door I knocked through, closed by me
+      // A door I knocked through, closed by me while its owner stays: an answer that lands late is still mine to close (onSignal).
+      // An owner who has left has no door: they come back as a knocker, and their question must not be closed as my old door.
+      if (p.bootOut) { if (stillHere) doorsShut.set(peerId, Date.now()); else doorsShut.delete(peerId); }
       if (p.bootOut && p.neverUp === true && p.pc && p.pc.remoteDescription) doorUnreachAt = Date.now(); // the knocker alone is told it could not reach the meeting: a door that answered and never connected (one that never answered says nothing about my network)
-      if (p.boot && typeof clog === 'function') clog('door-drop ' + String(peerId).slice(0, 6) + ' out=' + !!p.bootOut);
+      if (typeof clog === 'function') clog((p.boot ? 'door-drop ' : 'pair-drop ') + String(peerId).slice(0, 6) + (p.boot ? ' out=' + !!p.bootOut : '') + ' why=' + (why || '?') + ' dc=' + (p.dc ? p.dc.readyState : '-'));   // one word per close, always: which place ended this connection
       // A seatless door stays off the grid; a neighbour can still be relayed.
       // So does a pair I dialled myself to a person who has no seat here and
       // never connected (the higher id offers, so half the time a knocker is
@@ -11453,7 +11455,7 @@
     // seat's next dial.
     function pcCloseNow(pid, p) {
       if (peers.get(pid) !== p) return;
-      if (!linkTo(pid)) { dropPeer(pid, true); return; }
+      if (!linkTo(pid)) { dropPeer(pid, true, 'seat'); return; }
       p.lineHeld = ''; rebuildPc(p, 'close', { closing: true }); p.byeSent = 0;
       if (seatAsked(pid)) seatDial(pid);   // the seat re-dialled while the goodbye left
     }
@@ -11723,7 +11725,7 @@
     function retireBootPairs() {
       const s = meshSeat();
       if (!s || !s.hasCoord || s.state !== 3) return;
-      for (const [pid, q] of Array.from(peers)) if (q.boot && !linkTo(pid) && !q.lineHeld && (meshKnows(pid) || q.bootOut)) dropPeer(pid, true); // a knocker still outside keeps its door to me; a door I knocked through goes wherever its greeter sits
+      for (const [pid, q] of Array.from(peers)) if (q.boot && !linkTo(pid) && !q.lineHeld && (meshKnows(pid) || q.bootOut)) dropPeer(pid, true, 'door-done'); // a knocker still outside keeps its door to me; a door I knocked through goes wherever its greeter sits
     }
     function ensureLink(pid, name) {
       if ((typeof isEjected === 'function' && isEjected(pid) === true)) return; // never link to a forger
@@ -11835,7 +11837,7 @@
       if (typeof dropRosterTile === 'function') dropRosterTile(pid, why); // and a held tile with it (typeof: lifted confirmGone)
       recSrcGen++;
       // A change in my view closes no real pc: the pc laws close an open one with a goodbye once the seat stops naming it.
-      { const q = peers.get(pid); if (q && (why === 'd5' || why === 'replaced') && q.dc && q.dc.readyState === 'open') { doorOffGrid.add(pid); if (q.tile) q.tile.remove(); changed('layout'); reactRoomState(); } else if (q) dropPeer(pid); }   // tile + meters + consent react inside
+      { const q = peers.get(pid); if (q && (why === 'd5' || why === 'replaced') && q.dc && q.dc.readyState === 'open') { doorOffGrid.add(pid); if (q.tile) q.tile.remove(); changed('layout'); reactRoomState(); } else if (q) dropPeer(pid, false, 'gone'); }   // tile + meters + consent react inside
       if (!peers.has(pid)) reactRoomState();          // far peer: count/consent still re-derive
       changed('renderHandq');                                  // a dead hand leaves the queue with them
       updateStatus();
@@ -11888,7 +11890,7 @@
           // says nothing, deep members hold none). The pair is retired and the
           // member keeps its status; a real departure is still judged by its own links.
           const stillHere = (p && p.boot && !linkTo(pid)) || !(p && p.byeWhy === 'leave');
-          if (stillHere) { if (typeof clog === 'function') clog('pair-closed ' + String(pid).slice(0, 6) + ' (still here, not a goodbye)'); dropPeer(pid, true); continue; }
+          if (stillHere) { if (typeof clog === 'function') clog('pair-closed ' + String(pid).slice(0, 6) + ' (still here, not a goodbye)'); dropPeer(pid, true, 'pair-closed'); continue; }
           sayGone(pid, 'bye'); confirmGone(pid, 'left');   // a goodbye heard on the pair: the Seat is told (LAW M.7.1)
         }
       }
@@ -12205,7 +12207,7 @@
     function renderFromOcc() {
       const s = meshSeat();
       if (!s) return;
-      if (typeof bannedSeat !== 'undefined') for (const pid of bannedSeat) if (peers.has(pid) && !(Date.now() - (pwBarred.get(pid) || 0) < PW_BYE_MS)) { if (pwBarred.has(pid)) { const bq = peers.get(pid); bq.byeSeen = Date.now(); bq.byeWhy = 'leave'; } dropPeer(pid); }
+      if (typeof bannedSeat !== 'undefined') for (const pid of bannedSeat) if (peers.has(pid) && !(Date.now() - (pwBarred.get(pid) || 0) < PW_BYE_MS)) { if (pwBarred.has(pid)) { const bq = peers.get(pid); bq.byeSeen = Date.now(); bq.byeWhy = 'leave'; } dropPeer(pid, false, 'banned'); }
       // Every page that holds the admin's statement reads it as the barred seat's goodbye, pair or no pair: a LEAVE in its name is
       // not carried hop to hop (it is not his signature), so a page with no pair to him would hold his cell. Once per id.
       for (const [pid, at] of pwBarred) if (!pwByeSaid.has(pid) && Date.now() - at >= PW_BYE_MS) { pwByeSaid.add(pid); try { meshNode.transport(pid, 'greeter-gone'); } catch (e) {} }
@@ -12316,7 +12318,7 @@
       for (const pid of rosterIds) {
         // A peer carrying MY device id is a stale session of my own device —
         // never a real guest. Drop it instead of drawing a second "me" tile.
-        if (devOf[pid] && devOf[pid] === myDevHash) { if (peers.has(pid)) dropPeer(pid); continue; }
+        if (devOf[pid] && devOf[pid] === myDevHash) { if (peers.has(pid)) dropPeer(pid, false, 'my-device'); continue; }
         if (linkTo(pid) && !peers.has(pid)) ensureLink(pid, rosterNames[pid] || null);
       }
       // A peer the mesh NAMES as my neighbour is never "absent" merely because I
@@ -13506,7 +13508,7 @@
       // address and port it runs over, for the record, then closes.
       const drop = () => {
         try { sayGone(pid, 'refuse'); confirmGone(pid, 'forged'); } catch (err) {}
-        try { if (peers.has(pid)) dropPeer(pid); } catch (err) {}
+        try { if (peers.has(pid)) dropPeer(pid, false, 'forged'); } catch (err) {}
         // Free every cell my view holds them at, now, and heal as for a
         // goodbye — not after a silence verdict their own frames would keep
         // contradicting.
@@ -14645,7 +14647,7 @@
           if (meshNode === mn) meshNode = null;
           if (turnLinks === tl) turnLinks = null;
           if (tl) { try { tl.stopAll('left'); } catch (e) {} }
-          for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} }
+          for (const pid of Array.from(peers.keys())) { try { dropPeer(pid, false, 'left'); } catch (e) {} }
           clearRosterTiles(); reconcileApp(); updateStatus();
         };
         afterFarewell(() => { if (P.drop) P.drop(); });
@@ -14920,7 +14922,7 @@
           bannedOut = true;
           mediaJoined = false; (0, /*()*/__M.quietAtDoor)();
           try { releaseAllCapture(true); } catch (e) {}   // voted off: the camera and microphone close with the meeting
-          for (const pid of Array.from(peers.keys())) dropPeer(pid); if (typeof clearRosterTiles === 'function') clearRosterTiles();
+          for (const pid of Array.from(peers.keys())) dropPeer(pid, false, 'voted-off'); if (typeof clearRosterTiles === 'function') clearRosterTiles();
           try { meshNode && meshNode.stop(); } catch (e) {}
           carryGuestOut();
           setStatus('⛔ The people on this meeting voted you off.');
@@ -15705,7 +15707,7 @@
         if (!linkTo(pid)) {
           const theyOutside = !meshKnows(pid);
           const doorShut = p.boot && !p.bootOut && p.dc && p.dc.readyState === 'closed'; // the knocker closed my end of its door
-          if (p.boot && p.pc && (p.pc.connectionState === 'closed' || p.pc.connectionState === 'failed' || doorShut)) { dropPeer(pid, !theyOutside || rosterIds.includes(pid)); continue; } // a dead door: gone now, never rebuilt (a knocker redials); a member the roster already holds keeps its status
+          if (p.boot && p.pc && (p.pc.connectionState === 'closed' || p.pc.connectionState === 'failed' || doorShut)) { dropPeer(pid, !theyOutside || rosterIds.includes(pid), 'dead-door'); continue; } // a dead door: gone now, never rebuilt (a knocker redials); a member the roster already holds keeps its status
           // A live pc the seat does not name is not closed here: the pc laws close
           // it at my end with a goodbye (doors K5/L16, L22 UNNEEDED, L23).
           // A pc with no transport is no Link to those laws. One outlives its close when a keep or a role still named the peer
@@ -15715,14 +15717,14 @@
               && now - pcBuiltAt(p) > UNOWNED_PC_MS) {
             if (typeof clog === 'function') clog('pc-unowned ' + String(pid).slice(0, 6));
             p.envClosing = now; // no Link and no channel: nothing to tell the seat's world
-            dropPeer(pid, true);
+            dropPeer(pid, true, 'unowned');
             continue;
           }
         } else { p.absentSince = 0; } // a mesh-named neighbour is never absent
         const st = p.pc.connectionState;
-        if (pcAbsentDrop(p, now)) { dropPeer(pid); continue; }
+        if (pcAbsentDrop(p, now)) { dropPeer(pid, false, 'absent'); continue; }
         // A pc that lands in 'closed' can't be ICE-restarted; it is dropped.
-        if (!p.absentSince && st === 'closed') { dropPeer(pid, meshKnows(pid)); continue; } // the seat re-dials a pc it still needs
+        if (!p.absentSince && st === 'closed') { dropPeer(pid, meshKnows(pid), 'closed'); continue; } // the seat re-dials a pc it still needs
         // A pc WEDGED in 'connecting' never completed its first ICE handshake —
         // typically a candidate lost to a renegotiation glare, or an aux-track
         // reneg reset ICE mid-flight. The browser won't downgrade it to
@@ -25152,7 +25154,7 @@
           if (!meshNode.kicked(q.id)) continue;
           const at = kickSaid.get(q.id);
           if (at === undefined) { if (q.dc && q.dc.readyState === 'open') { kickSaid.set(q.id, Date.now()); try { dcSend(q, { k: 'pcbye', why: 'kick' }); } catch (e) {} if (typeof clog === 'function') clog('kick-say ' + String(q.id).slice(0, 6)); } }
-          else if (Date.now() - at > 1500) { bannedSeat.add(q.id); sayGone(q.id, 'kick'); confirmGone(q.id, 'ban'); dropPeer(q.id); }
+          else if (Date.now() - at > 1500) { bannedSeat.add(q.id); sayGone(q.id, 'kick'); confirmGone(q.id, 'ban'); dropPeer(q.id, false, 'kick'); }
         }
         for (const pid of Array.from(kickSaid.keys())) if (!meshNode.kicked(pid)) { kickSaid.delete(pid); bannedSeat.delete(pid); }
         voteRekey();
@@ -25682,7 +25684,7 @@
       const mn = meshNode; meshNode = null; meshBootGen++; pwLockDrop(); carryGuestOut();
       try { if (mn) mn.leave(false); } catch (e) {}
       try { releaseAllCapture(true); } catch (e) {}
-      for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} }
+      for (const pid of Array.from(peers.keys())) { try { dropPeer(pid, false, 'room-over'); } catch (e) {} }
       try { if (typeof clearRosterTiles === 'function') clearRosterTiles(); } catch (e) {}
       // Only the full screen is up: a dialog a tap opened before the refusal (Your video is still blurred) goes.
       changed('hideDialogs', ['blurwhy-modal', 'status-full']);
@@ -26005,7 +26007,7 @@
       sendMeshLeave();
       try { if (typeof stopRoomClocks === 'function') stopRoomClocks(); } catch (e) {}
       try { releaseAllCapture(true); } catch (e) {}
-      afterFarewell(() => { for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} } if (typeof clearRosterTiles === 'function') clearRosterTiles(); });
+      afterFarewell(() => { for (const pid of Array.from(peers.keys())) { try { dropPeer(pid, false, 'room-over'); } catch (e) {} } if (typeof clearRosterTiles === 'function') clearRosterTiles(); });
       try { releaseAudioContext(); } catch (e) {}
       try { changed('paintBroadcastChrome'); } catch (e) {}   // the plain leave words, before the dialog shows (a door's refusal writes its own after)
       leftScreenUp = true; pwAsking = false; changed('showLeftDialog');
@@ -28268,7 +28270,7 @@
       queueMicrotask(() => {   // after the caller's own loop (the link manager's step) has returned
         try { if (mn) mn.leave(false); } catch (e) {}
         if (tl) { try { tl.stopAll('carried'); } catch (e) {} }
-        for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} }
+        for (const pid of Array.from(peers.keys())) { try { dropPeer(pid, false, 'carried'); } catch (e) {} }
         if (typeof clearRosterTiles === 'function') clearRosterTiles();
       });
       carryGuestStart(why);
