@@ -207,6 +207,7 @@
         if (h >= 0 && s.l4NatOf(h) === TURN) for (let j = 1; j < tp.C; j++) { const x = at(j); if (x >= 0 && s.l4NatOf(x) !== TURN) return j; }
         return 0;
       },
+      turnWord(pid) { const s = raw(), x = s ? ids.nid(pid) : -1; return x >= 0 && s.l4NatOf(x) === GifOS.meshConsts.enums.NAT_TURN; },   // that seat hangs on a seat link (13.10.4)
       get headHeld() { const s = raw(); return !!s && s.hasCoord && s.state === 3 && this.leadCol(s.coord.pc, s.coord.r) > 0; },
       // The row's heir as my view names it: its lowest live plain column past the head, me included, a held seat only when no other
       // is left (read only).
