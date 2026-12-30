@@ -13284,7 +13284,7 @@
       storePwEpoch(m.ep); pwSaidAt(m.ep, 2);
       pwLeaveForDoor(m.ep, p && p.id, m);
     }
-    function pwLeaveForDoor(ep, from, order) {   // order: the host's signed frame that sent me (a page passes it on before it leaves)
+    function pwLeaveForDoor(ep, from, order, open) {   // order: the host's signed frame that sent me (a page passes it on before it leaves); open: nobody sent me, the room has lost its lock and I go to the open room
       if (DEBUG_ON && window.__pwHoldBoot) { pwLog('sent to the door, stays (test lever: a hostile page)'); return; }
       if (pwLeaveForDoor.going) return;   // once: the order's copies and the door's own refusal can both arrive while the order is being passed on
       pwLeaveForDoor.going = true;
@@ -13295,7 +13295,7 @@
       // The same identity comes back (ensureIdentity): one peer id, so the
       // room never holds this person twice while the old seat is let go.
       // ep: the signed order's generation, for the typing that follows (pwHeldOnTyping)
-      try { sessionStorage.setItem(PW_CHANGED_KEY, JSON.stringify({ room: roomKey(), seed: myIdentitySeed || '', at: Date.now(), ep: pwEpInt(ep) ? ep : undefined, out: pwBootOutList(from) })); } catch (e) {}
+      try { sessionStorage.setItem(PW_CHANGED_KEY, JSON.stringify({ room: roomKey(), seed: myIdentitySeed || '', at: Date.now(), ep: pwEpInt(ep) ? ep : undefined, out: pwBootOutList(from), open: open ? (recOn() ? 2 : 1) : undefined })); } catch (e) {}
       // Left as a reload, not stopped: a stopped node sends no reload mark, so
       // the seat coming back waits out the crash path's reclaim wait (10 s).
       // THE ORDER IS PASSED ON BEFORE I LEAVE. Every page that got the order holds it signed by the host, and a page
@@ -13308,6 +13308,7 @@
       // generation. About ten small frames a page, once a password change.
       const go = () => {
         sendMeshLeave({ type: 'pagehide', back: true });
+        if (open) { doorLeft = 'password-changed'; (0, /*()*/__M.resumeReload)('password-changed'); return; }   // (the media plane finishes a recording's file first)
         sayState('passwordChanged');
         doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
         __G.host.reload('password-changed');
@@ -14860,8 +14861,10 @@
           // AN ENTRY I CANNOT READ IS NO REFUSAL (docs/meet-security.md, HOSTED ROOMS). A page that holds a password is asked for one
           // only when the door refused it. A door that is locked and let me in took this very password: whoever wrote the entry is
           // behind, and I knock on. An open door has lost its lock (nobody was connected for a moment) and somebody is there on
-          // another key: a host has said the lock again and knocks on. (false: the wire goes on reading lists.)
+          // another key: a host has said the lock again and knocks on. (false: the wire goes on reading lists.) Anybody else goes to
+          // that open room, never with the microphone or the camera on: quiet first, out through the door, in as a new page.
           if (!door && !!av && roomPw && (pwDoorLocked || admKey || amAdmin)) { if (!/are no refusal/.test((window.__pwLog || []).slice(-1)[0])) pwLog('entries I cannot read are no refusal: knocking on'); return false; }
+          if (!door && !!av && roomPw && pwProbe === '') { pwLog('entries I cannot read at an open door: to the open room, quiet'); pwLeaveForDoor(undefined, undefined, null, true); return; }
           const ms = meshSeat(), seated = carriedIn() || !!(ms && ms.hasCoord && ms.state === 3);
           // A seat moves on no door blob: anyone can register one. Only the door's own refusal is the password change.
           if (seated && !door) { pwLog('R6 from door blobs, seated: stays seated'); pwAskOut = 2; pwBlocked = true; askPw(pwChangedWhy()); return; }
@@ -15245,6 +15248,7 @@
           if (!m.locked && roomPw) {
             pwLog('stored pw UNVALIDATED (open door) \u2014 entering on the open key');
             pwBring = roomPw;   // a host's device may bring it once seated (pwBringRoom); it gives a guest nothing
+            { const n = pwBootNote(); if (n && n.open && !n.said) { n.said = true; const w = __G.pure.uiText('pwGoneNote', 'This room has no password right now. Your microphone and camera are off.') + (n.open === 2 ? ' ' + __G.pure.uiText('pwGoneRec', 'Your recording has stopped.') : '') + (trKeeps() ? ' ' + __G.pure.uiText('pwGoneTr', 'Your transcript is still on.') : ''); pwLog('told: ' + w); if (!changed('pwGoneNote', w)) setStatus(w, 12000); } }   // it stays until it is read
             roomPw = ''; // memory only \u2014 NOT storePw; localStorage keeps the candidate
             net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; });
             rekeyRoom();
