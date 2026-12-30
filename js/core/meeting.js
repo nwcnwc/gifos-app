@@ -12232,6 +12232,7 @@
       // closes that gap (without it, a newcomer's status arrived at ~4.4 s
       // instead of within 3 s).
       if (s.hasCoord && s.state === 3 && !seatedBeatSent) { seatedBeatSent = true; try { broadcastStatus(); } catch (e) {} }
+      if (s.hasCoord && s.state === 3 && pwAskOut && (pwAskOut === 1 || s.occ.size > 1)) { pwAskOut = 0; if (pwBlocked) { pwLog('seated after all: the prompt goes'); pwBlocked = false; pwAsking = false; changed('hideJoinPwModal'); } }   // it asked because of entries it could not read; somebody who reads the same key has seated it since
       if (s.hasCoord && s.state === 3) { try { lobbyPwOpenRoom(); } catch (e) {} try { pwBringRoom(); } catch (e) {} try { pwSentSeated(); } catch (e) {} }   // a lobby room password for this open floor, once; a hosted room's host brings its saved one, once
       // A SEAT MY WAITING ROOM HOLDS IS HELD LIKE A KNOCK (docs/meet-security.md §SEAT). A seat in my view with no host's
       // Admit while I hold the door (it founded the room before my seat landed: a card caller who reached the room made
@@ -13068,7 +13069,7 @@
     // Let in with the stored password, the door never had the change (`wait`: it was not even sent): the person is told that it
     // was not saved. It is not made anew by itself: the room may have moved on.
     const PW_SENT_KEY = 'gifos_pw_sent';
-    let pwRedo = null, pwSentAny = true;   // pwRedo: the sent change whose proof this page has shown the door; pwSentAny: this tab may hold a note
+    let pwRedo = null, pwSentAny = true, pwDoorLocked = false, pwAskOut = 0;   // pwRedo: the sent change whose proof this page has shown the door; pwSentAny: this tab may hold a note; pwDoorLocked: my connection passed a locked door; pwAskOut: the prompt is up for entries I could not read, and I had no seat (1) or sat alone (2)
     function pwSentKeep(o) { pwSentAny = !!o; try { if (o) sessionStorage.setItem(PW_SENT_KEY, JSON.stringify(Object.assign({ room: roomKey() }, o))); else sessionStorage.removeItem(PW_SENT_KEY); } catch (e) {} }
     function pwSentShow() {
       let o = null;
@@ -14856,9 +14857,14 @@
         // a password ever pays for more than one.
         onLocked: (door) => {
           if (pwWaitProof && !meshCoord()) { pwLog('R6 while waiting on the admin: stays waiting'); return; }
+          // AN ENTRY I CANNOT READ IS NO REFUSAL (docs/meet-security.md, HOSTED ROOMS). A page that holds a password is asked for one
+          // only when the door refused it. A door that is locked and let me in took this very password: whoever wrote the entry is
+          // behind, and I knock on. An open door has lost its lock (nobody was connected for a moment) and somebody is there on
+          // another key: a host has said the lock again and knocks on. (false: the wire goes on reading lists.)
+          if (!door && !!av && roomPw && (pwDoorLocked || admKey || amAdmin)) { if (!/are no refusal/.test((window.__pwLog || []).slice(-1)[0])) pwLog('entries I cannot read are no refusal: knocking on'); return false; }
           const ms = meshSeat(), seated = carriedIn() || !!(ms && ms.hasCoord && ms.state === 3);
           // A seat moves on no door blob: anyone can register one. Only the door's own refusal is the password change.
-          if (seated && !door) { pwLog('R6 from door blobs, seated: stays seated'); pwBlocked = true; askPw(pwChangedWhy()); return; }
+          if (seated && !door) { pwLog('R6 from door blobs, seated: stays seated'); pwAskOut = 2; pwBlocked = true; askPw(pwChangedWhy()); return; }
           // An admin room's change that never reached me, and the door now refuses me: leave and re-enter. Entry asks for the password.
           // A host who holds no password either (another host locked the door in the same moment, L8.56.5): the saved one is shown there.
           if (seated && !!av && (!(admKey || amAdmin) || !roomPw)) { pwLog('door refused a seated page: leaving for the door'); pwLeaveForDoor(); return; }
@@ -14894,6 +14900,7 @@
           // it expires (PW_TTL). An open room's goes when the door refused this very password, shown as its proof; a list I could
           // not read is no refusal: its writer may be on its way to another key.
           if (door && roomPw && (pwFromStore || pwProbe === 'restored')) { if (av) pwFromStore = false; else forgetPw('the door refused it'); }
+          pwAskOut = door ? 0 : 1;
           pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); askPw(pwChangedWhy());
         },
         // THE DOOR SAID NO, IN A CLOSE CODE: 4007 is a vote-off's verdict; every other policy code keeps its own path.
@@ -15244,6 +15251,7 @@
             reactRoomState();
           } else if (m.locked) { pwLog('stored pw validated by the gated door'); if (pwSaidRec && pwSaidRec[1] === 2) { pwHeldEp = Math.max(pwHeldEp, pwSaidRec[0]); pwSaidAt(pwSaidRec[0], 1); } }
         }
+        pwDoorLocked = m.locked === true;
         if (!!av && amAdmin) {
           const bootGen = meshBootGen;
           const applyAdminBoot = () => {
