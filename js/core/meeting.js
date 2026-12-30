@@ -10238,9 +10238,7 @@
       try { meshDefrag.forget('dc|' + peerId); } catch (e) {}   // its channel is gone: its half-sent messages can never finish
       try { if (p.doorRetry) clearTimeout(p.doorRetry); } catch (e) {}
       p.doorRetry = 0;
-      // A door I knocked through, closed by me while its owner stays: an answer that lands late is still mine to close (onSignal).
-      // An owner who has left has no door: they come back as a knocker, and their question must not be closed as my old door.
-      if (p.bootOut) { if (stillHere) doorsShut.set(peerId, Date.now()); else doorsShut.delete(peerId); }
+      if (p.bootOut && stillHere && !(typeof memberPrev !== 'undefined' && memberPrev.get(peerId) === 'gone')) doorsShut.set(peerId, Date.now()); // a door I knocked through, closed by me while its owner stays in the room (the memory ends in confirmGone and at my own step through the door)
       if (p.bootOut && p.neverUp === true && p.pc && p.pc.remoteDescription) doorUnreachAt = Date.now(); // the knocker alone is told it could not reach the meeting: a door that answered and never connected (one that never answered says nothing about my network)
       if (typeof clog === 'function') clog((p.boot ? 'door-drop ' : 'pair-drop ') + String(peerId).slice(0, 6) + (p.boot ? ' out=' + !!p.bootOut : '') + ' why=' + (why || '?') + ' dc=' + (p.dc ? p.dc.readyState : '-'));   // one word per close, always: which place ended this connection
       // A seatless door stays off the grid; a neighbour can still be relayed.
@@ -11820,6 +11818,7 @@
       // to the Seat first, sayGone), and memberPrev holds the edge, so the cleanup of a row already seen gone is not run again.
       if (!pid || pid === myId || memberPrev.get(pid) === 'gone') return;
       memberPrev.delete(pid); memberPrev.set(pid, 'gone'); while (memberPrev.size > 512) memberPrev.delete(memberPrev.keys().next().value);
+      if (typeof doorsShut !== 'undefined') doorsShut.delete(pid);   // who has left has no door of mine: back under the same id they knock, and their question is not closed as a late answer (typeof: lifted confirmGone)
       whoGone(pid); // the Who log keeps them, with what is about to be forgotten
       occVanish.delete(pid);
       if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid); forgetConns(pid); delete rosterNames[pid]; delete ipsOf[pid]; delete devOf[pid];
@@ -15188,6 +15187,7 @@
         oldCell: seatMemNow ? seatMemNow.ck : -1,
         oldLineAt: seatMemNow && Number.isInteger(seatMemNow.la) ? seatMemNow.la : -1,   // L3.10.9: the room that cell is in
         oldSr: seatMemNow && Number.isInteger(seatMemNow.sr) ? seatMemNow.sr : 0,
+        onDoorStep: () => doorsShut.clear(),   // my seat goes through the door with a lock: the doors I shut were the ended room's, and everybody in it comes back to knock (L8.56.6)
         onByeHold: (pid) => { try { sayGone(pid, 'bye'); confirmGone(pid, 'bye'); } catch (e) {} },   // a page gone: its tile leaves at once, a reload brings it back
       });
       updateStatus(); changed('applyAdminUi');
