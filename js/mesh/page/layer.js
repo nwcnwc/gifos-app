@@ -181,7 +181,7 @@
       // L2.7.1: the head of Section-1 row q is out in my own view: its cell empty, dark (the seat's darkMate: unheard first-hand
       // for 16 ticks, or its transport lost), its pc closed, or a copy it owes me mute in my own reading (L29.5.2). The same word for its row-mates (my row: headGoneView) and for the
       // other rows' heads that mix its row's product: every rook mate of a frozen head reads it within a beat of the others.
-      s1HeadOut(q) { const s = raw(); return this.s1HeadGone(q) || (!!s && s.hasCoord && s.state === 3 && s.coord.pc === 0 && s.l295Mu.has(s.occGet(TP().ckey({ pc: 0, r: q, i: 0 })))); },
+      s1HeadOut(q) { const s = raw(); return this.s1HeadGone(q) || (!!s && s.hasCoord && s.state === 3 && s.coord.pc === 0 && this.leadCol(0, q) > 0) || (!!s && s.hasCoord && s.state === 3 && s.coord.pc === 0 && s.l295Mu.has(s.occGet(TP().ckey({ pc: 0, r: q, i: 0 })))); },
       s1HeadGone(q) {
         const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.pc !== 0) return false;
         const hk = tp.ckey({ pc: 0, r: q, i: 0 }), h = s.occGet(hk);
@@ -198,11 +198,26 @@
         const s = raw(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.i === 0) return false;
         return s.coord.pc !== 0 ? this.headGoneView || (typeof s.headMute === 'function' && s.headMute()) : this.s1HeadOut(s.coord.r);
       },
-      // The row's heir as my view names it: its lowest live column past the head, me included (read only).
+      // SUB.13.2.4: a seat on a seat link reaches its holder alone, so it heads nobody for the media (13.10.4: the turn word, which
+      // every seat it reaches holds). leadCol: the column that heads a row for it: the head cell, unless a held seat sits there
+      // and a plain one in the row. headHeld: that is my row (true at the held head itself too).
+      leadCol(pc, r) {
+        const s = raw(), tp = TP(); if (!s) return 0;
+        const at = (j) => s.occGet(tp.ckey({ pc, r, i: j })), TURN = GifOS.meshConsts.enums.NAT_TURN, h = at(0);
+        if (h >= 0 && s.l4NatOf(h) === TURN) for (let j = 1; j < tp.C; j++) { const x = at(j); if (x >= 0 && s.l4NatOf(x) !== TURN) return j; }
+        return 0;
+      },
+      get headHeld() { const s = raw(); return !!s && s.hasCoord && s.state === 3 && this.leadCol(s.coord.pc, s.coord.r) > 0; },
+      // The row's heir as my view names it: its lowest live plain column past the head, me included, a held seat only when no other
+      // is left (read only).
       rowHeir() {
-        const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.i === 0) return null;
-        for (let j = 1; j < s.coord.i; j++) { const k = tp.ckey({ pc: s.coord.pc, r: s.coord.r, i: j }); if (s.occGet(k) >= 0 && s.firstHandLive(k)) return P(s.occGet(k)); }
-        return me;
+        const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3) return null;
+        const TURN = GifOS.meshConsts.enums.NAT_TURN, C = tp.C;
+        for (const held of [false, true]) for (let j = 1; j < C; j++) {
+          const k = tp.ckey({ pc: s.coord.pc, r: s.coord.r, i: j }), x = j === s.coord.i ? s.id : s.occGet(k);
+          if (x >= 0 && (x === s.id || s.firstHandLive(k)) && (s.l4NatOf(x) === TURN) === held) return x === s.id ? me : P(x);
+        }
+        return null;
       },
       get seatTick() { const s = raw(); return s ? s.TICK : 0; },
       // My branch rides its uplink: my chain up is broken in the seat's own view (L14), or I hold an uplink and my anchor still does not answer (L50.1's own test, the one the uplink was taken on).
