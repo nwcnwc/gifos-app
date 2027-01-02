@@ -918,17 +918,17 @@
     // L8.61 A FOUNDER HAS NO ROOM BEHIND IT (the wire's half; env.js calls it in the seat's founding step). What I keep back for later
     // was said in the room before: a goodbye held for its page's return, a withheld ask, frames kept from an outsider. None of it
     // reaches the room that begins now.
-    let roomN = 0;   // how many rooms my page has left behind: a goodbye still in its signature check when one ends was said in it
+    // L8.61.2: a goodbye over a link of the room before, or still in its signature check when that room ended (roomN), is never held and never
+    // reaches my seat; its tile goes as ever, unless that person is back.
+    let roomN = 0;
     function byesGone() { roomN++; for (const t of byeHeld.values()) clearTimeout(t); byeHeld.clear(); byeArmed.clear(); byeMark.clear(); }
     function foundGone() { byesGone(); heldAsks.clear(); heldFrames.clear(); }
-    // L8.61.2 A GOODBYE SPEAKS FOR THE ROOM ITS LINK BELONGED TO (Seat.l8612Old: a link that opened before my seat's last step). Heard on
-    // one of the room before it is never held and never reaches my seat; its tile goes as ever, unless that person is back on a link of this room.
     function byeOld(f, via, direct, room) {
-      if (!raw || !f || f.t !== 'LEAVE' || !f.bye) return false;
+      if (!raw || f.t !== 'LEAVE' || !f.bye) return false;
       const x = layer.ids.nid(String(via)), old = raw.l8612Old(x);
       if (!old && room === roomN) return false;
       byeTrace('BYE-BEFORE', via, '');
-      if (old && direct === true && f.id === x && opts.onByeHold) { try { opts.onByeHold(String(via)); } catch (e) {} }
+      if (old && direct === true && f.id === x && opts.onByeHold) opts.onByeHold(String(via));
       return true;
     }
     function outsiderHolds(snd, deliver) {
@@ -1030,7 +1030,7 @@
         const done = (ok, why) => (hasVotes(f) ? votesIn(f, m.ks, via).then(() => land(ok, why)) : land(ok, why));   // (after the frame's own signature, which covers the statements as they came)
         const land = (ok, why) => {
           if (stopped) return;
-          if (byeOld(f, via, direct, room)) return;   // the room ended while its signature was being checked
+          if (byeOld(f, via, direct, room)) return;
           if (why === 'SKEW') return;   // refused outright: a signer outside the window cannot move a seat, signed or stripped
           if (!ok) {
             clearClaim(f);

@@ -547,8 +547,7 @@
       this.trace('L8.61-FOUND', id, null, 'pcs=%d', n);
     },
     // C++: mesh_seat.inc:Seat::l8612Old
-    // L8.61.2 A GOODBYE SPEAKS FOR THE ROOM ITS LINK BELONGED TO. via: the pc it came over. Opened before my last step (my lock, my founding) =
-    // the room before, unless it is open still and its far end sits in the table I hold now: that pc came along into this room.
+    // L8.61.2 A GOODBYE SPEAKS FOR THE ROOM ITS LINK BELONGED TO: via's pc opened before my last step (my lock, my founding), and did not come along
     l8612Old(via) {
       if (via < 0 || via === this.id || !this.f.fabricBefore(this.id, via)) return false;
       if (!(this.hasCoord && this.state === 3) || !this.f.fabricLinkOpen(this.id, via)) return true;
@@ -560,7 +559,7 @@
     // I go through the door in place, as a seat with a roster of ghosts does (E1): the knock meets the emptied door and founds.
     lockDoor() {
       this.f.fabricStep(this.id);
-      for (const [x, c] of Array.from(this.mWhy)) if (c === sm.MW_BYE || c === sm.MW_RELOAD) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x); }   // L8.61.2: the goodbyes I hold were said in the room my order ends
+      for (const [x, c] of Array.from(this.mWhy)) if (c === sm.MW_BYE || c === sm.MW_RELOAD) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x); }   // L8.61.2
       this.relMark.clear();
       this.trace('L8.56-LOCK', this.id, this.hasCoord ? this.coord : null, 'state=%d', this.state);
       this.haveRoster = false; this.roster.length = 0; this.drainAt = 0;
