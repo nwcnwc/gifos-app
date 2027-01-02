@@ -7847,7 +7847,7 @@
       // 1) A CONNECTED pair negotiates on its OWN channel (renegotiation, ICE).
       if (msg.kind === 'offer' || msg.kind === 'answer' || msg.kind === 'ice') {
         const pd = peers.get(to);
-        if (pd && pd.dc && pd.dc.readyState === 'open') {
+        if (pd && pd.dc && pd.dc.readyState === 'open' && pd.connected && !pd.offWire) {   // (a dead path's channel still reads open)
           const m2 = sigSansIce(to, msg);
           if (m2) { txStats.dcSig++; dcSend(pd, { k: 'sig', msg: m2 }); }
           return; // a blocked pair sends nothing on either path (fault injection)
@@ -7866,7 +7866,7 @@
       // A description carrying media never fits the relay (the law): it goes
       // by the sponsor path or not at all — the pair's channel is down, so a
       // friend's channel carries the restart; with no path the beat retries.
-      const mediaDesc = (msg.kind === 'offer' || msg.kind === 'answer') && !net.bootOf(msg.sdp, 0);
+      const mediaDesc = (msg.kind === 'offer' || msg.kind === 'answer') && !net.bootOf(msg.sdp, 0, credsDo(to));
       const mayRelay = relayMayCarry(to);
       // A TURN LINK'S OWN SIGNALLING RIDES THE RELAY: its far end sits behind another door (or is a greeter my seat cannot
       // reach), so no friend's channel can carry it; the relay is its only way. A description with media is refused, loudly.
@@ -7899,6 +7899,20 @@
     // the pc media-free until its channel is open (rebuildPc / sendOffer),
     // and media is negotiated over that channel (wireDc onopen).
     let bootSeq = 0;
+    // A RESTART IS ITS CREDENTIALS. Two people whose path died have only the relay between them, and it carries no media
+    // description. The far end still holds mine: new ICE credentials under the same certificate restart it (restartOf). Only if
+    // my description has the lines the two of us hold; a line still waiting to be negotiated has to wait for a fresh connection.
+    const credsDo = (to) => { const pc = (peers.get(to) || {}).pc, h = pc && pc.currentRemoteDescription, n = (d) => d.sdp.split('\nm=').length; return !!h && n(h) === n(pc.localDescription); };
+    // The description I hold of the far end with the credentials of d in it. null: another certificate (a new person's or a new
+    // connection's offer), or nothing new. An answer's line sends and receives no more than my offer's line lets it.
+    function restartOf(pc, d) {
+      const h = pc && pc.currentRemoteDescription, g = (k, t) => (RegExp('\na=' + k + ':(\\S+)').exec(t || d.sdp) || [])[1];
+      if (!h || offerFpOf(h) !== offerFpOf(d) || g('ice-ufrag', h.sdp) === g('ice-ufrag')) return null;
+      const way = /\na=(sendrecv|sendonly|recvonly|inactive)/, mine = d.type === 'answer' && pc.localDescription.sdp.split('\nm=');
+      return { type: d.type, sdp: h.sdp.replace(/\na=(candidate|end-of-c)[^\n]*/g, '').replace(/(\na=(ice-ufrag|ice-pwd|setup):)\S+/g, (_, a, k) => a + g(k)).split('\nm=').map((l, i) => (mine ? l.replace(way, (_, w) => {
+        const o = (way.exec(mine[i]) || [0, 'sendrecv'])[1], tx = /^send/.test(w) && /recv/.test(o), rx = /recv/.test(w) && /^send/.test(o);
+        return '\na=' + (tx ? (rx ? 'sendrecv' : 'sendonly') : rx ? 'recvonly' : 'inactive'); }) : l)).join('\nm=') };
+    }
     // A person who reaches no one keeps asking every door in the room for as
     // long as the page is open, seated in a room of their own or not, and each
     // redial is a fresh pc and a new record, so it can't remember its own wait.
@@ -7927,7 +7941,7 @@
     function relayBootSend(to, msg) {
       if (msg.kind === 'offer' && !doorPaceOk(to)) { if (typeof clog === 'function') clog('relay: offer to ' + String(to).slice(0, 6) + ' held back (door pace)'); return; }
       if (msg.kind === 'offer' || msg.kind === 'answer') {
-        const b = net.bootOf(msg.sdp, ++bootSeq);
+        const whole = net.bootOf(msg.sdp, ++bootSeq), b = whole || (credsDo(to) && net.bootOf(msg.sdp, bootSeq, 1));
         if (!b) { txStats.relayUnfit++; if (typeof clog === 'function') clog('relay: a description with media never leaves (' + msg.kind + ' to ' + String(to).slice(0, 6) + ')'); return; }
         // The name beside every bootstrap: both sides can say who tried to reach them. A name is also the dial request
         // ("I am here, dial me"), so beside an ANSWER it goes last: read ahead of the answer it asked the dialler for a
@@ -7935,11 +7949,11 @@
         // lost, re-offered, and the answer landed on a pc that was gone. On a slow device every answer is that late, so
         // the pair restarted on every round and never formed.
         const nameF = { k: 'name', n: seatNameFor(to) };
-        if (msg.kind === 'offer') relaySendSealed(to, 'name', nameF);
+        if (whole && msg.kind === 'offer') relaySendSealed(to, 'name', nameF);   // (a restart is between two who know each other, and a name beside its answer would ask for a new dial)
         if (msg.dr === 1) b.boot.dr = 1;   // the sender stands at the door (doorWord): the door's gate reads it on an offer (onSignal), the door's clock on either description (onRelayPeer)
         relaySendSealed(to, 'boot', b.boot);
         relaySendSealed(to, 'fp', b.fp);
-        if (msg.kind === 'answer') relaySendSealed(to, 'name', nameF);
+        if (whole && msg.kind === 'answer') relaySendSealed(to, 'name', nameF);
         { const pb = typeof peers !== 'undefined' && peers.get(to); if (pb) pb.sigBounce = { kind: msg.kind, pc: pb.pc, msg }; }   // L3.11.9: a bounce of this bootstrap walks it once (sigBounceWalk)
         return;
       }
@@ -7964,7 +7978,7 @@
         const bootF = ty === 'boot' ? f : (bootParts.get(from) || {}).boot;
         const desc = takeBootPart(from, ty, f);
         if (!desc) return;
-        const sig = { kind: desc.type, sdp: desc, ib: 1, boot: 1 };
+        const held = restartOf((peers.get(from) || {}).pc, desc), sig = { kind: desc.type, sdp: held || desc, ib: 1, boot: held ? 0 : 1 };
         if (bootF && bootF.dr === 1) sig.dr = 1;
         // FHOP.8: a description from a page at the door reached my seat, its offer or its answer to mine: the offer and the
         // answer are crossing on the relay, so the door's ICE clock starts (a door that never opens calls a friend to the door).
@@ -10121,7 +10135,9 @@
       };
       pc.onconnectionstatechange = () => {
         if (p.pc !== pc) return; // a replaced transport's tail events — not this pair's truth
+        const was = p.connected;
         p.connected = pc.connectionState === 'connected';
+        if (p.connected) p.downSince = 0; else if (was && !p.downSince) p.downSince = Date.now();   // the outage counts from its own moment: from the next sweep, a friend was asked up to 2 s later
         if (DEBUG_ON) { turnTrace('pc-state ' + String(p.id).slice(0, 8) + ' ' + pc.connectionState); if (p.connected) { icePairNote(p, pc, 'connected'); try { const it = pc.sctp && pc.sctp.transport && pc.sctp.transport.iceTransport; if (it && !it.__hfPair) { it.__hfPair = 1; it.addEventListener('selectedcandidatepairchange', () => { if (p.pc === pc) icePairNote(p, pc, 'pair change'); }); } } catch (e) {} } }
         // deadSince: how long this transport has been in a HARD state — the
         // persistence gate for the rebuild-on-offer path (transients recover
@@ -10805,7 +10821,11 @@
       const pc = p && p.pc;
       if (!pc || iInitiate(pid)) return false;
       const cs = pc.connectionState;
-      if (cs !== 'new' && cs !== 'connecting') return false;   // a failed or broken transport is restarted as before
+      // A connection that failed is asked for ONCE before I offer: the name that rides ahead of an offer reads as an ask, the
+      // initiator dialled too, and each end answered the other's offer (10 to 19 s back from a dark spell). Still failed a
+      // round later (the ask was lost, or nobody there answers it): I offer, as before.
+      if (cs === 'failed') return p.askedPc !== pc && pc.signalingState === 'stable' && !(p.dc && p.dc.readyState === 'open');
+      if (cs !== 'new' && cs !== 'connecting') return false;   // a broken transport is restarted as before
       const took = p.neg && p.neg.tookOffer;
       if (took && took.pc === pc) return true;
       const built = pcBuiltAt(p);
@@ -10821,15 +10841,15 @@
       if (iInitiate(from)) sendOffer(from, false); else { p.dialReqAt = 0; askDial(from, p); }
     }
     function offerAgain(peerId, p, why) {
-      const pc = p && p.pc;
+      const pc = p && p.pc, up = p && p.dc && p.dc.readyState === 'open';
       // Only the dial itself, still pending: a renegotiation pending on the same pc has its own way (offer-stale) and its own answer.
       if (!pc || p.offerSentPc !== pc || pc.signalingState !== 'have-local-offer' || !pc.localDescription || offerKeyOf(pc.localDescription) !== p.offerSentKey || p.neg.minting) return false;
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') return false;
       // A pair that was up: its restart offer is no dial, and a copy would go down the channel nobody reads (sendSig). Who asks for a dial holds no channel.
-      if (p.dc && p.dc.readyState === 'open') return false;
+      if (up && why !== 'stale') return false;   // stale: up again, the channel is read
       // A description that carries media never rides the relay, and with no friend's channel it has no way at all (sendSig
       // drops it): only a rebuild, media-free, can dial. Sending such a copy again held a door unanswered until a friend came.
-      if (!(net.bootOf && net.bootOf(pc.localDescription, 0)) && !(typeof friendDcOpen === 'function' && friendDcOpen(peerId))) return false;
+      if (!up && !(net.bootOf && net.bootOf(pc.localDescription, 0)) && !(typeof friendDcOpen === 'function' && friendDcOpen(peerId))) return false;
       sendSig(peerId, Object.assign({ kind: 'offer', sdp: pc.localDescription, ib: 1, dr: doorWord() }, sigMeta(peerId)));
       const cands = candsOfDesc(pc.localDescription);
       if (cands.length) { if (iceBatchOk(peerId)) sendSig(peerId, { kind: 'ice', candidates: cands }); else for (const c of cands) sendSig(peerId, { kind: 'ice', candidate: c }); }
@@ -11123,6 +11143,7 @@
         }
         { const fresh = offerNeedsFreshPc(p, msg); if (fresh) rebuildPc(p, fresh); }
         { const fp = offerFpOf(msg.sdp); if (fp) p.neg.offerFp = fp; }
+        p.offWire = sigVia !== 'dc';   // my answer and its candidates go back past the channel, until the channel speaks again (onDc)
         drainPreIce(from, p); // after any rebuild, which clears pendingIce
         // p.connected is LOAD-BEARING in that gate: the wedge signature is
         // connected-WITHOUT-DC. A pair still in ICE 'connecting' receiving an
@@ -11587,6 +11608,7 @@
     function askDial(pid, p) {
       if (!p || iInitiate(pid) || p.connected || (p.dc && p.dc.readyState === 'open')) return;
       if (p.pc && p.pc.signalingState !== 'stable') return;   // an offer is in flight one way or the other
+      if (p.pc && p.pc.connectionState === 'failed' && p.askedPc !== p.pc) { p.askedPc = p.pc; p.dialReqAt = 0; }   // the one ask of a failed pc (politeWaits) never waits for the gap: an ask made before it failed was for that pc
       const now = Date.now(); if (now - (p.dialReqAt || 0) < DIAL_ASK_GAP_MS) return;
       p.dialReqAt = now;
       // L16.3.2: the relay may not carry my ask (a deep seat): it walks. The polite side still only asks; an offer here would cross the initiator's at birth (e2e-sixth-audio).
@@ -11634,7 +11656,15 @@
     function onDialRequest(p) {
       // From the pair's initiator a name is never an ask: it rides ahead of its offer (relayBootSend). That dial is on its way (politeWaits).
       if (p && p.id && !iInitiate(p.id)) p.initHeardAt = Date.now();
-      const pLive = p.connected && p.dc && p.dc.readyState === 'open';
+      let pLive = p.connected && p.dc && p.dc.readyState === 'open';
+      // It asks for a dial, so it holds no channel, and mine still reads open: a page that lost its network closes its end and
+      // mine hears of it only when ICE gives up (25 s). So the channel itself is asked (wping). The next ask that finds it
+      // unanswered for WAKE_PROBE_MS is believed; a channel that carries answers in one round trip and stays.
+      if (pLive && iInitiate(p.id)) {
+        const now = Date.now(), a = p.askProbe;
+        if (a && a.dc === p.dc) pLive = now - a.at < WAKE_PROBE_MS;
+        else { p.askProbe = { dc: p.dc, at: now }; dcSend(p, { k: 'wping' }); }
+      }
       const answering = !!(p.pc && p.neg && p.neg.answerSetting === p.pc && p.pc.signalingState === 'have-local-offer');   // the answer is being set: the name that rides behind it is no ask
       const unanswered = !!(p.pc && p.pc.signalingState === 'have-local-offer') && !answering;
       const bounced = unanswered && p.offerSentPc === p.pc && (p.offerNoSockAt || 0) >= (p.offerSentAt || 0);   // the relay said nosock after this offer left
@@ -15688,14 +15718,21 @@
         let fe = -1; st.forEach((x) => { if (x.type === 'outbound-rtp' && (x.kind === 'video' || x.mediaType === 'video')) fe = Math.max(fe, x.framesEncoded || 0); });
         if (p.pc !== pc0 || p.mainV !== s || fe < 0) return;
         const t = Date.now(), q = p.txProbe;
-        if (!q || q.track !== tr || q.sender !== s || fe !== q.fe) { if (q && q.sender === s && fe > q.fe) p.txKicks = 0; p.txProbe = { track: tr, sender: s, fe, at: t }; return; }
+        if (!q || q.track !== tr || q.sender !== s || fe !== q.fe) { 
+          if (q && q.sender === s && fe > q.fe) { p.txKicks = 0; if (!p.txMoveAt) p.txMoveAt = q.at; else if (t - p.txMoveAt >= 6000) p.txBuilt = false; } else p.txMoveAt = 0;
+          p.txProbe = { track: tr, sender: s, fe, at: t }; return; }
+        p.txMoveAt = 0;
         if (t - q.at < 6000) return;
         const n = p.txKicks || 0;
         if (t - (p.txKickAt || 0) < Math.min(60000, 8000 * Math.pow(2, n))) return;
         p.txKicks = n + 1; p.txKickAt = t; p.txProbe = null;
-        if (typeof clog === 'function') clog('tx-stall ' + String(pid).slice(0, 6) + ' encoded ' + fe + ' frames total, none in ' + Math.round((t - q.at) / 1000) + 's: ' + (n < 2 ? 're-seat ' + (n + 1) : 'rebuild'));
-        if (n < 2) { s.replaceTrack(null).then(() => __G.std.sleep(300)).then(() => { if (p.mainV === s && !p.remoteParkMain && !(p.mainHoldUntil && p.mainHoldUntil > Date.now()) && tr.readyState === 'live') return s.replaceTrack(tr); }).catch(() => {}); }
-        else { rebuildPc(p, 'tx-stall'); sendOffer(pid, false); }
+        // ONE REBUILD PER STUCK PICTURE: a fresh connection carries the sound and the data too, and where it brought no
+        // frames the next one brings none either (Linux WebKit, ten recorded meetings: 32 rebuilds, one every 30 to 60 s). After it only
+        // the seat is tried again, until frames have kept moving for this check's own 6 s.
+        const build = n >= 2 && !p.txBuilt;
+        if (typeof clog === 'function') clog('tx-stall ' + String(pid).slice(0, 6) + ' encoded ' + fe + ' frames total, none in ' + Math.round((t - q.at) / 1000) + 's: ' + (build ? 'rebuild' : 're-seat ' + (n + 1)));
+        if (!build) { s.replaceTrack(null).then(() => __G.std.sleep(300)).then(() => { if (p.mainV === s && !p.remoteParkMain && !(p.mainHoldUntil && p.mainHoldUntil > Date.now()) && tr.readyState === 'live') return s.replaceTrack(tr); }).catch(() => {}); }
+        else { p.txBuilt = true; rebuildPc(p, 'tx-stall'); sendOffer(pid, false); }
       }).catch(() => {});
     }
     __G.meshMedia.workerClock(2000, () => { for (const [pid, p] of peers) { try { txStallTick(pid, p); } catch (e) {} } });
@@ -15874,11 +15911,12 @@
         if (!p.connected && !iceFinishing(p, now, backIce) && !(p.neg && p.neg.minting) && !p.absentSince && !p.hungUp && linkTo(pid) && !seatHolds(pid)
             && (st === 'failed' || st === 'disconnected' || st === 'new' || st === 'connecting')
             && now - p.lastKick > reofferGap
-            && (iInitiate(pid) || (p.downSince && now - p.downSince > 4000))) {
+            && (iInitiate(pid) || (p.downSince && now - p.downSince > 4000 && !(p.dc && p.dc.readyState === 'open')))) {   // a pair that was up: one end restarts, or the two cross
           p.lastKick = now + Math.random() * 1500;
           p.altPath = !p.altPath; // §FWD transport rotation — a rotting relay path must not eat every retry
           // ...but not over the initiator's dial: the polite side whose initiator has dialled asks it again instead (politeWaits).
           if (politeWaits(pid, p)) askDial(pid, p);
+          else if (p.dc && p.dc.readyState === 'open' && offerAgain(pid, p, 'stale')) { /* lost on the way: the same restart again */ }
           else sendOffer(pid, st !== 'new' && st !== 'connecting');
         }
         // A RENEGOTIATION LOST IN THE DARK. roffer/ranswer ride the channel
@@ -15904,7 +15942,7 @@
               if (so && so.pc === p.pc && so.sdp === lsd.sdp) {
                 if (typeof clog === 'function') clog('offer-stale ' + String(pid).slice(0, 6) + ' ' + Math.round((now - p.staleOfferAt) / 1000) + 's: send again ' + so.oid);
                 dcSend(p, { k: 'roffer', sdp: lsd, oid: so.oid });
-              } else {
+              } else if (!offerAgain(pid, p, 'stale')) {   // a restart taken back leaves a connected pair without sound
               if (typeof clog === 'function') clog('offer-stale ' + String(pid).slice(0, 6) + ' ' + Math.round((now - p.staleOfferAt) / 1000) + 's: re-offer');
               p.neg.kickVideo = true; // a rollback stops the video encoder; reseat once the new answer lands
               Promise.resolve(p.pc.setLocalDescription({ type: 'rollback' })).then(() => renegotiate(p)).catch(() => {});
@@ -18008,6 +18046,7 @@
     }
     function onDc(p, dc, m, admOk) {
       if (p && p.id && isSevered(p.id)) return; // DEBUG sever — see severPair; and an ejected forger
+      if (p) p.offWire = false;
       if (lineWord(m) && !lineIn(p, dc, m, false)) { lineLate(p, m); return; }   // L53.4: heard from its own door or listener, on their own channel, or not at all
       // TURN.23.2: a packed renegotiation frame is the roffer/ranswer it was made from; either form says the far end reads it
       // (and against what this channel holds: a difference from a description it no longer has is asked for whole)
@@ -18505,7 +18544,7 @@
       } else if (m.k === 'doorwait') {
         doorTold(p, dc);            // a door holds my knock while it checks the room's plan: my seat founds nothing meanwhile
       } else if (m.k === 'wpong') {
-        p.wakePongAt = Date.now();
+        p.wakePongAt = Date.now(); p.askProbe = null;
       } else if (m.k === 'bye') {
         // The peer's own farewell (sendMeshLeave, D2's app-level echo): an
         // ANNOUNCED departure — remove them from the human view now. Sealed
