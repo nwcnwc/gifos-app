@@ -106,7 +106,7 @@
     // minting: the offer being made on this pc (createOffer to setLocalDescription), whichever path started it; the pc still
     // reads 'stable' meanwhile. kind says what the pc is for.
     const newNeg = (why, kind) => ({ why: why || '', kind: kind || 'pair', at: Date.now(), minting: null, offerFp: '',
-      glareTimer: null, glareOffer: null, answerIn: false, rofferYieldTimer: null, rofferYield: null, kickVideo: false,
+      glareTimer: null, glareOffer: null, answerSetting: null, rofferYieldTimer: null, rofferYield: null, kickVideo: false,
       turnAskT: null, turnOkT: null, turnGivenT: null, turnOk: false, turnGiven: false, turnWanted: false, offeredPend: '', refused: 0 });
     const rbNoun = () => 'broadcast';
     const trLangOf = (l) => String(l || '').toLowerCase().split(/[-_]/)[0];
