@@ -17866,7 +17866,7 @@
         // My address and the relay's statement of it ride the proof: the first frame of a new direct link that the far end
         // can take as mine (a status that lands before its proof is read as unproven), so its media is never held for it.
         const att = myIpAtt && typeof myIpAtt === 'object' && seatTells(p.id) ? { ip: myIp, ipa: myIpAtt } : {};   // a seated page tells a member only
-        dcSend(p, Object.assign({ k: 'dcauth', sp, sig, pub: myIdentity.pubB64 }, att));
+        dcSend(p, Object.assign({ k: 'dcauth', sp, sig, pub: myIdentity.pubB64, b: 1 }, att));   // b: this end reads sealed frames as bytes
         // CARE: a staff device shows the far seat who it is, on this link only: its meeting ticket (signed by the organization's
         // key, naming the staff member) and its pass key's signature over this link's own statement (js/gifos-care.js).
         if (__G.care && __G.care.staff && __G.care.staff()) __G.care.proofFor(subsMeetId(), sp).then((cs) => { if (cs && p.dc === dc && dc.readyState === 'open') dcSend(p, { k: 'carestaff', sp, cs }); }).catch(() => {});
@@ -17972,8 +17972,9 @@
         if (dc.__fresh) { setTimeout(() => { if (!leaving && p.dc === dc && peers.get(p.id) === p) onTransportDead(p.id, 'dc-close'); }, 20000); return; }
         onTransportDead(p.id, 'dc-close');
       };
+      try { dc.binaryType = 'arraybuffer'; } catch (e) {}
       dc.onmessage = (ev) => {
-        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        let m; try { m = typeof ev.data === 'string' ? JSON.parse(ev.data) : net.openBytes(ev.data); } catch (e) { return; }   // a sealed frame as bytes: read from 0.9.28.143 on, sent by nobody yet
         m = meshDefrag(m, 'dc|' + p.id); if (!m) return;
         // old: a key I replaced opened this frame. A bar is lifted only by a frame the room's key as it stands opened (pwBarred): a barred page goes on sealing under the key it was left with.
         const read = (inner, old) => { const dk = rxStats.dcKinds; const kk = String(inner.k).slice(0, 16); dk[kk] = (dk[kk] || 0) + 1; if (pwNoAny() && !old) { pwHeardNow(p.id); pwHeardNow(inner.from); }
