@@ -2,6 +2,24 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.143",
+      "date": "2027-01-02",
+      "headline": "You are heard sooner when you walk in",
+      "critical": true,
+      "fixes": [
+        "Somebody who has just walked in is heard by everybody, and hears everybody, sooner.",
+        "Fixed: one cause of a 15 to 34 second wait for a seat when joining.",
+        "Fixed: when somebody who was passing on the sound left a big meeting, a row could stay silent for about half a minute.",
+        "After a lost connection, sound and apps come back sooner.",
+        "Fixed: a stuck camera could make its connection start over every minute.",
+        "On a free relayed connection, a burst of messages no longer costs the voices.",
+        "People without a camera are passed on in big meetings just like everybody else.",
+        "If you change seats while talking, you now hear much less of yourself coming back.",
+        "Fixed: a meeting locked by two hosts at the same moment could stay split in two.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.142",
       "date": "2027-01-02",
       "headline": "Steadier locks, and every tap counts",
