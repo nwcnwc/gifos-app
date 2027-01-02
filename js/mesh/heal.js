@@ -1660,7 +1660,7 @@
     // L50.4: the first offer wins.
     l50Offer(m) {
       const id = this.id, TICK = this.TICK;
-      if (m.asker >= 0 && m.asker !== id) { this.l50Back(m, m.asker); return; }   // an offer on its way back to the asker
+      if (m.asker >= 0 && m.asker !== id) { if (m.id >= 0 && m.id !== id && m.from >= 0) this.f.fabricOfferVia(id, m.id, m.from); this.l50Back(m, m.asker); return; }   // an offer on its way back to the asker; the dial that answers it comes back through me (L50.4.1.1)
       if (!this.hasCoord || this.state !== 3 || this.coord.pc === 0 || this.moving || m.id < 0 || m.id === id || !this.probeAsked(ckey(m.target), m.pn)) return;
       if (this.l14Up >= 0 || this.l14FailedNow(m.id)) return;
       const anc = this.coord.i !== 0 ? { pc: this.coord.pc, r: this.coord.r, i: 0 } : this.ownerCoord(); if (!anc || ckey(anc) !== ckey(m.target)) return;
