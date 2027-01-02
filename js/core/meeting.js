@@ -10785,7 +10785,11 @@
       const pc = p && p.pc;
       if (!pc || iInitiate(pid)) return false;
       const cs = pc.connectionState;
-      if (cs !== 'new' && cs !== 'connecting') return false;   // a failed or broken transport is restarted as before
+      // A connection that failed is asked for ONCE before I offer: the name that rides ahead of an offer reads as an ask, the
+      // initiator dialled too, and each end answered the other's offer (10 to 19 s back from a dark spell). Still failed a
+      // round later (the ask was lost, or nobody there answers it): I offer, as before.
+      if (cs === 'failed') return p.askedPc !== pc && pc.signalingState === 'stable' && !(p.dc && p.dc.readyState === 'open');
+      if (cs !== 'new' && cs !== 'connecting') return false;   // a broken transport is restarted as before
       const took = p.neg && p.neg.tookOffer;
       if (took && took.pc === pc) return true;
       const built = pcBuiltAt(p);
@@ -11580,6 +11584,7 @@
     function askDial(pid, p) {
       if (!p || iInitiate(pid) || p.connected || (p.dc && p.dc.readyState === 'open')) return;
       if (p.pc && p.pc.signalingState !== 'stable') return;   // an offer is in flight one way or the other
+      if (p.pc && p.pc.connectionState === 'failed' && p.askedPc !== p.pc) { p.askedPc = p.pc; p.dialReqAt = 0; }   // the one ask of a failed pc (politeWaits) never waits for the gap: an ask made before it failed was for that pc
       const now = Date.now(); if (now - (p.dialReqAt || 0) < DIAL_ASK_GAP_MS) return;
       p.dialReqAt = now;
       // L16.3.2: the relay may not carry my ask (a deep seat): it walks. The polite side still only asks; an offer here would cross the initiator's at birth (e2e-sixth-audio).
