@@ -974,6 +974,15 @@
     return { e: 1, iv: b64ofBuf(iv), ct: b64ofBuf(ct) };
   }
   const isSealed = (m) => !!(m && m.e === 1 && typeof m.iv === 'string' && typeof m.ct === 'string');
+  // The same envelope as bytes (base64 makes every sealed frame a third longer): 1, the length of the key's name, the name
+  // (s, none under the room's key), the iv (12), the ciphertext. Gives the envelope seal() makes, or null.
+  function openBytes(buf) {
+    const u = new Uint8Array(buf), n = 2 + u[1];
+    if (u[0] !== 1 || u.length < n + 28) return null;
+    const m = { e: 1, iv: b64ofBuf(u.subarray(n, n + 12)), ct: b64ofBuf(u.subarray(n + 12)) };
+    if (n > 2) m.s = GifOS.std.text(u.subarray(2, n));
+    return m;
+  }
   async function open(key, m) {
     if (!isSealed(m) || !key) return null;
     try {
@@ -1341,7 +1350,7 @@
     shortCode, hostPassword, hostPasswordOk, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
     deriveMeet, sidVerifier, deriveMeetKey, sameKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
     edKeysFromSeedHex, edSign, edVerify, edProven,
-    seal, open, isSealed, makeChain,
+    seal, open, openBytes, isSealed, makeChain,
     SCALE, topo,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

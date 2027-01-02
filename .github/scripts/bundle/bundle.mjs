@@ -15,7 +15,7 @@
 //    (/meet: run.html with no room in its address) loads this with the page, and run.bundle.js right after the
 //    lobby has started; the bundle then skips the scripts the lobby bundle already ran. "Start a call" opens the
 //    meeting's address, which finds run.bundle.js already in the cache.
-//  - run.html's own inline scripts minified in place, and the stylesheets the pages link without their comments and
+//  - run.html's own inline scripts minified in place, the page without its comments, and the stylesheets the pages link without their comments and
 //    spacing (unless --keep-inline).
 // A page that also marks where the JOIN's scripts end (meet.html, cast.html) is cut in three instead: js/<name>.lobby.js
 // (the lobby's scripts), js/<name>.join.js (from there to the join's end mark: what joining a call and hearing it
@@ -88,6 +88,12 @@ function check(file, src) {
   if (bad.length) throw new Error(file + ' cannot be bundled: ' + bad.join(', ') + '. Wrap the file in a closure.');
 }
 
+// The page's own comments are for whoever reads the source: the published copy ships none (run.html carried 9 KB of them).
+// What stands inside a script, a style, a textarea, a title or a template is its text, not the page's comment, and stays. So
+// does a comment that names a licence or starts with "!" (the mark the minifiers keep).
+function uncomment(html) {
+  return html.replace(/<(script|style|textarea|title|template)\b[\s\S]*?<\/\1\s*>|<!--([\s\S]*?)-->/gi, (all, tag, text) => (tag || /^!|licen[cs]e|copyright|SPDX/i.test(text) ? all : ''));
+}
 // Minify one script. ES5 source stays ES5 (the minifier would otherwise use template strings and the like); other
 // source is written as ES2017 at most (shorter forms such as ?. ?? ||= would quietly raise the browser floor).
 // A raw control character inside a string is legal but invisible to text tools: it is written as an escape.
@@ -212,6 +218,7 @@ function bundlePage(PAGE, NAME) {
       before += code.length; after += mini.length; n++;
       return '<script' + (id || '') + '>' + mini + '\n//# sourceMappingURL=js/' + mapName + '\n</script>';
     });
+    page = uncomment(page);
   }
 
   // The page: the first deferred tag becomes the loader, which writes the bundle tags for this visit; the other
