@@ -181,7 +181,7 @@
       // L2.7.1: the head of Section-1 row q is out in my own view: its cell empty, dark (the seat's darkMate: unheard first-hand
       // for 16 ticks, or its transport lost), its pc closed, or a copy it owes me mute in my own reading (L29.5.2). The same word for its row-mates (my row: headGoneView) and for the
       // other rows' heads that mix its row's product: every rook mate of a frozen head reads it within a beat of the others.
-      s1HeadOut(q) { const s = raw(); return this.s1HeadGone(q) || (!!s && s.hasCoord && s.state === 3 && s.coord.pc === 0 && s.l295Mu.has(s.occGet(TP().ckey({ pc: 0, r: q, i: 0 })))); },
+      s1HeadOut(q) { const s = raw(); return this.s1HeadGone(q) || (!!s && s.hasCoord && s.state === 3 && s.coord.pc === 0 && this.leadCol(0, q) > 0) || (!!s && s.hasCoord && s.state === 3 && s.coord.pc === 0 && s.l295Mu.has(s.occGet(TP().ckey({ pc: 0, r: q, i: 0 })))); },
       s1HeadGone(q) {
         const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.pc !== 0) return false;
         const hk = tp.ckey({ pc: 0, r: q, i: 0 }), h = s.occGet(hk);
@@ -198,14 +198,28 @@
         const s = raw(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.i === 0) return false;
         return s.coord.pc !== 0 ? this.headGoneView || (typeof s.headMute === 'function' && s.headMute()) : this.s1HeadOut(s.coord.r);
       },
-      // The row's heir as my view names it: its lowest live column past the head, me included (read only).
-      rowHeir() {
-        const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.i === 0) return null;
-        for (let j = 1; j < s.coord.i; j++) { const k = tp.ckey({ pc: s.coord.pc, r: s.coord.r, i: j }); if (s.occGet(k) >= 0 && s.firstHandLive(k)) return P(s.occGet(k)); }
-        return me;
+      // SUB.13.2.4: a seat on a seat link reaches its holder alone, so it heads nobody for the media (13.10.4: the turn word, which
+      // every seat it reaches holds). leadCol: the column that heads a row for it: the head cell, unless a held seat sits there
+      // and a plain one in the row. headHeld: that is my row (true at the held head itself too).
+      leadCol(pc, r) {
+        const s = raw(), tp = TP(); if (!s) return 0;
+        const at = (j) => s.occGet(tp.ckey({ pc, r, i: j })), TURN = GifOS.meshConsts.enums.NAT_TURN, h = at(0);
+        if (h >= 0 && s.l4NatOf(h) === TURN) for (let j = 1; j < tp.C; j++) { const x = at(j); if (x >= 0 && s.l4NatOf(x) !== TURN) return j; }
+        return 0;
       },
-      // A frame of my row's head reached me first-hand after this tick (the seat's own record).
-      headHeardSince(t) { const s = raw(), tp = TP(); if (!s || !s.hasCoord) return false; const it = s.live.get(tp.ckey({ pc: s.coord.pc, r: s.coord.r, i: 0 })); return it !== undefined && it > t; },
+      turnWord(pid) { const s = raw(), x = s ? ids.nid(pid) : -1; return x >= 0 && s.l4NatOf(x) === GifOS.meshConsts.enums.NAT_TURN; },   // that seat hangs on a seat link (13.10.4)
+      get headHeld() { const s = raw(); return !!s && s.hasCoord && s.state === 3 && this.leadCol(s.coord.pc, s.coord.r) > 0; },
+      // The row's heir as my view names it: its lowest live plain column past the head, me included, a held seat only when no other
+      // is left (read only).
+      rowHeir() {
+        const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3) return null;
+        const TURN = GifOS.meshConsts.enums.NAT_TURN, C = tp.C;
+        for (const held of [false, true]) for (let j = 1; j < C; j++) {
+          const k = tp.ckey({ pc: s.coord.pc, r: s.coord.r, i: j }), x = j === s.coord.i ? s.id : s.occGet(k);
+          if (x >= 0 && (x === s.id || s.firstHandLive(k)) && (s.l4NatOf(x) === TURN) === held) return x === s.id ? me : P(x);
+        }
+        return null;
+      },
       get seatTick() { const s = raw(); return s ? s.TICK : 0; },
       // My branch rides its uplink: my chain up is broken in the seat's own view (L14), or I hold an uplink and my anchor still does not answer (L50.1's own test, the one the uplink was taken on).
       // L50.4.2: my anchor answers (a deep head's owner sits in its cell in my view and answered within two beats): L50.1's test read the other way.
@@ -246,15 +260,27 @@
     const gseqOf = (gid, src) => +gid.slice(src.length + 1);
     const gstale = (gid, src) => { const mk = gmark.get(src); if (mk === undefined) return false; const n = gseqOf(gid, src); return Number.isFinite(n) && n < mk - GMARK_BEHIND; };
     const gmarkUp = (gid, src) => { const n = gseqOf(gid, src); if (!Number.isFinite(n) || gmark.get(src) > n) return; gmark.set(src, n); if (gmark.size > 4096) gmark.delete(gmark.keys().next().value); };
+    // SUB.13.15 A FLOOD CROSSES A SEAT LINK ONCE. A TURN seat's one channel is its seat link: a copy for each of its link peers, and
+    // each of theirs for it, all rode that link (carried), several times what the free pool passes. It hears and tells the room
+    // through its holder alone: its fan is its holder; a holder's fan has the TURN seats it holds; nobody else fans to a seat that
+    // says turn (SUB.13.10.4). A section's own frames below Section 1, where no holder sits, go as before. pc: the frame's section.
+    function seatEnds() { const s = raw(), f = s && s.hasCoord ? s.f : null, out = []; if (!f || !f.fabricSeatHolder) return null; out.h = P(f.fabricSeatHolder(s.id)); for (const x of f.fabricSeatPeers(s.id)) out.push(x); return out; }
+    function seatFan(out, pc) {
+      const s = raw(), e = pc === undefined || pc === 0 ? seatEnds() : null; if (!e) return out;
+      if (e.h != null) out = new Set([e.h]);   // (and the seats it holds itself, below: a chain)
+      else for (const p of out) { const x = ids.nid(p); if (e.indexOf(x) < 0 && s.l4NatOf(x) === (GifOS.meshConsts ? GifOS.meshConsts : require("../consts.js")).enums.NAT_TURN) out.delete(p); }
+      for (const [k, x] of pc === undefined ? e.entries() : s.occ) { const p = P(x); if (p != null && e.indexOf(x) >= 0 && (pc === undefined || Math.floor(k / 65536) === pc)) out.add(p); }
+      return out;
+    }
     function sectionPeers() {
       const s = raw(), out = new Set(); if (!s || !s.hasCoord) return out;
       for (const olc of o.ownedLinks(s.coord)) { if (olc.pc !== s.coord.pc) continue; const x = s.occ.get(olc.pc * 65536 + olc.r * 256 + olc.i); const p = P(x); if (p != null && p !== me) out.add(p); }
-      return out;
+      return seatFan(out, s.coord.pc);
     }
     // Room-wide traffic crosses to the other rooms of the meeting like any connection: the fan is my link peers and the far
     // ends of my joining connections that are up (o.pipes(): the set my seat reads at the start of the tick; a warm standby
     // carries nothing). Ids dedupe; a frame is never sent back to the peer it came from.
-    const roomPeers = () => { const out = linkSet(15); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) out.add(p); return out; };
+    const roomPeers = () => { const out = linkSet(15); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) out.add(p); return seatFan(out); };
     const peersFor = (sc) => (sc !== undefined ? sectionPeers() : roomPeers());
     function frameOf(e) { const f = { t: e.sc !== undefined ? 'GSPS' : 'GSP', gid: e.gid, src: e.src, m: e.m }; if (e.sc !== undefined) f.sc = e.sc; if (e.eph) f.eph = 1; if (e.st) f.st = 1; if (e.nf) f.nf = 1; if (e.s4) f.s4 = e.s4; const ag = (e.ag0 || 0) + (e.at != null ? Math.max(0, T() - e.at) : 0); if (ag > 0) f.ag = ag; return f; }
     function remember(gid, src, m, sc, ag0, s4, tx) { const e = { gid, src, m, at: T(), tx: tx || new Map() }; if (sc !== undefined) e.sc = sc; if (ag0) e.ag0 = ag0; if (s4) e.s4 = s4; grecent.push(e); if (grecent.length > 64) grecent.shift(); }
@@ -393,7 +419,7 @@
     // SUB.9: a bridge (o.pipes(): a joining connection to another subroom) gets each room-wide frame ONCE, as it happens:
     // no refan copy (its channel is reliable and ordered) and no backlog replay when it comes up or a standby takes it
     // over (the far subroom holds its own room's recent past; pk42: 13-53 KB in one second at pipe up and takeover).
-    const bridgeSet = () => { const s = new Set(); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) s.add(p); return s; };
+    const bridgeSet = () => { const s = new Set(), e = seatEnds(); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) s.add(p); if (e) { if (e.h != null) s.add(e.h); for (const x of e) s.add(P(x)); } return s; };   // (a seat link too, SUB.13.15: once)
     function refan() {
       grecent = grecent.filter((e) => T() - e.at <= 256);
       const br = bridgeSet();

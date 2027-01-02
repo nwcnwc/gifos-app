@@ -101,16 +101,29 @@ function minify(src, sourcefile) {
 
 // A core part names its published names three times: in its accessor table, in the maps of what the other parts need of it,
 // and in its "exports" map. Only the part tool and its checks read that last one, in the source files; no host does (guard:
-// page-guards core-parts). It stays out of the bundles.
+// page-guards core-parts). It stays out of the bundles. The accessor table itself is written there as a literal's own getters
+// and setters: the same properties (enumerable, configurable), a third of the letters, every line where it was.
 function partMaps(file, src) {
   if (!/\n  var api = \{ name: "[a-z]+", run: part, /.test(src)) return src;
+  // a call of another part's function, `(0, /*()*/__M.f)(`: that form hands it no `this`, and none of them reads one (guard: page-guards
+  // core-parts), so the bundle calls it plainly
+  src = src.replace(/\(0, \/\*\(\)\*\/(__\w+\.[\w$]+)\)\(/g, '$1(');
   const out = src.replace(/(\n  var api = \{ name: "[a-z]+", run: part, count: \d+), exports: \{[^{}]*\}(, needs: \{)/, '$1$2');
   if (out === src) throw new Error(file + ': the core part\'s "exports" map was not found where parts.js writes it');
-  return out;
+  // the "needs" maps ({ name: 0 | 1 }) keep every entry; they are written as two lists of names, which pack smaller
+  const lists = out.replace(/\{("[\w$]+":[01],?)+\}/g, (m) => { const o = JSON.parse(m), of = (v) => JSON.stringify(Object.keys(o).filter((k) => o[k] === v).join(' ')); return '__names(' + of(0) + ', ' + of(1) + ')'; })
+    .replace('\n  var api = ', '\n  function __names(a, b) { var o = {}; [a, b].forEach(function (l, v) { if (l) l.split(" ").forEach(function (k) { o[k] = v; }); }); return o; } var api = ');
+  let n = 0;
+  return lists.replace(/(Object\.defineProperties\(__L\.[a-z]+, )(\{\n(?: {6}"[^\n]*\n)+ {4}\})(\);)/, (all, a, table, z) => {
+    const t = table.replace(/^ {6}("[\w$]+"): \{ get: function \(\) (\{ return [\w$]+; \})(?:, set: function \(v\) (\{ [\w$]+ = v; \}))?, enumerable: true, configurable: true \}(,?)$/gm,
+      (l, name, get, set, comma) => { n++; return 'get ' + name + '() ' + get + (set ? ', set ' + name + '(v) ' + set : '') + comma; });
+    if (n !== table.split('\n').length - 2) throw new Error(file + ': an accessor line is not in the shape parts.js writes');
+    return a + 'Object.getOwnPropertyDescriptors(' + t + ')' + z;
+  });
 }
 
 function build(name, list) {
-  let out = 'var G=self.__gifosRan=self.__gifosRan||{};\n';
+  let out = 'var G=self.__gifosRan=self.__gifosRan||{};function __gifosFirst(f){return !G[f]&&(G[f]=1)}\n';
   let line = 1;
   const sections = [];
   for (const f of list) {
@@ -119,7 +132,7 @@ function build(name, list) {
     const { code, map } = minify(src, path.posix.relative('js', f));
     delete map.sourcesContent;   // the source files are published beside the bundle
     // each script runs once, whichever bundle (or retry) reaches it first
-    out += 'if(!G[' + JSON.stringify(f) + ']){G[' + JSON.stringify(f) + ']=1;try{\n';
+    out += 'if(__gifosFirst(' + JSON.stringify(f) + ')){try{\n';
     line += 1;
     sections.push({ offset: { line, column: 0 }, map });
     out += code + '\n}catch(e){self.reportError?reportError(e):setTimeout(function(){throw e})}}\n';
@@ -211,7 +224,8 @@ function bundlePage(PAGE, NAME) {
   // writes the lobby's and holds joins on the join bundle as above. Then, at DOMContentLoaded, the after bundle A: the
   // gate's afterP settles when it has run (GifOS.after's queue runs then). Its failure is taken off the gate's missing
   // units (the gate's capture listener sees it first) and it is asked again: never a refusal.
-  // A page in two parts (SHELL) writes its one bundle on every visit (a room visit, r=1) and its after bundle as above.
+  // A page in two parts (SHELL) writes its one bundle on every visit (a room visit, r=1) and its after bundle as above; each
+  // failed try is told to the page (the gate's onMiss), where somebody may be waiting for it.
   const room = 'location.hash.length>1||typeof self.__gifosMbLink==="string"';
   const add = 'function add(s,f){var e=document.createElement("script");e.src=s;e.async=false;e.onload=function(){f(1);};e.onerror=function(){e.remove();f(0);};document.head.appendChild(e);}';
   const head = '<script>/* gifos bundles: ' + JSON.stringify(files) + ' */(function(){try{' +
@@ -223,7 +237,7 @@ function bundlePage(PAGE, NAME) {
     'var ap=new Promise(function(x){ad=x;});if(g)g.afterP=ap;' +
     'function k(u){try{return new URL(u,location.href).pathname.replace(/^\\//,"");}catch(x){return u;}}' +
     'function aft(n){var u=A+(n?"&lc=a"+n:"");add(u,function(ok){if(ok){if(g)g.afterIn=1;ad(1);return;}' +
-    'if(g){var i=g.failed.indexOf(k(u));if(i>=0)g.failed.splice(i,1);if(g.trace)g.trace.push("after try "+(n+1)+" failed");}' +
+    'if(g){var i=g.failed.indexOf(k(u));if(i>=0)g.failed.splice(i,1);if(g.trace)g.trace.push("after try "+(n+1)+" failed");' + (SHELL ? 'if(g.onMiss)g.onMiss();' : '') + '}' +
     'setTimeout(function(){aft(n+1);},n<' + AFTER_BACKOFF.length + '?' + JSON.stringify(AFTER_BACKOFF) + '[n]:' + AFTER_RETRY_MS + ');});}' +
     'var go0;function go(){if(go0)return;go0=1;aft(0);}if(g)g.afterGo=go;' +
     'document.addEventListener("DOMContentLoaded",function(){if(!r){add(B,function(){if(g&&g.pending===p)g.pending=null;done();});go();return;}' +

@@ -590,12 +590,6 @@
       return true;
     },
 
-    // C++: mesh_island.inc:Seat::l853Greeter
-    l853Greeter(voucher, ep) {
-      if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return -1;
-      for (let k = 0; k < this.lastGreeters.length && k < this.lastGreetersAt.length; k++) { const g = this.lastGreeters[k]; if (g >= 0 && g !== this.id && g !== voucher && this.lastGreetersAt[k] === ep) return g; }
-      return -1;
-    },
 
     // C++: mesh_island.inc:Seat::l853Ask   (L8.53.2: the second voucher is asked through the first)
     l853Ask() {

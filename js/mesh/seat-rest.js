@@ -24,7 +24,7 @@
   const { cellOk, ownerCoordOf, fabricToken } = req('./shared.js', 'meshShared');
 
   const K = C_.consts, E = C_.enums;
-  const { ckey, ckPc, unckey, ownedLinks, down } = topo;
+  const { ckey, ckPc, unckey, ownedLinks, down, s1Of } = topo;
   const C = topo.C;
   const newMsg = (t) => msg.newMsg(t);
   const unck = unckey;
@@ -251,10 +251,16 @@
     },
 
     // C++: mesh_seat.inc:Seat::ppAdmitter
+    // C++: mesh_seat.inc:s1Adm  (C3 with SUB.13.10.5: a Section-1 cell's one designated admitter; a TURN seat places nobody while a plain seat can, so its designations go up the chain to the first plain head)
+    s1Adm(c) {
+      const a = s1Of(c);
+      for (let b = a, up = 0; up < C; up++) { const x = this.occGet(ckey(b)); if (x < 0) break; if (!(x === this.id ? this.natTurn : this.l4NatOf(x) === E.NAT_TURN || this.f.fabricSeatPeers(this.id).indexOf(x) >= 0)) return b; b = s1Of(b); }
+      return a;
+    },
     ppAdmitter(c) {
+      if (c.pc === 0) return this.occGet(ckey(this.s1Adm(c)));
       if (c.i !== 0) return this.occGet(ckey({ pc: c.pc, r: c.r, i: 0 }));
-      const oc = ownerCoordOf(c); if (oc) return this.occGet(ckey(oc));
-      return this.occGet(ckey({ pc: 0, r: (c.r - 1 + C) % C, i: 0 }));
+      return this.occGet(ckey(ownerCoordOf(c)));   // (below Section 1 a head cell has its owner)
     },
 
     // C++: mesh_seat.inc:Seat::beatsMe

@@ -1362,7 +1362,7 @@
         if (C.pipePeers('send').indexOf(t) < 0) return false;   // SUB.13.2: a pipe whose mix I send
         if (C.pipeStg && typeof C.pipeStg.get === 'function' && C.pipeStg.get(owner) === t) return true;
         if (C.mosAnn && typeof C.mosAnn.has === 'function' && C.mosAnn.has(t + '|' + key)) return true;
-        if (typeof C.pipeVideo === 'function' && !C.pipeVideo(t)) return true;
+        if (C.pipePeers('stg', owner).indexOf(t) >= 0) return true;
         return false;
       } catch (e) { return false; }
     }
@@ -1468,7 +1468,7 @@
     // composite (a head, i = 0, keeps its own), a Section-1 seat owns its Stage strip. No tile here, so no paint.
     function repaintRedun(rk) {
       const c = C.meshCoord();
-      if (rk === 'sdm') { if (c && c.i === 0) return; schedReconcile(); }
+      if (rk === 'sdm') { if (c && c.i === 0 && C.rowHeadPid(c) === C.myId) return; schedReconcile(); }
       else if (rk === 'sgs') { if (c && c.pc === 0) return; schedReconcile(); }
       else if (String(rk).indexOf('stg:') === 0 || rk === 'sdn' || rk === 'sdx') schedReconcile();
     }
@@ -1640,16 +1640,16 @@
         if (!t || seen.has(t)) return false;
         seen.add(t); out.push({ path, who, name, track: t, g: 1 }); return true;
       };
-      const mates = C.rowMates(), stg = C.stageIds();
+      const mates = C.rowMates(), stg = C.stageIds(), has = C.stageIds('mix');   // SUB.13.2.4: whom the mix that is my ear carries
       for (const pid of mates) {
         const p = C.peers.get(pid);
-        if (!p || stg.includes(pid) || C.isHeld(pid)) continue;
+        if (!p || stg.includes(pid) || C.isHeld(pid) || has.includes(pid)) continue;
         add(p.relayed ? 'friend' : 'direct', String(pid).slice(0, 8), nm(pid), p.relayed ? (C.relayVia.get(pid) || {}).stream : p.stream);
       }
       let stad = false; const line = C.lineVoice(); if (line) add('stage', 'door', null, line.ear || line.stream);   // L53.4: a door's one voice, or my cell's feeds
       for (const [k, f] of C.mosIn) {
-        if (k.indexOf('stg:') === 0) { if (!line) add('stage', 'stage', null, f && (f.ear || f.stream)); }   // the ear's copy (claimRedun f.ear)
-        else if ((k === 'sdm' || k === 'sd') && !(k === 'sdm' && ((f && f.quiet) || slotDark('sdm')) && downStreams.get('earView')) && add('stadium', k, null, f && f.stream)) stad = true;   // SUB.4.1.5, L29.5.2: a dark or quiet head's view gives way to my own ear
+        if (k.indexOf('stg:') === 0) { if (!line && !has.includes(k.slice(4).split('^')[0])) add('stage', 'stage', null, f && (f.ear || f.stream)); }   // the ear's copy (claimRedun f.ear)
+        else if ((k === 'sdm' || k === 'sd') && !(k === 'sdm' && ((f && f.quiet) || slotDark('sdm') || C.pipePeers('ear').length) && downStreams.get('earView')) && add('stadium', k, null, f && f.stream)) stad = true;   // SUB.4.1.5, L29.5.2: a dark or quiet head's view gives way to my own ear
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
       for (const c of C.carryHosts.values()) if (c.voice && c.voice.output) out.push({ path: 'carry', who: String(c.far).slice(0, 8), name: c.name || 'carried', node: c.voice.output, g: 1 });

@@ -73,7 +73,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.140';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.142';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const VOTE_SIGN_MS = TM.VOTE_SIGN_MS, VOTE_LIVE_MS = TM.VOTE_LIVE_MS;   // L27.1: a standing vote is signed again this often; its newest signature counts this long
   const VOTE_BURST = 256, VOTE_RATE = 8;   // vote signatures one channel can make me verify: at once, and more per second
@@ -918,9 +918,14 @@
     // L8.61 A FOUNDER HAS NO ROOM BEHIND IT (the wire's half; env.js calls it in the seat's founding step). What I keep back for later
     // was said in the room before: a goodbye held for its page's return, a withheld ask, frames kept from an outsider. None of it
     // reaches the room that begins now.
-    function foundGone() {
-      for (const t of byeHeld.values()) clearTimeout(t);
-      byeHeld.clear(); byeArmed.clear(); byeMark.clear(); heldAsks.clear(); heldFrames.clear();
+    // L8.61.2: a goodbye over a link of the room before, or still in its signature check when that room ended (roomN), is never held and never
+    // reaches my seat; its tile goes as ever, unless that person is back.
+    let roomN = 0;
+    function byeOld(f, via, direct, room) {
+      if (!raw || !f.bye) return false;
+      const k = String(via), x = layer.ids.nid(k), old = raw.l8612Old(x);
+      if (old && direct && f.id === x) opts.onByeHold(k);
+      return old || room !== roomN;
     }
     function outsiderHolds(snd, deliver) {
       if (typeof opts.outsider !== 'function' || !raw || !snd) return false;
@@ -1013,13 +1018,15 @@
       if (m.t === 'MW2') {   // a seat frame
         const msgM = GifOS.meshMsg; let f;
         try { f = msgM.readMsg(fromWire(m.f, m.pp)); } catch (e) { return; }
-        if (holdBye(m, f, via, direct)) return;
+        const room = roomN;
+        if (byeOld(f, via, direct, room) || holdBye(m, f, via, direct)) return;
         const claim = claimOf(f), dir = direct === true, sponsored = origin != null;
         let proven = null;   // the envelope's origin, once proved: its own signature on this envelope, or the frame's verified author
         const prove = () => (sponsored && claim !== layer.ids.nid(String(origin)) ? originProved(m, origin).then((y) => { if (y) proven = origin; }, () => {}) : Promise.resolve());
         const done = (ok, why) => (hasVotes(f) ? votesIn(f, m.ks, via).then(() => land(ok, why)) : land(ok, why));   // (after the frame's own signature, which covers the statements as they came)
         const land = (ok, why) => {
           if (stopped) return;
+          if (byeOld(f, via, direct, room)) return;
           if (why === 'SKEW') return;   // refused outright: a signer outside the window cannot move a seat, signed or stripped
           if (!ok) {
             clearClaim(f);
@@ -1256,7 +1263,7 @@
     // everybody's. (A ban's new key changes the proof: the room goes on, and I list myself again.) Till the door has
     // answered I register nothing.
     let lockCut = null;   // the proof the cut connection had passed
-    function seatThroughDoor() { lockHold = false; lockCut = null; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; steps++; penv.doorListsGone(); raw.lockDoor(); }
+    function seatThroughDoor() { lockHold = false; lockCut = null; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; steps++; penv.doorListsGone(); if (typeof opts.onDoorStep === 'function') opts.onDoorStep(); raw.lockDoor(); }
     const lockEnds = () => { const l = lockNow(); return lockHold || lockCut !== null || !!(l && l.door); };
     const iAmAGreeter = () => !lockEnds() && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
     // Is this peer already IN the room? Occupancy is the membership roll, so a
@@ -1349,6 +1356,15 @@
 
     function fireLocked(door) { if (!lockedFired || (door && !doorFired)) { lockedFired = true; if (door) doorFired = true; if (opts.onLocked && opts.onLocked(!!door) === false) lockedFired = false; } }   // door: the door itself refused me; else only blobs I cannot open (false: no refusal, the page holds the password: I read on)
 
+    const entryWord = (o) => (typeof o.nw === 'string' && /^[0-9a-f]{8}[012]?$/.test(o.nw) ? o.nw.slice(0, 8) + ':' + o.nw.slice(8) : '');   // an opened door entry's network word
+    // SUB.2.9: the network words of the greeters the door list names at the meeting's other doors, from their sealed entries. An entry my key
+    // does not open says nothing: its greeter is dialled as before.
+    let headWord = new Map();
+    async function headWords(list) {
+      const out = new Map();
+      for (const s of list) { try { const o = await net.open(roomKey, JSON.parse(s)), w = o && o.p ? entryWord(o) : ''; if (w) out.set(String(o.p), w); } catch (e) {} }
+      headWord = out;
+    }
     async function onGreeters(m) {
       if (opts.holdDoor && opts.holdDoor()) return;   // waiting on the admin with a lock I cannot read: a list I cannot open must not make me a founder
       // ROOMS JOINED BY RELAYED CONNECTIONS: tag 3, my own door is empty (the relay forgot it; the seat asks for a fresh
@@ -1367,7 +1383,7 @@
       for (const s of list) {
         try {
           const o = await net.open(roomKey, JSON.parse(s));
-          if (o && o.p && o.p !== peer) { ids.push(o.p); if (o.fa === 1) fa.push(o.p); if (Number.isInteger(o.e) && o.e >= 0) ep.set(o.p, o.e); if (typeof o.nw === 'string' && /^[0-9a-f]{8}[012]?$/.test(o.nw)) ntm.set(o.p, o.nw.slice(0, 8) + ':' + o.nw.slice(8)); }
+          if (o && o.p && o.p !== peer) { ids.push(o.p); if (o.fa === 1) fa.push(o.p); if (Number.isInteger(o.e) && o.e >= 0) ep.set(o.p, o.e); const w = entryWord(o); if (w) ntm.set(o.p, w); }
           else if (o && o.p === peer) sealedFps.push('SELF');
           else { /* net.open resolves NULL on wrong key — the sealed-under-a-different-key case */
             sealedFps.push('X' + blobFp(s));
@@ -1781,7 +1797,8 @@
         trace: opts.trace || null,
         onLinks: opts.onLinks || null,
         onLeft: (reload) => { if (opts.onLeft) { try { opts.onLeft(reload); } catch (e) {} } },
-        onFound: foundGone,   // L8.61
+        onStep() { roomN++; for (const t of byeHeld.values()) clearTimeout(t); byeHeld.clear(); byeMark.clear(); },   // L8.61.2
+        onFound() { heldAsks.clear(); heldFrames.clear(); },   // L8.61
       });
       raw = penv.newSeat ? penv.newSeat() : new GifOS.meshSeat.Seat(penv.me, penv.world);   // the seat is mine (A3); env.seat() reads it back
       penv.world.onRecv = () => { if (!stopped) netEdge(); };
@@ -2065,6 +2082,8 @@
       relayBusyIn(from, d) { if (stopped || !penv) return; try { penv.relayFrame({ t: 'peer', from: String(from), ty: 'busy', d }); } catch (e) {} },
       nidOf(pid) { return layer ? layer.ids.nid(String(pid)) : -1; },
       doorNet(pid) { return (layer && penv && penv.doorNet) ? penv.doorNet(layer.ids.nid(String(pid))) : -1; },   // the network tag the door's last list gave this greeter, against mine: 1 mine, 0 another network, -1 none
+      headWords,
+      headNet(pid) { return (layer && penv && penv.headNet) ? penv.headNet(layer.ids.nid(String(pid)), headWord.get(String(pid))) : -1; },   // SUB.2.9: doorNet for a greeter the door list named: 0 never; 3 a firewall stands between us, only a carried path is likely
       pidOf(n) { return layer ? layer.ids.pid(n) : null; },   // the peer id of a seat number (TURN: the door's list as peer ids)
       tickMs() { return tickMs; },   // DEBUG teleport: a peer id as the seat's number
       setKicks(peers) { if (layer) layer.setKicks(peers); },   // L27: whom I vote off (peer ids)

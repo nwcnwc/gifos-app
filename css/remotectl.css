@@ -29,7 +29,7 @@ html, body { margin: 0; background: var(--rc-bg); color: var(--rc-text); font: 1
 .rc-frame { border: 0; background: #000; display: block; }
 /* the phone */
 body.rc-phone { overflow: hidden; height: 100vh; }
-#rc-phone { position: relative; width: 100%; height: 100vh; }
+#rc-phone { position: relative; top: var(--bgh, 0px); width: 100%; height: calc(100vh - var(--bgh, 0px)); }
 .rc-picture { position: absolute; top: 0; right: 0; bottom: 52px; left: 0; background: #000; }
 .rc-picture video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .rc-touch { position: absolute; top: 0; right: 0; bottom: 52px; left: 0; touch-action: none; outline: none; }

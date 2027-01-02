@@ -25,7 +25,7 @@
   var R = null, home = null, link = null, key = null, state = 'idle', homePid = '', pendingChal = '', homeGen = 0;   // homeGen: bumped whenever the home seat or its channel changes
   var sk = null;   // this session's key (js/remotectl/pair.js sessionKey): made at the unlock, forgotten when the session ends
   var relock = false;   // the home's idle lock (RC_IDLE_MS): the session stays on; touch waits for this phone's unlock
-  var sender = null, video = null, audio = null, micTrack = null, camTrack = null, camFacing = 'user';
+  var sender = null, video = null, audio = null, micTrack = null, camTrack = null, camFacing = 'user', camWait = null, camSaid = false;
   var stats = { acks: 0, stale: 0, lat: [], refused: [] };
 
   // Which end this page is: a pairing link or a kept home makes it the phone; a home computer's pairing screen, or a
@@ -82,6 +82,7 @@
     home = P().paired();
     if (!home) return;
     sk = null; state = 'hello'; relock = false;
+    if (GifOS.meetBgfx) GifOS.meetBgfx.anew();
     if (homePid) { send({ t: 'hello', dev: home.dev }); $('rc-start').hidden = true; return; }   // already in the room (Connect again)
     join(home.room, home.v, home.name);
   }
@@ -260,7 +261,7 @@
       if (cut >= 0) { sender.push({ t: 'text', s: v.slice(0, cut + 1) }); i.value = v.slice(cut + 1); }
     });
     $('rc-mic').onclick = function () { setMic(!micTrack); };
-    $('rc-cam').onclick = function () { setCam(camTrack ? null : camFacing); };
+    $('rc-cam').onclick = function () { setCam(camTrack || camWait ? null : camFacing); };
     $('rc-end').onclick = function () { send({ t: 'bye' }); state = 'ended'; sk = null; relock = false; R.proven(''); stopLocal(); R.voiceIn(null); R.cameraIn(null); startCard('Ended.', 'Connect again', connectTap); };
   }
 
@@ -278,12 +279,21 @@
       micTrack = s.getAudioTracks()[0]; R.voiceIn(micTrack); paintBtns(); send(mediaMsg());
     }, function () { say('The microphone was not allowed.'); });
   }
+  // The background this phone's owner chose in a meeting (js/meet-bgfx.js) covers this camera too, and comes with the page's last
+  // scripts: until they have run the camera is not opened, so the room behind never shows. Off, or the session's end, takes the tap back.
+  // So does a try that failed: the phone says so, and only another tap asks again. No background chosen: nothing to wait for.
+  function bgChosen() { try { return !!root.localStorage.getItem('meet.bg.v1'); } catch (e) { return false; } }
+  function bgMissed() { if (camWait) { camWait = null; camSaid = true; say('Your background could not be loaded, so the camera stays off. Tap the camera button to try again.'); } }
+  function camReady() { var f = camWait; camWait = null; if (f) setCam(f); }
   function setCam(facing) {
+    camWait = null;
+    if (camSaid) { camSaid = false; say(''); }   // what was said about the wait ends with it
     if (camTrack) { camTrack.stop(); camTrack = null; R.cameraIn(null); }
     if (!facing) { paintBtns(); send(mediaMsg()); return; }
     if (state !== 'on') { say('The camera turns on once the session is on.'); paintBtns(); return; }
     if (!onlyHome()) { say('Someone else is in the session room: the camera stays off.'); paintBtns(); return; }
     camFacing = facing;
+    if (bgChosen() && root.GifOS.after && root.GifOS.after(camReady, 'camera')) { camWait = facing; camSaid = true; root.__gifosLoadGate.onMiss = bgMissed; say('The camera is starting…'); return; }
     root.navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 320 }, height: { ideal: 180 }, frameRate: { ideal: 12 } } }).then(function (s) {
       if (!sessionOn() || camTrack) { dropStream(s); return; }
       camTrack = s.getVideoTracks()[0]; R.cameraIn(camTrack, 0); paintBtns(); send(mediaMsg());
@@ -317,7 +327,7 @@
     $('rc-open-no').onclick = function () { box.hidden = true; };
   }
   function mediaMsg() { return { t: 'media', mic: !!micTrack, cam: camTrack ? camFacing : '' }; }
-  function stopLocal() { if (micTrack) { micTrack.stop(); micTrack = null; } if (camTrack) { camTrack.stop(); camTrack = null; } paintBtns(); }
+  function stopLocal() { camWait = null; if (micTrack) { micTrack.stop(); micTrack = null; } if (camTrack) { camTrack.stop(); camTrack = null; } paintBtns(); }
 
   function attach(routes) {
     R = routes;

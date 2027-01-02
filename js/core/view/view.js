@@ -37,13 +37,16 @@
     yield 38;
     const BC_WATCH_COPY = 'Watching the broadcast. You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.',
       // One line that stays until it is read: this page has come from a room with a password into the open one (pwLeaveForDoor).
+      // It stands on the bar's own measured place (--dockrest), also while the bar is away: a line that dropped there would have its OK
+      // where Leave comes back under the finger. OK is beside the words, so it stays low. 480px: the longest wording takes four
+      // lines, so a window 360 high keeps a part of the Open under it, and the next Open is not touched.
       pwGoneNote = (words) => {
         const had = document.getElementById('pwgone-note'); if (had) had.remove();
         const el = document.createElement('div'), t = document.createElement('p'), row = document.createElement('div'), ok = document.createElement('button');
         el.id = 'pwgone-note'; el.className = 'dlg-box'; el.setAttribute('role', 'alertdialog');
-        el.style.cssText = 'position:fixed;left:50%;bottom:calc(88px + var(--inset-bottom,0px));transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,440px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:12px 16px;font:15px/1.4 system-ui,sans-serif';
-        t.textContent = words; row.className = 'dlg-actions'; ok.type = 'button'; ok.id = 'pwgone-ok'; ok.style.cssText = 'min-height:44px;padding:8px 24px;border-radius:var(--r-pill);border:1px solid var(--c-gray);font:inherit;font-weight:700;cursor:pointer;background:var(--c-white);color:var(--c-ink)'; ok.textContent = __G.pure.uiText('appStageOk', 'OK'); ok.onclick = () => el.remove();
-        row.append(ok); el.append(t, row); document.body.appendChild(el);
+        el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--dockrest,76px) + 14px);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(calc(100vw - 16px),480px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:8px 12px;font:14px/1.35 system-ui,sans-serif';
+        t.textContent = words; t.style.cssText = 'flex:1;margin:0'; row.className = 'dlg-actions'; row.style.cssText = 'display:flex;align-items:center;gap:12px'; ok.type = 'button'; ok.id = 'pwgone-ok'; ok.style.cssText = 'min-height:44px;padding:8px 18px;border-radius:var(--r-pill);border:1px solid var(--c-gray);font:inherit;font-weight:700;cursor:pointer;background:var(--c-white);color:var(--c-ink)'; ok.textContent = __G.pure.uiText('appStageOk', 'OK'); ok.onclick = () => el.remove();
+        row.append(t, ok); el.append(row); document.body.appendChild(el);
       },
       // THE VIEW'S PAINTS (THINZERO): every repaint the core asks of this view is a topic on the link's paint bus, named
       // after its painter (thin-page.json routes.paints); subscribed here, at the view's first value, before any paint.
@@ -1179,7 +1182,7 @@
       try { on0 = sessionStorage.getItem('gifos_bot') === '1'; } catch (e) {}
       if (on0) paintAssistant(true);   // a bot=1 page shows the lobby switch On
     }
-    yield 217;
+    yield 216;
     function waitPaint() {
       const list = document.getElementById('waitlist');
       const btn = document.getElementById('waitbtn');
@@ -1191,6 +1194,10 @@
       if (btn) btn.style.display = mayHold ? '' : 'none';
       document.body.classList.toggle('hold-door', held);
       if (!list) return;
+      // Built anew only when somebody came, went or got a name: this runs every 2 s, and a press on Admit that spanned it lost its button.
+      const key = JSON.stringify([...__C.model.door.waitQueue()]);
+      if (list.key === key) return;
+      list.key = key;
       list.textContent = '';
       if (!__C.model.door.waitQueue().size) { list.hidden = true; return; }
       list.hidden = false;
@@ -1232,7 +1239,7 @@
         if (word) word.textContent = __G.pure.uiText('more', 'More');
       }
     }
-    yield 226;
+    yield 225;
     function showHeldScreen() {
       __C.model.door.meetWait().waiting(true);
       const h = document.querySelector('#waitdoor h1'), p = document.querySelector('#waitdoor p');
@@ -1240,19 +1247,19 @@
       if (p) p.textContent = __G.pure.uiText('youLlJoinWhen', 'You\u2019ll join when the host lets you in. This meeting can\u2019t see or hear you yet.');
       __C.act.sayState('waitingHost');
     }
-    yield 228;
+    yield 227;
     // The waiting-room door on the page (#waitdoor and body.wait-door) follows meetWait's atWaitDoor.
     function paintWaitDoor(on) {
       const el = document.getElementById('waitdoor');
       if (el) el.hidden = !on;
       document.body.classList.toggle('wait-door', on);
     }
-    yield 315;
+    yield 312;
     // Tell the room when this phone steps away (screen off / another app) —
     // the browser fires visibilitychange before it freezes us, so the last
     // thing we say is an honest "away", and the first thing back is "here".
     let stillTimer = 0;
-    yield 317;
+    yield 314;
     function showStill() {
       const el = document.getElementById('still');
       if (!el) return;
@@ -1406,7 +1413,7 @@
     // Bumped when a float is cancelled. A document window that answers after
     // that is closed instead of left over a tab the person is looking at.
     let pipEpoch = 0;
-    yield 334;
+    yield 331;
     // The float's own trace (a 200-line ring, in the debug record as 'pip'):
     // every leave and return, the browser's action, each ask and its answer,
     // each close and why. Read it from Settings > Debug > Export after a few
@@ -1430,7 +1437,7 @@
       // face is laid out in the float and not in the band it just hid.
       try { layout(); } catch (e) {}
     }
-    yield 339;
+    yield 336;
     let pipCard = null; // { canvas, ctx, stream, track, video, sig, stop }
     // What a float ask gets when there is or is not a picture (gate2 page-unit meet-float-card).
     function pipFallback(o) {
@@ -1775,7 +1782,7 @@
       }
       try { pipRecover(v, refused); } catch (e) {}
     }
-    yield 366;
+    yield 363;
     // The FLOAT button: Chrome's AUTO PiP on tab-leave is chrome-gated (the
     // per-site "Automatic picture-in-picture" permission plus site-engagement
     // heuristics — a first-visit phone often gets nothing), and on Android
@@ -1818,7 +1825,7 @@
     // on the heartbeat; dropped where the room's clocks stop (the meeting is
     // left), so Back then behaves as usual. Chrome spends a Back on leaving full screen first, by itself.
     let backWatch = null;
-    yield 369;
+    yield 366;
     function backGuardSync() {
       let want = false;   // IS_ANDROID is declared further down: a beat before it would throw, and the float's re-aim must not
       try { want = __C.model.consts.IS_ANDROID() && __C.model.consts.IS_MOBILE() && typeof window.CloseWatcher === 'function' && !window.__gifosNativeBoot && __C.model.me.inMeetingNow(); } catch (e) {}
@@ -1873,7 +1880,7 @@
       try { if (aim) aim.autoPictureInPicture = true; } catch (e) {}
       pipAimed = aim;
     }
-    yield 378;
+    yield 375;
     // A visible tab never wants a mate's main parked. Re-send the lift to
     // one mate (idempotent on the far side: no park, nothing changes).
     function reassertVisLift(pid) {
@@ -2025,7 +2032,7 @@
       const v = document.pictureInPictureElement;
       if (v && e.target === v) exitPip();
     }, true);
-    yield 466;
+    yield 463;
     const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
     paintMoved = () => {   // the host made a new room for this meeting (the core proved it): where the "No host present" line stands, the way there. True when it is up
       const el = document.getElementById('admcount'), link = __C.model.door.movedLink(); if (!el) return false;
@@ -2051,7 +2058,7 @@
       el.textContent = call ? 'Waiting for ' + call.label + ' — this room closes in ' + fmtLeft(left) + ' unless ' + call.label + ' comes' : '🛡 No host present — this room closes in ' + fmtLeft(left);
       el.style.display = '';   // the core closes the room at the deadline (startAdminCountdown)
     }
-    yield 476;
+    yield 473;
     // An update move (the core runs it: the resume note first, then this, then the media plane's reload): the words and
     // the address the page comes back at.
     function updateReload(target) {
@@ -2063,7 +2070,7 @@
       try { __C.act.say(upStep + (target.emergency ? 'An important GifOS update is out. ' : '') + 'Updating to GifOS v' + target.latest + ' — you stay in this meeting.', 0, 'note', 'progress'); } catch (e) {}
       if (target.url) { try { history.replaceState(history.state, '', target.url); } catch (e) {} }
     }
-    yield 481;
+    yield 478;
     // HOME IS THE PINNED BUILD. A pinned person can be in a meeting on the live
     // release (the room rule above); the relative index.html would open THIS
     // build's Home Screen and quietly undo the pin. So Home goes to the pin.
@@ -2080,7 +2087,7 @@
       }
       cm.style.display = 'flex';
     }
-    yield 486;
+    yield 483;
 
     // ---- FULLSCREEN VIEW with a filmstrip (standard call UX) ------------------
     // One fullscreen surface: the chosen feed big,
@@ -2103,9 +2110,9 @@
     // Cross-row Follow: fsAutoKey is the followed key ('peer:<pid>', or 'sd:<pid>' for a face in my Stadium); fsZoomIds the
     // far talkers the big view zooms to while it shows the Stadium, fsZoomBox their box in Stadium picture pixels.
     let fsAutoKey = null, fsZoomIds = null, fsZoomBox = null;
-    yield 512;
+    yield 509;
     let fsFollow = null, fsFollowT = 0;
-    yield 515;
+    yield 512;
     // What the Focus view shows, for the debug dump and the room tests.
     window.__meetFocusState = () => ({
       view: window.__meetView || 'fit', on: fsview.classList.contains('on'), inline: fsInlineNow,
@@ -2113,7 +2120,7 @@
       strip: fsstrip.dataset.set || '', zoom: fsZoomBox ? (fsZoomIds || []).slice() : [], zbox: fsZoomBox ? fsZoomBox.slice() : null,
       far: __C.model.net.fsFarTalkers(__C.model.net.fsFarCells()),
     });
-    yield 518;
+    yield 515;
     // A FACE IN THE BIG VIEW IS CROPPED A LITTLE, NEVER A LOT (Nathan 2026-11-18). A full crop to fill showed a portrait
     // phone in a landscape pane as the top of a head; a whole fit leaves wide bars when the shapes are close. The big
     // view scales a camera face so that at most FS_CROP_MAX of its picture is cut (on the side that overflows), and the
@@ -2141,7 +2148,7 @@
     }
     fsmain.addEventListener('loadedmetadata', fsFitPaint);
     fsmain.addEventListener('resize', fsFitPaint);
-    yield 524;
+    yield 521;
     if (typeof ResizeObserver === 'function') new ResizeObserver(fsFitPaint).observe(fsview);
     // The big view's zoom onto Stadium cells: a CSS transform on #fsmain, the picture itself unchanged. The box of the
     // cells, padded, fills the view as far as FS_ZOOM_MAX allows, and the picture never slides off its own edge.
@@ -2492,7 +2499,7 @@
     function fsRefreshIfOpen() {
       if (fsview.classList.contains('on')) fsRefresh();
     }
-    yield 534;
+    yield 531;
     let fsOwnExit = false; // an exit closeFsView asked for is on its way
     let fsFull = false; // the view was the full-screen element at the last change
     let fsAskAt = 0; // when the view last asked the browser for full screen
@@ -2670,7 +2677,7 @@
       if (note) { img.title = note; img.setAttribute('data-blocked', '1'); } else { img.removeAttribute('title'); img.removeAttribute('data-blocked'); }
       avatar.classList.add('has-img');
     }
-    yield 555;
+    yield 552;
     // A host's per-person controls say "for all" (hostWords, below).
     const MODBAR_HTML = '<button data-mod="mute" aria-label="Mute for all">Mute for all</button><button data-mod="blur" aria-label="Blur for all">Blur for all</button>'
       + '<button class="grantbtn" data-mod="app" title="Let this person run and lead apps in your room" aria-label="Allow apps & stage">Allow apps & stage</button>'
@@ -2727,7 +2734,7 @@
         b.setAttribute('aria-label', shareLabel);
       }
     }
-    yield 563;
+    yield 560;
     function paintStageMod() {
       const el = document.getElementById('stagemod');
       if (!el) return;
@@ -2786,7 +2793,7 @@
         paintModbarButtons(card.querySelector('.modbar'), id);
       }
     }
-    yield 565;
+    yield 562;
     function paintRaisedHands() {
       const el = document.getElementById('handraise');
       if (!el) return;
@@ -2843,7 +2850,7 @@
         } catch (e) {}
       }
     }
-    yield 567;
+    yield 564;
     (function () {
       const el = document.getElementById('handraise');
       if (!el) return;
@@ -3051,7 +3058,7 @@
       return { n: n | 0, cols: cols | 0, ids: ids, video: video, srcEl: srcEl, w: w > 2 ? w : 0, h: h > 2 ? h : 0 };
     }
     let comfyBusy = false;
-    yield 579;
+    yield 576;
     // A row tile's face and chrome, after the core wrote its label and chips. Camera-off art (js/core/view/views.js): an avatar URL
     // when one is already on the status or peer, otherwise the initials the core painted; a dark seat (dark: the core's
     // verdict) wears its shade and its art. Then the chrome: the bot badge, the thinking bubble, the local blur box.
@@ -3141,7 +3148,7 @@
         if (box.title !== tip) box.title = tip;
       }
     }
-    yield 583;
+    yield 580;
     function ensureStageView(feed, id, track) {
       // A Stage view wears the receiver's blur for that person on the Stage (blurLevelFor with where 'stage'), as a
       // grid tile does: a sender that sends clear pixels where the room keeps them blurred stays blurred here. My own
@@ -3583,7 +3590,7 @@
         try { applyViewerCrops(); } catch (e) {}
       } finally { comfyBusy = false; }
     }
-    yield 587;
+    yield 584;
     const VIEW_WORDS = { scroll: ['viewScroll', 'Scroll'], fit: ['viewFit', 'Fit'], drag: ['viewDrag', 'Drag'], focus: ['viewFocus', 'Focus'], stage: ['viewStage', 'Stage'] };
     // Outline glyphs, one stroke, currentColor: the same family as the bar's icons.
     const VIEW_ICONS = {
@@ -3593,7 +3600,7 @@
       focus: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="14" height="16" rx="2"/><rect x="18.5" y="4" width="3" height="4" rx="1"/><rect x="18.5" y="10" width="3" height="4" rx="1"/><rect x="18.5" y="16" width="3" height="4" rx="1"/></svg>',
       stage: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/><path d="M10.2 8.3l4.6 2.2-4.6 2.2z"/></svg>',
     };
-    yield 595; // where Focus goes back to
+    yield 592; // where Focus goes back to
     const fitbtn = document.getElementById('fitbtn');
     const viewpick = document.getElementById('viewpick');
     const vpFollow = document.getElementById('vp-follow');
@@ -3650,7 +3657,7 @@
         if (wd) wd.textContent = __G.pure.uiText('viewFollow', 'Follow the speaker');
       }
     }
-    yield 607;
+    yield 604;
     function closePick(refocus) {
       if (!viewpick || viewpick.hidden) return;
       viewpick.hidden = true;
@@ -3754,7 +3761,7 @@
     });
     // An app or a broadcast that starts or stops while Focus is chosen.
     try { new MutationObserver(() => { try { __C.act.stale('focus'); } catch (e) {} }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
-    yield 623;
+    yield 620;
     const CT_ICONS = {
       present: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><rect x="14" y="11" width="5.5" height="4.5" rx="1"/><path d="M8 21h8"/></svg>',
       all: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="8.5" height="6" rx="1.2"/><rect x="13" y="5" width="8.5" height="6" rx="1.2"/><rect x="2.5" y="13" width="8.5" height="6" rx="1.2"/><rect x="13" y="13" width="8.5" height="6" rx="1.2"/></svg>',
@@ -3803,7 +3810,7 @@
       });
       return __C.model.content.CT();
     }
-    yield 631;
+    yield 628;
     function ctPaintAgendaBtn() {
       const ab = document.getElementById('agendabtn');
       if (!ab) return;
@@ -3811,7 +3818,7 @@
       const word = show ? __G.pure.ctText('agShow', 'Show agenda') : __G.pure.ctText('agendaBtn', 'Agenda');
       if (ab.textContent !== word) ab.textContent = word;
     }
-    yield 637;
+    yield 634;
     function ctFocusOnContent() {
       return !!(__C.model.content.CT() && window.__meetView === 'focus' && fsview.classList.contains('on') && fsInlineNow && String(fsmain.dataset.key || '').indexOf('content:') === 0);
     }
@@ -3895,7 +3902,7 @@
       ctv.panes.set(it.key, p);
       return p;
     }
-    yield 643;
+    yield 640;
     function ctPaintScreen(p, it) {
       const v = p.querySelector('video');
       // The pane's video is a 'share' sink: the media plane binds the share's picture (my own capture, else the sharer's
@@ -3997,7 +4004,7 @@
       if (tip) b.title = tip; else b.removeAttribute('title');
       if (pressed != null) b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
     }
-    yield 647;
+    yield 644;
 
     // ---- placing the area and its panes (after the layout placed the tile) ----
     function ctPinApp() {
@@ -4164,7 +4171,7 @@
       if (sig !== ctv.lastSig) { ctv.lastSig = sig; __C.act.trace('content', 'place', { view: view, show: plan.show.slice(), tabs: !!plan.tabs, box: [Math.round(box.x), Math.round(box.y), Math.round(box.w), Math.round(box.h)] }); }
       __C.act.agendaTick();
     }
-    yield 650;
+    yield 647;
     // Focus moved on or off a content tab: the area goes back to the gallery,
     // or onto the big view.
     function ctFocusSync() {
@@ -4226,7 +4233,7 @@
       try { layout(); } catch (e) {}
       if (on) { try { ctv.exit.focus(); } catch (e) {} }
     }
-    yield 667;
+    yield 664;
     // The agenda's clock tick (the core runs it while an agenda item is current): the pane's clock and the tab bar's.
     function ctAgendaTickPaint() {
       if (!ctv) return;
@@ -4633,7 +4640,7 @@
         agenda: __C.model.content.CT().ag ? { v: __C.model.content.CT().ag.v, cur: __C.model.content.CT().ag.cur, n: __C.model.content.CT().ag.items.length, owner: __C.model.content.CT().ag.owner, ed: __C.model.content.CT().ag.ed.slice(), items: __C.model.content.CT().ag.items.map((i) => i.t), clock: __C.model.content.ctAgendaShortTime(), canEdit: __C.model.content.ctCanEditAgenda() } : (__C.model.content.CT().agLocal ? { local: true, canEdit: __C.model.content.ctCanEditAgenda() } : null),
       };
     };
-    yield 695;
+    yield 692;
     // ---- 0.9.23b: calm by default, tap a tile for its controls, viewer crop ----
     // Calm: tiles show only the name and the green speaking frame. Any touch,
     // scroll, mouse move or key wakes the info (body.meet-awake) for 3 s.
@@ -4648,9 +4655,9 @@
         document.body.classList.remove('meet-awake');
       }, AWAKE_MS);
     }
-    yield 699;
+    yield 696;
     try { const fe = document.getElementById('feed'); if (fe) fe.addEventListener('scroll', wakeMeet, { passive: true }); } catch (e) {}
-    yield 706;
+    yield 703;
     function applyViewerCrop(tile, sideIn) {
       const MZ = __G.meetZones;
       if (!tile || !MZ || tile.classList.contains('me')) return;
@@ -4671,7 +4678,7 @@
       v.style.position = 'absolute'; v.style.maxWidth = 'none'; v.style.maxHeight = 'none';
       v.style.left = box.x + 'px'; v.style.top = box.y + 'px'; v.style.width = box.w + 'px'; v.style.height = box.h + 'px';
     }
-    yield 712;
+    yield 709;
     function applyViewerCrops() {
       document.querySelectorAll('#feed .tile[data-comfy="1"]').forEach((t) => { try { applyViewerCrop(t); } catch (e) {} });
       // pinch / two-finger pan / double-tap = the Open window's crop, in place (core/view/views pinch; one crop per tile)
@@ -5215,7 +5222,7 @@
       let headH = -1;
       const measure = () => {
         const r = head.getBoundingClientRect();
-        const h = head.getClientRects().length && getComputedStyle(head).display !== 'none' ? Math.ceil(r.bottom) : 0;
+        const h = head.getClientRects().length && getComputedStyle(head).display !== 'none' ? Math.ceil(r.bottom) : parseFloat(document.documentElement.style.getPropertyValue('--bgh')) || 0;   // no bar (a small phone with an app): under the line of a held background (js/meet-bgfx.js)
         if (h === headH) return;
         headH = h;
         document.documentElement.style.setProperty('--headh', h + 'px');
@@ -5296,16 +5303,16 @@
       watchBody.observe(document.body, { childList: true });
       sync();
     })();
-    yield 746;
+    yield 743;
     document.addEventListener('pointerdown', () => __C.act.audioGesture());
-    yield 756;
+    yield 753;
     function tileNote(t, msg) {
       t.video.style.display = 'none';
       let n = t.tile.querySelector('.note');
       if (!n) { n = document.createElement('div'); n.className = 'note'; t.tile.appendChild(n); }
       n.textContent = msg;
     }
-    yield 794;
+    yield 791;
     // the size of the letter canvas a test seat sends as its picture (paintAvatarCanvas)
     const AVATAR_W = 640, AVATAR_H = 360;
     // A name's letter card drawn into a canvas (a test seat's picture, avatarSeatForTest useWire), crisp: a seat's own
@@ -5324,7 +5331,7 @@
       x.textBaseline = 'middle';
       x.fillText(__G.pure.nameInitial(name), w / 2, h / 2);
     }
-    yield 888;
+    yield 884;
     function paintBcQuiet(bq) {
       const quiet = document.getElementById('bc-ended');
       if (!quiet) return;
@@ -5340,7 +5347,7 @@
     // The "you left" screen on the page (leaveMeeting).
     // Leaving ends the meeting's every dialog: only the end card stays up (a "Your video is still blurred" note sat on top of it).
     function showLeftDialog() { for (const d of document.querySelectorAll('.name-modal')) if (d.id !== 'left-modal') d.style.display = 'none'; const lm = document.getElementById('left-modal'); if (lm) lm.style.display = 'flex'; }
-    yield 893;
+    yield 889;
     function paintStatusAlert(on) { statusEl.classList.toggle('alert', on); }
     // SUB.11: the People panel and the status count read one fold, so an open panel follows it too. (A far person's name
     // can arrive after the panel was painted: the row said "Guest" until something else repainted it.)
@@ -5387,7 +5394,7 @@
       const chip = document.querySelector('body.broadcast .topchip');
       if (chip) document.documentElement.style.setProperty('--chip-bottom', Math.ceil(chip.getBoundingClientRect().bottom) + 'px');
     }
-    yield 898;
+    yield 894;
     // A wide window's header line never shows a sentence cut in half (the
     // same rule as the You-left line, 97854e1). The OS buttons take the
     // right of the row (UI-0010), so when the line is longer than the room:
@@ -5437,13 +5444,13 @@
       const hdrMq = window.matchMedia('(max-width: 700px), (max-height: 500px)');
       if (hdrMq.addEventListener) hdrMq.addEventListener('change', () => { try { __C.act.stale('status'); } catch (e) {} });
     } catch (e) {}
-    yield 904;
+    yield 900;
     // The lamp itself is painted by paintOnAir (confirmed design, above).
     // An open roster repaints with it.
     function paintOnAirSide() {
       try { if (document.getElementById('roster').classList.contains('open')) paintRoster(); } catch (e) {}
     }
-    yield 919;
+    yield 915;
     function releaseHeld(p) {
       if (!p) return;
       if (p.held) __C.act.stale('roster');
@@ -5461,9 +5468,9 @@
       if (h) h.textContent = __G.pure.uiText('waitSelf', 'The host will let you in');
       if (p) p.textContent = __G.pure.uiText('waitSelfNote', 'You can see this meeting when someone admits you.');
     }
-    yield 927;
+    yield 923;
     let renameEditId = null;
-    yield 932;
+    yield 928;
     function paintRoster() {
       const el = document.getElementById('roster');
       if (!el) return;
@@ -5653,14 +5660,14 @@
     if (rosterClose) rosterClose.onclick = () => toggleRoster(false);
     const rosterFind = document.getElementById('roster-find');
     if (rosterFind) rosterFind.addEventListener('input', () => paintRoster());
-    yield 1094;
+    yield 1090;
     function refreshAvatarSurfaces() {
       try { paintBroadcastIdent(); } catch (e) {}
       try { if (chatPanelOpen()) renderChat(); } catch (e) {}
       try { if (transcriptShown()) renderTranscript(); } catch (e) {}
       try { if (whoModal && whoModal.style.display === 'flex') showWhoModal(); } catch (e) {}
     }
-    yield 1169;
+    yield 1165;
     const STAGE_HEAR_MS = GifOS.timings.STAGE_HEAR_MS;
     let platePaintT = 0;
     function paintStagePlate() {
@@ -5864,13 +5871,13 @@
         if (why && /(^|\s)blurwhy(\s|$)/.test(String(why.className || ''))) why.remove();
       } else if (!show && el) el.remove();
     }
-    yield 1195;
+    yield 1191;
     // A tile back on the grid (it is not there now).
     function paintTileOnGrid(tile) { if (!tile.parentNode) grid.appendChild(tile); }
-    yield 1198;
+    yield 1194;
     // A full-screen view that is open follows a new picture's size (rebuildPc).
     function wireFsResize(p) { if (p.video && fsview.classList.contains('on')) p.video.addEventListener('resize', () => fsRefreshIfOpen(), { once: true }); }
-    yield 1318;
+    yield 1314;
     // The joining veil, drawn from the meeting's model: null takes it down; else { w, vw, refusal } (the progress beat,
     // its words, the relay's refusal).
     let joinVeilEl = null;
@@ -5919,7 +5926,7 @@
       if (off && !jb) { jb = document.createElement('p'); jb.className = 'jv-build'; joinVeilEl.querySelector('.jv-box').appendChild(jb); }
       if (jb) { const bb = document.getElementById('build-badge') || document.getElementById('gifos-build-float'); const t = off && bb ? bb.textContent : ''; if (jb.textContent !== t) jb.textContent = t; }
     }
-    yield 1321;
+    yield 1317;
     // The step line in the places a wait shows that are not the status line:
     // the password prompt and the waiting room screen.
     function paintProgressSteps(w) {
@@ -5983,7 +5990,7 @@
           + '<a class="aw-home" href="/" target="_blank" rel="noopener">Meanwhile, get GifOS — and apps of your own</a>';
       }
     }, 1000);
-    yield 1484;   // the hold's deadline; 0 = no hold armed
+    yield 1480;   // the hold's deadline; 0 = no hold armed
     const PW_GRANT_HOLD_MS = GifOS.timings.PW_GRANT_HOLD_MS;
     function capPaint() {
       const b = document.getElementById('capbtn'), n = document.getElementById('capnote');
@@ -5993,7 +6000,7 @@
       try { applyAdminUi(); } catch (e) {}
     }
     { const b = document.getElementById('capbtn'); if (b) b.onclick = () => __C.act.capTry(); }
-    yield 1569;
+    yield 1565;
     function applyAdminUi() {
       const hasAdmin = __C.model.door.hasAdminRoom();
       document.body.classList.toggle('admroom', hasAdmin);
@@ -6025,14 +6032,14 @@
       try { paintBroadcastRole(); } catch (e) {}
       if (typeof paintBroadcastChrome === 'function') paintBroadcastChrome();
     }
-    yield 1574;
+    yield 1570;
     function showLoadRefusal(msg) { const d = document.createElement('div'); d.id = 'load-gate-msg'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483647;padding:14px 16px;background:#b00020;color:#fff;font:16px system-ui,sans-serif;text-align:center'; d.textContent = msg; document.body.appendChild(d); }
-    yield 1576;   // var: the join veil (above) reads it before this line runs
+    yield 1572;   // var: the join veil (above) reads it before this line runs
     function showRelayBusy() {
       __C.act.say('\u23f3 ' + __C.model.net.net().BUSY_TEXT, GifOS.timings.RELAY_BUSY_SHOW_MS);
       try { const el = document.getElementById('status'); if (el && el.dataset) el.dataset.kind = 'busy'; } catch (e) {}
     }
-    yield 1596;
+    yield 1592;
     // L29.4 (the core's lgLeave leaves and knocks again): the line that says why, on while it rejoins.
     let lgNoteEl = null;
     function lgNote(on) {
@@ -6073,7 +6080,7 @@
       if (on) { massBannerEl = document.createElement('div'); massBannerEl.id = 'massbanner'; massBannerEl.setAttribute('role', 'status'); massBannerEl.setAttribute('aria-live', 'polite'); massBannerEl.textContent = __G.pure.uiText('massLeaveBanner', 'Many people just left. Reconnecting the meeting, expect a short delay.'); document.body.appendChild(massBannerEl); }
       else { massBannerEl.remove(); massBannerEl = null; }
     }
-    yield 1610;
+    yield 1606;
     let islandNoteEl = null;
     function islandNoteTick() {
       try { svTick(); } catch (e) {}   // the same one-second clock keeps the Stage view's offer current
@@ -6113,7 +6120,7 @@
       el.classList.add('on');
     }
     function showWhoIfOpen() { if (whoModal && whoModal.style.display === 'flex') showWhoModal(); }
-    yield 1621;
+    yield 1617;
     function renderHandq() {
       __C.act.learnFoldedNames();
       try { paintRaisedHands(); } catch (e) {}
@@ -6201,7 +6208,7 @@
       document.body.style.setProperty('--hq-room', Math.round(right + handqEl.getBoundingClientRect().width + 10) + 'px');
       try { placeFit(); } catch (e) {}
     }
-    yield 1624;
+    yield 1620;
     if (window.ResizeObserver) {
       // In the next frame, not in the callback: placeHandq resizes the header
       // line, which another observer watches; a resize in the same frame is
@@ -6265,7 +6272,7 @@
       e.stopPropagation();
       __C.act.bcAct(act.dataset.pid, act.dataset.bcAct);
     });
-    yield 1641;
+    yield 1637;
     // The flip button, once the plane says the camera flip applies (model.media.devices().flip: it stays once shown).
     function showFlipButton() {
       const d = __C.model.media.devices();
@@ -6274,7 +6281,7 @@
       const b = document.getElementById('flipcam');
       if (b) b.style.display = '';
     }
-    yield 1645;
+    yield 1641;
     // If the tab was backgrounded long enough for the OS to kill the camera,
     // grab it again and swap the fresh tracks into every live link.
     function showCamBack(on) {
@@ -6292,7 +6299,7 @@
         : __G.pure.uiText('camBack', 'Camera stopped — bringing it back');
       if (el.textContent !== word) el.textContent = word;
     }
-    yield 1690;
+    yield 1686;
 
     // Join (or create) the room. The room id lives in the URL from the very
     // first moment — a reload, a bookmark, or a share all land in the SAME
@@ -6329,7 +6336,7 @@
       forkModal.style.display = 'flex';
       __C.act.say(__G.pure.uiText('stThisLinkReachesMoreThan', 'This link reaches more than one room — pick one.'));
     }
-    yield 1694;
+    yield 1690;
 
     // ---- the password-reveal EYE (every password field wears one) ------------
     // Typing a password you cannot see is how typos mint wrong rooms. Tap to
@@ -6381,7 +6388,7 @@
     // ---- room password UI: one modal, two moods -------------------------------
     const pwModal = document.getElementById('pw-modal');
     function hideJoinPwModal() { if (pwModal.dataset.mode === 'join') pwModal.style.display = 'none'; }
-    yield 1706;
+    yield 1702;
     function showPwModal(locked, why) {
       const service = __C.model.room.BROADCAST();
       document.getElementById('pw-title').textContent = service ? __G.pure.uiText('pwTitle', 'Room password') : (locked ? __G.pure.uiText('pwTitleLocked', 'This room is locked') : __G.pure.uiText('pwTitle', 'Room password'));
@@ -6451,7 +6458,7 @@
         pwModal.style.display = 'none';
       });
     }
-    yield 1714;
+    yield 1710;
     document.getElementById('pw-save').onclick = () => {
       const v = document.getElementById('pw-new').value.trim();
       if (pwModal.dataset.mode === 'join') {
@@ -6680,7 +6687,7 @@
     // network address, so GifOS makes it VISIBLE — nobody here is anonymous,
     // and a downloadable record deters the worst behavior.
     const whoModal = document.getElementById('who-modal');
-    yield 1735;
+    yield 1731;
     function showWhoModal() {
       const opening = whoModal.style.display !== 'flex';
       const list = document.getElementById('who-list');
@@ -6887,7 +6894,7 @@
         hs.innerHTML = richHtml(__G.pure.uiText('helpAppBody', hs.innerHTML));
       }
     }
-    yield 1751;
+    yield 1747;
     helpModal.onclick = (e) => { if (e.target === helpModal) helpModal.style.display = 'none'; };
     document.getElementById('who-dl').onclick = async () => {
       const careNo = GifOS.care ? GifOS.care.allow('export', 'people') : null;   // CARE: only roles that save
@@ -6920,7 +6927,7 @@
           : 'The stage is muted on this device. Everyone else still hears it.');
       } catch (e) {}
     };
-    yield 1770;
+    yield 1766;
     function agoLabel(ts) {
       const s = Math.max(1, Math.floor((Date.now() - (ts || 0)) / 1000));
       if (s < 60) return 'just now';
@@ -6930,7 +6937,7 @@
       const w = Math.floor(d / 7); if (w < 5) return w + 'w ago';
       return Math.floor(d / 30) + 'mo ago';
     }
-    yield 1772;
+    yield 1768;
     function lobBadge(e) {
       const k = __C.model.room.lobKind(e);
       if (k === 'open' && __C.model.consts.CAST_SURFACE()) return '';
@@ -6946,7 +6953,7 @@
         '<button type="button" class="row-del" data-del="' + __G.std.escapeHtml(e.url) + '" title="Remove" aria-label="Remove">' + __C.model.consts.DEL_ICON() + '</button>' +
       '</div>';
     }
-    yield 1777;
+    yield 1773;
     function renderLobbyList() {
       // Filtered by surface as well as read from the surface's own key: the list
       // you are looking at can NEVER show the other one's links, whatever ends up
@@ -7030,7 +7037,7 @@
         paintLobbyAv();
       }).catch(() => { if (gen === lobbyCamGen) { __C.act.joinAv({ cam: false }); paintLobbyAv(); } });
     }
-    yield 1785;
+    yield 1781;
     function enterMeeting(hashOrUrl) {
       if (document.getElementById('lobby').classList.contains('show')) __C.act.stashJoinAv();
       stopLobbyPreview();
@@ -7474,7 +7481,7 @@
       if (next > 88) name.style.top = next + 'px';
       else name.style.top = '';
     }
-    yield 1793;
+    yield 1789;
 
     // ---- boot ------------------------------------------------------------------
     // Camera trouble must never lock anyone out of the room: no permission →
@@ -7504,7 +7511,7 @@
     // Why the status line is up (data-why: the live badge reads it).
     function paintStatusWhy(why) { statusEl.dataset.why = why; }
     function showShareLink() { share.classList.add('show'); }
-    yield 1803;
+    yield 1799;
     // A solo link names a file in THIS browser's store. Opened anywhere else
     // (another phone, another browser, another host) there is nothing to run,
     // and the solo chrome hides the status line — so say it on a page of its
@@ -7523,9 +7530,9 @@
       document.getElementById('appmissing').hidden = true;
       document.body.classList.remove('app-missing');
     }
-    yield 1813; // only an app room runs it
+    yield 1809; // only an app room runs it
     function paintAppRoomBody() { document.body.classList.add('app-room'); }
-    yield 1816;
+    yield 1812;
     // Solo → shared: mint the room (stable per file — re-inviting reuses the
     // same link), flip the page's traits in place, and host the app on the
     // room's lane. The owned/resilient choice IS the succession class:
@@ -7633,7 +7640,7 @@
       else if (picked === 'larger') { delete bar.dataset.hide; bar.dataset.header = 'larger'; }
       else { delete bar.dataset.hide; delete bar.dataset.header; }
     }
-    yield 1826;
+    yield 1822;
     document.getElementById('appinvite').onclick = () => {
       if (__C.model.apps.ROOM().solo) {
         // THE deferred preflight gate (see the top of this file): a solo app
@@ -7670,14 +7677,14 @@
       document.getElementById('callbanner').style.display = 'none';
       __C.act.late('mic'); // asks for mic+cam permission; joins quiet-camera, live mic
     };
-    yield 1842;
+    yield 1838;
     function bootMeetSession() {
       // A session frame waits for its parent. The lobby would open a camera
       // preview, and a hash with no room would too. Neither may run here.
       document.body.classList.add('meet-session');
       window.__gifosMeetBoot = true;
     }
-    yield 1870; // byId -> receiver clock when their next line is due (slowBlocks)
+    yield 1866; // byId -> receiver clock when their next line is due (slowBlocks)
     // What happened to my lines and to the lines slow mode kept out, in the
     // debug record (Settings → Debug logging): sent, held for slow mode,
     // refused, or dropped on arrival. Ids and authors only, never the text.
@@ -7693,7 +7700,7 @@
     // A line's Reply/React/Delete show only once you tap that line, so a
     // phone shows the conversation instead of a row of buttons per line.
     let lineOpen = null;
-    yield 1884;
+    yield 1880;
     let pendingReply = null;
     function messageMentionsMe(text) {
       const name = String(__C.model.me.myName() || '').trim();
@@ -7780,7 +7787,7 @@
       try { paintChatCount(); } catch (e) {}
     }
     const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? (n / 1024 | 0) + ' KB' : n + ' B';
-    yield 1929;
+    yield 1925;
 
     function logNearBottom(log) {
       if (!log) return true;
@@ -7805,7 +7812,7 @@
       const w = document.getElementById('trwrap');
       return !!(w && w.classList.contains('show'));
     }
-    yield 1936;
+    yield 1932;
     function linkifyEscaped(escaped, allowLinks) {
       if (!allowLinks) return String(escaped || '');
       return String(escaped || '').replace(/https?:\/\/[^\s<"]+/gi, (raw) => {
@@ -8225,7 +8232,7 @@
         try { inp.setSelectionRange(pos, pos); } catch (err) {}
       });
     })();
-    yield 1977;
+    yield 1973;
     document.getElementById('chatform').addEventListener('submit', (e) => {
       e.preventDefault();
       if (__C.model.chat.off() && !__C.model.door.amAdmin()) { __C.act.say(__G.pure.uiText('stTheHostHasTurnedChat', 'The host has turned chat off.')); return; }
@@ -8380,7 +8387,7 @@
     }
     document.getElementById('chatbadge').onclick = () => { if (chatBtn) chatBtn.click(); };
     document.getElementById('chatpreview').onclick = () => { if (chatBtn) chatBtn.click(); };
-    yield 1995;
+    yield 1991;
 
     // ---- questions: ask, vote, and the host shows one on the picture --------
     // A hundred people watching can't all raise a hand, and chat buries the
@@ -8389,7 +8396,7 @@
     // viewer's picture with a signed order, so nobody else can.
     const qaPanel = document.getElementById('qa');
     const qaBtn = document.getElementById('qabtn');
-    yield 2002;
+    yield 1998;
     function placeQaBand() {
       const band = document.getElementById('bc-q');
       if (!band || band.hidden) return;
@@ -8444,7 +8451,7 @@
       band.hidden = false;
       placeQaBand();
     }
-    yield 2005;
+    yield 2001;
     if (window.ResizeObserver) {
       try {
         const ro = new ResizeObserver(() => { try { placeQaBand(); } catch (e) {} });
@@ -8468,7 +8475,7 @@
           + '</div>';
       }).join('') : '<p class="qempty">No questions yet. Ask one below, and vote up the ones you want answered.</p>';
     }
-    yield 2008;
+    yield 2004;
     function qaOpen(open) {
       if (!qaPanel) return;
       qaPanel.hidden = !open;
@@ -8505,7 +8512,7 @@
         __C.act.hostDeleteLine(qid);
       }
     });
-    yield 2076;
+    yield 2072;
 
     // ========== STADIUM MEDIA (docs/media-plane.md) ============================
     // Bounded-degree media. A seat holds DIRECT links only to seat.linkPeers()
@@ -8516,7 +8523,7 @@
     // tiles those composites produce.
     const stadiumEl = document.getElementById('stadium');
     const stagefeedEl = document.getElementById('stagefeed');
-    yield 2394;
+    yield 2391;
     // The stadium tile (one, keyed 'sd') in the stadium strip: the view makes it on the media plane's 'stadium' report
     // (model.media.stadium(): { on, quiet, sid }) and declares its video a sink (paintStadiumBlur: act.sink role stadium,
     // id sd); the plane binds its picture and sound there and lets it go on act.unsink. The mosaic sweep reports every
@@ -8564,11 +8571,11 @@
         __C.act.sink(v, { role: 'stadium', id: v.closest('#stadwhole') ? 'whole' : 'sd', face: { pic: 'stadium' } });
       }
     }
-    yield 2505; // sid -> { pk, ver } (one pin per sid and ad key)
+    yield 2502; // sid -> { pk, ver } (one pin per sid and ad key)
 
     // ---- hand raise: float to the top in the order hands went up --------------
     const handBtn = document.getElementById('hand');
-    yield 2507;
+    yield 2504;
     try {
       const handMq = window.matchMedia('(max-width: 700px), (max-height: 500px)');
       if (handMq.addEventListener) handMq.addEventListener('change', () => { try { __C.act.placeViewerHand(); } catch (e) {} });
@@ -8602,7 +8609,7 @@
     handBtn.onclick = () => {
       __C.act.raiseHand(!__C.model.me.myStatus().hand);
     };
-    yield 2513;
+    yield 2510;
 
     // ---- the stage: step up / step down (docs/media-plane.md, Channel St) ------
     // Open room: anyone, while seats remain — attributed, like everything.
@@ -8643,7 +8650,7 @@
       try { paintWatchingSeat(); } catch (e) {}
       try { paintBarIdle(); } catch (e) {}
     }
-    yield 2521;
+    yield 2518;
     stageBtn.onclick = () => {
       if (__C.model.bc.bcWatchingViewer()) return;
       if (__C.model.me.myStatus().stg) {
@@ -8654,7 +8661,7 @@
       if (__C.model.stage.ids().length >= __C.model.consts.SCALE().C) { __C.act.sayState('stageFull', { n: __C.model.consts.SCALE().C }); return; }
       __C.act.setStage(true);
     };
-    yield 2524;
+    yield 2521;
     const shareBtn = document.getElementById('sharebtn');
     function paintShare() {
       if (!shareBtn) return;
@@ -8695,7 +8702,7 @@
       // A broadcast viewer has no share button until an admin allows them.
       document.body.classList.toggle('share-granted', __C.model.share.mayShareScreen(__C.model.me.myId()));
     }
-    yield 2539;
+    yield 2536;
     // THE SHARE AS THE PLANE REPORTED IT (model.media.share, on changed('media.share')): the Share again prompt each time
     // the plane offers it (a share that did not come back after a reload) and gone when it is not asked any more; when a
     // share stops, a tile window still offering Stop sharing is refreshed (dropStaleShareWin).
@@ -8722,7 +8729,7 @@
         if (word) word.textContent = __G.pure.uiText('more', 'More');
       }
     }
-    yield 2548;
+    yield 2545;
     if (shareBtn) shareBtn.onclick = () => {
       if (__C.model.room.BROADCAST() && __C.model.bc.bcRole() !== 'host') return;
       if (__C.model.me.myStatus().scr) { __C.act.share(false); return; }
@@ -8773,7 +8780,7 @@
       const t = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[\s_]+/g, ' ').trim();
       return (t || 'Video').slice(0, 48);
     }
-    yield 2563;
+    yield 2560;
     function paintRbNow() {
       const r = __C.model.room.rbNow();
       const t = document.getElementById('rb-now-txt');
@@ -8917,7 +8924,7 @@
         closeShareSheet();
       }, true);
     })();
-    yield 2651;
+    yield 2648;
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') __G.debugLogOut(); });
     function paintDebugLog() {
       const sw = document.getElementById('dbglog-on'), st = document.getElementById('dbglog-state');
@@ -9065,7 +9072,7 @@
       if (a && a.url) { img.src = a.url; img.hidden = false; }
       else { img.removeAttribute('src'); img.hidden = true; }
     }
-    yield 2661;
+    yield 2658;
     const avatarFile = document.getElementById('set-avatar-file');
     const avatarErr = document.getElementById('set-avatar-err');
     if (avatarFile) avatarFile.addEventListener('change', () => {
@@ -9106,7 +9113,7 @@
     }
     // the faders show the core's mix (a song's preset too): a subscriber to changed('mix'), painted at once
     const paintFaders = () => { const m = __C.model.media.mix(); for (const b of ['stage', 'row', 'stadium']) { const i = document.getElementById('mix-' + b); if (i) i.value = Math.round(m[b] * 100); } };
-    yield 2689;
+    yield 2686;
 
     // The Timing pills (in the mix panel): Conversation | Unison | 🎵 Song.
     // Song doubles as the way to LEAD one — singing is loved but rare, so it
@@ -9129,7 +9136,7 @@
           : __G.pure.uiText('setSongTip', SONG_PILL_TITLE);
       }
     }
-    yield 2693;
+    yield 2690;
     timingRow.addEventListener('click', (e) => {
       const t = e.target && e.target.dataset ? e.target.dataset.timing : null;
       if (t === 'song') { __C.act.sing(); paintTiming(); return; }
@@ -9137,7 +9144,7 @@
       __C.act.chooseTiming(t);
       paintTiming();
     });
-    yield 2741;
+    yield 2738;
     // A line arrives here from the wire ('tr' frame, or a 'hi' replay = backfill)
     // and from this page's own engine (addTranscriptLine). The device that wrote
     // it emits it to the bot; everyone else emits here. A replay is history.
@@ -9209,7 +9216,7 @@
       return lines.concat(shots.map((s) => ({ at: s.at, shot: s }))).sort((a, b) => a.at - b.at);
     }
     function shotsRepaint() { if (transcriptShown()) renderTranscript(); }
-    yield 2760;
+    yield 2757;
     // THE WARNING CARD and THE SOURCE CHOOSER: one small card over the call, one tap per source.
     // ex: { theirs, ours, by } from capTrust.evidence(v): shown side by side so the person can judge who is right.
     function capCard(id, v, title, note, rows, ex) {
@@ -9272,7 +9279,7 @@
       const n = c.querySelector('.capcard-n'), v = c.dataset.voice, now = __C.model.cc.capNowNote(v);
       if (n && n.textContent !== now) capSourceOpen(v);
     }
-    yield 2768;
+    yield 2765;
     (function wireCcLang() {
       const sel = document.getElementById('cclang'); if (!sel) return;
       let saved = ''; try { saved = localStorage.getItem(__C.model.consts.CC_LANG_KEY()) || ''; } catch (e) {}
@@ -9295,7 +9302,7 @@
       __C.act.say(__G.pure.uiText('stCaptionsNowListenFor', 'Captions now listen for {lang}.').replace('{lang}', __C.model.cc.ccLangLabel()));
       try { capLangAsk(); } catch (e) {}
     }
-    yield 2786;
+    yield 2783;
     function capLangAsk() {
       if (!__C.model.chat.capLang()) return;
       const s = __C.model.chat.capLang().suggestion();
@@ -9315,7 +9322,7 @@
       c.hidden = false;
       __G.debugLog.clog('caplang ask', s.lang, s.n, s.need, __G.pure.trLangOf(__C.model.cc.capLangMine()));
     }
-    yield 2788;
+    yield 2785;
     function paintCcLocal() {
       const el = document.getElementById('cclocal-st'); if (!el) return;
       const blocked = __C.model.cc.ccLocalBlocked();
@@ -9327,7 +9334,7 @@
       else t = __G.pure.uiText('setCcLocalIdle', 'The speech model downloads once from ' + GifOS.env.host + ' the first time your microphone is on, and stays on this phone.');
       if (el.textContent !== t) el.textContent = t;
     }
-    yield 2872;
+    yield 2869;
     function paintPhoneCaptions() {
       const row = document.querySelector('input[name="ccengine"][value="browser"]');
       const lab = row && row.closest('label'); if (!lab) return;
@@ -9405,7 +9412,7 @@
       const need = document.getElementById('cctranslate-need');
       if (need) need.style.display = ok && !!!(__G.providers && __G.providers.assigned('stt')) ? '' : 'none';
     }
-    yield 2879;
+    yield 2876;
     function wspStateText(s) {
       if (s.k === 'unsupported') return __G.pure.uiText('wspStUnsupported', 'Whisper: not supported on this browser');
       if (s.k === 'installing') return __G.pure.uiText('wspStInstalling', 'Whisper: installing…') + (s.frac != null ? ' (' + Math.round(s.frac * 100) + '%)' : '');
@@ -9414,7 +9421,7 @@
       if (s.k === 'failed') return (s.at === 'install' ? __G.pure.uiText('wspStInstallFailed', 'Whisper: install failed: {why}') : __G.pure.uiText('wspStStopped', 'Whisper stopped: {why}')).replace('{why}', s.why);
       return __G.pure.uiText('wspStMissing', 'Whisper not installed');
     }
-    yield 2881;
+    yield 2878;
     const wspWorking = (k) => k === 'ready' || k === 'downloading';
     let wspStSig = '', ccStSig = '';   // ccStSig: what the Settings panel last painted (paintCcState follows the caption state on change)
     function paintWspStatus() {
@@ -9452,7 +9459,7 @@
     function wspPaintSafe() {
       try { paintWspStatus(); return true; } catch (e) { if (e instanceof ReferenceError) return false; throw e; }
     }
-    yield 2886;
+    yield 2883;
     // THE WAY BACK, only while Whisper is chosen and NOT working (not
     // installed, failed, not supported here); never while it is ready or
     // loading its model. It says the fact first, hides itself after
@@ -9486,7 +9493,7 @@
       const want = show ? '' : 'none';
       if (chip.style.display !== want) chip.style.display = want;
     }
-    yield 2894;
+    yield 2891;
     (function wireCcEngine() {
       const radios = Array.from(document.querySelectorAll('input[name="ccengine"]')); if (!radios.length) return;
       const tr = document.getElementById('cctranslate'), words = document.getElementById('ccwords');
@@ -9528,7 +9535,7 @@
       };
       // The quiet seed of the Whisper app runs in the media plane (it is an install).
     })();
-    yield 2902;
+    yield 2899;
     function paintTxMark() {
       const el = document.getElementById('txmark'); if (!el) return;
       const why = __C.model.cc.txMarkWhy();
@@ -9568,7 +9575,7 @@
       paintTranscriptControls();
       try { GifOS.viewKit.shotsTap(__C, shotWords); } catch (e) {}   // a tap on a screenshot opens it full size (a surface without the view kit: none)
     }
-    yield 2940;
+    yield 2937;
     // CC only shows or hides captions on this screen. The More button and the
     // dock button are one switch.
     function paintCcView() {
@@ -9592,7 +9599,7 @@
         for (let i = 0; i < caps.length; i++) caps[i].classList.remove('show');
       }
     }
-    yield 2942;
+    yield 2939;
     document.getElementById('ccbtn').onclick = () => {
       // The core keeps CC (act.ccShow: the opt-out from a host's order, the saved choice; turning captions on is the way
       // back from a Whisper give-up) and announces it: changed('cc') repaints the buttons (paintCcView).
@@ -9705,7 +9712,7 @@
       } else if (playing) count();
     }
     if (ccDockBtn) ccDockBtn.onclick = () => document.getElementById('ccbtn').click();
-    yield 2955;
+    yield 2952;
     (function wireCcAll() {
       const btn = document.getElementById('ccall'); if (!btn) return;
       // The order is the admin's signed room-wide 'cc' switch (the same table as
@@ -9755,16 +9762,16 @@
       // plane finds them there (model.media.sinks), never in the view's own names
       __C.act.sink(stagefeedEl, { role: 'strip', id: 'area' }); __C.act.sink(stadiumEl, { role: 'stadium', id: 'area' });
     }
-    yield 2963;
+    yield 2960;
     // The same download the embed's Transcript panel runs (js/core/view/kit.js trDownload).
     document.getElementById('trdl').onclick = () => {
       const careNo = GifOS.care ? GifOS.care.allow('export', 'transcript') : null;   // CARE: only roles that save
       if (careNo) return __C.act.say(careNo);
       return GifOS.viewKit.trDownload(__C, __C.model.chat.transcriptFile(), shotWho).catch((e) => __C.act.say(e && e.message ? e.message : 'The transcript was not saved.'));
     };
-    yield 2968;
+    yield 2965;
     const recBtn = document.getElementById('recbtn');
-    yield 2979;
+    yield 2976;
     function recDownload(saved) {
       const careNo = typeof GifOS !== 'undefined' && GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
       if (careNo) { __C.act.say(careNo); return; }
@@ -9773,7 +9780,7 @@
       a.download = saved.name || __C.model.rec.fileName();
       a.click();
     }
-    yield 2981;
+    yield 2978;
     function showRecReplay(saved) {
       try { if (GifOS.care) GifOS.care.note('view', { what: 'recording' }); } catch (e) {}   // CARE: a recording looked at, for the audit log
       const old = document.getElementById('rec-replay');
@@ -9895,7 +9902,7 @@
       };
       bg.querySelector('#se-leave').onclick = () => { bg.remove(); __C.act.recDone(saved); __C.act.leaveSeededService(); };
     }
-    yield 2987;
+    yield 2984;
     // The Record sheet's library choice: Streamer gets the box (on by
     // default); other people see one quiet line while subscriptions are on.
     // BROADCAST APP ONLY (Nathan 2026-11-13): the Meet app has no file
@@ -9929,7 +9936,7 @@
       box.addEventListener('change', paint);
       paint();
     }
-    yield 2991;
+    yield 2988;
     // One dialog behaviour for the sheets that had none: focus moves in,
     // Escape and the backdrop close, focus returns to whatever opened it.
     let modalSeq = 0;
@@ -9972,7 +9979,7 @@
       e.stopPropagation();
       modalStack[modalStack.length - 1]();
     }, true);
-    yield 3011;
+    yield 3008;
     function showRecOptions() {
       if ((__C.model.media.rec() || {}).starting) return;
       if (document.getElementById('rec-options')) return;
@@ -10219,7 +10226,7 @@
     if (ccWatch) callStateWatch.observe(ccWatch, { attributes: true, attributeFilter: ['class'] });
     const lobWatch = document.getElementById('lobby');
     if (lobWatch) callStateWatch.observe(lobWatch, { attributes: true, attributeFilter: ['class'] });
-    yield 3026;
+    yield 3023;
 
     // ---- popovers that hang off the dock (More, Reactions) ---------------------
     // The dock can be dragged anywhere, so a popover is placed from where the
@@ -10344,6 +10351,18 @@
     const unmuteBtn = document.getElementById('unmute');
     const camBtn = document.getElementById('cam');
 
+    // THE FINGERS DOWN: while one is, no clock takes a control away or makes it untouchable (the bar, the header). Gone between
+    // press and release, the click went to the call behind it, and a tap on the people count did nothing at all. It ends with the
+    // lift, wherever that is, or with the system's cancel (a call, a notification); a page that loses the screen has none,
+    // and a first finger coming down means no other is (a lift the browser never told of cannot hold the controls for good).
+    // The click is a task of its own after the lift: a clock that struck in between took the control from under it. So a lift counts
+    // as a finger down until its click is here, or (a slide gives none) until the quiet clock has struck once.
+    const fingers = new Set(); let lifted = false; const pressed = () => fingers.size > 0 || lifted;
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; if (e.isPrimary) fingers.clear(); fingers.add(e.pointerId); }, { capture: true, passive: true });
+    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { if (fingers.delete(e.pointerId)) lifted = true; }, { capture: true, passive: true });
+    window.addEventListener('click', () => { lifted = false; }, true);
+    window.addEventListener('blur', () => fingers.clear());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) fingers.clear(); });
     // Collapsible header — keep it to a single row (mic / camera / blur) and
     // fold the rest behind "More". More always starts closed. A stored open
     // used to come back after a reload, including after No blur.
@@ -10743,10 +10762,8 @@
       const setBarH = () => {
         try {
           const away = document.body.classList.contains('chrome-away');
-          let dock;
-          if (away) {
-            dock = safeBottomPx();
-          } else {
+          let atRest = safeBottomPx();
+          if (bar.offsetHeight) {   // (else not on this page at all)
             // Where the dock RESTS: a fixed box's offsetTop skips the slide
             // transform, so there is nothing to wait out. Measured fresh each
             // time. Keeping the largest height ever seen let one stale reading
@@ -10757,8 +10774,10 @@
             const MV = window.GifOS && GifOS.meetViews;
             const home = MV && typeof MV.dockRest === 'function' ? MV.dockRest(document).top : 0;
             const rest = home > 0 ? home : (getComputedStyle(bar).position === 'fixed' ? bar.offsetTop : bar.getBoundingClientRect().top);
-            dock = Math.max(0, Math.min(window.innerHeight, Math.round(window.innerHeight - rest)));
+            atRest = Math.max(0, Math.min(window.innerHeight, Math.round(window.innerHeight - rest)));
           }
+          const dock = away ? safeBottomPx() : atRest;
+          document.documentElement.style.setProperty('--dockrest', atRest + 'px');   // the same while the bar has slid away
           document.documentElement.style.setProperty('--dockh', dock + 'px');
           if (dock !== lastDock) {
             lastDock = dock;
@@ -10859,6 +10878,7 @@
         if (chromeTimer) clearTimeout(chromeTimer);
         chromeTimer = 0;
         if (chromeHeld() || document.body.classList.contains('chrome-away')) return;
+        if (pressed()) { armChrome(); return; }   // not under a finger: a whole quiet spell later
         document.body.classList.add('chrome-away');
         // A view picker left open after its pick goes with the chrome.
         { const vpk = document.getElementById('viewpick'); if (vpk && !vpk.hidden && vpk.dataset.picked) { vpk.hidden = true; const fb = document.getElementById('fitbtn'); if (fb) fb.setAttribute('aria-expanded', 'false'); } }
@@ -11066,7 +11086,7 @@
       // dialog closes) still ends: look once a second, softly.
       setInterval(() => { try { syncChrome(true); } catch (e) {} }, 1000);
     })();
-    yield 3036; // 0.9.23b: calm after 3 s
+    yield 3041; // 0.9.23b: calm after 3 s
     (function () {
       document.body.classList.toggle('desk-ptr', !__C.model.consts.IS_MOBILE());
       __C.act.stale('header'); // Meet's manifest says auto-hide; an app's manifest can say otherwise
@@ -11081,6 +11101,7 @@
       // chrome tuck): every control and label leaves the picture, the version label stays (viewKit.calm). An unmute
       // prompt holds it; the tap-to-unblur note is never faded.
       function watchCalm(calm) {
+        if (pressed()) { lifted = false; return false; }
         const b = document.body.classList;
         if (!calm && !b.contains('chrome-away')) return false;
         const castView = !!(GifOS.viewSurface && GifOS.viewSurface.name === 'cast') || b.contains('broadcast');
@@ -11119,7 +11140,7 @@
       }
       setInterval(() => {
         let calm = false;
-        try { calm = Date.now() - lastInput >= __C.model.door.dockCalmMs() && !busy(); } catch (e) {}
+        try { calm = Date.now() - lastInput >= __C.model.door.dockCalmMs() && !pressed() && !busy(); } catch (e) {}
         if (calm !== document.body.classList.contains('dock-calm')) {
           document.body.classList.toggle('dock-calm', calm);
           const vpk = document.getElementById('viewpick');
@@ -11138,9 +11159,9 @@
         if (head !== document.body.classList.contains('head-calm')) document.body.classList.toggle('head-calm', head);
       }, 250);
     })();
-    yield 3039;
+    yield 3044;
     const AUDIENCE_REACT_NAME = { '👏': 'claps', '👍': 'yes', '👎': 'no', '😂': 'laughs', '❤️': 'hearts' };
-    yield 3041;
+    yield 3046;
     let audienceReactFade = 0;
     // The burst over a tile (or the service stage). The stylesheet owns the
     // 1.6 s fade, so a second tap starts it again without a timer here.
@@ -11157,7 +11178,7 @@
     function paintFaceReact(emoji, who) {
       flashReactBurst(!who ? document.querySelector('.tile.me') : document.querySelector('.tile[data-peer="' + (window.CSS && CSS.escape ? CSS.escape(who) : who) + '"]'), emoji);
     }
-    yield 3058;
+    yield 3063;
     function paintAudienceReacts() {
       const host = document.getElementById('bc-reacts');
       if (!host) return;
@@ -11198,7 +11219,7 @@
       clearTimeout(audienceReactFade);
       if (soon < Infinity) audienceReactFade = setTimeout(paintAudienceReacts, Math.max(0, soon - now) + 40);
     }
-    yield 3061;
+    yield 3066;
 
     function focusOf(el) {
       return el.querySelector('input:not([type="hidden"]), select, textarea, button');
@@ -11258,7 +11279,7 @@
         } else __C.act.faceReact(label);
       });
     })();
-    yield 3064;
+    yield 3069;
     function armMeetDialogs() {
       const modals = document.querySelectorAll('.name-modal');
       for (const el of modals) {
@@ -11437,7 +11458,7 @@
       bar.hidden = !show;
       bar.className = show ? 'on' : '';
     }
-    yield 3085;
+    yield 3089;
     // THE SPEAKER CHOICE in More: only where a page can move the sound
     // (speakerChoices: setSinkId and more than one output). It opens the mic
     // pop-up's own element with the speaker rows alone. Where there is no
@@ -11457,9 +11478,9 @@
       // THE CAMERA BUTTON AND ITS CHOOSER (viewKit.camControls): a tap while the camera is off opens the chooser (Max blur,
       // Min blur, No blur, and the cameras), a tap while it is on turns it off (act.cam); a pick is act.camPick / act.camDevice.
       camCtl = GifOS.viewKit.camControls(__C, camBtn, { place: placeDockPopover, B: __L.bus });
-    yield 3098;
+    yield 3102;
     if (unmuteBtn) unmuteBtn.onclick = () => micBtn.onclick();
-    yield 3108;
+    yield 3112;
     // M and V match the desktop habit (Meet uses different chords; the letter
     // under a thumb is what a volunteer remembers). Never while typing.
     document.addEventListener('keydown', (e) => {
@@ -11597,7 +11618,7 @@
       el.hidden = !text;
       if (text) blurNoteTimer = setTimeout(() => { el.hidden = true; el.textContent = ''; }, BLUR_NOTE_MS);
     }
-    yield 3128;
+    yield 3132;
     // THE NO BLUR EXPLAINER. A No blur pick that a room rule still keeps blurred
     // opens a dialog the person closes, instead of a note that faded before it
     // was read. It says why (BLUR_WHY's words, the same as the tile note) and
@@ -11661,7 +11682,7 @@
       const whyDlg = document.getElementById('blurwhy-modal');
       if (!(whyDlg && whyDlg.style.display !== 'none')) blurNote(why);
     }
-    yield 3135;
+    yield 3139;
     // Each choice is an explicit pick. A lobby or Go live opener supplies
     // then(); the dock pick turns the camera on at that level.
     const camChooserEl = document.getElementById('camchooser');
@@ -11700,7 +11721,7 @@
     // non-admin in the room, linked to me or not, and everyone who joins while
     // it stands; turning it off lifts it for all of them at once.
     const blurAllBtn = document.getElementById('blurall');
-    yield 3143;
+    yield 3147;
     function updateBlurAllBtn() {
       blurAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
       for (const li of document.querySelectorAll('#shortcutsheet .hostkey')) li.hidden = !__C.model.door.amAdmin(); // the host keys are listed for a host only
@@ -11719,7 +11740,7 @@
     // "Video off" (admin) — the harder hammer: kills every guest's camera
     // room-wide, not just blurs it. The same one room-wide order, modTable['*'].cam.
     const camAllBtn = document.getElementById('camall');
-    yield 3147;
+    yield 3151;
     function updateCamAllBtn() {
       camAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
       if (!__C.model.door.amAdmin()) return;
@@ -11738,7 +11759,7 @@
     // receiver drops a muted guest's voice (modOf), and an honest guest's mic
     // locks until an admin lifts it, for one guest from the tile or for all here.
     const muteAllBtn = document.getElementById('muteall');
-    yield 3151;
+    yield 3155;
     function updateMuteAllBtn() {
       muteAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
       if (!__C.model.door.amAdmin()) return;
@@ -11758,7 +11779,7 @@
     // it is later, so one guest can be stopped while the room is allowed, or
     // allowed while the room is not.
     const shareAllBtn = document.getElementById('shareall');
-    yield 3155;
+    yield 3159;
     function updateShareAllBtn() {
       if (!shareAllBtn) return;
       shareAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
@@ -11774,7 +11795,7 @@
       updateShareAllBtn();
       __C.act.say(on ? 'Guests may share their screen.' : 'Guests can no longer share their screen.');
     };
-    yield 3171; // null | 'up' | 'down' | 'kick'
+    yield 3175; // null | 'up' | 'down' | 'kick'
     function setVoteMode(m) {
       __C.act.setVoteMode(m);
       for (const k of ['up', 'down', 'kick']) document.body.classList.toggle('vm-' + k, __C.model.votes.mode() === k);
@@ -11831,7 +11852,7 @@
         }
       }
     }
-    yield 3175;
+    yield 3179;
     let closeVoteModal = () => { const m = document.getElementById('vote-modal'); if (m) m.style.display = 'none'; };
     document.getElementById('votebtn').onclick = () => {
       const m = document.getElementById('vote-modal');
@@ -12019,7 +12040,7 @@
       if (el.getAttribute('role') !== 'alertdialog') el.setAttribute('role', 'dialog');
       el.setAttribute('aria-modal', 'true');
     }
-    yield 3191;
+    yield 3195;
     // ---- Invite: the one place every meeting link is made ----------------------
     // A meeting's room IS its URL and is host-less, so "sharing" is handing out
     // the link you already hold. The ONE governance choice is open vs a room you
@@ -12055,7 +12076,7 @@
       }
       return (shareUrl && shareUrl.value) || '';
     }
-    yield 3205;
+    yield 3209;
     function showInviteModal() {
       const body = document.getElementById('inv-body');
       const others = Math.max(0, __C.model.members.count() - 1);
@@ -12211,7 +12232,7 @@
       }
       closeInvModal = openModal(invModal, () => { invModal.style.display = 'none'; });
     }
-    yield 3222;   // the subscription code is loaded (always on)
+    yield 3226;   // the subscription code is loaded (always on)
     // The Subscription entry in More (Settings and help): opens the Subscription dialog.
     {
       const sb = document.getElementById('subbtn'); if (sb) sb.addEventListener('click', () => { if (window.GifOS && GifOS.rights && GifOS.rights.offer) GifOS.rights.offer(); });
@@ -12334,7 +12355,7 @@
         return { hosted: hosted, heard: heard, open: open, words: licenseWords, age: licenseAge, acl: licenseAcl, show: licenseShow, plan: planLines };
       })();
     }
-    yield 3227;   // DEBUG=on only: a test reads the re-knock state
+    yield 3231;   // DEBUG=on only: a test reads the re-knock state
     function hideDialogs(ids) { for (const id of ids) { const d = document.getElementById(id); if (d) d.style.display = 'none'; } }
     // A viewer early for a scheduled service gets Add to calendar: a one-event
     // .ics with the viewer link, which a phone opens in its calendar.
@@ -12398,7 +12419,7 @@
       setTimeout(() => { if (btn.textContent === 'Copied') btn.textContent = 'Copy'; }, 1600);
     };
     document.getElementById('closed-reload').onclick = () => location.reload();
-    yield 3256;
+    yield 3260;
     const leaveBtn = document.getElementById('leavebtn');
     const leaveAsk = document.getElementById('leave-ask');
     // A small group leaves on the red button. leaveMeeting() is already
@@ -12497,7 +12518,7 @@
       e.preventDefault();
       btn.click();
     });
-    yield 3276;
+    yield 3280;
     const leftRejoin = document.getElementById('left-rejoin');
     if (leftRejoin) leftRejoin.onclick = () => {
       let to = null;
@@ -12561,7 +12582,7 @@
     // its own tab — including when you JOIN a meeting where someone shares an app.
     // Closing a REQUIRED-setup gate here stops the shared app rather than the tab.
     if (window.GifOS && GifOS.perms) GifOS.perms.attach(document.getElementById('appperms'), { onLeave: function () { __C.act.stopApp(); }, skipCaps: function () { return __C.model.apps.appMode() === 'client' ? ['stage'] : []; } });
-    yield 3292;
+    yield 3296;
     // Also driven by the app-room beat below, so a copy that STOPS (the holder
     // left mid-transfer) stops claiming to be in progress.
     // The bar's own state: which stream it shows, and the percent it has shown (never walks back within one stream).
@@ -12600,7 +12621,7 @@
         ? 'Unpacking it on this device.'
         : 'About ' + mb.toFixed(1) + ' MB crossing from someone already in the room — it comes over once, then it is yours.';
     }
-    yield 3300;
+    yield 3304;
 
     // ---- THE TAB'S ICON ------------------------------------------------
     // This page is the MEETING page wearing the runner's hat, so its <head>
@@ -12711,7 +12732,7 @@
     function refreshStealBtn() {
       document.getElementById('appsteal').style.display = (__C.model.apps.ROOM().kind === 'app' && __C.model.apps.appMode() === 'client') ? '' : 'none';
     }
-    yield 3312;
+    yield 3316;
     function openAppHelp() {
       if (!(__C.model.apps.soloCtl() || __C.model.apps.appHostCtl() || __C.model.apps.appClientCtl()) && !__C.model.apps.ROOM().solo) { openMeetHelp(); return; }
       const H = window.GifOS && GifOS.help;
@@ -12891,7 +12912,7 @@
       const d2 = mk(__G.pure.uiText('stealJoined', 'as I joined'), __G.pure.uiText('stealJoinedTip', 'The app and the room as it stood when you came in'), 'connect');
       const d1 = mk(__G.pure.uiText('stealData', 'with data'), __G.pure.uiText('stealDataTip', 'The app and everything in it right now'), 'current');
     };
-    yield 3332;
+    yield 3336;
     function clearAppView(why) {
       __C.act.trace('app', 'clear', { why: why || 'unstated' });
       try { delete window.__appClientCtl; } catch (e) {}
@@ -12905,7 +12926,7 @@
       try { window.__meetRelayout(); } catch (e) {}
       const ap = document.getElementById('appperms'); if (ap) ap.style.display = 'none';
     }
-    yield 3345;
+    yield 3349;
     // Converge THIS phone's app view onto whatever the room is sharing. Runs on
     // every status tick and on peer departure, so it self-heals like the mesh.
     function paintAppWho(text) { document.getElementById('appwho').textContent = text; }
@@ -12979,13 +13000,13 @@
         : __G.pure.uiText('barCommunalStatus', '🧩 Communal control — anyone here can drive the shared app.'));
     };
     document.getElementById('app-cancel').onclick = () => { document.getElementById('app-modal').style.display = 'none'; };
-    yield 3355;
+    yield 3359;
     function appStageAskClose() { const el = document.getElementById('appstage-ask'); if (el) el.remove(); }
     function appStageAsk() {
       if (__C.model.apps.appStageConsent() !== null || document.getElementById('appstage-ask')) return;
       const el = document.createElement('div');
       el.id = 'appstage-ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
-      el.style.cssText = 'position:fixed;left:50%;bottom:calc(88px + var(--inset-bottom,0px));transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,520px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font:15px/1.35 system-ui,sans-serif';
+      el.style.cssText = 'position:fixed;left:50%;bottom:calc(var(--dockrest,76px) + 14px);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,520px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font:15px/1.35 system-ui,sans-serif';
       const name = ((__C.model.apps.findSharedApp()) || {}).name || __G.pure.uiText('appStageThisApp', 'This app');
       const t = document.createElement('span'); t.style.cssText = 'flex:1 1 220px';
       t.textContent = __G.pure.uiText('appStageAsk', '{app} may put you on stage when it’s your turn.').split('{app}').join(name);
@@ -12997,12 +13018,12 @@
       el.append(t, ok, no);
       document.body.appendChild(el);
     }
-    yield 3362;
+    yield 3366;
     window.appStagePlanForTest = __G.pure.appStagePlan;
-    yield 3364;
+    yield 3368;
     // ---- run a GIF app that isn't on this computer (file or link) ----
     function showAddErr(msg) { const el = document.getElementById('app-add-err'); if (!el) return; el.textContent = msg || ''; el.style.display = msg ? '' : 'none'; }
-    yield 3368;
+    yield 3372;
     // The Run app sheet while it is open: { choices, sel, row, note, hand }. hand: the person picked who may keep the app themselves,
     // and that stands for whatever they run from this sheet.
     let pickSheet = null;
@@ -13036,7 +13057,7 @@
       if (r.error) { showAddErr(r.error); return; }
       await runPicked(r.fileId, r.name);
     }
-    yield 3384;
+    yield 3388;
     async function runChoice(c, say) {
       if (c.fileId) { await runPicked(c.fileId, c.name); return true; }
       say(__G.pure.uiText('appInstalling', 'Getting {name}…').split('{name}').join(c.name));
@@ -13133,11 +13154,11 @@
       const more = document.createElement('a'); more.className = 'app-empty-link app-empty-store'; more.href = '/store'; more.target = '_blank'; more.rel = 'noopener';
       more.textContent = __G.pure.uiText('appEmptyStore', 'Find more apps in the App Store'); list.appendChild(more);
     }
-    yield 3401;
+    yield 3405;
 
     // The bot's eyes (the agent's watch): the page marks itself watched.
     function paintBotEyes(on) { document.body.classList.toggle('bot-eyes', on); }
-    yield 3428;
+    yield 3432;
     function paintAiNotesAdmin() {
       const sel = document.getElementById('adm-ai-notes');
       if (sel) { sel.value = __C.model.cc.aiNotesSetting(); sel.disabled = !(__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()); }
@@ -13166,7 +13187,7 @@
       const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ id: l.id, name: l.by || '', text: l.text || '' }));
       GifOS.meetAgent.renderBotView(document.getElementById('botview'), Object.assign({}, st, { transcript: rows(__C.model.chat.trs()), chat: rows(__C.model.chat.lines()) }), __G.pure.uiText);
     }
-    yield 3433;
+    yield 3437;
     function setBotView(on) {
       on = !!on;
       if (__C.act.botView(on) !== true) return;   // the core decides (lobby: kept for the boot; unchanged: nothing to paint)
@@ -13183,7 +13204,7 @@
       try { if (pipAimed) { pipAimed.autoPictureInPicture = false; pipAimed = null; } } catch (e) {}
       try { __C.act.sendVisPark(); } catch (e) {}
     }
-    yield 3440;
+    yield 3444;
     (function wireBotView() {
       const back = document.getElementById('bot-back');
       let hideBotsT = null;   // the Hide bots repaint tick (the view's own clock)
@@ -13231,10 +13252,10 @@
       if (hb) { hb.checked = saved; hb.onchange = () => setHide(hb.checked); }
       if (saved) setHide(true);
     })();
-    yield 3443; // var: the debug log's ring reader (above) may ask for it before this line runs
+    yield 3447; // var: the debug log's ring reader (above) may ask for it before this line runs
     // the panel and its once-a-second paint of the core's kit
     let dbgMeterPanel = null, dbgMeterPaint = 0;
-    yield 3483;
+    yield 3487;
     function dbgMeterShow(on) {
       if (!on) { if (dbgMeterPanel) dbgMeterPanel.remove(); dbgMeterPanel = null; return false; }
       if (!dbgMeterPanel) {
@@ -13245,7 +13266,7 @@
       if (!dbgMeterPaint) dbgMeterPaint = setInterval(() => { const k = __C.model.net.meterKit(); if (dbgMeterPanel && k) GifOS.meetMeters.paint(dbgMeterPanel, k.read()); }, 1000);
       return true;
     }
-    yield 3530;
+    yield 3534;
     function viewTestHooks(v) {
       // the content area's test door (the core's window.__meetContentDo) gets the view's half: present, the agenda, the faces
       if (window.__meetContentDo) Object.assign(window.__meetContentDo, { present: (on) => ctPresent(!!on, 'test'), agendaOpen: () => ctAgendaOpen(), faces: (hidden) => ctFaces(hidden) });
@@ -13835,7 +13856,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 842, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 850, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

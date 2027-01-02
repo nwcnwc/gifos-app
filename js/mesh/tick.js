@@ -150,6 +150,7 @@
       const TICK = this.TICK, id = this.id, wake = () => this.f.wake(id);
       if (this.evilDoor) { if (this.hostile && !(TICK % 2)) { this.state = 0; this.emitRelay(this.linkKey); } this.l16Evil(); wake(); return true; }   // L16 adversary
       if (this.state !== 3 && this.l16Until >= 0 && TICK < this.l16Until) this.f.fabricSubLook(id);   // SUB.2.5.1: held, my page keeps reading the relay's door list (tag 4's pace)
+      if (this.l40Owe >= 0) { if (this.hasCoord || this.leftTo < 0) this.l40Owe = -1; else this.l40Placer(this.leftCk, this.leftTo); }   // L40.3.6: before my knock
       if (this.state !== 3 && this.l16Wait()) { wake(); return true; }   // L16: backing off
       if (this.state === 3 && this.hasCoord && this.whAsk.size !== 0) this.l1616Answer();   // L16.16
       if (this.state !== 3) {
@@ -538,7 +539,7 @@
     // all: the door it knocked at was empty, and a page with no seat refuses every dial.
     l861Found() {
       if (!this.wasSeated) return;   // a page that never sat has no room behind it: what it holds is its knock
-      const id = this.id; const n = this.f.fabricFound(id); const f = new Seat(id, this.w);
+      const id = this.id; this.f.fabricStep(id); const n = this.f.fabricFound(id); const f = new Seat(id, this.w);
       f.retryAt = this.retryAt; f.joinTick = this.joinTick; f.tierInit = this.tierInit; f.ctier = this.ctier; f.tier = this.tier; f.cnat = this.cnat; f.nat = this.nat;   // the knock (join())
       f.framesIn = this.framesIn; f.framesInT = this.framesInT.slice(); f.earAt = this.earAt; f.earTick = this.earTick; f.clkHeld = this.clkHeld; f.skew = this.skew;   // the page's ear and clock
       f.sr = this.sr; f.evil = this.evil; f.evilDoor = this.evilDoor; f.hostile = this.hostile; f.refuses = this.refuses;   // the door it knocks at; what kind of page it is
@@ -546,12 +547,21 @@
       for (const fl of SF.FIELDS) this[fl[0]] = f[fl[0]];
       this.trace('L8.61-FOUND', id, null, 'pcs=%d', n);
     },
+    // C++: mesh_seat.inc:Seat::l8612Old
+    // L8.61.2 A GOODBYE SPEAKS FOR THE ROOM ITS LINK BELONGED TO: via's pc opened before my last step (my lock, my founding), and did not come along
+    l8612Old(via) {
+      return this.f.fabricBefore(this.id, via) && !(this.state === 3 && this.f.fabricLinkOpen(this.id, via) && Array.from(this.occ.values()).includes(via));
+    },
     // C++: mesh_seat.inc:Seat::lockDoor
     // L8.56 THE LOCK CARRIES ITS KEEPER: the host's order ended the room I sit in, and the relay took my knock with the lock.
     // I go through the door in place, as a seat with a roster of ghosts does (E1): the knock meets the emptied door and founds.
     lockDoor() {
+      this.f.fabricStep(this.id);
+      for (const [x, c] of Array.from(this.mWhy)) if (c === sm.MW_BYE || c === sm.MW_RELOAD) this.mLift(x, this.TICK);   // L8.61.2
+      this.relMark.clear();
       this.trace('L8.56-LOCK', this.id, this.hasCoord ? this.coord : null, 'state=%d', this.state);
       this.haveRoster = false; this.roster.length = 0; this.drainAt = 0;
+      this.lastGreeters = []; this.lastGreetersAt = []; this.greetersAt = -1; this.gateway = -1; this.lastAsked = -1;   // L8.56.6: that room's door goes with it: the pages it listed have been sent away, and the door's own answer is the only word I wait for
       if (this.state === 3 && this.hasCoord) this.requeue('L8.56-lock'); else this.join();
     },
     // C++: mesh_seat.inc:Seat::drainOrReenter

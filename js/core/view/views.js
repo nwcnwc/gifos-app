@@ -46,10 +46,10 @@
     // a chip in the lower half.
     const body = doc && doc.body;
     if (body && body.classList && body.classList.contains('away-full')) return 0;
-    // A short phone with an app in front hides the top bar (the app's own bar carries the view button): no band,
-    // only the notch or the update bar (--gtop).
+    // A short phone with an app in front hides the top bar (the app's own bar carries the view button): no band, only what the
+    // page measured in its place (topHead: the line of a held background).
     if (body && body.classList && body.classList.contains('short-app')) {
-      try { const n = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--gtop')); return n > 0 ? Math.round(n) : 0; } catch (e) { return 0; }
+      try { return Math.round(doc.defaultView.__meetHeadH()) || 0; } catch (e) { return 0; }
     }
     // The one top bar measures itself (run.html topHead, R1): its bottom edge
     // is the band. The guesses below only serve a page without the bar.
@@ -144,7 +144,8 @@
     for (let i = 0; i < DOCK_DRAG_PROPS.length; i++) keep[DOCK_DRAG_PROPS[i]] = bar.style[DOCK_DRAG_PROPS[i]];
     for (let i = 0; i < DOCK_DRAG_PROPS.length; i++) bar.style[DOCK_DRAG_PROPS[i]] = '';
     try {
-      out.top = restingTop(bar);
+      // The slide away is an !important rule, which no inline style takes off: the bar's drawn place is not its home then, its layout place is.
+      out.top = restingTop(bar) && getComputedStyle(bar).position === 'fixed' ? Math.max(0, bar.offsetTop) : restingTop(bar);
       const nodes = bar.querySelectorAll('#cam, #mic, #reactbtn, #bartoggle, #leavebtn');
       for (let i = 0; i < nodes.length; i++) {
         const t = restingTop(nodes[i]);

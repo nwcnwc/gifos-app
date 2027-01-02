@@ -88,6 +88,7 @@
         // First beat of a run, or the previous beat was a gap. Silence writes nothing.
         if (!this.unpSince.has(x) || prevAt < 0 || TICK - prevAt > 16) this.unpSince.set(x, TICK);
         this.unpAt.set(x, TICK);
+        if (this.carried(x)) this.d5Ans.set(ckey(m.coord), TICK), this.probeAck.set(ckey(m.coord), TICK);
       }
       if (this.unp.has(x)) return;
       if (this.unp.size >= 64) eraseFirst(this.unp);
@@ -130,7 +131,7 @@
         const at = this.lkAt.get(k); if (at === undefined) continue;
         proven++;
         if (TICK - at <= K.DARK_LEAVE) fresh++;
-        else if (!this.unreachPair(x) || this.f.fabricSeatLinked(this.id)) blip++;   /* SUB.13.3: a TURN seat's pairs are its holder's to carry while its seat link is up */   // FHOP typing: a stale channel to a peer I am not typed unreachable from is a blip friend-hop carries, not a dark link
+        else if (!this.unreachPair(x)) blip++;     // FHOP typing: a stale channel to a peer I am not typed unreachable from is a blip friend-hop carries, not a dark link
       }
       return proven > 0 && fresh === 0 && blip === 0 && this.unpAnyAt >= 0 && TICK - this.unpAnyAt <= 16;
     },
@@ -157,8 +158,12 @@
       return this.TICK - this.selfLeaseAt <= K.LEASE_T;
     },
 
+    // C++: mesh_seat.inc:Seat::carried
+    // SUB.13.3: a pair with a TURN seat and no pc of its own: its silence is a quiet loss under the lease.
+    carried(x) { return this.f.fabricSeatHolder(this.id) !== x && this.f.fabricSeatPeers(this.id).indexOf(x) < 0 && (this.natTurn || this.l4NatOf(x) === E.NAT_TURN); },
+
     // C++: mesh_seat.inc:Seat::unreachPair
-    unreachPair(x) { return !this.f.fhopActive() || this.f.fabricUnreachable(this.id, x); },   // THE FHOP TYPING, one predicate: my pair with x is seating's (true) or friend-hop's (false)
+    unreachPair(x) { return !this.f.fabricSeatLinked(this.id) && this.l4NatOf(x) !== E.NAT_TURN /* SUB.13.3, both ends: a pair with a TURN seat is its holder's to carry */ && (!this.f.fhopActive() || this.f.fabricUnreachable(this.id, x)); },   // THE FHOP TYPING, one predicate: my pair with x is seating's (true) or friend-hop's (false)
 
     // C++: mesh_seat.inc:Seat::retireDead
     retireDead() {
@@ -178,7 +183,7 @@
         const streak = since !== undefined && (TICK - since > K.DARK_LEAVE || since - at <= 16);   // no silence between the last proof and the streak: it runs from the proof
         if (age <= K.CHAN_UP) recent++;
         if (age <= K.DARK_LEAVE) fresh++;
-        if (hearing && age > K.DARK_LEAVE && streak && this.unreachPair(x) && !this.f.fabricSeatLinked(this.id)) dead.push(x);   // SUB.13.3: a TURN seat dials no pair of its cell: its holder carries them all while its seat link is up
+        if (hearing && age > K.DARK_LEAVE && streak && this.unreachPair(x)) dead.push(x);  
       }
       if (!fresh || dead.length === 0) return false;
       let move = false;
@@ -506,6 +511,8 @@
       const tg = new Set(); const rm = rowMates(this.coord); for (let q = 0; q < C - 1; q++) { const t = this.occGet(ckey(rm[q])); if (t >= 0 && t !== this.id) tg.add(t); }
       const cm = colMates(this.coord); for (let q = 0; q < C - 1; q++) { const t = this.occGet(ckey(cm[q])); if (t >= 0 && t !== this.id) tg.add(t); }
       for (const y of this.s1bP) if (this.s1bHot(y[1])) tg.add(y[0]);   // L2.15: a bridge whose corner is silent carries the section table and the roster
+      // SUB.13.15: the table is the same words for the whole rook, and a TURN seat's every pair rides its one seat link: it syncs the table with its holder alone (and the TURN seats it holds itself), a holder with the TURN seats it holds in Section 1, nobody else with a seat that says turn
+      { const sh = this.f.fabricSeatHolder(this.id), sp = this.f.fabricSeatPeers(this.id); if (sh >= 0) { tg.clear(); tg.add(sh); } else for (const t of Array.from(tg)) if (this.l4NatOf(t) === E.NAT_TURN && sp.indexOf(t) < 0) tg.delete(t); for (const [ek, ev] of this.occ) if (ckPc(ek) === 0 && sp.indexOf(ev) >= 0) tg.add(ev); }
       // § G ROOT FOLD: the digest table rides S1SYNC, relayed at the author's stamp and a grown relative age.
       this.pipeBeat();   // the state beat (and its early send) carries my fold to the far end of each joining connection
       const digs = this.l10Digs();
@@ -515,7 +522,7 @@
     // C++: mesh_seat.inc:Seat::l13MateGone
     l13MateGone(k) {
       const TICK = this.TICK;
-      if (!(this.l13('L13.33') || this.l33MateArm(k) || this.l33ColArm(k)) || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || TICK - this.seatedAt < 60) return false;
+      if (!(this.l13('L13.33') || this.l33MateArm(k) || this.l33ColArm(k)) || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || TICK - this.seatedAt < 60 || this.natTurn) return false;   // SUB.13.10.8: a TURN seat judges nobody by its dial
       const c = unck(k); if (c.pc !== 0 || k === ckey(this.coord)) return false;
       const mine = this.coord.i === 0 && c.r === this.coord.r && c.i !== 0;   // a mate cell of my own row (I am its head): my dial is evidence too
       const x = this.occGet(k); if (x < 0 || x === this.id || this.softSitting(k) || this.firstHandLive(k)) return false;
@@ -543,7 +550,7 @@
       // ...and a DEEP row cell I have NEVER heard: an occ entry with no live stamp, believed for longer than the same horizon.
       if (this.coord.pc !== 0) for (const [ek, ev] of this.occ) { const c = unck(ek); if (c.pc !== this.coord.pc || c.r !== this.coord.r || c.i === 0 || ev === this.id || this.live.has(ek)) continue; const b = this.born.get(ek); if (b !== undefined && this.LT() - b <= 50) continue; del.push(ek); }
       // L13.33 (mass leave): a HOME row cell I have never heard since I sat, 60 ticks after I sat, whose occupant my own dial cannot reach, is gone.
-      if ((this.l13('L13.33') || this.l33MateArm(ALLK)) && this.coord.pc === 0 && !this.moving) {
+      if ((this.l13('L13.33') || this.l33MateArm(ALLK)) && this.coord.pc === 0 && !this.moving && !this.natTurn) {
         const gone = [];   /* L33.9: a home head's own row, whether or not it sees a mass leave (mesh_mltail.inc) */
         for (const [ek, ev] of this.occ) {
           const c = unck(ek); if (c.pc !== 0 || c.r !== this.coord.r || c.i === 0 || ev === this.id || this.softSitting(ek) || this.firstHandLive(ek)) continue;
@@ -650,6 +657,14 @@
       return TICK - this.tlSent.get(k) > K.EARLY_HOLD;   // the window starts when the first probe leaves, not at the loss
     },
 
+    // C++: mesh_seat.inc:Seat::l40Placer
+    // L40.3.6: the handed goodbye to my placer, over an open channel only: now, or on the first beat its channel is open again while I have no cell
+    l40Placer(ck, holder) {
+      const x = this.l40Owe; if (this.f.fabricLinkState(this.id, x) !== LS_OPEN) return;
+      this.l40Owe = -1; const m = newMsg('LEAVE'); m.ck = ck; m.id = this.id; m.child = -1; m.nc = holder; m.tag = 40; this.emit(x, m);
+      this.trace('L40.3.6-PLACER', this.id, unck(ck), 'to=%d holder=%d late=%d', x, holder, this.hasCoord ? 0 : 1);
+    },
+
     // C++: mesh_seat.inc:Seat::requeue
     requeue(why = '') {
       if (this.hasCoord && this.myPlacer >= 0 && this.myPlacer !== this.id && this.ppAt >= 0) this.l317Decline({ coord: this.coord, owner: this.myPlacer, ppAt: this.ppAt });   // L31.7.1: the placement I leave is spent: no copy of it is taken later
@@ -666,10 +681,14 @@
       this.moving = false; this.oldNbrIds.length = 0; this.holdOcc.clear(); this.holdSeen.clear(); this.holdCous.clear(); this.leaseCk = 0; this.leaseUntil = -1;
       if (this.hasCoord) {
         const ol = ownedLinks(this.coord); const seen = new Set();
-        for (let k = 0; k < ol.length; k++) { const x = this.occGet(ckey(ol[k])); if (x >= 0 && x !== id && !seen.has(x)) { seen.add(x); const m = newMsg('LEAVE'); m.ck = ckey(this.coord); m.id = id; m.child = this.l1DeepKid(); if (this.l834Y >= 0) m.c7Min = this.l834Y; if (this.l40To >= 0) { m.nc = this.l40To; m.tag = 40; m.child = -1; } else if (cut53) m.tag = 53; this.emit(x, m); } }
-        const o = this.ownerCoord(); if (o) { const oid = this.occGet(ckey(o)); if (oid >= 0 && oid !== id && !seen.has(oid)) { const m = newMsg('LEAVE'); m.ck = ckey(this.coord); m.id = id; m.child = this.l1DeepKid(); if (this.l834Y >= 0) m.c7Min = this.l834Y; if (this.l40To >= 0) { m.nc = this.l40To; m.tag = 40; m.child = -1; } else if (cut53) m.tag = 53; this.emit(oid, m); } }
-        if (cut53) for (const u of this.u2Rows.values()) { if (!u.hot || u.heir < 0 || u.heir === id || seen.has(u.heir)) continue; seen.add(u.heir); const m = newMsg('LEAVE'); m.ck = ckey(this.coord); m.id = id; m.child = this.l1DeepKid(); if (this.l834Y >= 0) m.c7Min = this.l834Y; m.tag = 53; this.emit(u.heir, m); this.trace('TURN.5.3-HEIR', id, this.coord, 'to=%d', u.heir); }   // TURN.5.3.2: the word reaches the rows I serve hot (their only way up was me)
-        if (this.f.fabricDoors()) for (const [, s] of this.sitting) { if (s.assigner !== id || s.joiner < 0 || s.joiner === id || seen.has(s.joiner) || TICK - s.at > K.SIT_TTL || s.pl.t !== 'PLACE') continue; let names = false; for (const nb of s.pl.nbrs) if (nb.k === ckey(this.coord) && nb.v === id) names = true; if (!names) continue; seen.add(s.joiner); const m = newMsg('LEAVE'); m.ck = ckey(this.coord); m.id = id; m.child = this.l1DeepKid(); if (this.l834Y >= 0) m.c7Min = this.l834Y; if (this.l40To >= 0) { m.nc = this.l40To; m.tag = 40; m.child = -1; } else if (cut53) m.tag = 53; this.emit(s.joiner, m); this.trace('L40.3.2-PLACED', id, this.coord, 'to=%d holder=%d', s.joiner, this.l40To); }   // LAW L40.3.2
+        // one goodbye for each of them: it names the holder my cell goes to (L40.3), or the cut (TURN.5.3)
+        const bye = (x) => { if (x < 0 || x === id || seen.has(x)) return; seen.add(x); const m = newMsg('LEAVE'); m.ck = ckey(this.coord); m.id = id; m.child = this.l1DeepKid(); if (this.l834Y >= 0) m.c7Min = this.l834Y; if (this.l40To >= 0) { m.nc = this.l40To; m.tag = 40; m.child = -1; } else if (cut53) m.tag = 53; this.emit(x, m); };
+        for (let k = 0; k < ol.length; k++) bye(this.occGet(ckey(ol[k])));
+        const o = this.ownerCoord(); if (o) bye(this.occGet(ckey(o)));
+        if (cut53) for (const u of this.u2Rows.values()) { if (!u.hot || u.heir < 0 || u.heir === id || seen.has(u.heir)) continue; bye(u.heir); this.trace('TURN.5.3-HEIR', id, this.coord, 'to=%d', u.heir); }   // TURN.5.3.2: the word reaches the rows I serve hot (their only way up was me)
+        if (this.f.fabricDoors()) for (const [, s] of this.sitting) { if (s.assigner !== id || s.joiner < 0 || s.joiner === id || seen.has(s.joiner) || TICK - s.at > K.SIT_TTL || s.pl.t !== 'PLACE') continue; let names = false; for (const nb of s.pl.nbrs) if (nb.k === ckey(this.coord) && nb.v === id) names = true; if (!names) continue; bye(s.joiner); this.trace('L40.3.2-PLACED', id, this.coord, 'to=%d holder=%d', s.joiner, this.l40To); }   // LAW L40.3.2
+        // L40.3.6: ...and the seat that placed me here, which may be no link of this cell: it would place the next one (me again) into the cell it still reads as mine
+        if (this.l40To >= 0 && this.myPlacer >= 0 && this.myPlacer !== id && this.myPlacer !== this.l40To && !seen.has(this.myPlacer)) { this.l40Owe = this.myPlacer; this.l40Placer(ckey(this.coord), this.l40To); }
       }   // V7b (H4): the owner reserves my cell in its ledger: it gets my goodbye too
       if (this.hasCoord && this.l40To >= 0 && this.f.fabricDoors()) { this.leftCk = ckey(this.coord); this.leftAt = TICK; this.leftTo = this.l40To; }   // LAW L40.3.3: the cell I hand to its holder is remembered, so a call for it hears that goodbye again
       if (this.hasCoord) this.live.delete(ckey(this.coord));   // my own cell's stamp: never refreshed while I sat there

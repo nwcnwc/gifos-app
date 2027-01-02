@@ -81,7 +81,7 @@
     // L29.4.1: could a row-mate take my head place and do better there than I do? With nobody who could, I stay.
     lgRelief() {
       let w = this.lgWord(); if (w === 2) return false; if (w === 5) w = 1;
-      for (let j = 1; j < C; j++) { const x = this.occGet(ckey({ pc: this.coord.pc, r: this.coord.r, i: j })); if (x < 0 || x === this.id || this.lgLightSeat(x)) continue; if (w === 3 && this.l4TierOf(x) !== E.TIER_DESKTOP) continue; return true; }
+      for (let j = 1; j < C; j++) { const x = this.occGet(ckey({ pc: this.coord.pc, r: this.coord.r, i: j })); if (x < 0 || x === this.id || this.lgLightSeat(x) || this.l4NatOf(x) === E.NAT_TURN) continue; if (w === 3 && this.l4TierOf(x) !== E.TIER_DESKTOP) continue; return true; }
       return false;
     },
 
@@ -89,7 +89,7 @@
     lgHeadPick(col, tr, heir) {
       let ask = -1, askW = 2;
       for (let j = 0; j < C && ask < 0; j++) {
-        const x = col[j]; if (x < 0) continue;
+        const x = col[j]; if (x < 0 || this.l4NatOf(x) === E.NAT_TURN) continue;   // SUB.13.10.9: a turn seat is no exchange partner, on either side
         const w = (x === this.id) ? this.lgWord() : (() => { const it = this.lgAsk.get(x); return (it !== undefined && this.TICK - it[0] <= 2 * K.L29_BEAT) ? it[1] : 2; })();
         if (w !== 1 && w !== 3 && w !== 5) continue;
         const k = ckey({ pc: this.coord.pc, r: this.coord.r, i: j }); const kf = this.kidful.get(k); const kids = this.occGet(ckey(down(unckey(k)))) >= 0 || (this.kidful.has(k) && kf);
@@ -99,14 +99,14 @@
       let own = -1; { const oc = this.ownerCoord(); if (oc) own = this.occGet(ckey(oc)); }
       let pick = -1, pickT = 99;
       for (let j = 1; j < C; j++) {
-        const x = col[j]; if (x < 0 || j === ask || (j === heir && this.coord.pc !== 0) || this.lgLightSeat(x)) continue;
+        const x = col[j]; if (x < 0 || j === ask || (j === heir && this.coord.pc !== 0) || this.lgLightSeat(x) || this.l4NatOf(x) === E.NAT_TURN) continue;
         if (askW === 3 && tr[j] !== E.TIER_DESKTOP) continue;   // only a desktop would carry the asker's cell better than the asker
         const k = ckey({ pc: this.coord.pc, r: this.coord.r, i: j }); if (this.coord.pc !== 0 && (this.occGet(ckey(down(unckey(k)))) >= 0 || (this.kidful.has(k) && this.kidful.get(k)))) continue;
         if (ask === 0 && own >= 0 && own !== x && !l4Meet(this.l4NatOf(x), this.l4NatOf(own))) continue;
         const t = tr[j] === E.TIER_DESKTOP ? 0 : 1; if (t < pickT) { pickT = t; pick = j; }
       }
-      if (pick < 0 && askW === 5 && heir >= 0 && heir !== ask && this.coord.pc !== 0 && col[heir] >= 0 && !this.lgLightSeat(col[heir]) && (ask !== 0 || own < 0 || own === col[heir] || l4Meet(this.l4NatOf(col[heir]), this.l4NatOf(own)))) pick = heir;   // L29.5: a seat that makes no duty slot trades even with the heir when no other mate can (a row of two)
-      if (pick < 0 && askW === 5 && ask === 0 && this.coord.pc !== 0) { for (let j = 1; j < C; j++) { const x = col[j]; if (x < 0 || j === ask || j === heir || this.lgLightSeat(x)) continue; if (ask === 0 && own >= 0 && own !== x && !l4Meet(this.l4NatOf(x), this.l4NatOf(own))) continue; const t = tr[j] === E.TIER_DESKTOP ? 0 : 1; if (t < pickT) { pickT = t; pick = j; } } }   // L29.5: then a carrying mate in a cell with a child row: still better than none
+      if (pick < 0 && askW === 5 && heir >= 0 && heir !== ask && this.coord.pc !== 0 && col[heir] >= 0 && !this.lgLightSeat(col[heir]) && this.l4NatOf(col[heir]) !== E.NAT_TURN && (ask !== 0 || own < 0 || own === col[heir] || l4Meet(this.l4NatOf(col[heir]), this.l4NatOf(own)))) pick = heir;   // L29.5: a seat that makes no duty slot trades even with the heir when no other mate can (a row of two)
+      if (pick < 0 && askW === 5 && ask === 0 && this.coord.pc !== 0) { for (let j = 1; j < C; j++) { const x = col[j]; if (x < 0 || j === ask || j === heir || this.lgLightSeat(x) || this.l4NatOf(x) === E.NAT_TURN) continue; if (ask === 0 && own >= 0 && own !== x && !l4Meet(this.l4NatOf(x), this.l4NatOf(own))) continue; const t = tr[j] === E.TIER_DESKTOP ? 0 : 1; if (t < pickT) { pickT = t; pick = j; } } }   // L29.5: then a carrying mate in a cell with a child row: still better than none
       if (pick < 0) return null;
       const a = ask === 0 ? this.id : col[Math.min(ask, pick)], b = ask === 0 ? col[pick] : col[Math.max(ask, pick)];
       this.trace('LG-PICK', this.id, this.coord, 'ask=%d with=%d', col[ask], col[pick]);

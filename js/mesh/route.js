@@ -127,6 +127,7 @@
     strictNextHop(rdst) {
       const id = this.id;
       if (!this.hasCoord) return -1;
+      { const x = this.occGet(ckey(rdst)); if (x >= 0 && x !== id && this.f.fabricSeatPeers(id).indexOf(x) >= 0) return x; }   // SUB.13.10.8.1: I hold the seat link of the seat at that cell
       const ideal = this.nextHopCoord(rdst); if (!ideal) return -1;   // already at rdst / no direction
       const ik = ckey(ideal), ck0 = ckey(rdst);
       const ol = ownedLinks(this.coord);

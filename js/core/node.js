@@ -41,8 +41,9 @@
  *
  * THE MEDIA PLANE (opts.media, required = { Opus, opusNative, libav, libavModule }: an Opus codec constructor, opusscript-
  * shaped; opusNative, a factory for opusscript's own wasm module (() => its build/opusscript_native_wasm.js required
- * and called); and, when a mosaic must be painted, libav, the path of the VP8 wasm build, with libavModule that
- * path already required. opusNative and libavModule are needed only when this host's own require cannot see those
+ * and called); and libav, the path of the VP8 wasm build, with libavModule that path already required: a row's sound mix
+ * ships only beside its picture mix, so a seat without libav sends neither (opts.log says so once), and a row whose seats
+ * all lack it has no mix. opusNative and libavModule are needed only when this host's own require cannot see those
  * installed packages itself (a host linked from a FETCHED site's code loads Node builtins only — see opusCodec
  * below — so the caller resolves each with its own real require and hands the result in); needs a webrtc port with
  * real tracks, werift. The host builds
@@ -542,7 +543,7 @@ function statesThroughRestart(pc) {
   };
 }
 
-// THE DEBUG LOG'S FOLDER (js/meet-debuglog.js diskBackend). The core holds no file system: a host hands it ONE folder through
+// THE DEBUG LOG'S FOLDER (diskBackend below). The core holds no file system: a host hands it ONE folder through
 // this door, which names nothing but segment files (seg-<10 digits>.ndjson) inside it. `fs` is the host's own (the SDK's core
 // process passes the fs its permission flags allow: write in this folder only). Returns null when the folder cannot be
 // written (the seat then keeps its log in memory).
@@ -565,6 +566,142 @@ function debugDisk(dir, fs) {
 }
 
 const debugDiskOf = (dir) => debugDisk(dir, require('fs'));
+
+const DISK_CAP = 10 * 1024 * 1024;
+const DISK_SEGMENT = 1024 * 1024;            // one segment file; the ring drops whole segments
+const DISK_BUFFER = 256 * 1024;              // bytes waiting to be written, at most
+const DISK_LINE_OVERHEAD = 160;              // the record's own fields around its batch, so the running estimate counts what the disk holds
+
+// The log's backend over that folder. No browser has such a folder, so the code is the host's and no page loads it; lib is the page's
+// own library (GifOS.debugLog: its memory ring, ring plan and byte count). io is the door to ONE folder:
+//   list() -> [{ name, size }]   read(name) -> text   append(name, text)   remove(name)
+// A segment is seg-<first record id>.ndjson, one record per line: {"id":..,"sid":..,"room":..,"t":..,"bytes":..,"surface":..,"data":<batch>}.
+// The ring works in whole segments (sizes() lists segments, del() drops them), so the folder holds between
+// DISK_CAP - DISK_SEGMENT and DISK_CAP bytes. put() waits in a buffer of at most DISK_BUFFER bytes that is written when it
+// is full, DEBUG_LOG_FLUSH_MS (timings.json) after its first batch, before a read and on sync(). A line cut by a crash is skipped; a restart
+// opens the newest segment only to find the next id and goes on in a new segment. If the folder stops answering, the
+// backend turns into a memory ring of MEMORY_CAP (the seat's memory never grows past it).
+function diskBackend(io, lib, o) {
+  o = o || {};
+  const { memoryBackend, dropPlan, byteLen, MEMORY_CAP } = lib;
+  const segBytes = o.segment || DISK_SEGMENT, bufMax = o.buffer || DISK_BUFFER, flushMs = o.flushMs || 0;   // the longest a batch waits in memory (timings.json); 0 = write at once
+  const setT = o.setTimeout || ((f, ms) => setTimeout(f, ms)), clrT = o.clearTimeout || ((h) => clearTimeout(h));
+  const NAME = /^seg-(\d{10})\.ndjson$/;
+  const nameOf = (first) => 'seg-' + String(first).padStart(10, '0') + '.ndjson';
+  const META = /^\{"id":(\d+),"sid":("(?:[^"\\]|\\.)*"),"room":("(?:[^"\\]|\\.)*"),"t":(\d+),"bytes":(\d+),"surface":("(?:[^"\\]|\\.)*"),"data":/;
+  let segs = null, next = 1, active = null, buf = [], bufBytes = 0, timer = null, opening = null, mem = null, dropped = 0;
+  let chain = Promise.resolve();
+  const io1 = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };   // the folder's own order
+  function fall(e) {                        // the folder failed: from here on the ring lives in memory
+    if (mem) return;
+    mem = memoryBackend(); segs = []; active = null; buf = []; bufBytes = 0;
+    if (timer != null) { clrT(timer); timer = null; }
+    dropped++;
+  }
+  function parse(line) {
+    const m = META.exec(line); if (!m || line.charCodeAt(line.length - 1) !== 125) return null;
+    let data = line.slice(m[0].length, -1);
+    try { JSON.parse(data); return { id: +m[1], sid: JSON.parse(m[2]), room: JSON.parse(m[3]), t: +m[4], bytes: +m[5], surface: JSON.parse(m[6]), data: data }; } catch (e) { return null; }
+  }
+  function open() {
+    if (opening) return opening;
+    return opening = (async () => {
+      try {
+        const found = [];
+        for (const f of await io.list()) { const m = NAME.exec(f.name); if (m) found.push({ first: +m[1], name: f.name, bytes: f.size | 0 }); }
+        found.sort((a, b) => a.first - b.first);
+        segs = found;
+        const last = found[found.length - 1];
+        next = last ? last.first : 1;
+        if (last && last.bytes) {
+          const lines = String(await io.read(last.name)).split('\n');
+          for (let i = lines.length - 1; i >= 0; i--) { const m = /^\{"id":(\d+),/.exec(lines[i]); if (m && parse(lines[i])) { next = +m[1] + 1; break; } }
+        }
+        active = null;                    // a restart writes in a segment of its own: the old tail may end in a cut line
+      } catch (e) { fall(e); }
+    })();
+  }
+  async function flushNow() {
+    if (timer != null) { clrT(timer); timer = null; }
+    if (!buf.length || !active) { buf = []; bufBytes = 0; return; }
+    const text = buf.join(''), seg = active; buf = []; bufBytes = 0;
+    try { await io.append(seg.name, text); } catch (e) { fall(e); }
+  }
+  const flush = () => io1(flushNow);
+  // the memory ring after a failure: it keeps itself under MEMORY_CAP (the store's cap is the disk's)
+  async function memPut(r) {
+    const id = await mem.put(r);
+    const plan = dropPlan(await mem.sizes(), MEMORY_CAP);
+    if (plan.drop.length) await mem.del(plan.drop);
+    return id;
+  }
+  return {
+    cap: DISK_CAP,
+    overhead: DISK_LINE_OVERHEAD,
+    get degraded() { return !!mem; },
+    get dropped() { return dropped; },
+    put: async (r) => {
+      await open();
+      if (mem) return memPut(r);
+      return io1(async () => {
+        if (mem) return memPut(r);
+        const id = next++;
+        const line = '{"id":' + id + ',"sid":' + JSON.stringify(r.sid) + ',"room":' + JSON.stringify(r.room) + ',"t":' + (+r.t) + ',"bytes":' + (+r.bytes) + ',"surface":' + JSON.stringify(r.surface || '') + ',"data":' + r.data + '}\n';
+        const n = byteLen(line);
+        if (!active || (active.bytes > 0 && active.bytes + n > segBytes)) {
+          await flushNow();
+          if (mem) return memPut(r);
+          active = { first: id, name: nameOf(id), bytes: 0 }; segs.push(active);
+        }
+        active.bytes += n; buf.push(line); bufBytes += n;
+        if (bufBytes >= bufMax) await flushNow();
+        else if (flushMs <= 0) await flushNow();
+        else if (timer == null) timer = setT(() => { timer = null; flush(); }, flushMs);
+        return id;
+      });
+    },
+    sizes: async () => { await open(); if (mem) return mem.sizes(); return segs.map((s) => [s.first, s.bytes]); },
+    del: async (ids) => {
+      await open();
+      if (mem) return mem.del(ids);
+      return io1(async () => {
+        const gone = new Set(ids);
+        for (const s of segs.slice()) {
+          if (!gone.has(s.first)) continue;
+          if (s === active) { active = null; buf = []; bufBytes = 0; if (timer != null) { clrT(timer); timer = null; } }
+          try { await io.remove(s.name); } catch (e) { fall(e); return; }
+          segs.splice(segs.indexOf(s), 1);
+        }
+      });
+    },
+    all: async () => {
+      await open();
+      if (mem) return mem.all();
+      return io1(async () => {
+        await flushNow();
+        if (mem) return mem.all();
+        const out = [];
+        for (const s of segs) {
+          let text = '';
+          try { text = String(await io.read(s.name)); } catch (e) { fall(e); return mem.all(); }
+          for (const line of text.split('\n')) { if (!line) continue; const r = parse(line); if (r) out.push(r); }
+        }
+        return out;
+      });
+    },
+    clear: async () => {
+      await open();
+      if (mem) return mem.clear();
+      return io1(async () => {
+        active = null; buf = []; bufBytes = 0; if (timer != null) { clrT(timer); timer = null; }
+        for (const s of segs.splice(0)) { try { await io.remove(s.name); } catch (e) { fall(e); return; } }
+      });
+    },
+    sync: async () => { await open(); if (!mem) await flush(); },
+    // what is held in memory right now (the unit tests read it)
+    held: () => bufBytes,
+  };
+}
 
 function participant(opts) {
   opts = opts || {};
@@ -817,7 +954,15 @@ function participant(opts) {
           if (Object.getPrototypeOf(this) !== new.target.prototype) { try { this.close(); } catch (e) {} throw new Error(PORT_CLASS); }   // see PORT_CLASS above
           statesThroughRestart(this); pcs.add(this); this._gifosStreams = new Map(); this._gifosOnTrack = null;
         }
-        close() { pcs.delete(this); return super.close(); }
+        // A CONNECTION THE PAGE CLOSES ITSELF SAYS NOTHING (W3C close(): the states read 'closed', no event is fired). werift fires
+        // 'connectionstatechange' inside close(), while the page still holds the old connection: a door dialled again after 4 s
+        // (rebuildPc) then read as a lost link, the mesh ended the dial and threw the newcomer's question away with it, and the
+        // new connection opened with nobody asking on it until the retry's knock. In a browser the question rides the new one.
+        close() {
+          pcs.delete(this);
+          for (const n of ['connectionstatechange', 'iceconnectionstatechange', 'signalingstatechange']) { this['on' + n] = null; if (typeof this.removeAllListeners === 'function') this.removeAllListeners(n); }
+          return super.close();
+        }
         gatherCandidates() {
           gathersApart = true;
           Promise.resolve(super.gatherCandidates()).catch(() => {});   // closed under it: nobody waits for its end
@@ -931,6 +1076,8 @@ function participant(opts) {
     if (!ddDone) {
       ddDone = true;
       try { dd = typeof opts.debugDisk === 'function' ? opts.debugDisk() : (opts.debugDisk || (opts.debugDir ? debugDiskOf(opts.debugDir) : null)); } catch (e) { dd = null; }
+      // what the page asks for (meet-debuglog.js autoBackend); its waits are this participant's own timers
+      if (dd) dd = Object.create(dd, { backend: { value: (lib) => diskBackend(dd, lib, { flushMs: ((context.GifOS || {}).timings || {}).DEBUG_LOG_FLUSH_MS, setTimeout: setT, clearTimeout: clearT }) } });
     }
     return dd || undefined;
   };
@@ -1009,7 +1156,7 @@ function participant(opts) {
         libav: media.libav, LibAV: LibAV, Worker: WorkerCtor, timings: GifOS.timings,
         werift: { MediaStreamTrack: g.MediaStreamTrack, MediaStream: g.MediaStream, RtpPacket: g.RtpPacket, RtpHeader: g.RtpHeader, Vp8RtpPayload: g.Vp8RtpPayload, RTCPeerConnection: g.RTCPeerConnection },
       });
-    }
+    } else if (log) log('warn', 'GifOS core: no video library (opts.media.libav): this seat paints no picture mix, and the sound mix ships only beside one, so it sends no row mix; another seat of its row has to');
     if (wantH264) {
       if (!nm.h264) throw new Error('GifOS core: opts.media.h264 needs the site\'s H.264 port (files.json "nodeMedia".h264)');
       const api = hostModule(site, nm.h264);
@@ -1143,4 +1290,4 @@ function createMeeting(opts) {
   return h;
 }
 
-module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, lookAtPath, lookAtPaths, holdPathInRestart, browserSocket };
+module.exports = { debugDisk, diskBackend, DISK_CAP, DISK_SEGMENT, DISK_BUFFER, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, lookAtPath, lookAtPaths, holdPathInRestart, browserSocket };

@@ -63,6 +63,8 @@
     return { pc: parentPath(s.pc), r: s.r, i: lastDigit(s.pc) & 0xff };
   }
   // C++: topo.h:down
+  // C++: mesh_seat.inc:s1Adm  (C3 alone: the cell one step up the Section-1 admission chain)
+  function s1Of(c) { return { pc: 0, r: c.i > 0 ? c.r : (c.r + C - 1) % C, i: 0 }; }
   function down(s) { return { pc: childPath(s.pc, s.i), r: s.r, i: 0 }; }
   // C++: topo.h:rowMates
   function rowMates(s) { const out = []; for (let j = 0; j < C; j++) if (j !== s.i) out.push({ pc: s.pc, r: s.r, i: j }); return out; }
@@ -83,7 +85,7 @@
     C, MAXLINKS, NO_CK,
     coord, cc, same, ckey, ckPc, ckR, ckI, unckey,
     isRoot, childPath, parentPath, pcDepth, lastDigit,
-    up, down, rowMates, colMates, ownedLinks,
+    up, down, s1Of, rowMates, colMates, ownedLinks,
   });
   GifOS.meshTopo = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

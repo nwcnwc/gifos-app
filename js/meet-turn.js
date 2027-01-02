@@ -664,7 +664,7 @@
   //   THE SUBROOM ASK: asker() → null | 'joiner' (about to found a room on silence at my door) | 'head' (the head of a
   //     seated room that reaches no older room at door 0) | 'repipe' (SUB.3: a seat of either side of a lost pipe, door 0 too);
   //     tdoors(q) → Promise<{ v: the relay's signed door list (q: device tags it also says live or gone), p: { device tag → peer id } of its listed heads }> (or the
-  //     list alone); probeDoor(r, pids) → true | false | 'pending': door r tried by dialling those of its heads (the
+  //     list alone); probeDoor(r, pids) → true | false | 'pending' | 'late' (dials out that nobody waits for, SUB.2.9): door r tried by dialling those of its heads (the
   //     ordinary dial and its verdict; my seat never leaves its own door to look); sub() → my door's subroom
   //   standbySeat() → { pid, dev } | null: the seat of my subroom that ends a pipe's warm standby on my side (another
   //     capable row head, the fewest pipes and standbys first; with one row head the next seat of its row); null: I am
@@ -746,6 +746,10 @@
     //   (c) a pipe's traffic from a page I hold no link with is answered "not mine", and that ends the record there (piped).
     // HANDED: the closes after which the pipe goes on (a takeover, a pipe made again, two doors that became one).
     const HANDED = new Set(['standby-took-over', 'replaced', 'superseded', 'healed', 'walked', 'samedoor', 'free', 'not-taken']);
+    //   (d) a pipe's traffic from the far end of a link I hold as its SEAT LINK, naming another door than mine, says first-hand that it sits there: the link
+    //   is a pipe at my end too. (My view had put that page in my door on a mate's word, or my own seat moved door: a link that is a pipe at one end and a
+    //   seat link at the other carries no room's fold, and the two rooms never became one.)
+    function pipeAgain(L, r, how) { L.in = null; L.inDoor = undefined; L.farR = r; L.outAt = io.now(); L.mine = null; L.peer = null; L.vAskAt = 0; log('sub-out ' + short(L.far) + ' ' + how + r + ': my link to it is a pipe again'); io.changed(L.far); }
     const notMineAt = new Map();   // pid -> when I last told that page I hold no link with it
     const keptAt = new Map();      // pid -> when a link with that page ended and left its connection to the room (KEEP_PC)
     const SEAT_LOST = new Set(['lost', 'gone', 'dialfail', 'wake-lost', 'far-closed', 'far-dialfail', 'expired']);   // SUB.13.7: the ends of a seat link that ask again   // SUB.10.4: the link ends, the working pc is the mesh's
@@ -775,7 +779,7 @@
       if (!L.sb && L.l[0] === 'l' && L.in == null && !HANDED.has(why)) sbLeave(L, null);
       if (L.upAt > 0) subChanged('a pipe of mine');
       /* SUB.13.13: a seat link of mine (I am its holder) ended for good: its number is owed to the service, said once (shutStep) */
-      if (L.in != null && L.in !== io.me() && !L.sb && L.upAt > 0 && pipeNo(L.l) > 0 && (why === 'samedoor' || why === 'free' || SEAT_LOST.has(why))) shutOwe(L, why);
+      if (L.in != null && L.in !== io.me() && !L.sb && L.upAt > 0 && pipeNo(L.l) > 0 && (why === 'samedoor' || why === 'free' || why === 'gave-up' || SEAT_LOST.has(why))) shutOwe(L, why);   // gave-up: my seat left its cell; at another door nobody asks me for the number again
       if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && why !== 'free' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;
       // SUB.13.7 A SEAT LINK THAT IS LOST: its TURN seat (me) asks again at once under its number (one ask, a re-pipe; refused: TURN.10's
       // ladder), naming its holder's device (the Worker grants at the door I sit in: the holder while the relay lists it there, else the usual pick)
@@ -1097,7 +1101,7 @@
         return;
       }
       if (f.q === 'e' && f.b === 3) { if (wo.grant && L && L.far === wo.grant.far && L.l === f.l) { wo.grant.heard = true; walkOutStep(io.now()); } return; }   // SUB.13.6: my holder heard I walk out
-      if (f.q === 'e' && f.b === 2) { if (L && !L.sb && L.l === f.l && L.in === L.far) { L.in = null; L.inDoor = undefined; L.farR = pipeNo(L.l); L.outAt = io.now(); L.mine = null; L.peer = null; L.vAskAt = 0; log('sub-out ' + short(L.far) + ' walks out to ' + L.farR + ': my link to it is a pipe again'); io.changed(L.far); } if (L && L.l === f.l && L.in == null) tvSend(from, { k: 'tv', q: 'e', l: f.l, b: 3 }); return; }   // SUB.13.6: my TURN seat walks out: its goodbye at my door is that walk, not a leave
+      if (f.q === 'e' && f.b === 2) { if (L && !L.sb && L.l === f.l && L.in === L.far) pipeAgain(L, pipeNo(L.l), 'walks out to '); if (L && L.l === f.l && L.in == null) tvSend(from, { k: 'tv', q: 'e', l: f.l, b: 3 }); return; }   // SUB.13.6: my TURN seat walks out: its goodbye at my door is that walk, not a leave
       if (f.q === 'e' && (f.b === 7 || f.b === 8 || f.b === 9)) {   // SUB.13.14: the far end's carried leg is here (b 7, answered b 8), it heard mine (b 8), or its carried leg is gone again (b 9: its word is void)
         if (L && !L.sb && L.l === f.l && L.in != null) {
           ownSync(L);
@@ -1312,7 +1316,7 @@
         if (!L.vouched && !cl && L.paidMe) { L.paidMe = false; tvSend(L.far, { k: 'tv', q: 'p', l: L.l, b: 0 }); }
         // the web path's connection never moves (its 'p' goes out at the credential, onCred), so its video waits for no move
         const v = L.vouched && L.paidMe && L.paidFar && (!L.client || L.web || L.paidSaid);
-        if (v !== L.video) { L.video = v; L.ts = L.ts ? { step: 0, busy: false, voice: L.ts.voice, vOkSince: L.ts.vOkSince, vProbation: L.ts.vProbation, vProbeN: L.ts.vProbeN, vClean: L.ts.vClean, vHist: L.ts.vHist } : null; log('turn-video ' + short(L.far) + ' ' + (v ? 'on' : 'off')); if (!v) setThrottle(L, null); io.changed(L.far); }
+        if (v !== L.video) { L.video = v; L.ts = L.ts ? { step: 0, busy: false, voice: L.ts.voice, vOkSince: L.ts.vOkSince, vProbation: L.ts.vProbation, vProbeN: L.ts.vProbeN, vClean: L.ts.vClean, vHist: L.ts.vHist } : null; log('turn-video ' + short(L.far) + ' ' + (v ? 'on' : 'off')); if (!v) { setThrottle(L, null); if (L.in != null) { L.ownHeard = L.hearOwn = L.hearEcho = false; L.hearN = 0; } } io.changed(L.far); }   // (a seat link thin again: the hand-over starts over)
       }
     }
     function factOf(L) {
@@ -1990,9 +1994,12 @@
       }
       if (wo.st === 'busy' && late(wo.askAt)) { wo.askAt = 0; wo.gen++; wo.st = 'idle'; wo.retryAt = now + RESEND_MS; }
     }
-    function subRefuse(now, why) {
+    // told: the service said how long until it can grant again (the room's rate: the wait until a slot frees). The ask goes then, later by a share
+    // of that wait fixed per seat (people refused together do not come back in one instant); no told wait: TURN.10's own.
+    function subRefuse(now, why, told) {
       T.waitRefused(sub.w, sub.sees, why, now);
       sub.lastWhy = why;
+      if (told != null) { sub.ans = true; sub.lookAt = now + RETRY_MS; const at = now + told + waitJit(now, told); subIdle(now, { refused: why, retryAt: at }, at); return; }
       // no door list: my own relay socket gave no answer and the service was never asked. The socket may have lived through
       // the outage (no close, no reopen, no relayBack), so nothing else would say it answers again: the list is read again
       // after a handshake's resend. Every other refusal is the service's (or names it) and waits TURN_RETRY, doubling.
@@ -2056,16 +2063,17 @@
           const mine = io.sub ? io.sub() : 0, rs = d ? Array.from(sub.heads.keys()).filter((r) => r > 0 && r !== mine && (sub.heads.get(r) || []).length) : [];
           const sig = rs.map((r) => r + ':' + sub.heads.get(r).join('+')).join(',');
           const none = !rs.length || sig === sub.probedSig;   // no other door, or the same heads as my last probe
+          if (none && free && sub.held && sub.retryAt > io.now()) sub.openAt = io.now() + K.SUB_OPEN_WAIT * tick;   // SUB.2.9: still opening: one more look before the ask's own pace
           if (none && (!free || sub.retryAt > io.now())) { subIdle(io.now(), free ? busyOut : null, sub.retryAt); return; }
           if (none) { subAsk(d, null); return; }
           sub.probedSig = sig; sub.list = rs; sub.probe = rs; sub.tried = new Set(); sub.token = null;
           log('turn-sub probe ' + rs.join(',') + ': trying the doors');
-          sub.gen++; sub.st = 'probe'; sub.out = busyOut; return;
+          sub.gen++; sub.st = 'probe'; sub.out = busyOut; sub.free = free ? d : null; doorsStep(io.now(), true); return;
         }
         if (!d) { subRefuse(io.now(), 'no-doors'); ownLapse(ng, 'no-doors'); return; }
         // before a new number is asked for: a listed room whose heads this fresh door list names and I have not dialled
         // yet (it opened while I tried the others) is tried first; the service would read its greeters as unreachable
-        if (withToken && untried().length) { log('turn-sub a listed room opened: trying its heads'); sub.st = 'probe'; return; }
+        if (withToken && untried().length) { log('turn-sub a listed room opened: trying its heads'); sub.st = 'probe'; doorsStep(io.now(), true); return; }
         subAsk(d, withToken ? sub.token : null);
       }, () => { if (g !== sub.gen) return; if (sub.asker === 'probe') { sub.wantProbe = false; subIdle(io.now(), null, sub.retryAt); } else { subRefuse(io.now(), 'no-doors'); ownLapse(ng, 'no-doors'); } });
     }
@@ -2075,7 +2083,7 @@
         if (g !== sub.gen) return;
         const d = x && typeof x === 'object' ? x.v : x;
         if (d) { sub.devPid = (x && typeof x === 'object' && x.p) || {}; sub.heads = doorHeads(d, sub.devPid, x && typeof x === 'object' ? x.h : null); }
-        sub.gen++; sub.st = 'probe';
+        sub.gen++; sub.st = 'probe'; doorsStep(io.now(), true);
       }, () => { if (g === sub.gen) { sub.gen++; sub.st = 'probe'; } });
     }
     // SUB.3.4: the door list I last asked with names another end that has not failed me (not at my own door, not me)
@@ -2099,9 +2107,15 @@
         if (g !== sub.gen) { if (grant && who !== 'repipe') giveBack(a.r, 'the ask ended'); return; }
         const now = io.now();
         if (grant && who === 'joiner' && gotIn()) { giveBack(a.r, 'my seat got in'); subIdle(now, null, 0); return; }
-        if (grant) { subFound(a, who); return; }
-        if (a && a.pending === 'opening') { log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); sub.openAt = now + K.SUB_OPEN_WAIT * tick; return; }   // SUB.2.8 (4): the door that is opening is looked for on the free list first
+        if (grant && who === 'joiner' && late.size) {
+          const far = (sub.devPid || {})[a.far.d]; for (const [r, pids] of late) if (pids.indexOf(far) >= 0) late.set(r, pids.filter((p) => p !== far));   // the far end's own pair is the pipe's from here
+          const r = lateIn(); if (r != null) { giveBack(a.r, 'a listed door was reached'); joinAt(r, now); return; }
+        }
+        if (grant) { sub.lastWhy = ''; subFound(a, who); return; }
+        if (a && a.pending === 'opening') { sub.lastWhy = ''; log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); sub.openAt = now + K.SUB_OPEN_WAIT * tick; sub.held = new Set(sub.heads ? sub.heads.keys() : []); return; }   // SUB.2.8 (4): the door that is opening is looked for on the free list first
         if (a && (a.root === 1 || a.closed === 1) && sub.asker === 'repipe') {   // SUB.3: nothing to pipe (my room is the tree's root now, or the other side's ask made the pipe): the ask is closed
+          // SUB.13.7: my seat link's number has ended (its holder said so at another door): I ask for a new one, at whoever of my door has a free end
+          if (a.closed === 1 && sub.seatIn && !sub.seatIn.lg) { sub.seatIn.lg = 1; sub.seatIn.to = null; log('turn-sub seat link ' + sub.seatIn.r + ' has ended: a new number'); subIdle(now, null, 0); return; }
           sub.repipe = false; if (sub.seatIn && sub.seatIn.lg) sub.seatIn = null; log('turn-sub re-pipe closed: ' + (a.root ? 'root' : 'nothing cut off')); subIdle(now, null, 0); return;
         }
         if (a && a.pending === 'subrooms' && typeof a.token === 'string') {
@@ -2116,12 +2130,13 @@
           log('turn-sub list ' + sub.list.join(',') + ': trying the doors');
           // a listed room my door list did not show yet (it opened meanwhile): read the doors once more to know its heads
           if (sub.probe.some((r) => !((sub.heads && sub.heads.get(r)) || []).length)) { subProbeDoors(); return; }
-          sub.st = 'probe'; sub.out = busyOut;
+          sub.st = 'probe'; sub.out = busyOut; sub.free = null; if (!token) doorsStep(now, true);   // (a list that came for a stale token is tried at the next tick: a meeting whose doors keep changing is asked once a tick at most)
           return;
         }
         const why = (a && a.unavailable) ? String(a.unavailable).slice(0, 40) : 'no-answer';
-        log('turn-sub refused ' + why);
-        subRefuse(now, why); ownLapse(ng, why);
+        const told = why === 'room-rate' && Number.isInteger(a.in) && a.in >= 0 && a.in <= RETRY_MS * RETRY_MAX_X ? a.in : null;
+        log('turn-sub refused ' + why + (told != null ? ': again in ' + Math.round(told / 1000) + ' s' : ''));
+        subRefuse(now, why, told); ownLapse(ng, why);
       }, () => { if (g === sub.gen) { subRefuse(io.now(), 'no-answer'); ownLapse(ng, 'no-answer'); } });
     }
     // The heads the relay's door list names per door, as peer ids (the answer's own map; the signed list holds device
@@ -2161,11 +2176,54 @@
       for (const L of Array.from(links.values())) if (L.opener && L.l === a.link) close(L, 'replaced', true);   // a re-pipe's old pipe of this subroom
       credChanged(pipeNo(a.link), 'granted');   // TURN.10.2: a fresh grant is the named change of a no-pipe
       const L = newLink(a.far.d, a.link, true, a.far.d, a.far.r); L.own = own;
-      if (relink && sub.seatIn && (pipeNo(a.link) === sub.seatIn.r || sub.seatIn.lg) && a.far.r === (io.sub ? io.sub() : 0) && (!sub.seatIn.lg || a.far.d === sub.seatIn.to)) { L.in = io.me(); L.inHeard = false; L.againFails = sub.seatIn.fails || 0; L.againPid = sub.seatIn.far || null; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
+      if (relink && sub.seatIn && (pipeNo(a.link) === sub.seatIn.r || sub.seatIn.lg) && a.far.r === (io.sub ? io.sub() : 0) && (!sub.seatIn.lg || !sub.seatIn.to || a.far.d === sub.seatIn.to)) { L.in = io.me(); L.inHeard = false; L.againFails = sub.seatIn.fails || 0; L.againPid = sub.seatIn.far || null; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
       sub.seatIn = null;
       sendAsk(L); askMine(L);
+      if (sub.out.found != null && io.granted) io.granted();
     }
     const pipeHolds = () => { const P = livePipe(io.sub ? io.sub() : 0); return !!(P && P.state === 'up' && io.pcUp(P.far) && io.knownSub && io.knownSub(P.farR)); };
+    // SUB.2.9 THE ASK DOES NOT WAIT FOR A DIAL THROUGH A FIREWALL: the listed heads whose dial is out while the ask goes on (door -> peer ids). One that
+    // comes up first is the way in, and a number granted meanwhile is given back; a miss ends its connection, as a probe's miss does.
+    const late = new Map();
+    function probesEnd(pids) { for (const p of pids) { try { if (io.probeEnd) io.probeEnd(p); } catch (e) {} } }
+    function joinAt(r, now) { log('turn-sub join ' + r); subIdle(now, { join: r }, now + RESEND_MS); }
+    function lateIn() {
+      let join = null;
+      for (const [r, pids] of Array.from(late)) {
+        const v = io.probeDoor(r, pids);
+        if (v === 'pending' || v === 'late') continue;
+        late.delete(r);
+        if (v === true) { if (join == null) join = r; } else probesEnd(pids);
+      }
+      return join;
+    }
+    // The listed doors tried: a round is over the moment every dial it waits for has its verdict (at once when there is none to wait for: SUB.2.9).
+    // soon: called the moment the round began; a way in is left to the next step, whose word the page reads.
+    function doorsStep(now, soon) {
+      const asker = sub.asker;
+      if (asker === 'joiner' && gotIn()) return;   // SUB.2.6: the next step drops the ask
+      let pending = false;
+      for (const r of sub.probe) {
+        const pids = (sub.heads && sub.heads.get(r)) || [];
+        for (const p of pids) sub.tried.add(p);
+        const v = pids.length && io.probeDoor ? io.probeDoor(r, pids) : false;
+        if (v === true && soon) return;
+        if (v === true) { joinAt(r, now); return; }   // the page moves its door there; no new ask meanwhile
+        if (v === 'late') late.set(r, pids); else if (v !== false) pending = true;
+      }
+      if (pending) sub.free = null;   // the list these dials were made from is old by their verdict: a fresh one goes with the ask
+      if (!pending) {
+        // a miss ends the dials the probe made (io.probeEnd: never a connected pair, a seat link or a TURN link's pc);
+        // left open, each was re-offered off the relay through the pipe for a minute, again every door round
+        for (const r of sub.probe) if (!late.has(r)) probesEnd((sub.heads && sub.heads.get(r)) || []);
+        if (asker === 'probe') { log('turn-sub probe: no listed door reached'); subIdle(now, null, sub.retryAt); return; }   // JOIN.2: a miss asks for nothing
+        if (asker === 'joiner' && sub.held && sub.list.some((r) => !sub.held.has(r))) sub.retryAt = 0;   // SUB.2.9: the subroom I was held for is open (the list names a door it did not name then) and no way in for me: nothing is left to wait for
+        if (asker === 'joiner' && !sub.token && sub.retryAt > now) { log('turn-sub no listed door reached: the ask waits its turn'); subIdle(now, busyOut, sub.retryAt); return; }   // SUB.2.8 (4): the look while a door was opening
+        log('turn-sub no listed door reached'); sub.held = null;
+        const d = sub.free; sub.free = null;
+        if (d && !sub.token) subAsk(d, null); else subDoors(true);
+      }
+    }
     function subStep(now) {
       head.want = headWants(now);
       const inNow = gotIn();   // SUB.2.6: a joiner's ask and probe end once its seat got in (the 'head' ask is a seated seat's own)
@@ -2185,34 +2243,18 @@
         subIdle(now, null, sub.retryAt);
       }
       if (sub.looking && sub.st !== 'idle' && !inNow) { sub.asker = 'probe'; asker = 'probe'; }   // SUB.2.5.1: a held newcomer's look is JOIN.2's probe to its end: it asks nothing of the Worker
-      if (!asker) { if (sub.st !== 'idle') subIdle(now, null, sub.retryAt); else if (sub.out && sub.out.join != null) sub.out = null; return; }
+      if (!asker) { if (late.size) lateIn(); if (sub.st !== 'idle') subIdle(now, null, sub.retryAt); else if (sub.out && sub.out.join != null) sub.out = null; return; }
       // SUB.3: the Worker reads a re-pipe ask of a pipe's own end as "that pipe closed", and grants my room a new one. Mine is up and its
       // far door is in my fold: what my fold lost is another room, whose own people ask. (My lost seat link is asked under its own number.)
       if (sub.st === 'idle' && asker === 'repipe' && !sub.seatIn && pipeHolds()) { log('turn-sub re-pipe not asked: my own pipe is up'); sub.repipe = false; return; }
       sub.asker = asker;
+      if (late.size) { const r = lateIn(); if (r != null && asker === 'joiner') { joinAt(r, now); return; } }
       // A re-pipe is granted to a greeter of its door only. While my own door is empty at the relay and its fresh grant is
       // on its way (regrantStep), the re-pipe ask waits for it: asked now it is refused no-room and waits TURN_RETRY.
       // The same while it has no open relay socket (no door list could be had: the ask would only start a wait).
       if (sub.st === 'idle' && asker === 'repipe' && (rg.want || rg.out || (io.doorLost && io.doorLost()))) return;
       if (sub.st === 'idle') { if (asker === 'probe') { if (now - sub.probeAt >= PROBE_GAP_MS) { sub.probeAt = now; subDoors(false); } else sub.wantProbe = false; return; } const look = asker === 'joiner' && sub.openAt > 0 && now >= sub.openAt; if (look) sub.openAt = 0; if (look || now >= Math.max(sub.retryAt, asker === 'joiner' ? 0 : sub.pipeRetryAt)) subDoors(false); return; }   // a probe reads the door list at most once a direct verdict; it is not an ask of the Worker's, so no refusal wait holds it
-      if (sub.st === 'probe') {
-        let pending = false;
-        for (const r of sub.probe) {
-          const pids = (sub.heads && sub.heads.get(r)) || [];
-          for (const p of pids) sub.tried.add(p);
-          const v = pids.length && io.probeDoor ? io.probeDoor(r, pids) : false;
-          if (v === true) { log('turn-sub join ' + r); subIdle(now, { join: r }, now + RESEND_MS); return; }   // the page moves its door there; no new ask meanwhile
-          if (v !== false) pending = true;
-        }
-        if (!pending) {
-          // a miss ends the dials the probe made (io.probeEnd: never a connected pair, a seat link or a TURN link's pc);
-          // left open, each was re-offered off the relay through the pipe for a minute, again every door round
-          for (const r of sub.probe) for (const p of (sub.heads && sub.heads.get(r)) || []) { try { if (io.probeEnd) io.probeEnd(p); } catch (e) {} }
-          if (asker === 'probe') { log('turn-sub probe: no listed door reached'); subIdle(now, null, sub.retryAt); return; }   // JOIN.2: a miss asks for nothing
-          if (asker === 'joiner' && !sub.token && sub.retryAt > now) { log('turn-sub no listed door reached: the ask waits its turn'); subIdle(now, busyOut, sub.retryAt); return; }   // SUB.2.8 (4): the look while a door was opening
-          log('turn-sub no listed door reached'); subDoors(true);
-        }
-      }
+      if (sub.st === 'probe') doorsStep(now);
     }
 
     // SUB.3 (c): a pipe I opened that never came up (its dial failed, or its far end went before it did) is a refusal:
@@ -2388,10 +2430,10 @@
         // SUB.13.5 A SEAT LINK HEALS AWAY IN PLACE (TURN.7.2): its opener looks at its own pair in place on the probe's pace; direct both ways, the
         // link ends and its pc is the room's ordinary connection (a plain seat: no credential, no re-ask)
         if (L.state === 'up' && !L.sb && L.in != null && !L.direct && L.opener) probeRound(L, now, [io.me()], [L.far]);
-        if (L.state === 'up' && !L.sb && L.in != null && L.direct && seatPlain(L, s0)) { log('sub-seat ' + L.l + ' direct in place: a plain seat (SUB.13.5)'); close(L, 'samedoor', true); continue; }
+        if (L.state === 'up' && !L.sb && L.in != null && L.direct && seatPlain(L, s0) && !(io.mixOn && io.mixOn(L.far))) {   /* the mix still carries the voices: the link's record goes after the hand-over */ log('sub-seat ' + L.l + ' direct in place: a plain seat (SUB.13.5)'); close(L, 'samedoor', true); continue; }
         if (L.state === 'up' && !L.sb && L.in == null && !(!L.opener && L.farR === (io.sub ? io.sub() : 0))) warmStandby(L, now);   /* SUB.13.7: a link whose far end asked from MY OWN door is its seat link from the ask (a pipe joins two doors), before its 'e' word is heard: no pipe standby is warmed on it (warmed in that moment, the standby's second path on the one pc met the seat's move to its paid pool: the move went unseen and the Stage feed did not flow) */   // SUB.8: a direct pipe keeps its standby too (the bridging seat may leave). (A seat link's standby, SUB.13.4, is not built on the page yet: a room of two needs none)
         if (L.look && L.state === 'up' && L.mineRelay !== null && now - L.nSentAt > RETRY_MS) { L.nSentAt = now; tvSend(L.far, { k: 'tv', q: 'n', l: L.l, b: L.mineRelay ? 0 : 1 }); }   // TURN.7.2: my half of the path, said again now and then (a lost word would leave the two ends apart)
-        if (L.state === 'up' || L.state === 'dial') io.keep(L.far);
+        if ((L.state === 'up' || L.state === 'dial') && (!L.sb || L.direct)) io.keep(L.far);   // (the sim's turnKeep: a standby carries nothing and takes no place among the keeps)
         pump(L);
         if (L.state === 'up') {   // my side grows with the people I reach directly
           const s = io.seat();
@@ -2459,8 +2501,10 @@
       holds(pid) { const L = links.get(pid); return !!L && L.state !== 'closed'; },
       // (c) A pipe's traffic came from pid on its own channel: that page holds a pipe with me. I hold no link with it at all: it is
       // told so (not mine), once a resend interval, and its record ends. No timer and no server: the answer rides the traffic.
-      piped(pid) {
-        if (links.has(pid)) return;
+      piped(pid, r) {   // r: the door the frame says its sender sits at
+        const L = links.get(pid);
+        if (L && L.in === pid && !L.sb && L.state === 'up' && Number.isInteger(r) && r !== (io.sub ? io.sub() : 0)) pipeAgain(L, r, 'sends its room\'s fold from door ');
+        if (L) return;
         // never to a seat of my own door (its fold is my room's own), nor for a dial budget after a link with that page ended and
         // left its connection to the room (it walked in, the doors became one: the far end reads the same from its own words)
         const s = io.seat(), now = io.now(); if (s && (s.view || []).indexOf(pid) >= 0) return;
@@ -2498,6 +2542,9 @@
       refused() { const o = sub.out; return !!(o && o.refused && !ownWhy(o.refused) && io.now() < o.retryAt); },
       // THE SUBROOM ASK's outcome for the page this tick (header): { join }, { found }, { wait }, { refused, retryAt }, or null
       subAsk() { return sub.out; },
+      // why this page is still outside, by the service's last answer to its ask ('' : no answer yet, or the last one was no refusal). It stands
+      // between two asks too: what holds the page has not changed while it asks again.
+      heldBy() { return sub.asker === 'repipe' || ownWhy(sub.lastWhy) ? '' : sub.lastWhy; },
       // the seat's hooks (opts.sub): my room lost a far door (the home-cell seat asks once to re-pipe it); my door's relay
       // forgot it (tag 3: a fresh grant). regrant(): a fresh grant to hand to the seat, once.
       repipe() { sub.repipe = true; },   // SUB.3 (b): my room's fold lost a far door (the home seat of any door, door 0 too)
@@ -2566,6 +2613,8 @@
       // SUB.13 the seat link: a link whose one end walked into the other's door (either end); my holder (I am the TURN seat; up on TURN
       // and my own pc to it reads up: the sim's fabricSeatHolder); the TURN seats I hold (fabricSeatPeers)
       seatLink(pid) { const L = links.get(pid); return !!L && L.in != null && L.state !== 'closed'; },
+      // SUB.13.2.4: a thin seat link (a free link has room for one sound stream each way)
+      oneSound(pid) { const L = links.get(pid); return !!L && L.in != null && L.state !== 'closed' && !L.video; },
       // SUB.13.2 ONE PC, ONE SENDER, TWO SIDES: over a seat link each end sends the other its mix until the far end says on the link
       // that it hears my own stream ('e' b 5, said again until it echoes b 6); the play side lets the mix go when the far person's
       // own voice flows here (the page's rule). hearOwn: I hear pid's own stream now, tell it. ownHeard: pid hears mine.
