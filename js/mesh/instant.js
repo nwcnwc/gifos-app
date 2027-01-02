@@ -184,6 +184,7 @@
     // C++: mesh_instant.inc:Seat::l31TakeDoor
     l31TakeDoor(m) {
       if (this.hasCoord || m.nc !== this.id || m.owner < 0 || m.owner !== m.from || m.roster.length === 0) return false;
+      if (this.state === 2) this.trace('L31-ASKED', this.id, null, 'door=%d cell=%s', m.from, coordStr(m.coord));   // L31.1.1
       this.roster = cpKV(m.roster); this.haveRoster = true; this.lastReach = this.TICK; this.seatTries = 0; this.resumeTries = 0;
       if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'door'); if (m.lineF) this.lineFork = true; }   // L31.8: the seat the door seats adopts its room's lineage and founding epoch, as at the other two intakes
       this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, m.row, m.ppL); if (this.pp >= 0 && this.pp !== this.id) this.placer = this.pp; this.l53Enter();
