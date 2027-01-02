@@ -7414,6 +7414,10 @@
         if (handoff(peers.get(m.to))) return;
         if (back.length) { envl.rt = back.slice(0, -1); if (handoff(peers.get(back[back.length - 1]))) return; delete envl.rt; }
       }
+      // L50.4.1.1: a dial that answers an offer I passed back goes the way that offer came, before any rung: the hop toward the
+      // named seat, and the friend that claims it, can be the very head whose silence the dial goes round.
+      const ov = kind === 'fsig' && dialVia.get(m.to);
+      if (ov && (handoff(peers.get(m.to)) || handoff(peers.get(ov)))) return;
       const hp = nextHopDc(m.to, m.tc);
       if (hp && handoff(hp)) return;
       // Mutual-friend hop: someone we hold a live channel to already claims

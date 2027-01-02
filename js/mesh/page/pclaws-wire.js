@@ -384,6 +384,8 @@
       const L = linkGet(me, x); if (L.state === LK_NONE || L.state === LK_CLOSED) { startDial(me, x, L); L.dialHow = 2; } else if (L.state === LK_DIALING) { L.view[mine(x)] = LK_DIALING; lkCh(L, mine(x)); }
     }
     // C++: mesh_link.inc:fabricDialUplink   [UPOFFER rides the dc as its first frame]
+    // C++: mesh_link.inc:fabricOfferVia   [L50.4.1.1: I passed x's offer back to its asker; it came to me by via]
+    function fabricOfferVia(a, x, via) { if (io.via && a === me && x !== me && x >= 0) io.via(x, via !== x ? via : -1); }
     function fabricDialUplink(a, x, refer, via) {
       void refer; if (a !== me || x < 0 || x === me) return false;
       if (io.via) io.via(x, via != null && via >= 0 && via !== x && via !== me ? via : -1);   // L50.4.1: this dial's signal starts on the pc the offer came by
@@ -718,7 +720,7 @@
     function leaveAll() { for (const [x, L] of LINKS) if (L.state === LK_OPEN || L.state === LK_DIALING) { L.state = LK_CLOSED; L.view[mine(x)] = LK_CLOSED; lkCh(L, mine(x)); L.gone |= (1 << mine(x)); bye(x, 'leave', L); } }
 
     const fns = Object.assign({}, F, {
-      fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricUpDecline, fabricKickClose, fabricLinkOpen, fabricOpenPeers, fabricDoorDrop,
+      fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricOfferVia, fabricUpDecline, fabricKickClose, fabricLinkOpen, fabricOpenPeers, fabricDoorDrop,
       // L53: the knockers at my door I ship the room's sound to; the greeters whose door I knocked at and still hold open
       fabricDoorRoom: (a) => a === me && pc.l53Room(me),
       fabricDoorServed: (a) => { const out = []; if (a !== me) return out; for (const [x, L] of LINKS) if (L.outside && !pc.doorHeard(L, me, x) && pc.l53Serves(me, x)) out.push(x); return out; },   // until it told me it sits (K5): a seated page that dials me again is no newcomer
