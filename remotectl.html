@@ -41,10 +41,7 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
 <script src="js/timings.js" defer></script>
 </head>
 <body class="rc">
-<!-- REMOTE CONTROL. One page, two ends (js/remotectl/home.js, js/remotectl/phone.js): at the home computer it holds the
-     session frame (this computer's GifOS, sized to the phone) and shares it; on the phone it shows that picture full
-     screen and sends touches. The session is an ordinary two-seat meeting on the same signed core as the meeting page
-     (js/core/files.json "core", then "media"), with this page's own view part (js/core/view/remotectl.js). -->
+<!-- Remote Control, both ends: js/remotectl/home.js says how -->
 <main id="rc-home" hidden>
   <header class="rc-head"><h1>Remote Control</h1><p class="rc-sub">Use this computer's GifOS from your phone.</p></header>
   <section id="rc-unsupported" class="rc-card rc-warn" hidden>
@@ -209,11 +206,7 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
 <script src="js/remotectl/phone.js" defer></script>
 <!-- the lobby's scripts end here -->
 <!-- the join's scripts end here -->
-<!-- THE AFTER SCRIPTS: every visit carries its room, so the scripts above are this page's shell and come with it; these
-     come after it (the published page's after bundle, gifos-app .github/scripts/bundle/bundle.mjs) and nothing waits for
-     them. The home computer's end (js/remotectl/home.js) is one of them: the phone, on its mobile line, never runs it, and at
-     the computer the page starts when it has come. The picture check's library (js/gifos-explicit.js) too: until it has run
-     this seat cannot check, so every picture that needs a check stays held (js/core/media/xvcheck.js asks each beat). -->
+<!-- THE AFTER SCRIPTS (why: js/remotectl/home.js) -->
 <script src="js/gifos-explicit.js" defer></script>
 <script src="js/core/media/textclear.js" defer></script>
 <script src="js/remotectl/home.js" defer></script>

@@ -150,6 +150,7 @@
       const TICK = this.TICK, id = this.id, wake = () => this.f.wake(id);
       if (this.evilDoor) { if (this.hostile && !(TICK % 2)) { this.state = 0; this.emitRelay(this.linkKey); } this.l16Evil(); wake(); return true; }   // L16 adversary
       if (this.state !== 3 && this.l16Until >= 0 && TICK < this.l16Until) this.f.fabricSubLook(id);   // SUB.2.5.1: held, my page keeps reading the relay's door list (tag 4's pace)
+      if (this.l40Owe >= 0) { if (this.hasCoord || this.leftTo < 0) this.l40Owe = -1; else this.l40Placer(this.leftCk, this.leftTo); }   // L40.3.6: before my knock
       if (this.state !== 3 && this.l16Wait()) { wake(); return true; }   // L16: backing off
       if (this.state === 3 && this.hasCoord && this.whAsk.size !== 0) this.l1616Answer();   // L16.16
       if (this.state !== 3) {
