@@ -224,7 +224,8 @@ function bundlePage(PAGE, NAME) {
   // writes the lobby's and holds joins on the join bundle as above. Then, at DOMContentLoaded, the after bundle A: the
   // gate's afterP settles when it has run (GifOS.after's queue runs then). Its failure is taken off the gate's missing
   // units (the gate's capture listener sees it first) and it is asked again: never a refusal.
-  // A page in two parts (SHELL) writes its one bundle on every visit (a room visit, r=1) and its after bundle as above.
+  // A page in two parts (SHELL) writes its one bundle on every visit (a room visit, r=1) and its after bundle as above; each
+  // failed try is told to the page (the gate's onMiss), where somebody may be waiting for it.
   const room = 'location.hash.length>1||typeof self.__gifosMbLink==="string"';
   const add = 'function add(s,f){var e=document.createElement("script");e.src=s;e.async=false;e.onload=function(){f(1);};e.onerror=function(){e.remove();f(0);};document.head.appendChild(e);}';
   const head = '<script>/* gifos bundles: ' + JSON.stringify(files) + ' */(function(){try{' +
@@ -236,7 +237,7 @@ function bundlePage(PAGE, NAME) {
     'var ap=new Promise(function(x){ad=x;});if(g)g.afterP=ap;' +
     'function k(u){try{return new URL(u,location.href).pathname.replace(/^\\//,"");}catch(x){return u;}}' +
     'function aft(n){var u=A+(n?"&lc=a"+n:"");add(u,function(ok){if(ok){if(g)g.afterIn=1;ad(1);return;}' +
-    'if(g){var i=g.failed.indexOf(k(u));if(i>=0)g.failed.splice(i,1);if(g.trace)g.trace.push("after try "+(n+1)+" failed");}' +
+    'if(g){var i=g.failed.indexOf(k(u));if(i>=0)g.failed.splice(i,1);if(g.trace)g.trace.push("after try "+(n+1)+" failed");' + (SHELL ? 'if(g.onMiss)g.onMiss();' : '') + '}' +
     'setTimeout(function(){aft(n+1);},n<' + AFTER_BACKOFF.length + '?' + JSON.stringify(AFTER_BACKOFF) + '[n]:' + AFTER_RETRY_MS + ');});}' +
     'var go0;function go(){if(go0)return;go0=1;aft(0);}if(g)g.afterGo=go;' +
     'document.addEventListener("DOMContentLoaded",function(){if(!r){add(B,function(){if(g&&g.pending===p)g.pending=null;done();});go();return;}' +
