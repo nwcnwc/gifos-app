@@ -188,6 +188,9 @@
       if (!cols.length || !cols.every((v) => v === 'read-only' || v === 'read-write')) return false;
       return !(m.provides && Object.keys(m.provides).length);
     }
+    // Slots with one source whose copy is watched for flow (packets arriving), with no standby and no wake: a head's pipe mix
+    // (SUB.4.1.3) and the product of the row below me (L2.7.2.1).
+    const flowWatched = (rk) => rk.indexOf('sdxu:') === 0 || rk === 'subraw' || rk.indexOf('sub:') === 0;
   // PURE-END
-  GifOS.pure = Object.freeze({ placeHeld, friendMayKeep, fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, cleanName, addrShape, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
+  GifOS.pure = Object.freeze({ placeHeld, friendMayKeep, fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, cleanName, addrShape, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, flowWatched, appStagePlan, headerChoice, systemHeader });
 })(typeof window !== 'undefined' ? window : globalThis);

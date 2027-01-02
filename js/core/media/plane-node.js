@@ -1256,12 +1256,12 @@
       fb.stdFdec = s.d; fb.stdB = s.b;
     }
     function watchOne(rk, pri, now) {
-      if (!pri || typeof C.isRedun !== 'function' || (!C.isRedun(rk) && !C.flowWatched(rk))) return;   // SUB.4.1.3: sdxu is watched for flow
+      if (!pri || typeof C.isRedun !== 'function' || (!C.isRedun(rk) && !GifOS.pure.flowWatched(rk))) return;   // SUB.4.1.3: sdxu is watched for flow
       const fb = mosFb.get(rk);
       if (!fb) return;
       if (typeof M.mosHeld === 'function' && M.mosHeld(pri)) return;
       if (pri.stream && typeof pri.stream.getTracks === 'function' && !pri.stream.getTracks().length) { sampleStandby(rk, fb); return; }
-      const stage = rk.indexOf('stg:') === 0, voicePipe = stage || C.flowWatched(rk) || rk === 'sdm';   // SUB.4.1.3: a head's pipe mix is a voice pipe; SUB.4.1.5: so is my head's room view (its sound is a mix)
+      const stage = rk.indexOf('stg:') === 0, voicePipe = stage || GifOS.pure.flowWatched(rk) || rk === 'sdm';   // SUB.4.1.3: a head's pipe mix is a voice pipe; SUB.4.1.5: so is my head's room view (its sound is a mix)
       const bytes = pipeCount(pri, voicePipe);
       if (stage && pri.stream && typeof pri.stream.getVideoTracks === 'function' && pri.stream.getVideoTracks().length) {
         const pv = pipeCount(pri, false);
