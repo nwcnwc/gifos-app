@@ -7,6 +7,17 @@
  * cropped to the frame: one picture and one sound, whatever runs inside), the input injector, the device port that
  * gives the frame's meetings the phone's microphone and cameras, the "being used" banner and the local session log.
  *
+ * THE PAGE (remotectl.html). One page, two ends (this file and js/remotectl/phone.js): at the home computer it holds the
+ * session frame and shares it; on the phone it shows that picture full screen and sends touches. The session is an
+ * ordinary two-seat meeting on the same signed core as the meeting page (js/core/files.json "core", then "media"), with
+ * this page's own view part (js/core/view/remotectl.js).
+ *
+ * THE AFTER SCRIPTS. Every visit carries its room, so the scripts above that line are the page's shell and come with it;
+ * those below come after it (the published page's after bundle, .github/scripts/bundle/bundle.mjs) and nothing waits for
+ * them. This file is one of them: the phone, on its mobile line, never runs it, and at the computer the page starts when
+ * it has come. The picture check's library (js/gifos-explicit.js) too: until it has run this seat cannot check, so every
+ * picture that needs a check stays held (js/core/media/xvcheck.js asks each beat).
+ *
  * ARMING. A page cannot capture itself without a real click, so the person turns on "Allow screen recording while
  * remote controlling" before leaving home, once per browser start (Chrome or Edge: tab capture of the page's own tab
  * with its sound, cropped to an element). Unarmed, a session still runs with sound, microphone and control but no
