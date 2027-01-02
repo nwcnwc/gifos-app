@@ -22894,7 +22894,7 @@
         const out = [];
         for (const e of turnLinks.pipeEnds()) {
           if (!e || (c.pc !== 0 && !e.in) || !e.up || e.standby || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer);
-          if (e.in && q && !brings(e.peer) && (send ? turnLinks.ownHeard(e.peer) : turnLinks.hearsOwn(e.peer) || voiceHere(q))) continue;   // play: once heard here (the latch), the feed may move on (SUB.13.14)
+          if (e.in && q && !brings(e.peer) && (send ? turnLinks.ownHeard(e.peer) : turnLinks.hearsOwn(e.peer))) continue;   // play: until I have SAID I hear them (pipeWatch: the word, and the sweep that opens their own voice). A claim pass between two sweeps read voiceHere itself, asked the mix to rest, and nobody played either for up to 0.5 s
           if (q && q.connected) out.push(e.peer);
         }
         return out.sort();
