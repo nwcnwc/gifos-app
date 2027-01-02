@@ -2675,7 +2675,14 @@
       // whose room I hand down: who sends me my child row's product (its head may hang on somebody else's seat link), else who sits in its head cell (one on a seat link has the room from its holder)
       kidPid = (c) => ((mosIn.get(leads(c) || iActAsHead() ? 'sub:' + c.i : 'subraw') || {}).via) || [occPid(net.topo.down(c))].find((p) => !meshSeat().turnWord(p)),
       outHolder = () => { const h = turnLinks && turnLinks.seatHolder(); return rowMates().includes(h) ? null : h; },   // SUB.13.10.1: my holder, outside my row: my seat link is my uplink
-      broughtVo = () => (turnLinks ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat(rowMates().filter((m) => { const v = (relayVia.get(m) || {}).via; return v && !stageIds().includes(m) && !rowMates().includes(v) && (v === outHolder() || meshSeat().turnWord(m)); })),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice (on the Stage it is in no row's mix: its one way is the Stage feed)
+      // A VOICE LEAVES WHAT I SEND A MATE WHEN THE MATE TAKES IT ITSELF, never when my own map has the person: it has a link to them, or the carry it
+      // asked me for is negotiated. A held seat hears through its holder and asks for nobody.
+      lacks = (m, l) => l !== m && l !== myId && !meshSeat().turnWord(l) && !(connsOf.get(l) || []).includes(m) && !(() => { const j = relayJobs.get(m + '>' + l), q = peers.get(l); return !!(j && q && q.pc) && q.pc.getTransceivers().every((t) => !j.senders.includes(t.sender) || /send/.test(t.currentDirection)); })(),
+      // ...and these I hold for it: a row mate on a seat link of mine whose own voice I play already (no mix of theirs comes to me any more)
+      heldFor = (l) => (turnLinks ? turnLinks.seatPeers().filter((m) => rowMates().includes(m) && !pipePeers('play').includes(m) && !stageIds().includes(m) && lacks(m, l)) : []),
+      // the row mates whose voice a mate's branch (subl) or my head's room view names: heard there, so my own copy of them waits
+      namedVo = () => [...mosIn].flatMap(([k, u]) => (u.deadAt ? [] : k === 'sdm' ? ((0, /*()*/__M.slotDark)(k) ? [] : mixVo(k)) : k.indexOf('subu:') === 0 && u.via !== k.slice(5) && u.meta && u.meta.pipe === 1 ? [k.slice(5)] : [])).filter((m) => !stageIds().includes(m)),
+      broughtVo = () => namedVo().concat(turnLinks ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat(rowMates().filter((m) => { const v = (relayVia.get(m) || {}).via; return v && !stageIds().includes(m) && !rowMates().includes(v) && (v === outHolder() || meshSeat().turnWord(m)); })),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice (on the Stage it is in no row's mix: its one way is the Stage feed)
       rideHolder = () => { const h = mixHolder(); return h && !(meshCoord() && (mixStays(h) || (((mosJobs.get('sdn>' + h) || {}).meta || {}).vo || []).includes('far'))) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat); nor while my last word on my mix still says 'far' and I bring nobody any more: my holder waits for the next word
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
@@ -22010,7 +22017,8 @@
           const mate = occPid({ pc: c.pc, r: c.r, i: j });
           if (!mate || mate === sdmH.via || thinSeat(mate)) continue;
           const mq = peers.get(mate); if (!mq || !mq.connected) continue;
-          emitFull('sdm', mate, null, Object.assign({ src: String(sdmH.via) }, blockMeta(sdmH)), 'sdm', sdmH.stream, false);   // src: whose mix this copy carries
+          const rk = mixVo('sdm').includes(mate) ? 'sdxu:' + mate : 'sdm', f = mosIn.get(rk);   // my head's view names this mate (its voice still goes up in my branch): it gets the room less itself
+          if (f) emitFull('sdm', mate, null, Object.assign({ src: String(sdmH.via) }, blockMeta(f)), rk, f.stream, false);   // src: whose mix this copy carries
         }
       }
       // L53: a newcomer is one no longer once a link of its own cell feeds it (a claim that plays, from a seat my cell names)
@@ -22318,7 +22326,10 @@
         push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]].concat(less(earParts), held().filter((p) => !earParts.some((q) => q[0] === 'u' + p[0].slice(1)))) : earParts });
         if (roomV) for (let j = 0; j < Cn; j++) {
           const mate = j || s0.headHeld ? occPid({ pc: c.pc, r: c.r, i: j }) : null;
-          if (mate && mate !== myId && !thinSeat(mate)) push('sdm', mate, roomMeta, roomPic, { mix: whole ? 'sdm' : 'ear', parts: earParts });   // SUB.13.2.4: my own ear is another mix then
+          if (mate && mate !== myId && !thinSeat(mate)) {
+            const o = heldFor(mate).filter((m) => !modMutedSeat(m)), vo = o.concat(earParts.filter((p) => p[0][0] === 'u').map((p) => p[0].slice(1)));
+            push('sdm', mate, vo.length ? Object.assign({}, roomMeta, { vo: vo }) : roomMeta, roomPic, { mix: o.length ? 'sdm' + o : whole ? 'sdm' : 'ear', parts: earParts.concat(o.map((m) => ['f' + m, { seat: m }])) });   // SUB.13.2.4: my own ear is another mix then
+          }
         }
         const heirOf = (cell) => { const sv = meshSeat(); if (!sv || !sv.childOf) return null; const v = sv.childOf.get(T.ckey(cell)); return v == null ? null : v; };
         for (let i = 0; i < Cn; i++) {
@@ -22425,6 +22436,7 @@
           if (rides(h) || h === whole || up) Object.assign(meta, people(parts, up ? 'far' : null));
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
+        if (!whole && !brings(ridePeer())) for (const m of new Set(rowMates().flatMap(heldFor))) if (m !== rowHeadPid(c) && !modMutedSeat(m)) push('subl:' + m, rowHeadPid(c), { l14: 1, via: m, pipe: 1, pv: 0 }, null, { mix: 'o' + m, parts: [['f' + m, { seat: m }]] });
         // SUB.4.1.5 (WALKSOUND2): THE END'S OWN EAR. My Stadium is my head's room view ('sdm'), and the far side reaches my ear in
         // it. While that copy does not flow (a silently dead head's reads dark within a second; the word names it out 16 ticks
         // later) I play the far side's mix I hold first-hand from each pipe or seat link I end ('subu:<far>'), as SUB.4.1.3's own
