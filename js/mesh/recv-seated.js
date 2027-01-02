@@ -436,7 +436,7 @@
       for (const e of m.ent) {
         const ck = e.k, eid = e.v, age = e.age;
         if (ckPc(ck) !== 0 || !cellOk(ck) || eid < 0) continue;   // Section-1 cells only
-        if (e.ch >= 0 && !this.firstHandLive(ck) /* L1.10 */ && !(roomTerm(this, 1) && this.heirNotMine.has(e.ch))) this.childOf.set(ck, e.ch);
+        if (e.ch >= 0 && !(roomTerm(this, 1) && this.heirNotMine.has(e.ch))) this.childOf.set(ck, e.ch);
         if (this.hasCoord && ck === ckey(this.coord) && eid !== id) continue;   // gossip claims MY seat: IGNORE
         if (this.firstHandLive(ck)) continue;
         if (this.translost.has(ck)) continue;   // D5
