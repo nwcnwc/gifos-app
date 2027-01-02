@@ -10101,7 +10101,9 @@
       };
       pc.onconnectionstatechange = () => {
         if (p.pc !== pc) return; // a replaced transport's tail events — not this pair's truth
+        const was = p.connected;
         p.connected = pc.connectionState === 'connected';
+        if (p.connected) p.downSince = 0; else if (was && !p.downSince) p.downSince = Date.now();   // the outage counts from its own moment: from the next sweep, a friend was asked up to 2 s later
         if (DEBUG_ON) { turnTrace('pc-state ' + String(p.id).slice(0, 8) + ' ' + pc.connectionState); if (p.connected) { icePairNote(p, pc, 'connected'); try { const it = pc.sctp && pc.sctp.transport && pc.sctp.transport.iceTransport; if (it && !it.__hfPair) { it.__hfPair = 1; it.addEventListener('selectedcandidatepairchange', () => { if (p.pc === pc) icePairNote(p, pc, 'pair change'); }); } } catch (e) {} } }
         // deadSince: how long this transport has been in a HARD state — the
         // persistence gate for the rebuild-on-offer path (transients recover
