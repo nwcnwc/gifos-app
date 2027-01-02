@@ -92,7 +92,7 @@
           { let reach = false; for (const g of m.list) if (g >= 0 && g !== id && !known.has(g) && (this.f.fabricLinkCarries(id, g) || this.f.fhopFriendFor(id, g))) { reach = true; break; } if (!reach) l849Prev = -1; }   // ...and only where a connection or a friend of mine reaches some stranger
           this.l849Pick = -1; const kept = new Map(); let best = -1, bestAt = 0, bestK = 0;
           for (const g of m.list) if (g >= 0 && g !== id && !known.has(g)) {
-            if ((this.strangeSeen.has(g) ? this.strangeSeen.get(g) : 0) + 1 < (this.l853Dated(g) ? 1 : need)) continue;   /* L8.53.1 */
+            if ((this.strangeSeen.has(g) ? this.strangeSeen.get(g) : 0) + 1 < (this.l853Greet(g) ? 1 : need)) continue;   /* L8.53.1 */
             const a = this.l849At.get(g); const at = a === undefined ? -1 : a; if (at >= 0) kept.set(g, at);
             if (this.f.fabricLinkCarries(id, g) || this.f.fhopFriendFor(id, g)) continue;
             if (g === l849Prev) continue;   // L8.49.1: the stranger I dialled on the last listing and still have no path to takes its turn on a friend's channel (direct, then a friend, in turn)
@@ -104,7 +104,7 @@
         for (const g of m.list) if (g >= 0 && g !== id && !known.has(g)) {
           const seen = (this.strangeSeen.has(g) ? this.strangeSeen.get(g) : 0) + 1; next.set(g, seen);
           if (seen >= 2) { this.xrOk.set(g, TICK); if (this.xrOk.size > K.RELAY_CAP) { const old = []; for (const [k, v] of this.xrOk) if (TICK - v > 2 * K.RELAY_TTL) old.push(k); for (const o of old) this.xrOk.delete(o); } }
-          if (seen >= need || this.l853Dated(g)) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(g, h); next.set(g, Math.min(seen, need)); }   // L8.5.4: greet a persistent stranger on every listing (a HELLO over a friend can die with the friend's dark spell)
+          if (seen >= need || this.l853Greet(g)) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(g, h); next.set(g, Math.min(seen, need)); }   // L8.5.4: greet a persistent stranger on every listing (a HELLO over a friend can die with the friend's dark spell)
         }
         this.strangeSeen = next;   // ids no longer listed/known drop out
       }
