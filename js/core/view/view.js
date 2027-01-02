@@ -10347,6 +10347,18 @@
     const unmuteBtn = document.getElementById('unmute');
     const camBtn = document.getElementById('cam');
 
+    // THE FINGERS DOWN: while one is, no clock takes a control away or makes it untouchable (the bar, the header). Gone between
+    // press and release, the click went to the call behind it, and a tap on the people count did nothing at all. It ends with the
+    // lift, wherever that is, or with the system's cancel (a call, a notification); a page that loses the screen has none,
+    // and a first finger coming down means no other is (a lift the browser never told of cannot hold the controls for good).
+    // The click is a task of its own after the lift: a clock that struck in between took the control from under it. So a lift counts
+    // as a finger down until its click is here, or (a slide gives none) until the quiet clock has struck once.
+    const fingers = new Set(); let lifted = false; const pressed = () => fingers.size > 0 || lifted;
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; if (e.isPrimary) fingers.clear(); fingers.add(e.pointerId); }, { capture: true, passive: true });
+    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { if (fingers.delete(e.pointerId)) lifted = true; }, { capture: true, passive: true });
+    window.addEventListener('click', () => { lifted = false; }, true);
+    window.addEventListener('blur', () => fingers.clear());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) fingers.clear(); });
     // Collapsible header — keep it to a single row (mic / camera / blur) and
     // fold the rest behind "More". More always starts closed. A stored open
     // used to come back after a reload, including after No blur.
@@ -10862,6 +10874,7 @@
         if (chromeTimer) clearTimeout(chromeTimer);
         chromeTimer = 0;
         if (chromeHeld() || document.body.classList.contains('chrome-away')) return;
+        if (pressed()) { armChrome(); return; }   // not under a finger: a whole quiet spell later
         document.body.classList.add('chrome-away');
         // A view picker left open after its pick goes with the chrome.
         { const vpk = document.getElementById('viewpick'); if (vpk && !vpk.hidden && vpk.dataset.picked) { vpk.hidden = true; const fb = document.getElementById('fitbtn'); if (fb) fb.setAttribute('aria-expanded', 'false'); } }
@@ -11069,7 +11082,7 @@
       // dialog closes) still ends: look once a second, softly.
       setInterval(() => { try { syncChrome(true); } catch (e) {} }, 1000);
     })();
-    yield 3033; // 0.9.23b: calm after 3 s
+    yield 3041; // 0.9.23b: calm after 3 s
     (function () {
       document.body.classList.toggle('desk-ptr', !__C.model.consts.IS_MOBILE());
       __C.act.stale('header'); // Meet's manifest says auto-hide; an app's manifest can say otherwise
@@ -11084,6 +11097,7 @@
       // chrome tuck): every control and label leaves the picture, the version label stays (viewKit.calm). An unmute
       // prompt holds it; the tap-to-unblur note is never faded.
       function watchCalm(calm) {
+        if (pressed()) { lifted = false; return false; }
         const b = document.body.classList;
         if (!calm && !b.contains('chrome-away')) return false;
         const castView = !!(GifOS.viewSurface && GifOS.viewSurface.name === 'cast') || b.contains('broadcast');
@@ -11122,7 +11136,7 @@
       }
       setInterval(() => {
         let calm = false;
-        try { calm = Date.now() - lastInput >= __C.model.door.dockCalmMs() && !busy(); } catch (e) {}
+        try { calm = Date.now() - lastInput >= __C.model.door.dockCalmMs() && !pressed() && !busy(); } catch (e) {}
         if (calm !== document.body.classList.contains('dock-calm')) {
           document.body.classList.toggle('dock-calm', calm);
           const vpk = document.getElementById('viewpick');
@@ -11141,9 +11155,9 @@
         if (head !== document.body.classList.contains('head-calm')) document.body.classList.toggle('head-calm', head);
       }, 250);
     })();
-    yield 3036;
+    yield 3044;
     const AUDIENCE_REACT_NAME = { '👏': 'claps', '👍': 'yes', '👎': 'no', '😂': 'laughs', '❤️': 'hearts' };
-    yield 3038;
+    yield 3046;
     let audienceReactFade = 0;
     // The burst over a tile (or the service stage). The stylesheet owns the
     // 1.6 s fade, so a second tap starts it again without a timer here.
@@ -11160,7 +11174,7 @@
     function paintFaceReact(emoji, who) {
       flashReactBurst(!who ? document.querySelector('.tile.me') : document.querySelector('.tile[data-peer="' + (window.CSS && CSS.escape ? CSS.escape(who) : who) + '"]'), emoji);
     }
-    yield 3055;
+    yield 3063;
     function paintAudienceReacts() {
       const host = document.getElementById('bc-reacts');
       if (!host) return;
@@ -11201,7 +11215,7 @@
       clearTimeout(audienceReactFade);
       if (soon < Infinity) audienceReactFade = setTimeout(paintAudienceReacts, Math.max(0, soon - now) + 40);
     }
-    yield 3058;
+    yield 3066;
 
     function focusOf(el) {
       return el.querySelector('input:not([type="hidden"]), select, textarea, button');
@@ -11261,7 +11275,7 @@
         } else __C.act.faceReact(label);
       });
     })();
-    yield 3061;
+    yield 3069;
     function armMeetDialogs() {
       const modals = document.querySelectorAll('.name-modal');
       for (const el of modals) {
@@ -11440,7 +11454,7 @@
       bar.hidden = !show;
       bar.className = show ? 'on' : '';
     }
-    yield 3081;
+    yield 3089;
     // THE SPEAKER CHOICE in More: only where a page can move the sound
     // (speakerChoices: setSinkId and more than one output). It opens the mic
     // pop-up's own element with the speaker rows alone. Where there is no
@@ -11460,9 +11474,9 @@
       // THE CAMERA BUTTON AND ITS CHOOSER (viewKit.camControls): a tap while the camera is off opens the chooser (Max blur,
       // Min blur, No blur, and the cameras), a tap while it is on turns it off (act.cam); a pick is act.camPick / act.camDevice.
       camCtl = GifOS.viewKit.camControls(__C, camBtn, { place: placeDockPopover, B: __L.bus });
-    yield 3094;
+    yield 3102;
     if (unmuteBtn) unmuteBtn.onclick = () => micBtn.onclick();
-    yield 3104;
+    yield 3112;
     // M and V match the desktop habit (Meet uses different chords; the letter
     // under a thumb is what a volunteer remembers). Never while typing.
     document.addEventListener('keydown', (e) => {
@@ -11600,7 +11614,7 @@
       el.hidden = !text;
       if (text) blurNoteTimer = setTimeout(() => { el.hidden = true; el.textContent = ''; }, BLUR_NOTE_MS);
     }
-    yield 3124;
+    yield 3132;
     // THE NO BLUR EXPLAINER. A No blur pick that a room rule still keeps blurred
     // opens a dialog the person closes, instead of a note that faded before it
     // was read. It says why (BLUR_WHY's words, the same as the tile note) and
@@ -11664,7 +11678,7 @@
       const whyDlg = document.getElementById('blurwhy-modal');
       if (!(whyDlg && whyDlg.style.display !== 'none')) blurNote(why);
     }
-    yield 3131;
+    yield 3139;
     // Each choice is an explicit pick. A lobby or Go live opener supplies
     // then(); the dock pick turns the camera on at that level.
     const camChooserEl = document.getElementById('camchooser');
@@ -11703,7 +11717,7 @@
     // non-admin in the room, linked to me or not, and everyone who joins while
     // it stands; turning it off lifts it for all of them at once.
     const blurAllBtn = document.getElementById('blurall');
-    yield 3139;
+    yield 3147;
     function updateBlurAllBtn() {
       blurAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
       for (const li of document.querySelectorAll('#shortcutsheet .hostkey')) li.hidden = !__C.model.door.amAdmin(); // the host keys are listed for a host only
@@ -11722,7 +11736,7 @@
     // "Video off" (admin) — the harder hammer: kills every guest's camera
     // room-wide, not just blurs it. The same one room-wide order, modTable['*'].cam.
     const camAllBtn = document.getElementById('camall');
-    yield 3143;
+    yield 3151;
     function updateCamAllBtn() {
       camAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
       if (!__C.model.door.amAdmin()) return;
@@ -11741,7 +11755,7 @@
     // receiver drops a muted guest's voice (modOf), and an honest guest's mic
     // locks until an admin lifts it, for one guest from the tile or for all here.
     const muteAllBtn = document.getElementById('muteall');
-    yield 3147;
+    yield 3155;
     function updateMuteAllBtn() {
       muteAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
       if (!__C.model.door.amAdmin()) return;
@@ -11761,7 +11775,7 @@
     // it is later, so one guest can be stopped while the room is allowed, or
     // allowed while the room is not.
     const shareAllBtn = document.getElementById('shareall');
-    yield 3151;
+    yield 3159;
     function updateShareAllBtn() {
       if (!shareAllBtn) return;
       shareAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
@@ -11777,7 +11791,7 @@
       updateShareAllBtn();
       __C.act.say(on ? 'Guests may share their screen.' : 'Guests can no longer share their screen.');
     };
-    yield 3167; // null | 'up' | 'down' | 'kick'
+    yield 3175; // null | 'up' | 'down' | 'kick'
     function setVoteMode(m) {
       __C.act.setVoteMode(m);
       for (const k of ['up', 'down', 'kick']) document.body.classList.toggle('vm-' + k, __C.model.votes.mode() === k);
@@ -11834,7 +11848,7 @@
         }
       }
     }
-    yield 3171;
+    yield 3179;
     let closeVoteModal = () => { const m = document.getElementById('vote-modal'); if (m) m.style.display = 'none'; };
     document.getElementById('votebtn').onclick = () => {
       const m = document.getElementById('vote-modal');
@@ -12022,7 +12036,7 @@
       if (el.getAttribute('role') !== 'alertdialog') el.setAttribute('role', 'dialog');
       el.setAttribute('aria-modal', 'true');
     }
-    yield 3187;
+    yield 3195;
     // ---- Invite: the one place every meeting link is made ----------------------
     // A meeting's room IS its URL and is host-less, so "sharing" is handing out
     // the link you already hold. The ONE governance choice is open vs a room you
@@ -12058,7 +12072,7 @@
       }
       return (shareUrl && shareUrl.value) || '';
     }
-    yield 3201;
+    yield 3209;
     function showInviteModal() {
       const body = document.getElementById('inv-body');
       const others = Math.max(0, __C.model.members.count() - 1);
@@ -12214,7 +12228,7 @@
       }
       closeInvModal = openModal(invModal, () => { invModal.style.display = 'none'; });
     }
-    yield 3218;   // the subscription code is loaded (always on)
+    yield 3226;   // the subscription code is loaded (always on)
     // The Subscription entry in More (Settings and help): opens the Subscription dialog.
     {
       const sb = document.getElementById('subbtn'); if (sb) sb.addEventListener('click', () => { if (window.GifOS && GifOS.rights && GifOS.rights.offer) GifOS.rights.offer(); });
@@ -12337,7 +12351,7 @@
         return { hosted: hosted, heard: heard, open: open, words: licenseWords, age: licenseAge, acl: licenseAcl, show: licenseShow, plan: planLines };
       })();
     }
-    yield 3223;   // DEBUG=on only: a test reads the re-knock state
+    yield 3231;   // DEBUG=on only: a test reads the re-knock state
     function hideDialogs(ids) { for (const id of ids) { const d = document.getElementById(id); if (d) d.style.display = 'none'; } }
     // A viewer early for a scheduled service gets Add to calendar: a one-event
     // .ics with the viewer link, which a phone opens in its calendar.
@@ -12401,7 +12415,7 @@
       setTimeout(() => { if (btn.textContent === 'Copied') btn.textContent = 'Copy'; }, 1600);
     };
     document.getElementById('closed-reload').onclick = () => location.reload();
-    yield 3252;
+    yield 3260;
     const leaveBtn = document.getElementById('leavebtn');
     const leaveAsk = document.getElementById('leave-ask');
     // A small group leaves on the red button. leaveMeeting() is already
@@ -12500,7 +12514,7 @@
       e.preventDefault();
       btn.click();
     });
-    yield 3272;
+    yield 3280;
     const leftRejoin = document.getElementById('left-rejoin');
     if (leftRejoin) leftRejoin.onclick = () => {
       let to = null;
@@ -12564,7 +12578,7 @@
     // its own tab — including when you JOIN a meeting where someone shares an app.
     // Closing a REQUIRED-setup gate here stops the shared app rather than the tab.
     if (window.GifOS && GifOS.perms) GifOS.perms.attach(document.getElementById('appperms'), { onLeave: function () { __C.act.stopApp(); }, skipCaps: function () { return __C.model.apps.appMode() === 'client' ? ['stage'] : []; } });
-    yield 3288;
+    yield 3296;
     // Also driven by the app-room beat below, so a copy that STOPS (the holder
     // left mid-transfer) stops claiming to be in progress.
     // The bar's own state: which stream it shows, and the percent it has shown (never walks back within one stream).
@@ -12603,7 +12617,7 @@
         ? 'Unpacking it on this device.'
         : 'About ' + mb.toFixed(1) + ' MB crossing from someone already in the room — it comes over once, then it is yours.';
     }
-    yield 3296;
+    yield 3304;
 
     // ---- THE TAB'S ICON ------------------------------------------------
     // This page is the MEETING page wearing the runner's hat, so its <head>
@@ -12714,7 +12728,7 @@
     function refreshStealBtn() {
       document.getElementById('appsteal').style.display = (__C.model.apps.ROOM().kind === 'app' && __C.model.apps.appMode() === 'client') ? '' : 'none';
     }
-    yield 3308;
+    yield 3316;
     function openAppHelp() {
       if (!(__C.model.apps.soloCtl() || __C.model.apps.appHostCtl() || __C.model.apps.appClientCtl()) && !__C.model.apps.ROOM().solo) { openMeetHelp(); return; }
       const H = window.GifOS && GifOS.help;
@@ -12894,7 +12908,7 @@
       const d2 = mk(__G.pure.uiText('stealJoined', 'as I joined'), __G.pure.uiText('stealJoinedTip', 'The app and the room as it stood when you came in'), 'connect');
       const d1 = mk(__G.pure.uiText('stealData', 'with data'), __G.pure.uiText('stealDataTip', 'The app and everything in it right now'), 'current');
     };
-    yield 3328;
+    yield 3336;
     function clearAppView(why) {
       __C.act.trace('app', 'clear', { why: why || 'unstated' });
       try { delete window.__appClientCtl; } catch (e) {}
@@ -12908,7 +12922,7 @@
       try { window.__meetRelayout(); } catch (e) {}
       const ap = document.getElementById('appperms'); if (ap) ap.style.display = 'none';
     }
-    yield 3341;
+    yield 3349;
     // Converge THIS phone's app view onto whatever the room is sharing. Runs on
     // every status tick and on peer departure, so it self-heals like the mesh.
     function paintAppWho(text) { document.getElementById('appwho').textContent = text; }
@@ -12982,7 +12996,7 @@
         : __G.pure.uiText('barCommunalStatus', '🧩 Communal control — anyone here can drive the shared app.'));
     };
     document.getElementById('app-cancel').onclick = () => { document.getElementById('app-modal').style.display = 'none'; };
-    yield 3351;
+    yield 3359;
     function appStageAskClose() { const el = document.getElementById('appstage-ask'); if (el) el.remove(); }
     function appStageAsk() {
       if (__C.model.apps.appStageConsent() !== null || document.getElementById('appstage-ask')) return;
@@ -13000,12 +13014,12 @@
       el.append(t, ok, no);
       document.body.appendChild(el);
     }
-    yield 3358;
+    yield 3366;
     window.appStagePlanForTest = __G.pure.appStagePlan;
-    yield 3360;
+    yield 3368;
     // ---- run a GIF app that isn't on this computer (file or link) ----
     function showAddErr(msg) { const el = document.getElementById('app-add-err'); if (!el) return; el.textContent = msg || ''; el.style.display = msg ? '' : 'none'; }
-    yield 3364;
+    yield 3372;
     // The Run app sheet while it is open: { choices, sel, row, note, hand }. hand: the person picked who may keep the app themselves,
     // and that stands for whatever they run from this sheet.
     let pickSheet = null;
@@ -13039,7 +13053,7 @@
       if (r.error) { showAddErr(r.error); return; }
       await runPicked(r.fileId, r.name);
     }
-    yield 3380;
+    yield 3388;
     async function runChoice(c, say) {
       if (c.fileId) { await runPicked(c.fileId, c.name); return true; }
       say(__G.pure.uiText('appInstalling', 'Getting {name}…').split('{name}').join(c.name));
@@ -13136,11 +13150,11 @@
       const more = document.createElement('a'); more.className = 'app-empty-link app-empty-store'; more.href = '/store'; more.target = '_blank'; more.rel = 'noopener';
       more.textContent = __G.pure.uiText('appEmptyStore', 'Find more apps in the App Store'); list.appendChild(more);
     }
-    yield 3397;
+    yield 3405;
 
     // The bot's eyes (the agent's watch): the page marks itself watched.
     function paintBotEyes(on) { document.body.classList.toggle('bot-eyes', on); }
-    yield 3424;
+    yield 3432;
     function paintAiNotesAdmin() {
       const sel = document.getElementById('adm-ai-notes');
       if (sel) { sel.value = __C.model.cc.aiNotesSetting(); sel.disabled = !(__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()); }
@@ -13169,7 +13183,7 @@
       const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ id: l.id, name: l.by || '', text: l.text || '' }));
       GifOS.meetAgent.renderBotView(document.getElementById('botview'), Object.assign({}, st, { transcript: rows(__C.model.chat.trs()), chat: rows(__C.model.chat.lines()) }), __G.pure.uiText);
     }
-    yield 3429;
+    yield 3437;
     function setBotView(on) {
       on = !!on;
       if (__C.act.botView(on) !== true) return;   // the core decides (lobby: kept for the boot; unchanged: nothing to paint)
@@ -13186,7 +13200,7 @@
       try { if (pipAimed) { pipAimed.autoPictureInPicture = false; pipAimed = null; } } catch (e) {}
       try { __C.act.sendVisPark(); } catch (e) {}
     }
-    yield 3436;
+    yield 3444;
     (function wireBotView() {
       const back = document.getElementById('bot-back');
       let hideBotsT = null;   // the Hide bots repaint tick (the view's own clock)
@@ -13234,10 +13248,10 @@
       if (hb) { hb.checked = saved; hb.onchange = () => setHide(hb.checked); }
       if (saved) setHide(true);
     })();
-    yield 3439; // var: the debug log's ring reader (above) may ask for it before this line runs
+    yield 3447; // var: the debug log's ring reader (above) may ask for it before this line runs
     // the panel and its once-a-second paint of the core's kit
     let dbgMeterPanel = null, dbgMeterPaint = 0;
-    yield 3479;
+    yield 3487;
     function dbgMeterShow(on) {
       if (!on) { if (dbgMeterPanel) dbgMeterPanel.remove(); dbgMeterPanel = null; return false; }
       if (!dbgMeterPanel) {
@@ -13248,7 +13262,7 @@
       if (!dbgMeterPaint) dbgMeterPaint = setInterval(() => { const k = __C.model.net.meterKit(); if (dbgMeterPanel && k) GifOS.meetMeters.paint(dbgMeterPanel, k.read()); }, 1000);
       return true;
     }
-    yield 3526;
+    yield 3534;
     function viewTestHooks(v) {
       // the content area's test door (the core's window.__meetContentDo) gets the view's half: present, the agenda, the faces
       if (window.__meetContentDo) Object.assign(window.__meetContentDo, { present: (on) => ctPresent(!!on, 'test'), agendaOpen: () => ctAgendaOpen(), faces: (hidden) => ctFaces(hidden) });
@@ -13838,7 +13852,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 842, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 850, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
