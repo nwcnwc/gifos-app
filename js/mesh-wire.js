@@ -921,8 +921,6 @@
     // L8.61.2: a goodbye over a link of the room before, or still in its signature check when that room ended (roomN), is never held and never
     // reaches my seat; its tile goes as ever, unless that person is back.
     let roomN = 0;
-    function byesGone() { roomN++; for (const t of byeHeld.values()) clearTimeout(t); byeHeld.clear(); byeMark.clear(); }
-    function foundGone() { heldAsks.clear(); heldFrames.clear(); }
     function byeOld(f, via, direct, room) {
       if (!raw || f.t !== 'LEAVE' || !f.bye) return false;
       const x = layer.ids.nid(String(via)), old = raw.l8612Old(x);
@@ -1799,8 +1797,8 @@
         trace: opts.trace || null,
         onLinks: opts.onLinks || null,
         onLeft: (reload) => { if (opts.onLeft) { try { opts.onLeft(reload); } catch (e) {} } },
-        onStep: byesGone,   // L8.61.2
-        onFound: foundGone,   // L8.61
+        onStep() { roomN++; for (const t of byeHeld.values()) clearTimeout(t); byeHeld.clear(); byeMark.clear(); },   // L8.61.2
+        onFound() { heldAsks.clear(); heldFrames.clear(); },   // L8.61
       });
       raw = penv.newSeat ? penv.newSeat() : new GifOS.meshSeat.Seat(penv.me, penv.world);   // the seat is mine (A3); env.seat() reads it back
       penv.world.onRecv = () => { if (!stopped) netEdge(); };
