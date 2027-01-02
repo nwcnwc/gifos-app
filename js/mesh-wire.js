@@ -926,7 +926,7 @@
     function byeOld(f, via, direct, room) {
       if (!raw || f.t !== 'LEAVE' || !f.bye) return false;
       const x = layer.ids.nid(String(via)), old = raw.l8612Old(x);
-      if (old && direct && f.id === x) opts.onByeHold(String(via));
+      if (old && direct && f.id === x) opts.onByeHold?.(String(via));
       return old || room !== roomN;
     }
     function outsiderHolds(snd, deliver) {

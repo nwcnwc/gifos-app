@@ -72,7 +72,7 @@
     const pairKey = (a, b) => hash.idPair(Math.min(a, b), Math.max(a, b));
     const other = (a, b) => (a === me ? b : (b === me ? a : -1));
     // ids reach 2^21: every per-id table is sparse, with only my own slot (pclaws.js indexes them by id)
-    const S = { DOORN: [], DOORK: [], DOOR_PEND: [], ROOMSTEP: [] }; S.DOORN[me] = 0; S.DOORK[me] = 0;
+    const S = { DOORN: [], DOORK: [], DOOR_PEND: [], ROOMSTEP: [] }; S.DOORN[me] = 0; S.DOORK[me] = 0; S.ROOMSTEP[me] = 0;
     const forgiven = new Set();   // knockers an admin admitted (doorForgive): their door's idle closes set no cool-down
     { const pend = { 0: 0, fill() { pend[me] = 0; return pend; }, push() { return me + 1; } }; pend[me] = 0; Object.defineProperty(pend, 'length', { get: () => me + 1 }); S.L23PEND = pend; }
     const TLDEB = new Map();
@@ -623,7 +623,7 @@
     function opened(x) {
       FHDOOR.delete(x);   // C++: mesh_fhop.inc:fhDoorOpened (FHOP.8: the door opened)
       DOORV.delete(x);   // L8.54.12 (C++: mesh_net.inc:doorVOpen): a path: no verdict stands
-      const L = LINKS.get(x); if (!L) return; L.room[mine(x)] = S.ROOMSTEP[me] || 0;   /* L8.61.2 */ if (L.state === LK_OPEN) { renewed(x, L); return; }
+      const L = LINKS.get(x); if (!L) return; L.room[mine(x)] = S.ROOMSTEP[me];   /* L8.61.2 */ if (L.state === LK_OPEN) { renewed(x, L); return; }
       turnNoDoor(x, L);
       DECL.delete(x);
       L.state = LK_OPEN; L.openEp = L.epoch; L.half = 0; L.halfAt = -1; L.stuck = false; L.view[0] = L.view[1] = LK_OPEN; lkCh(L, 0); lkCh(L, 1); L.opened = true;
