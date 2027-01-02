@@ -8216,7 +8216,7 @@
       if (msg.k === 'roffer' || msg.k === 'ranswer' || msg.k === 'sig') { try { const z = __G.meetTurn.rzSend(dc, msg, !!p.rzOk); if (DEBUG_ON && z !== msg && z.k === 'rz' && typeof clog === 'function') clog('rz-out ' + String(p.id).slice(0, 6) + ' ' + z.t + (z.b ? ' diff' : ' whole') + ' ' + JSON.stringify(z).length + 'B of ' + (z.t === 's' ? msg.msg : msg).sdp.sdp.length); msg = z; } catch (e) {} }
       if (DEBUG_ON) dcTally(msg); // DEBUG: what the channel bytes are
       return txm(() => seatSeal(msg, line).then((env) => (env ?
-        net.sendChunked(env, (piece, str) => { txKindAdd(msg, str.length, p); if (bulk && gossipWaits(dc, str, p)) return; try { dc.send(str); } catch (e) {} if (!bulk) pipeFirstSent(dc, msg); }) : undefined)));
+        net.sendChunked(env, (piece, str) => { txKindAdd(msg, str.length, p); linkSay(p, dc, msg, str, bulk); }) : undefined)));
     };
     // THE GOODBYE IS SEALED AHEAD (REJOIN, 2026-12-06; mesh-wire presealByes / sendHeldByes). A sealed send waits for
     // WebCrypto, and Safari runs no crypto answer once pagehide has returned (a plain send there still leaves). Before: a
@@ -8268,28 +8268,78 @@
     // sends no fold (SUB.13.3), so nothing on it waits for one; what waited as a pipe goes, in its order, when the link becomes a seat link.
     const pipeLink = (p) => { try { return !!p && isPipePeer(p.id) && !turnLinks.seatLink(p.id); } catch (e) { return false; } };   // isPipePeer is defined further down
     const pipeFirstDone = (dc) => !!(dc.__pipeAnn && dc.__pipeFold);
-    function pipeFirstSent(dc, msg) {
+    function pipeFirstSent(dc, msg, p) {
       if (pipeFirstDone(dc) || !msg) return;
       if (msg.k === 'mx' && msg.key === 'sdn') dc.__pipeAnn = true;
       else { const f = msg.k === 'mesh' && msg.m ? (msg.m.f || msg.m) : null; if (f && f.t === 'PIPE') dc.__pipeFold = true; else return; }
-      if (pipeFirstDone(dc)) { gossipDrain(dc); turnSubAt = 0; if (DEBUG_ON) { try { clog('pipe-open restate'); } catch (e) {} } }   // TVBLANK: the pipe's gossip just opened: restate my vouch now (the far end's video waits on it), not on the 60 s cycle
+      if (pipeFirstDone(dc)) { linkDrain(p, dc); turnSubAt = 0; if (DEBUG_ON) { try { clog('pipe-open restate'); } catch (e) {} } }   // TVBLANK: the pipe's gossip just opened: restate my vouch now (the far end's video waits on it), not on the 60 s cycle
     }
-    function gossipDrain(dc) {
-      if (!dc.__gq) return;
-      while (dc.__gq.length && dc.readyState === 'open' && dc.bufferedAmount <= GOSSIP_BUF_MAX) { const s0 = dc.__gq.shift(); try { dc.send(s0); } catch (e) {} }
-      if (dc.readyState !== 'open') dc.__gq.length = 0;
+    // TURN.23.3 WHAT A FREE LINK'S DATA MAY TAKE IN ONE SECOND. The free pool's server counts whole packets in a fixed tick of
+    // one second, per direction: inside a tick any burst passes until the limit is used, then it drops everything until the
+    // next tick, the voices with it. So only the bytes of any one second count, not how messages are spaced. On a thin link my
+    // data takes at most LINK_DATA_MAX of them (half the limit; one mix needs the other half), less where more voice than that
+    // goes out (p.voiceWire, read at each link look), never under half of LINK_DATA_MAX. What waits: a dial another pair
+    // walks through me or I walk (fsig: 13 KB in one second when a pair is dialled again), ahead of the beats; the beats in
+    // their order; then gossip. Everything else goes at once and is counted. A seat's other words (a goodbye, a greeting, a move)
+    // take along, in front of them, what waits. A dial or a beat waits LINK_WAIT_MS at most, then goes whatever the count; gossip sends
+    // one frame in that time whatever the count, so a chat line always gets through.
+    const LINK_DATA_MAX = __G.timings.LINK_DATA_MAX, LINK_WAIT_MS = __G.timings.LINK_WAIT_MS, LINK_TICK_MS = __G.timings.LINK_TICK_MS,
+      LINK_BEATS = new Set(['PHONE', 'PONG', 'S1SYNC', 'PIPE']),
+      thinLink = (p) => { try { return !!turnLinks.thin(p.id); } catch (e) { return false; } },
+      linkWire = (n) => n + 69 * Math.ceil(n / 1180);   // a packet: TURN channel 4, DTLS 37, SCTP 28
+    function linkRoom(p, dc, n) {
+      if (!thinLink(p)) return true;
+      const w = dc.__lw || [], t = performance.now() - LINK_TICK_MS;
+      while (w.length && w[0][0] <= t) w.shift();
+      return !w.length || w.reduce((a, x) => a + x[1], linkWire(n)) <= Math.max(LINK_DATA_MAX / 2, Math.min(LINK_DATA_MAX, LINK_DATA_MAX * 2 - (p.voiceWire || 0)));
+    }
+    function linkPut(p, dc, str) {
+      if (thinLink(p)) (dc.__lw || (dc.__lw = [])).push([performance.now(), linkWire(str.length)]);
+      try { dc.send(str); } catch (e) {}
+    }
+    function linkSay(p, dc, msg, str, bulk) {
+      if (bulk) { if (!gossipWaits(dc, str, p)) linkPut(p, dc, str); return; }
+      const q = dc.__lq || (dc.__lq = []), m = (msg.k === 'mesh' || msg.k === 'fmesh') && msg.m, t = m ? String((m.f || m).t) : '';
+      const dial = msg.k === 'fsig';
+      if (dial || (LINK_BEATS.has(t) && (t !== 'PIPE' || pipeFirstDone(dc)))) {
+        if ((dial ? q[0] && q[0][2] : q.length) || !linkRoom(p, dc, str.length)) {
+          const i = dial ? q.findIndex((x) => !x[2]) : -1;
+          q.splice(i < 0 ? q.length : i, 0, [performance.now(), str, dial]); linkDrain(p, dc); return;
+        }
+      } else if (m && t.indexOf('ROUTE')) while (q.length) linkPut(p, dc, q.shift()[1]);
+      linkPut(p, dc, str); pipeFirstSent(dc, msg, p);
+    }
+    function linkDrain(p, dc) {
+      const q = dc.__lq || [], now = performance.now();
+      if (dc.readyState !== 'open') q.length = 0;
+      while (q.length) {
+        let i = q.findIndex((x) => now - x[0] >= LINK_WAIT_MS);
+        if (i < 0) { if (!linkRoom(p, dc, q[0][1].length)) break; i = 0; }
+        linkPut(p, dc, q.splice(i, 1)[0][1]);
+      }
+      const held = !pipeFirstDone(dc) && pipeLink(p);
+      if (!held) gossipDrain(dc, p);
+      if (dc.__lt || !(q.length || (!held && dc.__gq && dc.__gq.length && thinLink(p)))) return;
+      const w = dc.__lw || [];
+      dc.__lt = setTimeout(() => { dc.__lt = 0; linkDrain(p, dc); }, Math.max(10, Math.min(w.length ? w[0][0] + LINK_TICK_MS : Infinity, Math.min(now, ...q.map((x) => x[0])) + LINK_WAIT_MS) - now));
+    }
+    function gossipDrain(dc, p) {
+      const g = dc.__gq; if (!g) return;
+      while (g.length && dc.readyState === 'open' && dc.bufferedAmount <= GOSSIP_BUF_MAX
+        && ((!(dc.__lq && dc.__lq.length) && linkRoom(p, dc, g[0].length)) || performance.now() - (dc.__gt || 0) >= LINK_WAIT_MS)) { dc.__gt = performance.now(); linkPut(p, dc, g.shift()); }
+      if (dc.readyState !== 'open') g.length = 0;
     }
     function gossipWaits(dc, str, p) {
       const q = dc.__gq || (dc.__gq = []);
       const held = !pipeFirstDone(dc) && pipeLink(p);
-      if (!q.length && !held && dc.bufferedAmount <= GOSSIP_BUF_MAX) return false;
+      if (!q.length && !held && dc.bufferedAmount <= GOSSIP_BUF_MAX && !(dc.__lq && dc.__lq.length) && linkRoom(p, dc, str.length)) return false;
       if (q.length >= GOSSIP_Q_MAX) q.shift();
       q.push(str);
-      if (!held) gossipDrain(dc);
+      if (!held) linkDrain(p, dc);
       if (!dc.__gqWired) {
         dc.__gqWired = true;
         try { dc.bufferedAmountLowThreshold = GOSSIP_BUF_MAX >> 1; } catch (e) {}
-        dc.addEventListener('bufferedamountlow', () => { if (!pipeFirstDone(dc) && pipeLink(p)) return; gossipDrain(dc); });
+        dc.addEventListener('bufferedamountlow', () => { linkDrain(p, dc); });
       }
       return true;
     }
@@ -9618,7 +9668,7 @@
         webUp: (pid) => { const w = turnWeb.get(pid); return !!w && w.up(); },
         webClose: (pid) => { const w = turnWeb.get(pid); if (w) { turnWeb.delete(pid); try { w.close('link closed'); } catch (e) {} } },
         log: turnNote,
-        changed: (pid) => { const p = peers.get(pid); if (p) { turnApplyVideo(p); if (p.dc && !pipeLink(p)) gossipDrain(p.dc); } changed('turnPaint'); },
+        changed: (pid) => { const p = peers.get(pid); if (p) { turnApplyVideo(p); if (p.dc && !pipeLink(p)) linkDrain(p, p.dc); } changed('turnPaint'); },
         granted: () => { if (turnLinks) turnSubApply(turnLinks.subAsk()); },   // SUB.2.9: everybody else who asks waits for my door to open: my seat goes there now, not at the next step
         // SUB.8: a pipe of mine is its own standby from now on (the pipe moved to a better path): nothing media rides this pc
         // any more, and a standby's channel carries no 'mx-end'. So each end ends, by itself, what the pipe carried: my jobs
@@ -9760,6 +9810,9 @@
           if (!sel) st.forEach((x) => { if (!sel && x.type === 'candidate-pair' && x.nominated && x.state === 'succeeded') sel = x; });
           if (!turnLinks) return;
           { const lc = sel && by.get(sel.localCandidateId); if (lc && lc.url) turnLinks.onServer(pid, String(lc.url).replace(/^turns?:/, '').split('?')[0]); }
+          // TURN.23.3: the voice this link sends, bytes a second on the wire (63 a packet over the sound itself, measured)
+          { let b = 0; st.forEach((x) => { if (x.type === 'outbound-rtp' && x.kind === 'audio') b += (+x.bytesSent || 0) + 63 * (+x.packetsSent || 0); });
+            const t = Date.now(), w = p.__vw; if (w && t > w[1]) p.voiceWire = Math.max(0, (b - w[0]) * 1000 / (t - w[1])); p.__vw = [b, t]; }
           const bps = sel && +sel.availableOutgoingBitrate;
           if (!(bps > 0)) return;
           // congestion: the loss the far end reports on my video (RTCP receiver reports), and the selected pair's round trip
