@@ -25,7 +25,7 @@
   var R = null, home = null, link = null, key = null, state = 'idle', homePid = '', pendingChal = '', homeGen = 0;   // homeGen: bumped whenever the home seat or its channel changes
   var sk = null;   // this session's key (js/remotectl/pair.js sessionKey): made at the unlock, forgotten when the session ends
   var relock = false;   // the home's idle lock (RC_IDLE_MS): the session stays on; touch waits for this phone's unlock
-  var sender = null, video = null, audio = null, micTrack = null, camTrack = null, camFacing = 'user';
+  var sender = null, video = null, audio = null, micTrack = null, camTrack = null, camFacing = 'user', camWait = null;
   var stats = { acks: 0, stale: 0, lat: [], refused: [] };
 
   // Which end this page is: a pairing link or a kept home makes it the phone; a home computer's pairing screen, or a
@@ -260,7 +260,7 @@
       if (cut >= 0) { sender.push({ t: 'text', s: v.slice(0, cut + 1) }); i.value = v.slice(cut + 1); }
     });
     $('rc-mic').onclick = function () { setMic(!micTrack); };
-    $('rc-cam').onclick = function () { setCam(camTrack ? null : camFacing); };
+    $('rc-cam').onclick = function () { setCam(camTrack || camWait ? null : camFacing); };
     $('rc-end').onclick = function () { send({ t: 'bye' }); state = 'ended'; sk = null; relock = false; R.proven(''); stopLocal(); R.voiceIn(null); R.cameraIn(null); startCard('Ended.', 'Connect again', connectTap); };
   }
 
@@ -278,12 +278,17 @@
       micTrack = s.getAudioTracks()[0]; R.voiceIn(micTrack); paintBtns(); send(mediaMsg());
     }, function () { say('The microphone was not allowed.'); });
   }
+  // The background this phone's owner chose in a meeting (js/meet-bgfx.js) covers this camera too, and comes with the page's last
+  // scripts: until they have run the camera is not opened, so the room behind never shows. Off, or the session's end, takes the tap back.
+  function camReady() { var f = camWait; camWait = null; if (f) setCam(f); }
   function setCam(facing) {
+    camWait = null;
     if (camTrack) { camTrack.stop(); camTrack = null; R.cameraIn(null); }
     if (!facing) { paintBtns(); send(mediaMsg()); return; }
     if (state !== 'on') { say('The camera turns on once the session is on.'); paintBtns(); return; }
     if (!onlyHome()) { say('Someone else is in the session room: the camera stays off.'); paintBtns(); return; }
     camFacing = facing;
+    if (root.GifOS.after && root.GifOS.after(camReady, 'camera')) { camWait = facing; say('The camera is starting…'); return; }
     root.navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 320 }, height: { ideal: 180 }, frameRate: { ideal: 12 } } }).then(function (s) {
       if (!sessionOn() || camTrack) { dropStream(s); return; }
       camTrack = s.getVideoTracks()[0]; R.cameraIn(camTrack, 0); paintBtns(); send(mediaMsg());
@@ -317,7 +322,7 @@
     $('rc-open-no').onclick = function () { box.hidden = true; };
   }
   function mediaMsg() { return { t: 'media', mic: !!micTrack, cam: camTrack ? camFacing : '' }; }
-  function stopLocal() { if (micTrack) { micTrack.stop(); micTrack = null; } if (camTrack) { camTrack.stop(); camTrack = null; } paintBtns(); }
+  function stopLocal() { camWait = null; if (micTrack) { micTrack.stop(); micTrack = null; } if (camTrack) { camTrack.stop(); camTrack = null; } paintBtns(); }
 
   function attach(routes) {
     R = routes;
