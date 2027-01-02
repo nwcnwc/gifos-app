@@ -1256,7 +1256,7 @@
     // everybody's. (A ban's new key changes the proof: the room goes on, and I list myself again.) Till the door has
     // answered I register nothing.
     let lockCut = null;   // the proof the cut connection had passed
-    function seatThroughDoor() { lockHold = false; lockCut = null; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; steps++; penv.doorListsGone(); raw.lockDoor(); }
+    function seatThroughDoor() { lockHold = false; lockCut = null; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; steps++; penv.doorListsGone(); if (typeof opts.onDoorStep === 'function') opts.onDoorStep(); raw.lockDoor(); }
     const lockEnds = () => { const l = lockNow(); return lockHold || lockCut !== null || !!(l && l.door); };
     const iAmAGreeter = () => !lockEnds() && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
     // Is this peer already IN the room? Occupancy is the membership roll, so a

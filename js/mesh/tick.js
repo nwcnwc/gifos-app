@@ -552,6 +552,7 @@
     lockDoor() {
       this.trace('L8.56-LOCK', this.id, this.hasCoord ? this.coord : null, 'state=%d', this.state);
       this.haveRoster = false; this.roster.length = 0; this.drainAt = 0;
+      this.lastGreeters = []; this.lastGreetersAt = []; this.greetersAt = -1; this.gateway = -1; this.lastAsked = -1;   // L8.56.6: that room's door goes with it: the pages it listed have been sent away, and the door's own answer is the only word I wait for
       if (this.state === 3 && this.hasCoord) this.requeue('L8.56-lock'); else this.join();
     },
     // C++: mesh_seat.inc:Seat::drainOrReenter
