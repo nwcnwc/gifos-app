@@ -5793,6 +5793,9 @@
       try { mos = mosIn && typeof mosIn.get === 'function' ? mosIn : null; } catch (e) { mos = null; }
       const holdsStage = (id) => !!mos && id !== 'me' && id !== myId && !!mos.get('stg:' + id) && !!stgNow() && stgSet.has(id);
       const pipeOne = (id) => !!mos && id !== 'me' && id !== myId && !!mos.get('subu:' + id) && !!turnLinks && turnLinks.farOne(id) && isPipePeer(id, 'play');   // the link's room mix is that person's voice alone
+      // SUB.13.2.4 ONE SOUND EACH WAY: on a seat link the far person is heard in the link's mix, with the others it carries, and their own
+      // stream is silent: their own word that they talk (the fold's talk set, L6.2) frames them
+      const mixed = (id) => !!mos && turnSeat(id) && !!mos.get('subu:' + id), mixTalk = (id) => mixed(id) && (roomDig().talk || []).some((e) => e.id === id && !!(e.f & 2));
       // The same verdict frames a person's own Stage picture (the view's Stage tile, its 'stageView' sink).
       const frameStage = (pid, on) => {
         const s = sinks.get('stageView:' + pid), el = s && s.el;
@@ -5828,7 +5831,7 @@
           if (speakingOf.get(id)) { t.tile.classList.remove('speaking'); speakingOf.set(id, false); }
           continue;
         }
-        const loud = voiceOn(id, holdsStage(id) ? (stageVoice.meter(id) || m) : (pipeOne(id) && pipeVoice.meter(id)) || m);
+        const loud = voiceOn(id, holdsStage(id) ? (stageVoice.meter(id) || m) : (pipeOne(id) && pipeVoice.meter(id)) || m) || mixTalk(id);
         const speaking = heldOn(id, loud, liveMic(id));
         t.tile.classList.toggle('speaking', speaking);
         if (id === 'me' ? !!(myStatus.stg || myStatus.sso) : holdsStage(id)) frameStage(id === 'me' ? myId : id, speaking);
@@ -5853,14 +5856,14 @@
       if (mos && mos.size) for (const k of mos.keys()) {
         if (typeof k !== 'string' || k.indexOf('subu:') !== 0) continue;
         const id = k.slice(5);
-        if (meters.has(id) || !pipeOne(id)) continue;
+        if (meters.has(id) || !(pipeOne(id) || mixed(id))) continue;
         const m = pipeVoice.meter(id), t = peers.get(id);
-        const on = !!m && heldOn(id, voiceOn(id, m), liveMic(id));
+        const on = !!m && heldOn(id, pipeOne(id) ? voiceOn(id, m) : mixTalk(id), liveMic(id));
         if (m) speakingOf.set(id, on); else speakingOf.delete(id);
         if (t && t.tile) t.tile.classList.toggle('speaking', on);
       }
       if (pipeVoice.all.size) for (const id of Array.from(pipeVoice.all.keys())) {
-        if (pipeOne(id)) continue;
+        if (pipeOne(id) || mixed(id)) continue;
         pipeVoice.drop(id);
         if (!meters.has(id)) { speakingOf.delete(id); voiceHeardAt.delete(id); const t = peers.get(id); if (t && t.tile) t.tile.classList.remove('speaking'); }
       }
