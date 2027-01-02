@@ -267,7 +267,6 @@
     LIBRARY_RETRY_MS: 2000,   // ms
     LINK_DATA_MAX: 12000,   // bytes
     LINK_TICK_MS: 1000,   // ms
-    LINK_WAIT_MS: 1000,   // ms
     LOST_OFFER_MS: 1000,   // ms
     MASS_MANY: 3,   // count
     MAX_OUT_SEC: 8,   // s

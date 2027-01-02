@@ -8281,67 +8281,43 @@
     // goes out (p.voiceWire, read at each link look), never under half of LINK_DATA_MAX. What waits: a dial another pair
     // walks through me or I walk (fsig: 13 KB in one second when a pair is dialled again), ahead of the beats; the beats in
     // their order; then gossip. Everything else goes at once and is counted. A seat's other words (a goodbye, a greeting, a move)
-    // take along, in front of them, what waits. A dial or a beat waits LINK_WAIT_MS at most, then goes whatever the count; gossip sends
+    // take along, in front of them, what waits. A dial or a beat waits LINK_TICK_MS at most, then goes whatever the count; gossip sends
     // one frame in that time whatever the count, so a chat line always gets through.
-    const LINK_DATA_MAX = __G.timings.LINK_DATA_MAX, LINK_WAIT_MS = __G.timings.LINK_WAIT_MS, LINK_TICK_MS = __G.timings.LINK_TICK_MS,
-      LINK_BEATS = new Set(['PHONE', 'PONG', 'S1SYNC', 'PIPE']),
-      thinLink = (p) => { try { return !!turnLinks.thin(p.id); } catch (e) { return false; } },
+    // One queue a channel (dc.__gq: when, what, its class: 1 dial, 2 beat, 3 gossip), on every link; only a thin link counts.
+    const LINK_DATA_MAX = __G.timings.LINK_DATA_MAX, LINK_TICK_MS = __G.timings.LINK_TICK_MS, LINK_BEATS = new Set(['PHONE', 'PONG', 'S1SYNC', 'PIPE']),
       linkWire = (n) => n + 69 * Math.ceil(n / 1180);   // a packet: TURN channel 4, DTLS 37, SCTP 28
-    function linkRoom(p, dc, n) {
-      if (!thinLink(p)) return true;
-      const w = dc.__lw || [], t = performance.now() - LINK_TICK_MS;
-      while (w.length && w[0][0] <= t) w.shift();
-      return !w.length || w.reduce((a, x) => a + x[1], linkWire(n)) <= Math.max(LINK_DATA_MAX / 2, Math.min(LINK_DATA_MAX, LINK_DATA_MAX * 2 - (p.voiceWire || 0)));
-    }
-    function linkPut(p, dc, str) {
-      if (thinLink(p)) (dc.__lw || (dc.__lw = [])).push([performance.now(), linkWire(str.length)]);
-      try { dc.send(str); } catch (e) {}
-    }
+    function linkPut(dc, str) { (dc.__lw || (dc.__lw = [])).push([performance.now(), linkWire(str.length)]); try { dc.send(str); } catch (e) {} }
     function linkSay(p, dc, msg, str, bulk) {
-      if (bulk) { if (!gossipWaits(dc, str, p)) linkPut(p, dc, str); return; }
-      const q = dc.__lq || (dc.__lq = []), m = (msg.k === 'mesh' || msg.k === 'fmesh') && msg.m, t = m ? String((m.f || m).t) : '';
-      const dial = msg.k === 'fsig';
-      if (dial || (LINK_BEATS.has(t) && (t !== 'PIPE' || pipeFirstDone(dc)))) {
-        if ((dial ? q[0] && q[0][2] : q.length) || !linkRoom(p, dc, str.length)) {
-          const i = dial ? q.findIndex((x) => !x[2]) : -1;
-          q.splice(i < 0 ? q.length : i, 0, [performance.now(), str, dial]); linkDrain(p, dc); return;
-        }
-      } else if (m && t.indexOf('ROUTE')) while (q.length) linkPut(p, dc, q.shift()[1]);
-      linkPut(p, dc, str); pipeFirstSent(dc, msg, p);
-    }
-    function linkDrain(p, dc) {
-      const q = dc.__lq || [], now = performance.now();
-      if (dc.readyState !== 'open') q.length = 0;
-      while (q.length) {
-        let i = q.findIndex((x) => now - x[0] >= LINK_WAIT_MS);
-        if (i < 0) { if (!linkRoom(p, dc, q[0][1].length)) break; i = 0; }
-        linkPut(p, dc, q.splice(i, 1)[0][1]);
+      const q = dc.__gq || (dc.__gq = []), m = (msg.k === 'mesh' || msg.k === 'fmesh') && msg.m, t = m ? String((m.f || m).t) : '',
+        c = bulk ? 3 : msg.k === 'fsig' ? 1 : LINK_BEATS.has(t) && (t !== 'PIPE' || pipeFirstDone(dc)) ? 2 : 0;
+      if (c) {
+        if (c > 2 && q.length >= GOSSIP_Q_MAX) q.splice(q.findIndex((x) => x[2] > 2), 1);
+        const i = q.findIndex((x) => x[2] > c);
+        q.splice(i < 0 ? q.length : i, 0, [performance.now(), str, c]);
       }
-      const held = !pipeFirstDone(dc) && pipeLink(p);
-      if (!held) gossipDrain(dc, p);
-      if (dc.__lt || !(q.length || (!held && dc.__gq && dc.__gq.length && thinLink(p)))) return;
-      const w = dc.__lw || [];
-      dc.__lt = setTimeout(() => { dc.__lt = 0; linkDrain(p, dc); }, Math.max(10, Math.min(w.length ? w[0][0] + LINK_TICK_MS : Infinity, Math.min(now, ...q.map((x) => x[0])) + LINK_WAIT_MS) - now));
+      if (c || (m && t.indexOf('ROUTE'))) linkDrain(p, dc, !c);
+      if (!c) { linkPut(dc, str); pipeFirstSent(dc, msg, p); }
     }
-    function gossipDrain(dc, p) {
-      const g = dc.__gq; if (!g) return;
-      while (g.length && dc.readyState === 'open' && dc.bufferedAmount <= GOSSIP_BUF_MAX
-        && ((!(dc.__lq && dc.__lq.length) && linkRoom(p, dc, g[0].length)) || performance.now() - (dc.__gt || 0) >= LINK_WAIT_MS)) { dc.__gt = performance.now(); linkPut(p, dc, g.shift()); }
-      if (dc.readyState !== 'open') g.length = 0;
-    }
-    function gossipWaits(dc, str, p) {
-      const q = dc.__gq || (dc.__gq = []);
-      const held = !pipeFirstDone(dc) && pipeLink(p);
-      if (!q.length && !held && dc.bufferedAmount <= GOSSIP_BUF_MAX && !(dc.__lq && dc.__lq.length) && linkRoom(p, dc, str.length)) return false;
-      if (q.length >= GOSSIP_Q_MAX) q.shift();
-      q.push(str);
-      if (!held) linkDrain(p, dc);
-      if (!dc.__gqWired) {
+    function linkDrain(p, dc, all) {
+      const q = dc.__gq || [], now = performance.now(), held = !pipeFirstDone(dc) && pipeLink(p), w = dc.__lw = (dc.__lw || []).filter((x) => x[0] > now - LINK_TICK_MS);
+      let thin = false; try { thin = turnLinks.thin(p.id); } catch (e) {}
+      const may = (x) => x[2] < 3 || (!held && dc.bufferedAmount <= GOSSIP_BUF_MAX),
+        room = (x) => !thin || !w.length || w.reduce((a, y) => a + y[1], linkWire(x[1].length)) <= Math.max(LINK_DATA_MAX / 2, Math.min(LINK_DATA_MAX, LINK_DATA_MAX * 2 - (p.voiceWire || 0))),
+        since = (x) => (x[2] < 3 ? x[0] : dc.__gt || 0);
+      if (dc.readyState !== 'open') q.length = 0;
+      for (;;) {
+        let i = q.findIndex((x) => may(x) && ((all && x[2] < 3) || now - since(x) >= LINK_TICK_MS));
+        if (i < 0 && q[0] && may(q[0]) && room(q[0])) i = 0;
+        if (i < 0) break;
+        const x = q.splice(i, 1)[0]; if (x[2] > 2) dc.__gt = now;
+        linkPut(dc, x[1]);
+      }
+      if (thin && q[0] && !dc.__lt) dc.__lt = setTimeout(() => { dc.__lt = 0; linkDrain(p, dc); }, Math.max(10, Math.min(now, ...w.map((x) => x[0]), ...q.filter(may).map(since)) + LINK_TICK_MS - now));
+      if (q[0] && !dc.__gqWired) {
         dc.__gqWired = true;
         try { dc.bufferedAmountLowThreshold = GOSSIP_BUF_MAX >> 1; } catch (e) {}
-        dc.addEventListener('bufferedamountlow', () => { linkDrain(p, dc); });
+        dc.addEventListener('bufferedamountlow', () => linkDrain(p, dc));
       }
-      return true;
     }
     // Channel bytes I sent, by kind (mesh frames by type, beats by status kind):
     // what a test reads to say which traffic grows with the room.
@@ -9811,8 +9787,8 @@
           if (!turnLinks) return;
           { const lc = sel && by.get(sel.localCandidateId); if (lc && lc.url) turnLinks.onServer(pid, String(lc.url).replace(/^turns?:/, '').split('?')[0]); }
           // TURN.23.3: the voice this link sends, bytes a second on the wire (63 a packet over the sound itself, measured)
-          { let b = 0; st.forEach((x) => { if (x.type === 'outbound-rtp' && x.kind === 'audio') b += (+x.bytesSent || 0) + 63 * (+x.packetsSent || 0); });
-            const t = Date.now(), w = p.__vw; if (w && t > w[1]) p.voiceWire = Math.max(0, (b - w[0]) * 1000 / (t - w[1])); p.__vw = [b, t]; }
+          { const t = Date.now(); let b = 0; st.forEach((x) => { if (x.type === 'outbound-rtp' && x.kind === 'audio') b += x.bytesSent + 63 * x.packetsSent; });
+            const w = p.__vw || [b, 0]; p.voiceWire = (b - w[0]) * 1000 / (t - w[1]); p.__vw = [b, t]; }
           const bps = sel && +sel.availableOutgoingBitrate;
           if (!(bps > 0)) return;
           // congestion: the loss the far end reports on my video (RTCP receiver reports), and the selected pair's round trip
