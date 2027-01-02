@@ -2,6 +2,25 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.142",
+      "date": "2027-01-02",
+      "headline": "Steadier locks, and every tap counts",
+      "critical": true,
+      "fixes": [
+        "Fixed: after a meeting was locked with a password, somebody coming back in could be left waiting outside for up to 20 seconds.",
+        "Fixed: when a host locked a room, the room could hold on to a list of people from before the lock.",
+        "An old goodbye no longer counts against somebody who has already come back.",
+        "Fixed: a click on Admit could do nothing, so the person waiting stayed outside.",
+        "Fixed: a tap on the meeting's controls could do nothing if they faded at that moment.",
+        "Fixed: somebody on the Stage could fall silent for another person after a connection change, mostly in Safari.",
+        "When somebody who was passing on the sound leaves, the others hear the meeting again sooner.",
+        "Fixed: two people given the same seat in a big meeting are sorted out sooner.",
+        "If your device loses one of its two networks, words and apps come back sooner.",
+        "Remote Control: the camera waits until your chosen background is ready, and says so if it can't be loaded.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.141",
       "date": "2027-01-02",
       "headline": "Easier joining from behind firewalls",
