@@ -468,9 +468,9 @@
       return false;
     }
     // C++: mesh_link.inc:fabricStep   [end: L8.61.2]
-    function fabricStep(me) { lEnsure(me); const o = S.ROOMOLD[me] ||= new Set(); for (const x of [...P.LINKPEERS[me], ...P.ERASED || []]) o.add(x); }
+    function fabricStep(me) { lEnsure(me); for (const x of [...P.LINKPEERS[me], ...P.ERASED]) S.ROOMOLD[me].add(x); }
     // C++: mesh_link.inc:fabricBefore
-    function fabricBefore(me, x) { return !!S.ROOMOLD[me]?.has(x); }
+    function fabricBefore(me, x) { lEnsure(me); return S.ROOMOLD[me].has(x); }
     // C++: mesh_link.inc:fabricFound   [end: L8.61, a founder's page lets go of every pc it holds, a door too]
     function fabricFound(me) { if (!lv.LINKMODEL || me < 0) return 0; lEnsure(me); let n = 0; const ps = P.LINKPEERS[me].slice(); for (const x of ps) { const L = linkFind(me, x); if (!L || L.state !== LK_OPEN) continue; L.outside = 0; l22Close(me, x); n++; } return n; }
     // C++: mesh_link.inc:fabricDropHalf   [end: D6c.1, my end lets go of every pc it reads half-open]
