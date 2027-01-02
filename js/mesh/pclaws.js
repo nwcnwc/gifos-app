@@ -55,7 +55,7 @@
   function newLink() {
     return {
       state: LK_NONE, view: [LK_NONE, LK_NONE], half: 0, stuck: false, leverHalf: false, wasOpen: false, carried: false,
-      epoch: 0, openEp: 0, room: [0, 0], dialAt: -1, halfAt: -1, askAt: -1000000, txAt: [-1, -1], nnAt: [-1, -1], nnAsk: [-1000000, -1000000],
+      epoch: 0, openEp: 0, dialAt: -1, halfAt: -1, askAt: -1000000, txAt: [-1, -1], nnAt: [-1, -1], nnAsk: [-1000000, -1000000],
       arrAt: [-1, -1], q: [], openAt: -1, outside: 0, dialBy: -1, dialT: -3, dialHow: 0, callClosed: false, gone: 0,
       chAt: [-1, -1], agreed: [false, false], hold: [[], []], closingAt: [-1, -1], farAsk: [-1000000, -1000000], uplink: false, upVia: -1, dHeard: 0, dPlaced: 0,
       backAt: [-1, -1], dBorn: -1, dProg: -1, dOpenAt: -1, dAsked: false, dHomed: false, dHomedE: false, dGw: false, dIn: false, dSat: false, dHoAt: -1, dWait: -1,
@@ -468,11 +468,11 @@
       return false;
     }
     // C++: mesh_link.inc:fabricStep   [end: L8.61.2]
-    function fabricStep(me) { S.ROOMSTEP[me] = (S.ROOMSTEP[me] || 0) + 1; }
-    // C++: mesh_link.inc:fabricBefore   [end: x's pc opened before my last step]
-    function fabricBefore(me, x) { const L = linkFind(me, x); return !!L && L.room[lEnd(me, x)] < S.ROOMSTEP[me]; }
+    function fabricStep(me) { lEnsure(me); S.ROOMOLD[me] = new Set([...S.ROOMOLD[me] || [], ...P.LINKPEERS[me], ...P.ERASED || []]); }
+    // C++: mesh_link.inc:fabricBefore
+    function fabricBefore(me, x) { return !!S.ROOMOLD[me]?.has(x); }
     // C++: mesh_link.inc:fabricFound   [end: L8.61, a founder's page lets go of every pc it holds, a door too]
-    function fabricFound(me) { if (!lv.LINKMODEL || me < 0) return 0; lEnsure(me); fabricStep(me); let n = 0; const ps = P.LINKPEERS[me].slice(); for (const x of ps) { const L = linkFind(me, x); if (!L || L.state !== LK_OPEN) continue; L.outside = 0; l22Close(me, x); n++; } return n; }
+    function fabricFound(me) { if (!lv.LINKMODEL || me < 0) return 0; lEnsure(me); let n = 0; const ps = P.LINKPEERS[me].slice(); for (const x of ps) { const L = linkFind(me, x); if (!L || L.state !== LK_OPEN) continue; L.outside = 0; l22Close(me, x); n++; } return n; }
     // C++: mesh_link.inc:fabricDropHalf   [end: D6c.1, my end lets go of every pc it reads half-open]
     function fabricDropHalf(me) { if (!lv.LINKMODEL) return; lEnsure(me); const ps = P.LINKPEERS[me].slice(); for (const x of ps) { const L = linkFind(me, x); if (L && L.state === LK_OPEN && (L.half & (1 << lEnd(me, x)))) l22Close(me, x); } }
     // C++: mesh_link.inc:l23CloseAlone   [end]
