@@ -11632,7 +11632,15 @@
     function onDialRequest(p) {
       // From the pair's initiator a name is never an ask: it rides ahead of its offer (relayBootSend). That dial is on its way (politeWaits).
       if (p && p.id && !iInitiate(p.id)) p.initHeardAt = Date.now();
-      const pLive = p.connected && p.dc && p.dc.readyState === 'open';
+      let pLive = p.connected && p.dc && p.dc.readyState === 'open';
+      // It asks for a dial, so it holds no channel, and mine still reads open: a page that lost its network closes its end and
+      // mine hears of it only when ICE gives up (25 s). So the channel itself is asked (wping). The next ask that finds it
+      // unanswered for WAKE_PROBE_MS is believed; a channel that carries answers in one round trip and stays.
+      if (pLive && iInitiate(p.id)) {
+        const now = Date.now(), a = p.askProbe;
+        if (a && a.dc === p.dc) pLive = now - a.at < WAKE_PROBE_MS;
+        else { p.askProbe = { dc: p.dc, at: now }; dcSend(p, { k: 'wping' }); }
+      }
       const answering = !!(p.pc && p.neg && p.neg.answerSetting === p.pc && p.pc.signalingState === 'have-local-offer');   // the answer is being set: the name that rides behind it is no ask
       const unanswered = !!(p.pc && p.pc.signalingState === 'have-local-offer') && !answering;
       const bounced = unanswered && p.offerSentPc === p.pc && (p.offerNoSockAt || 0) >= (p.offerSentAt || 0);   // the relay said nosock after this offer left
@@ -18504,7 +18512,7 @@
       } else if (m.k === 'doorwait') {
         doorTold(p, dc);            // a door holds my knock while it checks the room's plan: my seat founds nothing meanwhile
       } else if (m.k === 'wpong') {
-        p.wakePongAt = Date.now();
+        p.wakePongAt = Date.now(); p.askProbe = null;
       } else if (m.k === 'bye') {
         // The peer's own farewell (sendMeshLeave, D2's app-level echo): an
         // ANNOUNCED departure — remove them from the human view now. Sealed
