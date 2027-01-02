@@ -549,7 +549,7 @@
     // C++: mesh_seat.inc:Seat::l8612Old
     // L8.61.2 A GOODBYE SPEAKS FOR THE ROOM ITS LINK BELONGED TO: via's pc opened before my last step (my lock, my founding), and did not come along
     l8612Old(via) {
-      return this.f.fabricBefore(this.id, via) && !(this.hasCoord && this.state === 3 && this.f.fabricLinkOpen(this.id, via) && Array.from(this.occ.values()).includes(via));
+      return this.f.fabricBefore(this.id, via) && !(this.state === 3 && this.f.fabricLinkOpen(this.id, via) && Array.from(this.occ.values()).includes(via));
     },
     // C++: mesh_seat.inc:Seat::lockDoor
     // L8.56 THE LOCK CARRIES ITS KEEPER: the host's order ended the room I sit in, and the relay took my knock with the lock.
