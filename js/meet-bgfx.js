@@ -22,18 +22,22 @@
  * Cache Storage. The worker makes no network request.
  *
  * PHONES: Blur only, at a lower mask rate. THE LOAD GUARD steps the mask rate down when
- * the model takes too much of a core, and turns the effect off (the camera goes out as
- * it would with None) when even the slowest rate or the composite itself costs too
- * much, the power level is low, or the meeting's own load guard has started shedding. A device that cannot run the model at all (no
- * WebAssembly SIMD, no workers, very little memory: older iPhones) offers None only.
+ * the model takes too much of a core, and holds the effect when even the slowest rate or
+ * the composite itself costs too much, the power level is low, or the meeting's own load
+ * guard has started shedding. A device that cannot run the model at all (no WebAssembly
+ * SIMD, no workers, very little memory: older iPhones) offers None only.
+ *
+ * ONE RULE WHILE THE EFFECT CANNOT RUN (a hold, whatever its reason: hold()): the same canvas goes on and the whole frame
+ * wears the background blur, as before the first mask. A line on the page says so (sayLine), and only its button sends the
+ * camera as it is, for this meeting. The effect comes back by itself. A frame that cannot be painted is not sent.
  *
  * Remembered per device (localStorage). An uploaded picture is kept on this device only.
  *
  *   GifOS.meetBgfx.choice()           { mode: 'none'|'blur'|'image', img }
  *   GifOS.meetBgfx.setChoice(c)       store it and tell the listeners (the pipe rebuilds)
- *   GifOS.meetBgfx.wants()            the pipe must composite (an effect is chosen and can run here)
- *   GifOS.meetBgfx.nativeSync(track)  apply / undo the camera's own background blur; true when it covers the choice
- *   GifOS.meetBgfx.paint(ctx, src, g) composite one frame into ctx (g: geometry + the privacy blur); false = not drawn
+ *   GifOS.meetBgfx.wants()            the pipe must composite (an effect is chosen and the camera's own does not cover it)
+ *   GifOS.meetBgfx.nativeSync(track)  ask for / undo the camera's own background blur
+ *   GifOS.meetBgfx.paint(ctx, src, g) composite one frame into ctx (g: geometry + the privacy blur); false = no effect is wanted; a throw = nothing may be sent
  *   GifOS.meetBgfx.release()          the pipe stopped: hand the processor back
  *   GifOS.meetBgfx.status()           what runs, for the picker's note and for tests
  *   GifOS.meetBgfx.fillPicker(el, t)  the camera pop-up's Background group (el: the pop-up)
@@ -56,21 +60,22 @@
   const DIR = here + 'bgfx/';
   const BUILTINS = ['dusk', 'studio', 'bokeh'];
   // The numbers of the effect (shares and frame counts, no times): see the comments where each is used.
-  const T = function () { return GifOS.timings || {}; };
   // The background blur is the sender's Max privacy blur: the strength that hides a face also hides a room.
-  const BG_BLUR_FRAC = function () { return T().BLUR_MAX_FRAC || 0.045; };
+  const BG_BLUR_FRAC = (GifOS.timings || {}).BLUR_MAX_FRAC || 0.045;
   const SEG_W = 256;                // the model reads a small copy (its own input is 256 square)
   const RUNGS_DESK = [1, 2, 3];     // a mask every Nth painted frame
   const RUNGS_PHONE = [2, 3, 4];
   const SHARE_HI = 0.5, SHARE_HI_PHONE = 0.35, SHARE_LO = 0.15;  // the model's share of one core
   const MAIN_HI = 0.25, MAIN_HI_PHONE = 0.35;   // the composite's share of the main thread
   const HOLD_N = 30, EASE_N = 90;   // frames over a limit before a step down / under it before a step up
+  const SAY_N = 300, REST_N = 900;  // frames without a mask before the line says so / in a hold before the effect is tried again (twice as many each time)
 
   // ---- the device -------------------------------------------------------------------
   const SIMD_PROBE = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
-  function unsupported(nav) {
-    nav = nav || root.navigator || {};
-    const W = root.WebAssembly;
+  let cant;   // read once
+  function unsupported() { return cant === undefined ? (cant = probe()) : cant; }
+  function probe() {
+    const nav = root.navigator || {}, W = root.WebAssembly;
     if (!W || typeof W.validate !== 'function') return 'wasm';
     try { if (!W.validate(new Uint8Array(SIMD_PROBE))) return 'simd'; } catch (e) { return 'simd'; }
     if (typeof root.Worker !== 'function') return 'worker';
@@ -84,14 +89,6 @@
     const MP = GifOS.meetPower;
     try { return !!(MP && MP.mobileDevice(root.navigator)); } catch (e) { return false; }
   }
-  const ctxFilterOK = (function () {
-    try {
-      const c = root.document.createElement('canvas'); c.width = c.height = 12;
-      const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 12, 12);
-      x.filter = 'blur(3px)'; x.fillStyle = '#fff'; x.fillRect(4, 4, 4, 4); x.filter = 'none';
-      return x.getImageData(2, 2, 1, 1).data[0] > 8;
-    } catch (e) { return false; }
-  })();
 
   // ---- the choice -------------------------------------------------------------------
   let cur = (function () {
@@ -102,49 +99,48 @@
     return { mode: 'none', img: 'dusk' };
   })();
   const listeners = [];
-  function notify() { for (const fn of listeners.slice()) { try { fn(choice()); } catch (e) {} } }
-  // A step back (the load guard, low power, a failed start) rebuilds the pipe without the effect,
-  // after the current paint has finished.
-  function stepBack(why) { busy = why; release(); Promise.resolve().then(notify); }
+  function notify() { for (const fn of listeners) { try { fn(choice()); } catch (e) {} } }
   function choice() {
     // A phone offers Blur only: a picture chosen on it reads as Blur.
-    if (cur.mode === 'image' && phone()) return { mode: 'blur', img: cur.img };
-    return { mode: cur.mode, img: cur.img };
+    return { mode: plain ? 'none' : cur.mode === 'image' && phone() ? 'blur' : cur.mode, img: cur.img };
   }
   function setChoice(c) {
     const mode = c && (c.mode === 'blur' || c.mode === 'image') ? c.mode : 'none';
     cur = { mode: mode, img: String((c && c.img) || cur.img || 'dusk') };
     try { if (mode === 'none') root.localStorage.removeItem(KEY); else root.localStorage.setItem(KEY, JSON.stringify(cur)); } catch (e) {}
-    busy = ''; rungI = startRung();             // a pick of their own lifts a step back
-    if (failed && failed.indexOf('unsupported') !== 0) failed = '';   // and tries a failed start again
+    plain = false; held = ''; since = 0; rest = REST_N; rungI = startRung();   // a pick of their own starts afresh
     picture = null; pictureKey = '';
-    guard.share = 0; guard.main = 0; guard.over = 0; guard.under = 0; guard.mainOver = 0; guard.n = 0; guard.gap = 0; lastPaintAt = 0;
+    guard = zero(); lastPaintAt = 0;
     if (mode === 'none') release();
     notify();
   }
-  function onChange(fn) { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; }
+  function onChange(fn) { listeners.push(fn); }
 
   // ---- the load guard ---------------------------------------------------------------
-  let busy = '';            // '' | 'load' | 'power': stepped back to no effect until the next pick or more power
-  let powerFn = null, shedFn = null;
-  let lastPower = 'full';
-  function powerLevel() { try { const p = powerFn ? powerFn() : null; return (p && p.level) || 'full'; } catch (e) { return 'full'; } }
+  let held = '';            // why the effect is on hold ('power', 'load', 'model: …'), '' when it may run
+  let plain = false;        // the person said "as it is": None until this meeting's page ends or they pick again
+  let since = 0, rest = REST_N;   // painted frames since the last mask (or the hold's start); the frames a hold lasts
+  let powerFn = null, shedFn = () => 0;
+  function powerLevel() { try { return powerFn().level; } catch (e) { return 'full'; } }
   function rungs() { return phone() ? RUNGS_PHONE : RUNGS_DESK; }
   function startRung() { return powerLevel() === 'save' && !phone() ? 1 : 0; }
   let rungI = 0;
-  const guard = { share: 0, main: 0, over: 0, under: 0, mainOver: 0, n: 0, gap: 0 };
-  function readPower() {
-    const lv = powerLevel();
-    if (lv !== lastPower) {
-      // More power lifts a power step back; less takes the effect off at 'low'.
-      if (busy === 'power' && lv !== 'low') { busy = ''; rungI = startRung(); Promise.resolve().then(notify); }
-      lastPower = lv;
-    }
-    if (lv === 'low' && !busy && cur.mode !== 'none') stepBack('power');
-    // The meeting's own load guard (L29): a device that has started shedding its forwards gives up the effect first,
-    // until the person picks again.
-    let shed = 0; try { shed = shedFn ? (shedFn() | 0) : 0; } catch (e) { shed = 0; }
-    if (shed >= 1 && !busy && cur.mode !== 'none') stepBack('load');
+  const zero = () => ({ share: 0, main: 0, over: 0, under: 0, mainOver: 0, n: 0, gap: 0 });
+  let guard = zero();       // share, main: the two readings; over, under, mainOver, n: their frame counts; gap: ms between two paints
+  function hold(why) { stopEngine(); held = why; since = 0; }
+  // Once a frame: may the effect run? Low power and the meeting's own load guard (L29: a device that has started shedding its
+  // forwards gives up the effect first) hold it while they last. Power back lifts its hold at once; any other reason rests
+  // first and is tried again at the rung it ended on, so a device at its limit does not swing.
+  function mayRun(lobby) {
+    const why = unsupported() || (powerLevel() === 'low' ? 'power' : shedFn() >= 1 ? 'load' : '');
+    since++;
+    if (why) { if (held !== why) hold(why); since = 0; }
+    else if (held === 'power' || (held && since > rest)) { if (held === 'power') sayLine(); else rest *= 2; held = ''; since = 0; guard = zero(); }
+    // A model that stopped answering: its old mask would show the room where the person was.
+    if (since > HOLD_N) hasMask = false;
+    if (since > SAY_N / 2 && eng && eng.ready) hold('model: silent');
+    sayLine(!lobby && !hasMask && (line || held || since > SAY_N));
+    return !held;
   }
   // THE MODEL KEEPS UP: its time per mask over the time it is given (the rung's frames between two masks). The time
   // between two answered masks would hide a slowing model (the next ask waits for the last answer, so the gap grows
@@ -161,10 +157,10 @@
     else if (guard.under >= EASE_N && rungI > startRung()) { guard.under = 0; rungI--; guard.share = 0; guard.n = 0; }
   }
   // One step down the ladder: a mask every more frames (less model work, and fewer frame copies on the main thread);
-  // past the last rung the effect goes off.
+  // past the last rung the effect is held.
   function stepDown() {
     if (rungI < rungs().length - 1) { rungI++; guard.share = 0; guard.n = 0; guard.main = 0; guard.mainOver = 0; }
-    else stepBack('load');
+    else hold('load');
   }
   // The composite's share of the main thread: its cost over the time between two paints.
   function notePaint(ms, gapMs) {
@@ -180,24 +176,19 @@
   // capabilities.backgroundBlur lists the values the page may set: [false, true] can be
   // switched; [true] alone means the platform keeps it on (then every mode already has
   // a blurred room behind the person).
-  function nativeCaps(track) {
-    try { const c = track && track.getCapabilities ? track.getCapabilities() : null; const b = c && c.backgroundBlur; return Array.isArray(b) ? b : null; } catch (e) { return null; }
-  }
-  function nativeSync(track) {
-    if (!track || track.kind !== 'video') return false;
-    nativeTrack = track;
-    const caps = nativeCaps(track);
-    if (!caps || caps.indexOf(true) < 0) return false;
-    const want = choice().mode === 'blur';
-    if (caps.indexOf(false) < 0) return want;            // always on, set by the platform
-    if (track.__bgfxNative !== want) {
-      track.__bgfxNative = want;
-      try { const p = track.applyConstraints({ advanced: [{ backgroundBlur: want }] }); if (p && p.catch) p.catch(() => { track.__bgfxNative = null; }); } catch (e) { track.__bgfxNative = null; }
-    }
-    return want;
-  }
+  // Asked for once per pick, and undone only where it was asked for (a blur the person set in their system stays). It counts only while the camera's settings say it is on: until then, and if the camera refuses
+  // or the platform turns it off, the canvas paints. 'configurationchange' is the platform's word that the settings moved.
   let nativeTrack = null;
-  function nativeCovers() { return !!(nativeTrack && nativeTrack.readyState === 'live' && choice().mode === 'blur' && nativeSync(nativeTrack)); }
+  function nativeSync(track) {
+    nativeTrack = track;
+    const want = choice().mode === 'blur';
+    try {
+      if (track.getCapabilities().backgroundBlur.length < 2 || !!track.__bgfxNative === want) return;
+      track.__bgfxNative = want; track.onconfigurationchange = notify;
+      track.applyConstraints({ advanced: [{ backgroundBlur: want }] }).then(want && notify, () => {});
+    } catch (e) {}
+  }
+  function nativeCovers() { try { return choice().mode === 'blur' && nativeTrack.readyState === 'live' && nativeTrack.getSettings().backgroundBlur === true; } catch (e) { return false; } }
 
   // ---- the engine (worker + model) --------------------------------------------------------
   let cat = null;
@@ -208,8 +199,7 @@
     }
     return cat;
   }
-  function hex(buf) { return GifOS.std.hex(buf); }
-  function openCache() { try { return (root.caches && root.caches.open) ? root.caches.open(CACHE).catch(() => null) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } }
+  const openCache = () => { try { return root.caches.open(CACHE).catch(() => null); } catch (e) { return Promise.resolve(null); } };
   // One pinned file: the checked copy in Cache Storage, else a download checked against its pin.
   function pinned(pin, base, cache) {
     const url = base.replace(/\/+$/, '') + '/' + pin.key;
@@ -220,18 +210,15 @@
         if (!r.ok) throw new Error('download failed: HTTP ' + r.status + ' for ' + pin.name);
         return r.arrayBuffer();
       }).then((buf) => root.crypto.subtle.digest('SHA-256', buf).then((d) => {
-        if (hex(d) !== pin.sha256) throw new Error(pin.name + ' does not match its pin');
+        if (GifOS.std.hex(d) !== pin.sha256) throw new Error(pin.name + ' does not match its pin');
         const keep = cache ? cache.put(url, new Response(buf.slice(0), { headers: { 'content-type': 'application/octet-stream', 'x-gifos-sha256': pin.sha256 } })).catch(() => {}) : null;
         return Promise.resolve(keep).then(() => buf);
       }));
     });
   }
   let eng = null;           // { w, ready, failed, inflight, sentAt, lastSentAt }
-  let failed = '';
   function engine() {
-    if (eng || failed) return eng;
-    const why = unsupported();
-    if (why) { failed = 'unsupported:' + why; return null; }
+    if (eng) return eng;
     const e = { w: null, ready: false, inflight: false, sentAt: 0, lastSentAt: 0, seq: 0, delegate: '' };
     eng = e;
     const base = (root.__gifosBgfxBase) || null;   // a local copy of the model host (tools only)
@@ -240,45 +227,44 @@
         if (eng !== e) return;
         const w = new Worker(DIR + 'seg-worker.js');
         e.w = w;
-        w.onerror = () => { stopEngine(e, 'worker'); };
+        w.onerror = () => { if (eng === e) hold('worker'); };
         w.onmessage = (ev) => onWorker(e, ev.data || {});
         w.postMessage({ op: 'load', wasm: bufs[0], model: bufs[1] }, [bufs[0], bufs[1]]);
       })
-      .catch((err) => { if (eng === e) stopEngine(e, 'load:' + ((err && err.message) || err)); });
+      .catch((err) => { if (eng === e) hold('load: ' + ((err && err.message) || err)); });
     return e;
   }
-  function stopEngine(e, why) {
-    if (e && e.w) { try { e.w.terminate(); } catch (x) {} }
-    if (eng === e) eng = null;
-    if (why) { failed = why; Promise.resolve().then(notify); }
-    hasMask = false;
+  function stopEngine() { try { eng.w.terminate(); } catch (e) {} eng = null; hasMask = false; }
+  function release() { stopEngine(); sayLine(); }
+  // The canvas c (made on its first use, its context beside it as x) at w x h.
+  function sized(c, w, h, opt) {
+    if (!c) { c = root.document.createElement('canvas'); c.x = c.getContext('2d', opt); }
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    return c;
   }
-  function release() { if (eng) stopEngine(eng, ''); hasMask = false; }
-  let maskC = null, maskX = null, hasMask = false;
+  let maskC = null, hasMask = false;
   function onWorker(e, m) {
     if (eng !== e) return;
-    if (m.op === 'ready') { e.ready = true; e.delegate = m.delegate || ''; return; }
-    if (m.op === 'error') { stopEngine(e, 'model:' + (m.error || '')); return; }
+    if (m.op === 'ready') { e.ready = true; e.delegate = m.delegate || ''; since = 0; return; }
+    if (m.op === 'error') { hold('model: ' + (m.error || '')); return; }
     if (m.op !== 'mask') return;
     e.inflight = false;
     if (!m.buf || !(m.w > 0)) return;
-    if (!maskC) { maskC = root.document.createElement('canvas'); maskX = maskC.getContext('2d'); }
-    if (maskC.width !== m.w || maskC.height !== m.h) { maskC.width = m.w; maskC.height = m.h; }
-    try { maskX.putImageData(new ImageData(new Uint8ClampedArray(m.buf), m.w, m.h), 0, 0); hasMask = true; } catch (x) {}
+    maskC = sized(maskC, m.w, m.h);
+    try { maskC.x.putImageData(new ImageData(new Uint8ClampedArray(m.buf), m.w, m.h), 0, 0); hasMask = true; since = 0; } catch (x) {}
     noteSeg(m.ms || 0, e.sentAt - e.lastSentAt);
     stats.masks++; stats.segMs = m.ms || 0;
   }
-  let segC = null, segX = null, frameN = 0;
+  let segC = null, frameN = 0;
   function askMask(src, sw, sh) {
     const e = engine();
     if (!e || !e.ready || e.inflight) return;
     if ((frameN % rungs()[rungI]) !== 0) return;
     const h = Math.max(2, Math.round(SEG_W * sh / Math.max(1, sw)));
-    if (!segC) { segC = root.document.createElement('canvas'); segX = segC.getContext('2d', { willReadFrequently: true }); }
-    if (segC.width !== SEG_W || segC.height !== h) { segC.width = SEG_W; segC.height = h; }
+    segC = sized(segC, SEG_W, h, { willReadFrequently: true });
     try {
-      segX.drawImage(src, 0, 0, SEG_W, h);
-      const img = segX.getImageData(0, 0, SEG_W, h);
+      segC.x.drawImage(src, 0, 0, SEG_W, h);
+      const img = segC.x.getImageData(0, 0, SEG_W, h);
       e.inflight = true; e.lastSentAt = e.sentAt || root.performance.now(); e.sentAt = root.performance.now();
       e.w.postMessage({ op: 'run', id: ++e.seq, w: SEG_W, h: h, buf: img.data.buffer }, [img.data.buffer]);
     } catch (x) { e.inflight = false; }
@@ -384,24 +370,18 @@
 
   // ---- the composite ----------------------------------------------------------------
   const stats = { paints: 0, masks: 0, segMs: 0, paintMs: 0 };
-  let personC = null, personX = null, compC = null, compX = null, lastPaintAt = 0;
-  function wants() {
-    readPower();
-    if (choice().mode === 'none' || busy || failed) return false;
-    if (nativeCovers()) return false;
-    return !unsupported();
-  }
+  let personC = null, compC = null, lastPaintAt = 0;
+  function wants() { return choice().mode !== 'none' && !nativeCovers(); }
   // g: { ox, oy, dw, dh, w, h, privacyFrac, blurDraw }: the camera frame lands at ox/oy/dw/dh on a
-  // w x h canvas (the pipe's crop or Stage frame); privacyFrac > 0 blurs the whole composite by
+  // w x h canvas (the pipe's crop or Stage frame); lobby: no line on the page (nothing leaves yet); privacyFrac > 0 blurs the whole composite by
   // the pipe's privacy blur (as a fraction of the canvas width, blurDraw's unit).
   // The background blur is painted at a quarter of the size and stretched back: the same sigma on the picture, a
   // sixteenth of the filter's work (the blur removes the detail the small copy loses).
-  let bgC = null, bgX = null;
+  let bgC = null;
   function bgBlur(out, src, g, frac, bd) {
     const q = 4, sw = Math.max(8, Math.round(g.w / q)), sh = Math.max(8, Math.round(g.h / q));
-    if (!bgC) { bgC = root.document.createElement('canvas'); bgX = bgC.getContext('2d'); }
-    if (bgC.width !== sw || bgC.height !== sh) { bgC.width = sw; bgC.height = sh; }
-    bd(bgX, src, g.ox / q, g.oy / q, g.dw / q, g.dh / q, frac);
+    bgC = sized(bgC, sw, sh);
+    bd(bgC.x, src, g.ox / q, g.oy / q, g.dw / q, g.dh / q, frac);
     out.imageSmoothingEnabled = true;
     out.drawImage(bgC, 0, 0, g.w, g.h);
   }
@@ -410,38 +390,39 @@
     const t0 = root.performance.now();
     frameN++;
     const sw = src.videoWidth || 0, sh = src.videoHeight || 0;
-    if (!(sw > 0 && sh > 0)) return false;
-    askMask(src, sw, sh);
+    if (!(sw > 0 && sh > 0)) return true;   // no camera frame yet
+    if (mayRun(g.lobby)) askMask(src, sw, sh);
     const w = g.w, h = g.h, bd = g.blurDraw || softDraw;
     const priv = g.privacyFrac > 0;
     let out = ctx;
     if (priv) {
-      if (!compC) { compC = root.document.createElement('canvas'); compX = compC.getContext('2d'); }
-      if (compC.width !== w || compC.height !== h) { compC.width = w; compC.height = h; }
-      out = compX;
+      compC = sized(compC, w, h);
+      out = compC.x;
     }
-    const bgFrac = BG_BLUR_FRAC() * Math.max(w, h) / Math.max(1, g.dw);
-    const pic = backgroundPicture();
-    if (!hasMask || (choice().mode === 'image' && !pic)) {
-      // No mask yet (the model is still loading): the whole frame wears the background blur,
-      // so the room never shows clear while the effect starts.
-      bgBlur(out, src, g, bgFrac, bd);
-    } else {
-      if (!personC) { personC = root.document.createElement('canvas'); personX = personC.getContext('2d'); }
-      if (personC.width !== w || personC.height !== h) { personC.width = w; personC.height = h; }
-      personX.globalCompositeOperation = 'copy';
-      personX.drawImage(src, g.ox, g.oy, g.dw, g.dh);
-      personX.globalCompositeOperation = 'destination-in';
-      personX.imageSmoothingEnabled = true;
-      personX.drawImage(maskC, g.ox, g.oy, g.dw, g.dh);   // the small soft mask, stretched: its edge stays soft
-      personX.globalCompositeOperation = 'source-over';
-      if (pic) { out.fillStyle = '#000'; out.fillRect(0, 0, w, h); coverDraw(out, pic, w, h); }
-      else bgBlur(out, src, g, bgFrac, bd);
-      out.drawImage(personC, 0, 0);
-    }
+    const bgFrac = BG_BLUR_FRAC * Math.max(w, h) / Math.max(1, g.dw);
+    let drew = false;
+    if (hasMask) try {
+      const pic = backgroundPicture();
+      if (pic || choice().mode === 'blur') {
+        personC = sized(personC, w, h);
+        const personX = personC.x;
+        personX.globalCompositeOperation = 'copy';
+        personX.drawImage(src, g.ox, g.oy, g.dw, g.dh);
+        personX.globalCompositeOperation = 'destination-in';
+        personX.imageSmoothingEnabled = true;
+        personX.drawImage(maskC, g.ox, g.oy, g.dw, g.dh);   // the small soft mask, stretched: its edge stays soft
+        personX.globalCompositeOperation = 'source-over';
+        if (pic) { out.fillStyle = '#000'; out.fillRect(0, 0, w, h); coverDraw(out, pic, w, h); }
+        else bgBlur(out, src, g, bgFrac, bd);
+        out.drawImage(personC, 0, 0);
+        drew = true;
+      }
+    } catch (e) { hold('paint: ' + e.message); }
+    // No mask (the model is still loading, or a hold), or no picture yet: the whole frame wears the background blur.
+    if (!drew) bgBlur(out, src, g, bgFrac, bd);
     if (priv) bd(ctx, compC, 0, 0, w, h, g.privacyFrac);
     const t1 = root.performance.now();
-    if (lastPaintAt) notePaint(t1 - t0, t0 - lastPaintAt);
+    if (lastPaintAt && drew) notePaint(t1 - t0, t0 - lastPaintAt);
     lastPaintAt = t0;
     stats.paints++; stats.paintMs = t1 - t0;
     return true;
@@ -451,18 +432,31 @@
     const c = choice();
     let state = 'off';
     if (c.mode !== 'none') {
-      const why = unsupported();
-      if (why) state = 'unsupported';
-      else if (failed) state = 'failed';
-      else if (busy) state = 'busy';
+      if (held) state = 'held';
       else if (nativeCovers()) state = 'native';
       else if (eng && eng.ready && hasMask) state = 'on';
       else if (eng) state = 'loading';
       else state = 'ready';   // chosen; starts with the camera
     }
-    return { mode: c.mode, img: c.img, state: state, why: failed || busy || unsupported(), phone: phone(), rung: rungs()[rungI],
+    return { mode: c.mode, img: c.img, state: state, why: held || unsupported(), phone: phone(), rung: rungs()[rungI],
       share: Math.round(guard.share * 1000) / 1000, main: Math.round(guard.main * 1000) / 1000, delegate: eng ? eng.delegate : '',
       paints: stats.paints, masks: stats.masks, segMs: Math.round(stats.segMs * 10) / 10, paintMs: Math.round(stats.paintMs * 10) / 10 };
+  }
+
+  // ---- the line on the page ------------------------------------------------------------------
+  // On every page that sends a camera (meet, run, cast, Remote Control), so its look is here and not in a stylesheet.
+  const say = (k, en) => GifOS.pure ? GifOS.pure.uiText(k, en) : en;
+  const heldWords = () => say('bgHeld', 'Your background can\u2019t run right now. Your picture is blurred.');
+  let line = null;
+  function sayLine(on) {
+    if (!on) { if (line) line.remove(); line = null; return; }
+    if (line) return;
+    const mk = (tag, css, text) => { const el = root.document.createElement(tag); el.style.cssText = css; el.textContent = text; return el; };
+    line = mk('div', 'position:fixed;z-index:60;left:5%;right:5%;bottom:128px;padding:8px;border-radius:8px;background:#14141f;color:#fff;text-align:center', heldWords());
+    line.id = 'bgline'; line.setAttribute('role', 'status');
+    const b = mk('button', 'min-height:44px;padding:0 16px;margin-left:8px;border-radius:8px', say('bgPlain', 'Show my camera as it is'));
+    b.onclick = () => { plain = true; release(); notify(); };
+    line.appendChild(b); root.document.body.appendChild(line);
   }
 
   // ---- the picker (the camera pop-up's Background group) ------------------------------------
@@ -514,22 +508,18 @@
       box.appendChild(line);
     }
     const st = status();
-    const words = st.state === 'unsupported' ? t('bgUnavailable', 'Background effects are not available on this device.')
-      : st.state === 'failed' ? t('bgFailed', 'The background effect could not start.')
-      : st.state === 'busy' ? t('bgBusy', 'Background effect paused: this device is busy.')
-      : st.state === 'loading' ? t('bgLoading', 'Starting the background effect…') : '';
-    if (why && c.mode === 'none') {
-      const n = root.document.createElement('div'); n.className = 'bgnote'; n.textContent = t('bgUnavailable', 'Background effects are not available on this device.'); box.appendChild(n);
-    } else if (words) {
+    const words = st.state === 'held' ? heldWords()
+      : st.state === 'loading' ? t('bgLoading', 'Starting the background effect…')
+      : why ? t('bgUnavailable', 'Background effects are not available on this device.') : '';
+    if (words) {
       const n = root.document.createElement('div'); n.className = 'bgnote'; n.setAttribute('role', 'status'); n.textContent = words; box.appendChild(n);
     }
   }
 
-  // A blur for pages that have no pipe (the lobby preview): the canvas filter where the engine
-  // has one, else a shrink-and-grow pyramid (each halving averages neighbours, like the pipe's).
+  // A blur for pages that have no pipe (the lobby preview): a shrink-and-grow pyramid (each halving averages
+  // neighbours, like the pipe's on an engine without the canvas filter), the same on every engine.
   let softA = null;
   function softDraw(cx, s, dx, dy, dw, dh, frac) {
-    if (ctxFilterOK) { cx.filter = 'blur(' + Math.max(0, Math.round(frac * dw * 100) / 100) + 'px)'; cx.drawImage(s, dx, dy, dw, dh); cx.filter = 'none'; return; }
     if (!softA) softA = [root.document.createElement('canvas'), root.document.createElement('canvas')];
     const bottom = Math.max(2, Math.round(0.35 / Math.max(1e-6, frac)));
     let a = softA[0], b = softA[1], w = Math.max(bottom, Math.round(dw / 2)), h = Math.max(2, Math.round(w * dh / Math.max(1, dw)));
@@ -558,13 +548,13 @@
     const bd = blurDraw || softDraw;
     const draw = () => {
       if (dead) return;
+      if (src.requestVideoFrameCallback) src.requestVideoFrameCallback(draw); else root.requestAnimationFrame(draw);
       const sw = src.videoWidth, sh = src.videoHeight;
       if (sw > 0 && sh > 0) {
         const k = Math.min(1, 640 / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k);
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-        if (!paint(x, src, { ox: 0, oy: 0, dw: w, dh: h, w: w, h: h, privacyFrac: 0, blurDraw: bd })) x.drawImage(src, 0, 0, w, h);
+        if (!paint(x, src, { ox: 0, oy: 0, dw: w, dh: h, w: w, h: h, privacyFrac: 0, blurDraw: bd, lobby: true })) x.drawImage(src, 0, 0, w, h);
       }
-      if (src.requestVideoFrameCallback) src.requestVideoFrameCallback(draw); else root.requestAnimationFrame(draw);
     };
     src.play().catch(() => {});
     draw();
@@ -572,12 +562,11 @@
   }
 
   function configure(o) {
-    if (o && typeof o.power === 'function') powerFn = o.power;
-    if (o && typeof o.shed === 'function') shedFn = o.shed;
-    if (o && o.camera) nativeTrack = o.camera;
+    powerFn = o.power || powerFn; shedFn = o.shed || shedFn;
   }
 
   GifOS.meetBgfx = { choice, setChoice, onChange, wants, nativeSync, paint, release, status, fillPicker, preview, configure, unsupported, useUpload,
+    anew: () => { plain = false; },   // another session on the same page (Remote Control's Connect again)
     // the load guard's readings, for its unit check
-    guardForTest: { noteSeg: (ms, gap) => noteSeg(ms, gap), notePaint: (ms, gap) => notePaint(ms, gap), mask: (on) => { hasMask = !!on; if (on && !maskC) { maskC = root.document.createElement('canvas'); } } } };
+    guardForTest: { noteSeg: (ms, gap) => noteSeg(ms, gap), notePaint: (ms, gap) => notePaint(ms, gap), mask: (on) => { hasMask = !!on; maskC = sized(maskC, 2, 2); } } };
 })(typeof self !== 'undefined' ? self : this);
