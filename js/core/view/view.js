@@ -1194,6 +1194,10 @@
       if (btn) btn.style.display = mayHold ? '' : 'none';
       document.body.classList.toggle('hold-door', held);
       if (!list) return;
+      // Built anew only when somebody came, went or got a name: this runs every 2 s, and a press on Admit that spanned it lost its button.
+      const key = JSON.stringify([...__C.model.door.waitQueue()]);
+      if (list.key === key) return;
+      list.key = key;
       list.textContent = '';
       if (!__C.model.door.waitQueue().size) { list.hidden = true; return; }
       list.hidden = false;
