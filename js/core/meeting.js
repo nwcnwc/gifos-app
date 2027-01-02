@@ -7014,7 +7014,7 @@
     }
 
     const txStats = { relayStatus: 0, dcStatus: 0, relaySig: 0, dcSig: 0, fwdSig: 0, fwdMesh: 0, doorSig: 0, hopFwd: 0, hopRelay: 0, nosock: 0, relayBoot: 0, relayFp: 0, relayIce: 0, relayName: 0, relayPassword: 0, relayBusy: 0, relayTv: 0, relayUnfit: 0 }; // counters showing where heartbeats + signaling + sponsor hops actually travel; relay*: frames put on the relay by type (relayPassword counts every frame of a grant), relayUnfit: payloads that did not fit the relay's fixed size (never sent)
-    const rxStats = { offer: 0, answer: 0, ice: 0, status: 0, offerRejected: 0, answerNoPeer: 0, negFail: 0, answerStale: 0, relayAccepted: {}, relayDropped: {}, dcKinds: {} }; // reception mirror: what actually ARRIVED (and what was refused); relayAccepted/relayDropped: relay frames by type, dispatched vs refused (relayFrameAllowed); dcKinds: opened channel frames by k
+    const rxStats = { offer: 0, answer: 0, ice: 0, status: 0, answerNoPeer: 0, negFail: 0, answerStale: 0, relayAccepted: {}, relayDropped: {}, dcKinds: {} }; // reception mirror: what actually ARRIVED (and what was refused); relayAccepted/relayDropped: relay frames by type, dispatched vs refused (relayFrameAllowed); dcKinds: opened channel frames by k
     // THE RELAY LAW (gifos-net.js RELAY_TYPES; docs/meet-security.md §RELAY).
     // The relay carries a fixed list of message types between members, each
     // with its type in the clear and a sealed payload of ONE fixed size, 128
@@ -11062,21 +11062,9 @@
         // HELLO that would have taught B can no longer sneak over the relay.
         // Degree stays bounded: the sender dials only its own owned links, and
         // the sweeper retires any link the arithmetic ends up not wanting.
-        // ...but a seat with NO link up refuses nobody it knows. My view can
-        // hold a member at the cell it just left: a left-pack after a head's
-        // death moved the row-0 seat into my owner's cell, my occ still named
-        // it at its old one, so I refused every offer from my own new owner
-        // and sat alone 107 s (bigroom-past-row-six: 10 refusals, one per
-        // mesh-starve rebuild). Taken, the pair carries the HELLO that fixes
-        // my view; a pair the arithmetic still does not name keeps its 15 s
-        // grace and is retired by the sweeper.
-        if (!linkTo(from) && meshKnows(from)) {
-          let linkUp = false;
-          for (const [q, pp] of peers) if (q !== from && pp && pp.dc && pp.dc.readyState === 'open' && linkTo(q)) { linkUp = true; break; }
-          // ...and a dialler at my door (dr: unseated, or its seat under 20 s old): a member that requeued or moved, my view not yet told. L16 and L23 are the door's gates.
-          if (linkUp && !msg.dr) { rxStats.offerRejected++; return; }
-          if (typeof clog === 'function') clog('offer from ' + String(from).slice(0, 6) + ' taken: no link of mine is up');
-        }
+        // A member my view names but my links do not is taken too: it moved up or left-packed and its HELLO needs this very
+        // pair, or it takes me as its uplink (L14, L50). As in the sim, the seat's own gates decide when the channel opens
+        // (pcMarkOpen: L23, L16; the uplink's budget, L14.1), and a pair nobody names is retired by the sweeper.
         const p = makePeer(from, msg.name);
         if (!p) return; // banned seat or forger: no pair, no negotiation
         if (p && !linkTo(from) && !meshKnows(from)) {
