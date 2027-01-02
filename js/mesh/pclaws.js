@@ -658,8 +658,9 @@
       if (s.state !== 3 || !s.hasCoord || s.moving) return E.LW_ENTRY;
       if (s.TICK - s.seatedAt < K.L22_SEATED_SETTLE) return E.LW_ENTRY;
       if (l23RealRole(me, x)) { wm |= E.LW_ROLE; if (first) return wm; }
+      if (s.l14Serve(x)) { wm |= E.LW_ROLE; if (first) return wm; }   // L23.6: the uplink I serve is my own word, whatever x's record
       if (l23Suspect(me, x)) { if (s.keepHeld(x) || turnHeld(me, x)) wm |= E.LW_KEEP; return wm; }
-      { if (s.l14Serve(x)) { wm |= E.LW_ROLE; if (first) return wm; } if (s.callBook.inReason(x, s.TICK)) { wm |= E.LW_CALL; if (first) return wm; } }
+      if (s.callBook.inReason(x, s.TICK)) { wm |= E.LW_CALL; if (first) return wm; }
       if (s.callBook.outReason(x, s.TICK)) { wm |= E.LW_CALL; if (first) return wm; }
       { const it = s.l22Rival.get(x); if (it !== undefined && s.TICK - it <= K.L22_RIVAL && (first ? l23Word(s, x) : l23WordPeek(s, x))) { wm |= E.LW_RIVAL; if (first) return wm; } }
       if (l22Beside(me, x) && (first ? l23Word(s, x) : l23WordPeek(s, x))) { wm |= E.LW_BESIDE; if (first) return wm; }
