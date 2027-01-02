@@ -657,6 +657,14 @@
       return TICK - this.tlSent.get(k) > K.EARLY_HOLD;   // the window starts when the first probe leaves, not at the loss
     },
 
+    // C++: mesh_seat.inc:Seat::l40Placer
+    // L40.3.6: the handed goodbye to my placer, over an open channel only: now, or on the first beat its channel is open again while I have no cell
+    l40Placer(ck, holder) {
+      const x = this.l40Owe; if (this.f.fabricLinkState(this.id, x) !== LS_OPEN) return;
+      this.l40Owe = -1; const m = newMsg('LEAVE'); m.ck = ck; m.id = this.id; m.child = -1; m.nc = holder; m.tag = 40; this.emit(x, m);
+      this.trace('L40.3.6-PLACER', this.id, unck(ck), 'to=%d holder=%d late=%d', x, holder, this.hasCoord ? 0 : 1);
+    },
+
     // C++: mesh_seat.inc:Seat::requeue
     requeue(why = '') {
       if (this.hasCoord && this.myPlacer >= 0 && this.myPlacer !== this.id && this.ppAt >= 0) this.l317Decline({ coord: this.coord, owner: this.myPlacer, ppAt: this.ppAt });   // L31.7.1: the placement I leave is spent: no copy of it is taken later
@@ -678,7 +686,7 @@
         if (cut53) for (const u of this.u2Rows.values()) { if (!u.hot || u.heir < 0 || u.heir === id || seen.has(u.heir)) continue; seen.add(u.heir); const m = newMsg('LEAVE'); m.ck = ckey(this.coord); m.id = id; m.child = this.l1DeepKid(); if (this.l834Y >= 0) m.c7Min = this.l834Y; m.tag = 53; this.emit(u.heir, m); this.trace('TURN.5.3-HEIR', id, this.coord, 'to=%d', u.heir); }   // TURN.5.3.2: the word reaches the rows I serve hot (their only way up was me)
         if (this.f.fabricDoors()) for (const [, s] of this.sitting) { if (s.assigner !== id || s.joiner < 0 || s.joiner === id || seen.has(s.joiner) || TICK - s.at > K.SIT_TTL || s.pl.t !== 'PLACE') continue; let names = false; for (const nb of s.pl.nbrs) if (nb.k === ckey(this.coord) && nb.v === id) names = true; if (!names) continue; seen.add(s.joiner); const m = newMsg('LEAVE'); m.ck = ckey(this.coord); m.id = id; m.child = this.l1DeepKid(); if (this.l834Y >= 0) m.c7Min = this.l834Y; if (this.l40To >= 0) { m.nc = this.l40To; m.tag = 40; m.child = -1; } else if (cut53) m.tag = 53; this.emit(s.joiner, m); this.trace('L40.3.2-PLACED', id, this.coord, 'to=%d holder=%d', s.joiner, this.l40To); }   // LAW L40.3.2
         // L40.3.6: ...and the seat that placed me here, which may be no link of this cell: it would place the next one (me again) into the cell it still reads as mine
-        if (this.l40To >= 0 && this.myPlacer >= 0 && this.myPlacer !== id && this.myPlacer !== this.l40To && !seen.has(this.myPlacer)) { seen.add(this.myPlacer); const m = newMsg('LEAVE'); m.ck = ckey(this.coord); m.id = id; m.child = -1; m.nc = this.l40To; m.tag = 40; this.emit(this.myPlacer, m); this.trace('L40.3.6-PLACER', id, this.coord, 'to=%d holder=%d', this.myPlacer, this.l40To); }
+        if (this.l40To >= 0 && this.myPlacer >= 0 && this.myPlacer !== id && this.myPlacer !== this.l40To && !seen.has(this.myPlacer)) { this.l40Owe = this.myPlacer; this.l40Placer(ckey(this.coord), this.l40To); }
       }   // V7b (H4): the owner reserves my cell in its ledger: it gets my goodbye too
       if (this.hasCoord && this.l40To >= 0 && this.f.fabricDoors()) { this.leftCk = ckey(this.coord); this.leftAt = TICK; this.leftTo = this.l40To; }   // LAW L40.3.3: the cell I hand to its holder is remembered, so a call for it hears that goodbye again
       if (this.hasCoord) this.live.delete(ckey(this.coord));   // my own cell's stamp: never refreshed while I sat there
