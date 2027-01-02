@@ -22013,10 +22013,8 @@
         }
         // plane 5676: sdm re-fan to a connected row-mate, the copy that came from the row head. no upKey
         const sdmH = mosIn.get('sdm');
-        if (sdmH && !sdmH.deadAt && sdmH.via === headPid) for (let j = s.headHeld ? 0 : 1; j < C; j++) {
-          if (j === c.i) continue;
-          const mate = occPid({ pc: c.pc, r: c.r, i: j });
-          if (!mate || mate === sdmH.via || thinSeat(mate)) continue;
+        if (sdmH && !sdmH.deadAt && sdmH.via === headPid) for (const mate of rowMates()) {   // (a seat I placed too: I know whom I hold before the seat map does)
+          if (mate === sdmH.via || (!s.headHeld && mate === occPid({ pc: c.pc, r: c.r, i: 0 })) || thinSeat(mate)) continue;
           const mq = peers.get(mate); if (!mq || !mq.connected) continue;
           const rk = mixVo('sdm').includes(mate) ? 'sdxu:' + mate : 'sdm', f = mosIn.get(rk);   // my head's view names this mate (its voice still goes up in my branch): it gets the room less itself
           if (f) emitFull('sdm', mate, null, Object.assign({ src: String(sdmH.via) }, blockMeta(f)), rk, f.stream, false);   // src: whose mix this copy carries
@@ -22328,11 +22326,10 @@
         const noProducts = (parts) => parts.filter((pt) => !/^(q|rap)\d/.test(pt[0]));
         const earParts = upHolder ? noProducts(mixOf(false, null)) : mixOf(false, null);
         push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]].concat(less(earParts), held().filter((p) => !earParts.some((q) => q[0] === 'u' + p[0].slice(1)))) : earParts });
-        for (let j = 0; j < Cn; j++) {
-          const mate = j || s0.headHeld ? occPid({ pc: c.pc, r: c.r, i: j }) : null;
-          if (mate && mate !== myId && !thinSeat(mate)) {
-            const o = heldFor(mate).filter((m) => !modMutedSeat(m)), vo = o.concat(earParts.filter((p) => p[0][0] === 'u').map((p) => p[0].slice(1)));
-            push('sdm', mate, vo.length ? Object.assign({}, roomMeta, { vo: vo }) : roomMeta, roomPic, { mix: o.length ? 'sdm' + o : whole ? 'sdm' : 'ear', parts: earParts.concat(o.map((m) => ['f' + m, { seat: m }])) });   // SUB.13.2.4: my own ear is another mix then
+        for (const mate of rowMates()) {   // (a seat I placed too, as in carryIn; its own branch is no part of its view)
+          if ((s0.headHeld || mate !== occPid({ pc: c.pc, r: c.r, i: 0 })) && !thinSeat(mate)) {
+            const o = heldFor(mate).filter((m) => !modMutedSeat(m)), rest = earParts.filter((p) => p[0] !== 'u' + mate), vo = o.concat(rest.filter((p) => p[0][0] === 'u').map((p) => p[0].slice(1)));
+            push('sdm', mate, vo.length ? Object.assign({}, roomMeta, { vo: vo }) : roomMeta, roomPic, { mix: o.length || rest.length < earParts.length ? 'sdm' + mate : whole ? 'sdm' : 'ear', parts: rest.concat(o.map((m) => ['f' + m, { seat: m }])) });   // SUB.13.2.4: my own ear is another mix then
           }
         }
         const heirOf = (cell) => { const sv = meshSeat(); if (!sv || !sv.childOf) return null; const v = sv.childOf.get(T.ckey(cell)); return v == null ? null : v; };
