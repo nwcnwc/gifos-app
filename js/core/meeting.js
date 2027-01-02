@@ -10499,7 +10499,7 @@
         const m = p.neg.glareOffer; p.neg.glareOffer = null;
         if (!m || !p.pc || leaving) return;
         if (p.pc.signalingState !== 'have-local-offer') return;  // it healed; leave it alone
-        if (p.neg.answerIn) return;   // my dial has its answer: the far end yielded, and a later offer on this pc is no glare (pk42)
+        if (p.neg.answerSetting === p.pc) return;   // my dial's answer is being set: the far end yielded (pk42)
         if (typeof clog === 'function') clog('glare-yield ' + String(from).slice(0, 6));
         // A pair with no live transport yields on a FRESH pc, not by
         // rollback: an answer made after rolling back an offer gathers no ICE
@@ -10785,13 +10785,15 @@
       if (iInitiate(from)) sendOffer(from, false); else { p.dialReqAt = 0; askDial(from, p); }
     }
     function offerAgain(peerId, p, why) {
-      const pc = p && p.pc;
+      const pc = p && p.pc, up = p && p.dc && p.dc.readyState === 'open';
       // Only the dial itself, still pending: a renegotiation pending on the same pc has its own way (offer-stale) and its own answer.
       if (!pc || p.offerSentPc !== pc || pc.signalingState !== 'have-local-offer' || !pc.localDescription || offerKeyOf(pc.localDescription) !== p.offerSentKey || p.neg.minting) return false;
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') return false;
+      // A pair that was up: its restart offer is no dial, and a copy would go down the channel nobody reads (sendSig). Who asks for a dial holds no channel.
+      if (up && why !== 'stale') return false;   // stale: up again, the channel is read
       // A description that carries media never rides the relay, and with no friend's channel it has no way at all (sendSig
       // drops it): only a rebuild, media-free, can dial. Sending such a copy again held a door unanswered until a friend came.
-      if (!(net.bootOf && net.bootOf(pc.localDescription, 0)) && !(typeof friendDcOpen === 'function' && friendDcOpen(peerId))) return false;
+      if (!up && !(net.bootOf && net.bootOf(pc.localDescription, 0)) && !(typeof friendDcOpen === 'function' && friendDcOpen(peerId))) return false;
       sendSig(peerId, Object.assign({ kind: 'offer', sdp: pc.localDescription, ib: 1, dr: doorWord() }, sigMeta(peerId)));
       const cands = candsOfDesc(pc.localDescription);
       if (cands.length) { if (iceBatchOk(peerId)) sendSig(peerId, { kind: 'ice', candidates: cands }); else for (const c of cands) sendSig(peerId, { kind: 'ice', candidate: c }); }
@@ -11190,9 +11192,9 @@
           if (typeof clog === 'function') clog('answer-stale ' + String(from).slice(0, 6) + ': not for the offer this pc holds');
           return;
         }
-        const negA = p.neg; if (negA) negA.answerIn = true;   // this pc's offer has its answer in hand: no longer unanswered (onDialRequest), though the pc reads have-local-offer until it is set
+        const negA = p.neg;
         const pcA = p.pc;
-        if (negA) negA.answerSetting = pcA;   // this answer is being set now (the roffer branch: a crossing offer then is held, not dropped)
+        if (negA) negA.answerSetting = pcA;   // this answer is being set now: the offer is no longer unanswered (onDialRequest), though the pc reads have-local-offer until it is set; the roffer branch holds a crossing offer
         pcA.setRemoteDescription(msg.sdp)
           .then(() => {
             if (negA && negA.answerSetting === pcA) negA.answerSetting = null;
@@ -11208,7 +11210,7 @@
             // holds no dial until the channel opens, and the seeker's own clock is the one its founding reads
             if (p.pc === pcA && meshNode && meshNode.penv && meshNode.penv.crossed) { try { meshNode.penv.crossed(from); } catch (e) {} }
           })
-          .catch((e) => { if (negA) { negA.answerIn = false; if (negA.answerSetting === pcA) negA.answerSetting = null; } noteNegFail('answer', from, e);
+          .catch((e) => { if (negA && negA.answerSetting === pcA) negA.answerSetting = null; noteNegFail('answer', from, e);
             const em = String((e && e.message) || ''), q = peers.get(from);
             if (/extension ID reassignment/i.test(em)) maybeRebuildNeg(q, e);
             else if (q && q.pc === pcA && pcA.signalingState === 'have-local-offer' && /ICE restart|ice-ufrag|ice-pwd/i.test(em)) answerMismatch(q, from, e);
@@ -11609,7 +11611,7 @@
       // From the pair's initiator a name is never an ask: it rides ahead of its offer (relayBootSend). That dial is on its way (politeWaits).
       if (p && p.id && !iInitiate(p.id)) p.initHeardAt = Date.now();
       const pLive = p.connected && p.dc && p.dc.readyState === 'open';
-      const answering = !!(p.pc && p.neg && p.neg.answerIn && p.pc.signalingState === 'have-local-offer');   // the answer is being set: the name that rides behind it is no ask
+      const answering = !!(p.pc && p.neg && p.neg.answerSetting === p.pc && p.pc.signalingState === 'have-local-offer');   // the answer is being set: the name that rides behind it is no ask
       const unanswered = !!(p.pc && p.pc.signalingState === 'have-local-offer') && !answering;
       const bounced = unanswered && p.offerSentPc === p.pc && (p.offerNoSockAt || 0) >= (p.offerSentAt || 0);   // the relay said nosock after this offer left
       // A peer whose reload goodbye the wire still holds has not been heard since its page left: this request is its new
@@ -15848,7 +15850,7 @@
         if (!p.connected && !iceFinishing(p, now, backIce) && !(p.neg && p.neg.minting) && !p.absentSince && !p.hungUp && linkTo(pid) && !seatHolds(pid)
             && (st === 'failed' || st === 'disconnected' || st === 'new' || st === 'connecting')
             && now - p.lastKick > reofferGap
-            && (iInitiate(pid) || (p.downSince && now - p.downSince > 4000))) {
+            && (iInitiate(pid) || (p.downSince && now - p.downSince > 4000 && !(p.dc && p.dc.readyState === 'open')))) {   // a pair that was up: one end restarts, or the two cross
           p.lastKick = now + Math.random() * 1500;
           p.altPath = !p.altPath; // §FWD transport rotation — a rotting relay path must not eat every retry
           // ...but not over the initiator's dial: the polite side whose initiator has dialled asks it again instead (politeWaits).
@@ -15878,7 +15880,7 @@
               if (so && so.pc === p.pc && so.sdp === lsd.sdp) {
                 if (typeof clog === 'function') clog('offer-stale ' + String(pid).slice(0, 6) + ' ' + Math.round((now - p.staleOfferAt) / 1000) + 's: send again ' + so.oid);
                 dcSend(p, { k: 'roffer', sdp: lsd, oid: so.oid });
-              } else {
+              } else if (!offerAgain(pid, p, 'stale')) {   // a restart taken back leaves a connected pair without sound
               if (typeof clog === 'function') clog('offer-stale ' + String(pid).slice(0, 6) + ' ' + Math.round((now - p.staleOfferAt) / 1000) + 's: re-offer');
               p.neg.kickVideo = true; // a rollback stops the video encoder; reseat once the new answer lands
               Promise.resolve(p.pc.setLocalDescription({ type: 'rollback' })).then(() => renegotiate(p)).catch(() => {});
@@ -19568,7 +19570,7 @@
         r.pending = false;
         if (t) {
           t.relayed = r.via;
-          t.noRoute = false; t.downSince = 0;
+          t.noRoute = false;   // (downSince stays: the connection is as dead as before, and pcDeadWhy counts from it)
           restoreDoorTile(t); // a friend now carries their picture: a face that was kept off the wall (no seat link here) comes back
           t.video.srcObject = r.stream;
           // A relayed tile's element has usually NEVER played (the direct pair
