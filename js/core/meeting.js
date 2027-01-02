@@ -28066,7 +28066,7 @@
       };
     }
     function agentStart() {
-      if (EMBED) return; // no agent API in someone else's page
+      if (EMBED || rcSurfaceOn) return; // no agent API in someone else's page, and none on the Remote Control surface (remotectl.html does not load it)
       if (!agentCore && __G.meetAgent && __G.timings) {
         agentCore = __G.meetAgent.make(agentHost());
       }
