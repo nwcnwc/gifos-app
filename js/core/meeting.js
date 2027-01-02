@@ -7682,7 +7682,7 @@
         if (key) m.s = await net.seal(key, { f: myId, t: to, r: ans.r });
       }
       if (kind === 'kx') fsigStats.kxOut++;
-      return sponsorSend(fsigEnvelope(to, mine.card, m, null));
+      return sponsorSend(fsigEnvelope(to, mine.card, m, ans && ans.rt ? ans.rt : null));
     }
     async function fsigSealSend(to, e, mine, h) {
       const key = await fsigPairKey(to, e);
@@ -7742,7 +7742,7 @@
           b.n -= 1;
         }
         fsigAnsAt.set(ak, now); fsigCap(fsigAnsAt);
-        fsigTx(() => fsigMyCard().then((mine) => { if (mine) return fsigCardTo(from, 'kx', mine, { r: r || null }); }));
+        fsigTx(() => fsigMyCard().then((mine) => { if (mine) return fsigCardTo(from, 'kx', mine, { r: r || null, rt: Array.isArray(m.p) ? m.p.slice(0, 13).map(String) : null }); }));   // L16.3.2: a card back is a reply too: it retraces the ask, never a friend that may be the dead seat the ask went round
       };
       fsigRx(async () => {
         const e = await fsigTakeCard(from, m.c, k3 === 'kx' && m.m.a === 1 && m.m.s ? m.m.s : null);
