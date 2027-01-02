@@ -51,6 +51,7 @@
     saidFab(x, w) {
       if (this.dead) return;
       if (x < 0 || x === this.id || (w !== MW_BYE && w !== MW_REFUSE && w !== MW_VIEW && w !== MW_UNREACH)) return;
+      if (w === MW_BYE && this.l8612Old(x)) return;   // L8.61.2: a goodbye over a link of the room before
       this.trace('MSAID', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s', x, MWHY[w]);
       if (w === MW_BYE) { const o = this.mWhy.get(x); if (o !== undefined && (o === MW_BYE || o === MW_RELOAD)) return; }   // my Seat holds x's own goodbye or reload mark already: its stamp and its floor stand
       this.mWord(x, w, this.TICK);

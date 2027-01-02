@@ -51,7 +51,7 @@
     'sub13Na', 'fabricNoteBackoff', 'fabricNoteReseat', 'fabricNoteRollback', 'fabricNoteSwap', 'fabricReloadBye',
     'fabricSend', 'fabricUnreachable', 'fabricVerdict', 'fhopActive', 'fhopFriendFor', 'l164Of', 'l18Deliv',
     'l18Hop', 'l18UxDeliv', 'l222Note', 'l22Agree', 'l23GreetRelease', 'l22Close', 'l22CloseAsk', 'l22Need', 'l22Quiet', 'l28Reply',
-    'l915Note', 'relayKnock', 'relayUnlist', 'descEnd', 'descNote', 'wake', 'fabricAudit', 'fabricDoorHeard', 'g4Joined', 'fabricDropHalf', 'fabricFound', 'fabricLinkCarries',
+    'l915Note', 'relayKnock', 'relayUnlist', 'descEnd', 'descNote', 'wake', 'fabricAudit', 'fabricDoorHeard', 'g4Joined', 'fabricDropHalf', 'fabricFound', 'fabricStep', 'fabricBefore', 'fabricLinkCarries',
     'fabricDoorNet', 'fabricNetOpen', 'fabricMate', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubProbeOut', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricBare', 'fabricTurnOn', 'fabricSeatLinked', 'fabricSeatHolder', 'fabricSeatNumber', 'fabricSub13Alone', 'fabricSeatPeers', 'fabricPcRelayed', 'fabricE3Dialled',
   ]);
 

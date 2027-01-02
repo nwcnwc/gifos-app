@@ -918,9 +918,18 @@
     // L8.61 A FOUNDER HAS NO ROOM BEHIND IT (the wire's half; env.js calls it in the seat's founding step). What I keep back for later
     // was said in the room before: a goodbye held for its page's return, a withheld ask, frames kept from an outsider. None of it
     // reaches the room that begins now.
-    function foundGone() {
-      for (const t of byeHeld.values()) clearTimeout(t);
-      byeHeld.clear(); byeArmed.clear(); byeMark.clear(); heldAsks.clear(); heldFrames.clear();
+    let roomN = 0;   // how many rooms my page has left behind: a goodbye still in its signature check when one ends was said in it
+    function byesGone() { roomN++; for (const t of byeHeld.values()) clearTimeout(t); byeHeld.clear(); byeArmed.clear(); byeMark.clear(); }
+    function foundGone() { byesGone(); heldAsks.clear(); heldFrames.clear(); }
+    // L8.61.2 A GOODBYE SPEAKS FOR THE ROOM ITS LINK BELONGED TO (Seat.l8612Old: a link that opened before my seat's last step). Heard on
+    // one of the room before it is never held and never reaches my seat; its tile goes as ever, unless that person is back on a link of this room.
+    function byeOld(f, via, direct, room) {
+      if (!raw || !f || f.t !== 'LEAVE' || !f.bye) return false;
+      const x = layer.ids.nid(String(via)), old = raw.l8612Old(x);
+      if (!old && room === roomN) return false;
+      byeTrace('BYE-BEFORE', via, '');
+      if (old && direct === true && f.id === x && opts.onByeHold) { try { opts.onByeHold(String(via)); } catch (e) {} }
+      return true;
     }
     function outsiderHolds(snd, deliver) {
       if (typeof opts.outsider !== 'function' || !raw || !snd) return false;
@@ -1013,13 +1022,15 @@
       if (m.t === 'MW2') {   // a seat frame
         const msgM = GifOS.meshMsg; let f;
         try { f = msgM.readMsg(fromWire(m.f, m.pp)); } catch (e) { return; }
-        if (holdBye(m, f, via, direct)) return;
+        const room = roomN;
+        if (byeOld(f, via, direct, room) || holdBye(m, f, via, direct)) return;
         const claim = claimOf(f), dir = direct === true, sponsored = origin != null;
         let proven = null;   // the envelope's origin, once proved: its own signature on this envelope, or the frame's verified author
         const prove = () => (sponsored && claim !== layer.ids.nid(String(origin)) ? originProved(m, origin).then((y) => { if (y) proven = origin; }, () => {}) : Promise.resolve());
         const done = (ok, why) => (hasVotes(f) ? votesIn(f, m.ks, via).then(() => land(ok, why)) : land(ok, why));   // (after the frame's own signature, which covers the statements as they came)
         const land = (ok, why) => {
           if (stopped) return;
+          if (byeOld(f, via, direct, room)) return;   // the room ended while its signature was being checked
           if (why === 'SKEW') return;   // refused outright: a signer outside the window cannot move a seat, signed or stripped
           if (!ok) {
             clearClaim(f);
@@ -1256,7 +1267,7 @@
     // everybody's. (A ban's new key changes the proof: the room goes on, and I list myself again.) Till the door has
     // answered I register nothing.
     let lockCut = null;   // the proof the cut connection had passed
-    function seatThroughDoor() { lockHold = false; lockCut = null; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; steps++; penv.doorListsGone(); if (typeof opts.onDoorStep === 'function') opts.onDoorStep(); raw.lockDoor(); }
+    function seatThroughDoor() { lockHold = false; lockCut = null; if (stopped || !raw || typeof raw.lockDoor !== 'function') return; steps++; byesGone(); penv.doorListsGone(); if (typeof opts.onDoorStep === 'function') opts.onDoorStep(); raw.lockDoor(); }
     const lockEnds = () => { const l = lockNow(); return lockHold || lockCut !== null || !!(l && l.door); };
     const iAmAGreeter = () => !lockEnds() && iAmInsideTheRoom() && (seat.coord.pc === 0 || doorCalled());
     // Is this peer already IN the room? Occupancy is the membership roll, so a

@@ -894,7 +894,7 @@
     // LAW M.7, the Fabric's words: said(x, w) with w one of 'bye' | 'refuse' | 'view', unsaid(x). Queued in arrival order; the next tick
     // hands them to the Seat after that tick's frames and heard stamps (saidFab / unsaidFab).
     const SAID = { bye: seatM.MW_BYE, refuse: seatM.MW_REFUSE, view: seatM.MW_VIEW };
-    function said(x, word) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; const c = Object.prototype.hasOwnProperty.call(SAID, word) ? SAID[word] : undefined; if (c === undefined) return; saidQ.push([x, c]); }
+    function said(x, word) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; if (word === 'bye') { const s = seat(); if (s && s.l8612Old(x)) return; }   /* L8.61.2: my page's word about a goodbye it heard on a link of the room before */ const c = Object.prototype.hasOwnProperty.call(SAID, word) ? SAID[word] : undefined; if (c === undefined) return; saidQ.push([x, c]); }
     function unsaid(x) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; saidQ.push([x, -1]); }
     function stats() { return Object.assign({ tick: w.TICK, me, ids: ID.size(), woken, dead }, JSON.parse(JSON.stringify(st))); }
 

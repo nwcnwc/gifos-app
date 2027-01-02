@@ -72,7 +72,7 @@
     const pairKey = (a, b) => hash.idPair(Math.min(a, b), Math.max(a, b));
     const other = (a, b) => (a === me ? b : (b === me ? a : -1));
     // ids reach 2^21: every per-id table is sparse, with only my own slot (pclaws.js indexes them by id)
-    const S = { DOORN: [], DOORK: [], DOOR_PEND: [] }; S.DOORN[me] = 0; S.DOORK[me] = 0;
+    const S = { DOORN: [], DOORK: [], DOOR_PEND: [], ROOMSTEP: [] }; S.DOORN[me] = 0; S.DOORK[me] = 0;
     const forgiven = new Set();   // knockers an admin admitted (doorForgive): their door's idle closes set no cool-down
     { const pend = { 0: 0, fill() { pend[me] = 0; return pend; }, push() { return me + 1; } }; pend[me] = 0; Object.defineProperty(pend, 'length', { get: () => me + 1 }); S.L23PEND = pend; }
     const TLDEB = new Map();
@@ -80,7 +80,7 @@
     function linkFind(a, b) { const x = other(a, b); return x < 0 ? null : (LINKS.get(x) || null); }
     function linkGet(a, b) {
       const x = other(a, b); if (x < 0) throw new Error('pclaws-wire: a link without my end');
-      let L = LINKS.get(x); if (!L) { L = newLink(); LINKS.set(x, L); lEnsure(); LINKPEERS[me].push(x); if (ERASED.delete(x)) L.wasOpen = true; }
+      let L = LINKS.get(x); if (!L) { L = newLink(); LINKS.set(x, L); lEnsure(); LINKPEERS[me].push(x); if (ERASED.delete(x)) { L.wasOpen = true; L.room[mine(x)] = ROOMWAS.get(x) || 0; ROOMWAS.delete(x); } }
       return L;
     }
     // L13.34 / L22 (C++: mesh_link.inc:linkErase, at EV_DOWN): an L22 close both pages have seen leaves no Link: the pc is gone,
@@ -92,13 +92,14 @@
     // ERASED keeps the peer ids of the newest erased pcs that had opened (the record a page keeps of a deleted pc): a frame that
     // crossed the close is lost there as at a closed end (ERASEDROP, the sim's closedDrop on a missing Link), and a fresh Link to
     // that peer starts as one that was open before (wasOpen: L13.41's "a peer I once held a pc with", the sim's L1341_OPENED).
+    const ROOMWAS = new Map();   // L8.61.2: an erased pc's room, kept as long as ERASED keeps its peer: the page can hand a goodbye over after the close
     const ERASED = new Set(), ERASED_KEEP = 256;   // a late frame lands within a tick or two of its close: 256 erasures cover that
     const GONEAT = new Map();   // peer -> the tick the far end sees my L22 close (C++: the EV_DOWN l22Close schedules)
     function linkErase(x) {
       const L = LINKS.get(x); if (!L) return;
       GONEAT.delete(x); LINKS.delete(x); lEnsure(); const a = LINKPEERS[me]; const i = a.indexOf(x); if (i >= 0) a.splice(i, 1);
       lv.LINK_ERASES = (lv.LINK_ERASES || 0) + 1;
-      if (L.wasOpen) { ERASED.delete(x); ERASED.add(x); if (ERASED.size > ERASED_KEEP) ERASED.delete(ERASED.values().next().value); }
+      if (L.wasOpen) { ERASED.delete(x); ERASED.add(x); ROOMWAS.set(x, L.room[mine(x)]); if (ERASED.size > ERASED_KEEP) { const o = ERASED.values().next().value; ERASED.delete(o); ROOMWAS.delete(o); } }
     }
     function linkGoneTick() {
       for (const [x, at] of GONEAT) { if (T() < at) continue; GONEAT.delete(x); const L = LINKS.get(x); if (L && L.callClosed && L.state === LK_CLOSED) linkErase(x); }
@@ -623,7 +624,7 @@
     function opened(x) {
       FHDOOR.delete(x);   // C++: mesh_fhop.inc:fhDoorOpened (FHOP.8: the door opened)
       DOORV.delete(x);   // L8.54.12 (C++: mesh_net.inc:doorVOpen): a path: no verdict stands
-      const L = LINKS.get(x); if (!L) return; if (L.state === LK_OPEN) { renewed(x, L); return; }
+      const L = LINKS.get(x); if (!L) return; L.room[mine(x)] = S.ROOMSTEP[me] || 0;   /* L8.61.2 */ if (L.state === LK_OPEN) { renewed(x, L); return; }
       turnNoDoor(x, L);
       DECL.delete(x);
       L.state = LK_OPEN; L.openEp = L.epoch; L.half = 0; L.halfAt = -1; L.stuck = false; L.view[0] = L.view[1] = LK_OPEN; lkCh(L, 0); lkCh(L, 1); L.opened = true;
@@ -726,6 +727,7 @@
       fabricMyDoors: (a) => (a === me ? (S.DOORN[me] || 0) : 0), fabricMyKnocks: (a) => (a === me ? (S.DOORK[me] || 0) : 0),
       fabricL23Busy: (a, x) => (a === me ? F.fabricL23Busy(a, x) : false),
       l22Need: (a, x) => (a === me ? F.l22Need(a, x) : true),
+      fabricBefore: (a, x) => a === me && (LINKS.has(x) ? F.fabricBefore(a, x) : ROOMWAS.has(x) && ROOMWAS.get(x) < (S.ROOMSTEP[me] || 0)),   // L8.61.2: an erased pc's too
       // C++: mesh_link.inc:l23GreetRelease
       l23GreetRelease: (a, holder) => { if (a === me) pc.l23GreetRelease(a, holder); },
     });
