@@ -2675,7 +2675,7 @@
       // whose room I hand down: who sends me my child row's product (its head may hang on somebody else's seat link), else who sits in its head cell (one on a seat link has the room from its holder)
       kidPid = (c) => ((mosIn.get(leads(c) || iActAsHead() ? 'sub:' + c.i : 'subraw') || {}).via) || [occPid(net.topo.down(c))].find((p) => !meshSeat().turnWord(p)),
       outHolder = () => { const h = turnLinks && turnLinks.seatHolder(); return rowMates().includes(h) ? null : h; },   // SUB.13.10.1: my holder, outside my row: my seat link is my uplink
-      broughtVo = () => (turnLinks ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat(rowMates().filter((m) => { const v = (relayVia.get(m) || {}).via; return v && !rowMates().includes(v) && (v === outHolder() || meshSeat().turnWord(m)); })),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice
+      broughtVo = () => (turnLinks ? turnLinks.seatPeers().filter(brings).flatMap((h) => mixVo('subu:' + h)) : []).concat(rowMates().filter((m) => { const v = (relayVia.get(m) || {}).via; return v && !stageIds().includes(m) && !rowMates().includes(v) && (v === outHolder() || meshSeat().turnWord(m)); })),   // whom another mix brings me: heard there, never beside it (a picture may still come by a friend). By the seats I hold, or (SUB.13.10.1) by a holder outside my row, whose own row has that voice (on the Stage it is in no row's mix: its one way is the Stage feed)
       rideHolder = () => { const h = mixHolder(); return h && !(meshCoord() && (mixStays(h) || (((mosJobs.get('sdn>' + h) || {}).meta || {}).vo || []).includes('far'))) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat); nor while my last word on my mix still says 'far' and I bring nobody any more: my holder waits for the next word
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
@@ -8264,8 +8264,9 @@
     // SUB.7.1: A PIPE'S CHANNEL CARRIES ITS SOUND ANNOUNCE AND ITS FOLD BEFORE ANY GOSSIP. The bound above still let the
     // backlog replay put up to GOSSIP_BUF_MAX in front of them on a pipe a standby had just taken over, and that cold relayed
     // channel drained 8.6-10 KB in 1.2-4 s (pk42 leave: the far office heard the new end up to 16 s late). Gossip on a pipe's
-    // channel waits in the channel's queue until the 'mx' sdn announce and a PIPE fold have both gone on it.
-    const pipeLink = (p) => { try { return !!p && isPipePeer(p.id); } catch (e) { return false; } };   // isPipePeer is defined further down
+    // channel waits in the channel's queue until the 'mx' sdn announce and a PIPE fold have both gone on it. A seat link
+    // sends no fold (SUB.13.3), so nothing on it waits for one; what waited as a pipe goes, in its order, when the link becomes a seat link.
+    const pipeLink = (p) => { try { return !!p && isPipePeer(p.id) && !turnLinks.seatLink(p.id); } catch (e) { return false; } };   // isPipePeer is defined further down
     const pipeFirstDone = (dc) => !!(dc.__pipeAnn && dc.__pipeFold);
     function pipeFirstSent(dc, msg) {
       if (pipeFirstDone(dc) || !msg) return;
@@ -8284,6 +8285,7 @@
       if (!q.length && !held && dc.bufferedAmount <= GOSSIP_BUF_MAX) return false;
       if (q.length >= GOSSIP_Q_MAX) q.shift();
       q.push(str);
+      if (!held) gossipDrain(dc);
       if (!dc.__gqWired) {
         dc.__gqWired = true;
         try { dc.bufferedAmountLowThreshold = GOSSIP_BUF_MAX >> 1; } catch (e) {}
@@ -9616,7 +9618,7 @@
         webUp: (pid) => { const w = turnWeb.get(pid); return !!w && w.up(); },
         webClose: (pid) => { const w = turnWeb.get(pid); if (w) { turnWeb.delete(pid); try { w.close('link closed'); } catch (e) {} } },
         log: turnNote,
-        changed: (pid) => { const p = peers.get(pid); if (p) turnApplyVideo(p); changed('turnPaint'); },
+        changed: (pid) => { const p = peers.get(pid); if (p) { turnApplyVideo(p); if (p.dc && !pipeLink(p)) gossipDrain(p.dc); } changed('turnPaint'); },
         granted: () => { if (turnLinks) turnSubApply(turnLinks.subAsk()); },   // SUB.2.9: everybody else who asks waits for my door to open: my seat goes there now, not at the next step
         // SUB.8: a pipe of mine is its own standby from now on (the pipe moved to a better path): nothing media rides this pc
         // any more, and a standby's channel carries no 'mx-end'. So each end ends, by itself, what the pipe carried: my jobs
