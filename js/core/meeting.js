@@ -8789,12 +8789,14 @@
     // duty hands one that always says null: its report is its own word that an owed duty is not carried). The duty
     // senders stay the plane's (the mosaic jobs); this only reads them.
     function reconcileMain(plan, vt, at, kick, dutyTrack) {
+      // A seat on its way to a sender (reseatSender) is not on sd.track yet: the park must still stand behind it.
+      const park = (sd) => { if (sd && (sd.track || sd.__turnWant)) sd.replaceTrack(null).catch(() => {}); };
       if (plan.hold) { planReported(null); return null; }
       if (plan.park === 'viewer') {
         const parked = [];
         for (const p of peers.values()) {
-          if (p.mainV && p.mainV.track) p.mainV.replaceTrack(null).catch(() => {});
-          if (p.mainA && p.mainA.track) p.mainA.replaceTrack(null).catch(() => {});
+          park(p.mainV);
+          park(p.mainA);
           parked.push([String(p.id), { cam: 'park', mic: 'park' }]);
         }
         planReported({ links: parked, duties: dutyReport(plan, dutyTrack) });
@@ -8822,14 +8824,14 @@
         const r = { cam: 'absent', mic: 'absent' };
         const camOwed = cam && !slots.cam.park, micOwed = mic && !slots.mic.park;
         if (p.mainV) {
-          if (!camOwed) { r.cam = 'park'; if (p.mainV.track) p.mainV.replaceTrack(null).catch(() => {}); }
+          if (!camOwed) { r.cam = 'park'; park(p.mainV); }
           else if (vt) { r.cam = 'seat'; if (p.mainV.track !== vt) p.mainV.replaceTrack(vt).catch(() => {}); }
-          else { r.cam = 'no-track'; if (p.mainV.track) p.mainV.replaceTrack(null).catch(() => {}); }
+          else { r.cam = 'no-track'; park(p.mainV); }
         } else if (camOwed && !vt && p.pc && !p.headless) r.cam = 'no-track';
         if (p.mainA) {
-          if (!micOwed) { r.mic = 'park'; if (p.mainA.track) p.mainA.replaceTrack(null).catch(() => {}); }
+          if (!micOwed) { r.mic = 'park'; park(p.mainA); }
           else if (at) { r.mic = 'seat'; if (p.mainA.track !== at) p.mainA.replaceTrack(at).catch(() => {}); }
-          else { r.mic = 'no-track'; if (p.mainA.track) p.mainA.replaceTrack(null).catch(() => {}); }
+          else { r.mic = 'no-track'; park(p.mainA); }
         } else if (micOwed && !at && p.pc && !p.headless) r.mic = 'no-track';
         report.push([String(p.id), r]);
       }
@@ -19704,7 +19706,7 @@
         return;
       }
       if (!pend) p.neg.offeredPend = "";
-      if (p.neg.kickVideo) { p.neg.kickVideo = false; kickMainVideo(p); kickMainAudio(p); }
+      if (p.neg.kickVideo) { p.neg.kickVideo = false; reseatAll(p); }
     }
     // createOffer/setRemoteDescription failed in a way this pc will repeat.
     // An m-line order mismatch means the two ends no longer hold the same
@@ -29792,7 +29794,7 @@
       },
       reclaimForTest: () => {
         try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}
-        try { for (const p of peers.values()) { kickMainVideo(p); kickMainAudio(p); } } catch (e) {}
+        try { for (const p of peers.values()) reseatAll(p); } catch (e) {}
         try { if (localStream) kickStageMic(localStream.getAudioTracks()[0]); } catch (e) {}
         return { held: !!outgoingHeld, leaving: !!leaving };
       },
@@ -31053,22 +31055,28 @@
     // picture-loss ask reaches the source (node.js hooks every sender). The track is the plane's (sentVideoTrack,
     // mainAudioTrack); the senders are the core's (p.mainV, p.mainA, stageSenders). A sender may answer replaceTrack
     // with no promise (a stand-in): a seat never throws.
-    function reseatSender(sd, track) {
-      const put = (t) => { try { return Promise.resolve(sd.replaceTrack(t)); } catch (e) { return Promise.reject(e); } };
-      const seat = () => put(track).catch(() => {});
-      if (sd.track !== track) { seat(); return; }
-      put(null).then(seat, () => {});
+    // Emptied first, then seated with what it is asked to carry BY THEN (__turnWant, the last replaceTrack anybody made):
+    // a mute, a park or a hold that lands in between stands, and a sender that is off stays off. A main sender goes back
+    // through the plan, which alone says what it owes.
+    function reseatSender(sd, p) {
+      if (outgoingHeld || !sd || !sd.__turnWant) return;
+      const seat = () => {
+        if (outgoingHeld) return;
+        if (p && (sd === p.mainV || sd === p.mainA)) { try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {} return; }
+        const t = sd.__turnWant;
+        if (t && t.readyState === 'live') { try { const r = sd.replaceTrack(t); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+      };
+      try { Promise.resolve(sd.__turnOrig(null)).then(seat, () => {}); } catch (e) {}
     }
-    // The main camera toward one peer. Never a parked, staged or cam-off sender: those are quiet on purpose. A held
-    // re-seat owns its own quiet window.
-    function kickMainVideo(p) {
-      if (outgoingHeld) return;
-      if (p && p.mainHoldUntil && p.mainHoldUntil > Date.now()) return;
-      if (!p || !p.mainV || p.remoteParkMain || myStatus.camOff || personOnStage(myId) || !camPeer(p.id)) return;
-      let vt = null; try { vt = (0, /*()*/__M.sentVideoTrack)(); } catch (e) {}
-      if (!vt || vt.readyState !== 'live') return;
-      reseatSender(p.mainV, vt);
+    // AN OFFER TAKEN BACK STOPS EVERY SENDER OF THAT CONNECTION (WebKit): the line stays, the track stays attached and no packet
+    // leaves, and a later offer alone does not start it. So every sender is seated again, not only my main voice and
+    // picture: on the Stage mine ride another sender, and a mix or a copy I pass on is one too.
+    function reseatAll(p) {
+      try { for (const sd of p.pc.getSenders()) reseatSender(sd, p); } catch (e) {}
     }
+    // The main camera toward one peer. A parked, staged or cam-off sender is asked to carry nothing, and the plan keeps
+    // a held re-seat's own quiet window.
+    const kickMainVideo = (p) => reseatSender(p && p.mainV, p);
     // A HELD re-seat (WEBKIT_TILE): park the camera toward this peer for ms, then seat it again through refreshOutbound
     // (the plan parks it while mainHoldUntil stands: outboundPlan 'held'). Same guards as kickMainVideo.
     // EVERY ENGINE PARKS AND RE-SEATS THROUGH replaceTrack, WEBKIT INCLUDED. A WebKit sender parked through
@@ -31090,22 +31098,12 @@
         try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}
       }, ms + 50);
     }
-    // The same rollback silences the main AUDIO sender the same way: the voice stays attached, the link stays sendrecv,
-    // and no packet leaves, so a person in my row stops hearing me while still seeing me. A staged sender is parked on
-    // purpose and stays parked; mute is the plan's park or the track's enabled flag, and either carries over.
-    function kickMainAudio(p) {
-      if (outgoingHeld) return;
-      if (!p || !p.mainA || stageIds().includes(myId)) return;
-      let at = null; try { at = (0, /*()*/__M.mainAudioTrack)(); } catch (e) {}
-      if (!at || at.readyState !== 'live') return;
-      reseatSender(p.mainA, at);
-    }
     // A mic that was off when its stage sender was built keeps sending silence after it is switched on. Seat it again
     // on every stage sender that carries it. Parked senders stay parked: they have no track.
     function kickStageMic(track) {
       if (outgoingHeld) return;
       if (!track || track.kind !== 'audio' || track.readyState !== 'live' || !track.enabled) return;
-      for (const sd of stageSenders) if (sd && sd.track === track) reseatSender(sd, track);
+      for (const sd of stageSenders) if (sd && sd.track === track) reseatSender(sd);
     }
     // ---- LAW M in the Core: the member row is the only record of who is gone (functions: hoisted, read from every step) ----
     // THE ONE DEPARTED READ: the member row says gone. Nothing else in the Core records who is gone.
