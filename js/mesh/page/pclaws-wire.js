@@ -122,7 +122,7 @@
     // the tick it opened (L15: "I sit and my seat does not name it") or 17 ticks later (L16 idle): the far end's first HELLO was the
     // last frame, no ring was named, the two rooms never merged and the link was re-dialled for good (room `offices`, serial joins:
     // DOOR-CLOSE in the tick of LINK-UP, no C7, 23 link asks in 11 minutes). While a TURN link of mine holds the pair's pc
-    // (any state: dialling or up), its Link is the link's, kept by the link (TURN.8, the L28 keep), and no door.
+    // (any state: dialling or up), its Link is the link's, kept by the link (TURN.8, turnHeld), and no door.
     const turnLink = (x) => !!(o.fh && o.fh.turnHolds && o.fh.turnHolds(x));
     function turnNoDoor(x, L) { if (!L || !L.outside || !turnLink(x)) return false; doorEndCount(L); L.outside = 0; FHDOOR.delete(x); trace('TURN-NODOOR', me, null, 'peer=%d', x); return true; }
     function turnNoDoors() { if (!o.fh || !o.fh.turnHolds) return; for (const [x, L] of LINKS) if (L.outside) turnNoDoor(x, L); }
@@ -310,7 +310,7 @@
       busPush: (due, m) => busPush(m), schedL10, wireTx: () => {}, pairKey, grpReach: () => true,
       l392Contest: (a, b, mt, ck) => (o.l392Contest ? o.l392Contest(a, b, mt, ck) : l392Page(a, b, mt, ck)), relayMeter: () => {},
       fhopActive: () => !!o.fh, FH, fhopFriendFor: (a, b) => !!o.fh && a === me && o.fh.friendFor(a, b),
-      phys, S, LINKS: new Map(), LINKPEERS,
+      phys, S, LINKS: new Map(), LINKPEERS, turnHeld: (a, x) => a === me && turnLink(x),
     };
     // a frame the laws post to the bus: to me, it is a frame for my seat; to x, it rides my dc to x
     let refusing = -1, refusedBusy = false;

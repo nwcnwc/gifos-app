@@ -646,13 +646,15 @@
 
     // ===================================================================================================================
     // mesh_linkset_fab.inc: every reason a seat has to hold a pc
+    // the pc a TURN link of this page rides, live or standby: the link opens and ends it, outside the keep budget (the page's fabric alone says so: the sim holds no Link for a standby)
+    const turnHeld = (me, x) => !!P.turnHeld && P.turnHeld(me, x);
     // C++: mesh_linkset_fab.inc:linkWhy   [end]
     function linkWhy(me, x, first) {
       const s = seats[me]; let wm = 0;
       if (s.state !== 3 || !s.hasCoord || s.moving) return E.LW_ENTRY;
       if (s.TICK - s.seatedAt < K.L22_SEATED_SETTLE) return E.LW_ENTRY;
       if (l23RealRole(me, x)) { wm |= E.LW_ROLE; if (first) return wm; }
-      if (l23Suspect(me, x)) { if (s.keepHeld(x)) wm |= E.LW_KEEP; return wm; }
+      if (l23Suspect(me, x)) { if (s.keepHeld(x) || turnHeld(me, x)) wm |= E.LW_KEEP; return wm; }
       { if (s.l14Serve(x)) { wm |= E.LW_ROLE; if (first) return wm; } if (s.callBook.inReason(x, s.TICK)) { wm |= E.LW_CALL; if (first) return wm; } }
       if (s.callBook.outReason(x, s.TICK)) { wm |= E.LW_CALL; if (first) return wm; }
       { const it = s.l22Rival.get(x); if (it !== undefined && s.TICK - it <= K.L22_RIVAL && (first ? l23Word(s, x) : l23WordPeek(s, x))) { wm |= E.LW_RIVAL; if (first) return wm; } }
@@ -668,7 +670,7 @@
         }
         if (h) { wm |= E.LW_FHOP; if (first) return wm; }   // a friend-hop route through, to, or over it
       }
-      if (s.keepHeld(x)) { wm |= E.LW_KEEP; if (first) return wm; }
+      if (s.keepHeld(x) || turnHeld(me, x)) { wm |= E.LW_KEEP; if (first) return wm; }
       if (l223Island(me, x, first)) { wm |= E.LW_ISLAND; if (first) return wm; }
       return wm;
     }
