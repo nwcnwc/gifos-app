@@ -926,10 +926,8 @@
     function byeOld(f, via, direct, room) {
       if (!raw || f.t !== 'LEAVE' || !f.bye) return false;
       const x = layer.ids.nid(String(via)), old = raw.l8612Old(x);
-      if (!old && room === roomN) return false;
-      byeTrace('BYE-BEFORE', via, '');
-      if (old && direct === true && f.id === x && opts.onByeHold) opts.onByeHold(String(via));
-      return true;
+      if (old && direct && f.id === x && opts.onByeHold) opts.onByeHold(String(via));
+      return old || room !== roomN;
     }
     function outsiderHolds(snd, deliver) {
       if (typeof opts.outsider !== 'function' || !raw || !snd) return false;
