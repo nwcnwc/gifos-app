@@ -1148,7 +1148,7 @@ function participant(opts) {
         libav: media.libav, LibAV: LibAV, Worker: WorkerCtor, timings: GifOS.timings,
         werift: { MediaStreamTrack: g.MediaStreamTrack, MediaStream: g.MediaStream, RtpPacket: g.RtpPacket, RtpHeader: g.RtpHeader, Vp8RtpPayload: g.Vp8RtpPayload, RTCPeerConnection: g.RTCPeerConnection },
       });
-    } else if (log) log('warn', 'GifOS core: no video library (opts.media.libav): this seat paints no picture mix, and the sound mix ships only beside one, so it sends no row mix; another seat of its row has to');
+    } else if (log) log('warn', 'GifOS core: no video library (opts.media.libav): this seat paints no picture mix, and the sound of its row goes out alone');
     if (wantH264) {
       if (!nm.h264) throw new Error('GifOS core: opts.media.h264 needs the site\'s H.264 port (files.json "nodeMedia".h264)');
       const api = hostModule(site, nm.h264);
