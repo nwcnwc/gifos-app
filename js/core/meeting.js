@@ -15696,14 +15696,21 @@
         let fe = -1; st.forEach((x) => { if (x.type === 'outbound-rtp' && (x.kind === 'video' || x.mediaType === 'video')) fe = Math.max(fe, x.framesEncoded || 0); });
         if (p.pc !== pc0 || p.mainV !== s || fe < 0) return;
         const t = Date.now(), q = p.txProbe;
-        if (!q || q.track !== tr || q.sender !== s || fe !== q.fe) { if (q && q.sender === s && fe > q.fe) p.txKicks = 0; p.txProbe = { track: tr, sender: s, fe, at: t }; return; }
+        if (!q || q.track !== tr || q.sender !== s || fe !== q.fe) { 
+          if (q && q.sender === s && fe > q.fe) { p.txKicks = 0; if (!p.txMoveAt) p.txMoveAt = q.at; else if (t - p.txMoveAt >= 6000) p.txBuilt = false; } else p.txMoveAt = 0;
+          p.txProbe = { track: tr, sender: s, fe, at: t }; return; }
+        p.txMoveAt = 0;
         if (t - q.at < 6000) return;
         const n = p.txKicks || 0;
         if (t - (p.txKickAt || 0) < Math.min(60000, 8000 * Math.pow(2, n))) return;
         p.txKicks = n + 1; p.txKickAt = t; p.txProbe = null;
-        if (typeof clog === 'function') clog('tx-stall ' + String(pid).slice(0, 6) + ' encoded ' + fe + ' frames total, none in ' + Math.round((t - q.at) / 1000) + 's: ' + (n < 2 ? 're-seat ' + (n + 1) : 'rebuild'));
-        if (n < 2) { s.replaceTrack(null).then(() => __G.std.sleep(300)).then(() => { if (p.mainV === s && !p.remoteParkMain && !(p.mainHoldUntil && p.mainHoldUntil > Date.now()) && tr.readyState === 'live') return s.replaceTrack(tr); }).catch(() => {}); }
-        else { rebuildPc(p, 'tx-stall'); sendOffer(pid, false); }
+        // ONE REBUILD PER STUCK PICTURE: a fresh connection carries the sound and the data too, and where it brought no
+        // frames the next one brings none either (Linux WebKit, ten recorded meetings: 32 rebuilds, one every 30 to 60 s). After it only
+        // the seat is tried again, until frames have kept moving for this check's own 6 s.
+        const build = n >= 2 && !p.txBuilt;
+        if (typeof clog === 'function') clog('tx-stall ' + String(pid).slice(0, 6) + ' encoded ' + fe + ' frames total, none in ' + Math.round((t - q.at) / 1000) + 's: ' + (build ? 'rebuild' : 're-seat ' + (n + 1)));
+        if (!build) { s.replaceTrack(null).then(() => __G.std.sleep(300)).then(() => { if (p.mainV === s && !p.remoteParkMain && !(p.mainHoldUntil && p.mainHoldUntil > Date.now()) && tr.readyState === 'live') return s.replaceTrack(tr); }).catch(() => {}); }
+        else { p.txBuilt = true; rebuildPc(p, 'tx-stall'); sendOffer(pid, false); }
       }).catch(() => {});
     }
     __G.meshMedia.workerClock(2000, () => { for (const [pid, p] of peers) { try { txStallTick(pid, p); } catch (e) {} } });
