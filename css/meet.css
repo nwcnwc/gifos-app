@@ -462,7 +462,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   #appbar .fs-btn { padding: .2rem .4rem; line-height: 0; color: var(--muted, #8888aa); }
   #appbar .fs-btn:hover { color: var(--text, #e0e0f0); }
   #appbar .fs-btn.on { color: var(--accent, #7b5cff); border-color: var(--accent, #7b5cff); }
-  body.app-full.has-app #apppane { position: fixed; top: 0; right: 0; bottom: 0; left: 0;  z-index: 29; background: var(--bg, #0a0a0f); }
+  body.app-full.has-app #apppane { position: fixed; top: var(--bgh, 0px); right: 0; bottom: 0; left: 0;  z-index: 29; background: var(--bg, #0a0a0f); }
   /* The chat panel hangs from the meeting bar's measured height — and that bar
      is under the app now, so the gap it leaves would be a strip of nothing. */
   body.app-full.has-app #chatpanel { top: 0; }
@@ -1685,7 +1685,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   /* Chromium reports env(safe-area-inset-*) as 0; tests set --safe-* (qa-broadcast-mobile). */
 :root {
     --safe-top: 0px; --safe-right: 0px; --safe-bottom: 0px; --safe-left: 0px;
-    --inset-top: max(env(safe-area-inset-top, 0px), var(--safe-top));
+    --inset-top: max(env(safe-area-inset-top, 0px), var(--safe-top), var(--bgh, 0px));
     --inset-right: max(env(safe-area-inset-right, 0px), var(--safe-right));
     --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-bottom));
     --inset-left: max(env(safe-area-inset-left, 0px), var(--safe-left));
@@ -1695,7 +1695,7 @@ body.names-off #stagefeed .stgnames { display: none; }
      "new version" bar, which floats over the top of the page (js/gifos-update.js)
      and used to cover the room name, a phone's only way into People.
      run.html sets --updh to the bar's height while it shows. */
-  :root { --gtop: max(env(safe-area-inset-top, 0px), var(--updh, 0px)); }
+  :root { --gtop: max(env(safe-area-inset-top, 0px), calc(var(--updh, 0px) + var(--bgh, 0px))); }
   .topchip { position: fixed; z-index: 6; top: 14px; left: 14px; display: flex; align-items: center; gap: 8px;
     width: max-content; max-width: calc(100vw - 110px); background: var(--c-scrim); color: var(--c-paper); /* 110: Fit is 64 wide at right 14 and sits lower */
     border-radius: var(--r-pill); padding: 6px 12px 6px 14px; }

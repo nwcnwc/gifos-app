@@ -82,6 +82,7 @@
     home = P().paired();
     if (!home) return;
     sk = null; state = 'hello'; relock = false;
+    if (GifOS.meetBgfx) GifOS.meetBgfx.anew();
     if (homePid) { send({ t: 'hello', dev: home.dev }); $('rc-start').hidden = true; return; }   // already in the room (Connect again)
     join(home.room, home.v, home.name);
   }

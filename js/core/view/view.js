@@ -5218,7 +5218,7 @@
       let headH = -1;
       const measure = () => {
         const r = head.getBoundingClientRect();
-        const h = head.getClientRects().length && getComputedStyle(head).display !== 'none' ? Math.ceil(r.bottom) : 0;
+        const h = head.getClientRects().length && getComputedStyle(head).display !== 'none' ? Math.ceil(r.bottom) : parseFloat(document.documentElement.style.getPropertyValue('--bgh')) || 0;   // no bar (a small phone with an app): under the line of a held background (js/meet-bgfx.js)
         if (h === headH) return;
         headH = h;
         document.documentElement.style.setProperty('--headh', h + 'px');

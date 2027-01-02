@@ -588,8 +588,9 @@
         // A BACKGROUND EFFECT (js/meet-bgfx.js) paints the camera frame over the chosen
         // background, and the privacy blur then covers the whole composite exactly as it
         // covers a plain frame (the same sigma on the shipped picture's long side).
+        // A frame it cannot paint throws: the canvas keeps its last picture, never the plain frame (safePaint).
         if (!pipe.screen && GifOS.meetBgfx) {
-          try { drew = GifOS.meetBgfx.paint(ctx, src, { ox: ox, oy: oy, dw: dw, dh: dh, w: w, h: h, privacyFrac: pipe.level > 0 ? pipe.frac * Math.max(w, h) / Math.max(1, w) : 0, blurDraw: blurDraw }); } catch (e) { drew = false; }
+          drew = GifOS.meetBgfx.paint(ctx, src, { ox: ox, oy: oy, dw: dw, dh: dh, w: w, h: h, privacyFrac: pipe.level > 0 ? pipe.frac * Math.max(w, h) / Math.max(1, w) : 0, blurDraw: blurDraw });
         }
         if (!drew) try {
           // The fraction is of the SHIPPED picture's long side: a crop or a
@@ -794,7 +795,15 @@
       try { refreshOutbound(); } catch (e) {}
     }
     window.__senderCrop = { get: () => senderCropVal, set: setSenderCrop };
-    function sentVideoTrack() {
+    // wire: only tell the background effect, once, where it reads the power and the load, and whom a pick tells (the pipe rebuilds).
+    function sentVideoTrack(wire) {
+      const BG = GifOS.meetBgfx;
+      if (BG && !sentVideoTrack.bgfx) {
+        sentVideoTrack.bgfx = true;
+        BG.configure({ power: () => __C.powNow, shed: () => (__C.meshNode && __C.meshNode.raw ? __C.meshNode.raw.lgLvl : 0) });
+        BG.onChange(() => { try { __C.broadcastStatus(); __C.reactRoomState(); refreshOutbound(); } catch (e) {} });
+      }
+      if (wire) return null;
       // The source is the core's choice (mainVideoChoice: the media plan's capture section); this builds that track:
       // the raw track, the blur pipe over it, or the avatar. A pipe that cannot run returns null: nothing leaves,
       // never the raw clip or screen.
@@ -817,16 +826,10 @@
       const cam = __C.localStream.getVideoTracks()[0];
       // A background effect (js/meet-bgfx.js) rides the same canvas; the camera's own
       // background blur, where the platform has one, needs no canvas.
-      const BG = GifOS.meetBgfx;
-      if (BG && !sentVideoTrack.bgfx) {
-        sentVideoTrack.bgfx = true;
-        BG.configure({ power: () => __C.powNow, shed: () => (__C.meshNode && __C.meshNode.raw ? __C.meshNode.raw.lgLvl : 0) });
-        BG.onChange(() => { try { __C.broadcastStatus(); __C.reactRoomState(); refreshOutbound(); } catch (e) {} });
-      }
       if (BG) BG.nativeSync(cam);
       const fx = !!(BG && BG.wants());
       // A sender crop (0.9.23b) rides the same canvas: everyone gets the square I chose.
-      if ((c.blur > 0 || !!senderCrop() || !!stageFrame() || fx) && !__C.myStatus.camOff) return startBlurPipe(c.blur) || cam;
+      if ((c.blur > 0 || !!senderCrop() || !!stageFrame() || fx) && !__C.myStatus.camOff) try { return startBlurPipe(c.blur); } catch (e) { if (c.blur > 0 || fx) return null; }   // no canvas: a picture that owes a blur does not go; a crop alone is let go of
       stopBlurPipe();
       return cam;
     }
@@ -9925,13 +9928,7 @@
     // cameras are named only once one was allowed: the list is read again, and reported again if it changed (the view
     // fills the rows again while the pop-up is open).
     function camRows() {
-      if (GifOS.meetBgfx) {
-        if (!sentVideoTrack.bgfx) {   // a pick before the first send still rebuilds the pipe
-          sentVideoTrack.bgfx = true;
-          GifOS.meetBgfx.configure({ power: () => __C.powNow, shed: () => (__C.meshNode && __C.meshNode.raw ? __C.meshNode.raw.lgLvl : 0) });
-          GifOS.meetBgfx.onChange(() => { try { __C.broadcastStatus(); __C.reactRoomState(); refreshOutbound(); } catch (e) {} });
-        }
-      }
+      sentVideoTrack(true);   // a pick before the first send still rebuilds the pipe
       camReport();
       const camKey = camInputs.map((m) => m.id).join();
       if (typeof noteAudioDevices === 'function') noteAudioDevices().then(() => { if (camInputs.map((m) => m.id).join() !== camKey) camReport(); });

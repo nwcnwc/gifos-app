@@ -1,6 +1,6 @@
 /* run.html: the app runtime's own layout. The app pane fills the window; the audio-only meeting view is one bar at
    the bottom (who is here, mic, Full meeting, Leave). meet.css styles the app bar and the dialogs. */
-body.app-run { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--bg, #0a0a0f); color: var(--text, #e0e0f0); font-family: system-ui, sans-serif; }
+body.app-run { margin: 0; padding-top: var(--bgh, 0px); box-sizing: border-box; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--bg, #0a0a0f); color: var(--text, #e0e0f0); font-family: system-ui, sans-serif; }
 body.app-run #apppane { flex: 1; min-height: 0; }
 body.app-run #abar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--surface, #1c1c2b); border-top: 1px solid var(--border, #2a2a3f); }
 body.app-run #abar[hidden] { display: none; }

@@ -2,6 +2,23 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.141",
+      "date": "2027-01-02",
+      "headline": "Easier joining from behind firewalls",
+      "critical": true,
+      "fixes": [
+        "People behind strict firewalls get in faster and no longer miss other voices.",
+        "When several people behind firewalls join at the same moment they get in side by side, and the way in says why it is waiting.",
+        "Somebody who has just walked in is heard sooner.",
+        "Fixed: a stutter in the sound for some people who are connected through somebody else.",
+        "Fixed: in larger groups a connection that was carrying a voice could be closed by mistake.",
+        "An assistant that reconnects hears the meeting again.",
+        "Notices over a shared app stay where they are when the call controls come and go.",
+        "Camera backgrounds: if your background can't run for a moment, your picture stays blurred, and a line tells you so.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.140",
       "date": "2026-12-29",
       "headline": "No needless password prompts",
