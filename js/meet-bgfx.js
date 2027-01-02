@@ -447,16 +447,25 @@
   // On every page that sends a camera (meet, run, cast, Remote Control), so its look is here and not in a stylesheet.
   const say = (k, en) => GifOS.pure ? GifOS.pure.uiText(k, en) : en;
   const heldWords = () => say('bgHeld', 'Your background can\u2019t run right now. Your picture is blurred.');
-  let line = null;
+  // THE LINE COVERS NOTHING: it is a strip along the top and the page moves down by its height (--bgh in meet.css, run.css and
+  // remotectl.css). Its button counts only for a press that began on it once it had stood for RC_ARM_MS: a tap aimed at what
+  // was there a moment ago never shows the room.
+  let line = null, lineH = 0;
   function sayLine(on) {
-    if (!on) { if (line) line.remove(); line = null; return; }
-    if (line) return;
-    const mk = (tag, css, text) => { const el = root.document.createElement(tag); el.style.cssText = css; el.textContent = text; return el; };
-    line = mk('div', 'position:fixed;z-index:60;left:5%;right:5%;bottom:128px;padding:8px;border-radius:8px;background:#14141f;color:#fff;text-align:center', heldWords());
-    line.id = 'bgline'; line.setAttribute('role', 'status');
-    const b = mk('button', 'min-height:44px;padding:0 16px;margin-left:8px;border-radius:8px', say('bgPlain', 'Show my camera as it is'));
-    b.onclick = () => { plain = true; release(); notify(); };
-    line.appendChild(b); root.document.body.appendChild(line);
+    if (!on && !line) return;
+    if (!on) { line.remove(); line = null; }
+    else if (!line) {
+      const mk = (tag, css, text) => { const el = root.document.createElement(tag); el.style.cssText = css; el.textContent = text; return el; };
+      line = mk('div', 'position:fixed;z-index:8;left:0;right:0;top:var(--updh,0px);padding:8px;padding-top:calc(8px + env(safe-area-inset-top,0px));display:flex;align-items:center;justify-content:center;background:#14141f;color:#fff', heldWords());
+      line.id = 'bgline'; line.setAttribute('role', 'status');
+      const b = mk('button', 'min-height:44px;padding:0 16px;margin-left:8px;border-radius:8px', say('bgPlain', 'Show my camera as it is'));
+      const t0 = root.performance.now(), stood = () => root.performance.now() - t0 > GifOS.timings.RC_ARM_MS; let meant = false;
+      b[root.PointerEvent ? 'onpointerdown' : 'ontouchstart' in b ? 'ontouchstart' : 'onmousedown'] = () => { meant = stood(); };
+      b.onclick = (e) => { if (e.detail ? meant : stood()) { plain = true; release(); notify(); } };   // detail 0: a key
+      line.appendChild(b); root.document.body.appendChild(line);
+    }
+    const h = line ? line.offsetHeight : 0;
+    if (h !== lineH) { lineH = h; root.document.documentElement.style.setProperty('--bgh', h + 'px'); root.dispatchEvent(new Event('resize')); }
   }
 
   // ---- the picker (the camera pop-up's Background group) ------------------------------------
