@@ -467,6 +467,10 @@
       }
       return false;
     }
+    // C++: mesh_link.inc:fabricStep   [end: L8.61.2]
+    function fabricStep(me) { lEnsure(me); for (const x of [...P.LINKPEERS[me], ...P.ERASED]) S.ROOMOLD[me].add(x); }
+    // C++: mesh_link.inc:fabricBefore
+    function fabricBefore(me, x) { lEnsure(me); return S.ROOMOLD[me].has(x); }
     // C++: mesh_link.inc:fabricFound   [end: L8.61, a founder's page lets go of every pc it holds, a door too]
     function fabricFound(me) { if (!lv.LINKMODEL || me < 0) return 0; lEnsure(me); let n = 0; const ps = P.LINKPEERS[me].slice(); for (const x of ps) { const L = linkFind(me, x); if (!L || L.state !== LK_OPEN) continue; L.outside = 0; l22Close(me, x); n++; } return n; }
     // C++: mesh_link.inc:fabricDropHalf   [end: D6c.1, my end lets go of every pc it reads half-open]
@@ -646,13 +650,15 @@
 
     // ===================================================================================================================
     // mesh_linkset_fab.inc: every reason a seat has to hold a pc
+    // the pc a TURN link of this page rides, live or standby: the link opens and ends it, outside the keep budget (the page's fabric alone says so: the sim holds no Link for a standby)
+    const turnHeld = (me, x) => !!P.turnHeld && P.turnHeld(me, x);
     // C++: mesh_linkset_fab.inc:linkWhy   [end]
     function linkWhy(me, x, first) {
       const s = seats[me]; let wm = 0;
       if (s.state !== 3 || !s.hasCoord || s.moving) return E.LW_ENTRY;
       if (s.TICK - s.seatedAt < K.L22_SEATED_SETTLE) return E.LW_ENTRY;
       if (l23RealRole(me, x)) { wm |= E.LW_ROLE; if (first) return wm; }
-      if (l23Suspect(me, x)) { if (s.keepHeld(x)) wm |= E.LW_KEEP; return wm; }
+      if (l23Suspect(me, x)) { if (s.keepHeld(x) || turnHeld(me, x)) wm |= E.LW_KEEP; return wm; }
       { if (s.l14Serve(x)) { wm |= E.LW_ROLE; if (first) return wm; } if (s.callBook.inReason(x, s.TICK)) { wm |= E.LW_CALL; if (first) return wm; } }
       if (s.callBook.outReason(x, s.TICK)) { wm |= E.LW_CALL; if (first) return wm; }
       { const it = s.l22Rival.get(x); if (it !== undefined && s.TICK - it <= K.L22_RIVAL && (first ? l23Word(s, x) : l23WordPeek(s, x))) { wm |= E.LW_RIVAL; if (first) return wm; } }
@@ -668,7 +674,7 @@
         }
         if (h) { wm |= E.LW_FHOP; if (first) return wm; }   // a friend-hop route through, to, or over it
       }
-      if (s.keepHeld(x)) { wm |= E.LW_KEEP; if (first) return wm; }
+      if (s.keepHeld(x) || turnHeld(me, x)) { wm |= E.LW_KEEP; if (first) return wm; }
       if (l223Island(me, x, first)) { wm |= E.LW_ISLAND; if (first) return wm; }
       return wm;
     }
@@ -799,7 +805,7 @@
     Object.assign(fns, {
       fabricLinkState, fabricLinkSince, fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricDialFails, fabricUpTake, fabricUpDecline, fabricDoors,
       fabricDoorDrop, fabricDoorHanded, fabricDoorHeard, fabricMyDoors, fabricMyKnocks, fabricNoSock, fabricL23Busy, fabricCallFrame,
-      l22Quiet, l222Note, l22Agree, l22Close, fabricDropHalf, fabricFound, fabricLinkCarries, l22CloseAsk, l22Need, l28Reply, l18Route, l18Cell, l18Hop, l18Deliv,
+      l22Quiet, l222Note, l22Agree, l22Close, fabricDropHalf, fabricFound, fabricStep, fabricBefore, fabricLinkCarries, l22CloseAsk, l22Need, l28Reply, l18Route, l18Cell, l18Hop, l18Deliv,
     });
     return {
       S, fns, newLink: newLink,
