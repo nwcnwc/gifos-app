@@ -660,7 +660,7 @@
     // M.7: a "bye" said in the tick of the founding marked a deep seat gone at the host for good). A refusal still in force the page
     // says again to every new seat (memberDeaths in js/core/meeting.js). foundN tells the delivery loop of this tick that the seat it was feeding has founded.
     let foundN = 0;
-    { const laws = F.fabricFound, step = F.fabricStep; F.fabricFound = (x) => { const n = laws(x); foundN++; inbox = []; heardQ = new Set(); saidQ = []; o.onFound?.(); return n; }; F.fabricStep = (x) => { step(x); o.onStep?.(); }; }   // onStep: L8.61.2
+    { const laws = F.fabricFound, step = F.fabricStep; F.fabricFound = (x) => { const n = laws(x); foundN++; inbox = []; heardQ = new Set(); saidQ = []; if (o.onFound) o.onFound(); return n; }; F.fabricStep = (x) => { step(x); if (o.onStep) o.onStep(); }; }   // onStep: L8.61.2
     w.f = F;
     // the pc laws' own helpers fabricSend reads (not seat calls): L18's route test and cell
     for (const n of ['l18Route', 'l18Cell']) F[n] = guard(n, (pcw.fns && pcw.fns[n]) || (() => (n === 'l18Route' ? false : null)));
