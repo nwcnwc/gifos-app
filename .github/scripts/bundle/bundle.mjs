@@ -15,7 +15,7 @@
 //    (/meet: run.html with no room in its address) loads this with the page, and run.bundle.js right after the
 //    lobby has started; the bundle then skips the scripts the lobby bundle already ran. "Start a call" opens the
 //    meeting's address, which finds run.bundle.js already in the cache.
-//  - run.html's own inline scripts minified in place, and the stylesheets the pages link without their comments and
+//  - run.html's own inline scripts minified in place, the page without its comments, and the stylesheets the pages link without their comments and
 //    spacing (unless --keep-inline).
 // A page that also marks where the JOIN's scripts end (meet.html, cast.html) is cut in three instead: js/<name>.lobby.js
 // (the lobby's scripts), js/<name>.join.js (from there to the join's end mark: what joining a call and hearing it
@@ -212,6 +212,9 @@ function bundlePage(PAGE, NAME) {
       before += code.length; after += mini.length; n++;
       return '<script' + (id || '') + '>' + mini + '\n//# sourceMappingURL=js/' + mapName + '\n</script>';
     });
+    // The page's own comments are for whoever reads the source: the published copy ships none (run.html carried 9 KB of them).
+    // What stands inside a script, a style or a textarea is its text, not a comment, and stays.
+    page = page.replace(/<(script|style|textarea)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/g, (all, tag) => (tag ? all : ''));
   }
 
   // The page: the first deferred tag becomes the loader, which writes the bundle tags for this visit; the other
