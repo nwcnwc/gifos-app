@@ -8992,6 +8992,7 @@
     // view). A deep head's 'sdm' carries the picture from above, so it owes audio only. A product between row heads owes audio
     // only too: its picture is the half a head at its limit may shed by its own word (L29.1, lgLevelTick), its sound never. pc comes from the sender cell key
     // (net.topo.unck), not from a slot table. Callers that read the first columns are unchanged.
+    // And only where the copy names a face to show (its n; none: the whole row is on the Stage) and my own plane can show one (blind).
     function inboundPlan() {
       const out = [];
       try {
@@ -9007,7 +9008,7 @@
             const made = slot === 'sdm' || prod || (slot === 'sub' && q.i === 0 && q.pc !== 0);
             const pc = T.unck(k).pc;   // the sender's section, from the cell key
             const held = typeof turnLinks !== 'undefined' && turnLinks && turnLinks.videoBlocked(String(v));   // TURN.11: what is owed over a link is what the link carries. A TURN link whose video is held brings no picture: its sender owes sound only (a walked-in seat read its holder-head mute and put it out)
-            out.push([String(v), slot, k, made, { audio: made, video: made && !prod && !held && (slot === 'sub' || pc === 0) }]);
+            out.push([String(v), slot, k, made, { audio: made, video: made && !prod && !held && !planMeasures.blind && (mosAnn.get(v + '|' + slot) || {}).n !== 0 && (slot === 'sub' || pc === 0) }]);
           }
         }
       } catch (e) { return []; }
@@ -21996,7 +21997,7 @@
         const fwdV = vts[0] || null;
         const ats = sdx && sdx.stream && typeof sdx.stream.getAudioTracks === 'function' ? sdx.stream.getAudioTracks() : [];
         const fwdA = ats[0] || null;
-        if (fwdV) push('sdn', kidPid(c), 'sdx', blockMeta(sdmF), { video: { in: 'sdm' }, audio: fwdA ? { in: 'sdx' } : null });
+        if (fwdV || fwdA) push('sdn', kidPid(c), 'sdx', blockMeta(sdmF), { video: fwdV ? { in: 'sdm' } : null, audio: fwdA ? { in: 'sdx' } : null });
         // plane 5659: sdx^x born parked, no deadAt test
         for (const [mk, xc] of mosIn) {
           if (mk.indexOf('sdxc:') !== 0) continue;
@@ -22207,6 +22208,8 @@
       const whole = pipePeers('ear').find(mixStays) || null, has = whole ? mixVo('subu:' + whole) : [], room = has.length > 0 && !has.includes('room');
       const flows = (ref) => { const st = (0, /*()*/__M.partStream)(ref), t = st && st.getAudioTracks && st.getAudioTracks()[0]; return !!t && !t.muted; };
       const people = (parts, all) => ({ vo: [...new Set(parts.flatMap((p) => (!flows(p[1]) ? [] : p[0] === 'dm' ? ['room'] : p[0][0] === 'g' ? [p[0].slice(1)] : p[1].in ? mixVo(p[1].in) : [p[1].own ? myId : p[1].seat])).concat(all || []))] });   // all: 'room', a head's mix has all of it
+      // The faces a picture of mine holds, said also while I paint none: a missing picture is then still owed to those who can show it.
+      const faces = (key) => { const n = ((packIn(c).find((k) => k.key === key) || {}).tiles || []).filter((t) => !t.sound).length; return { n: n, cols: n, alag: 0 }; };
       const brought = broughtVo();
       const rides = (h) => h !== whole && !!turnLinks && turnLinks.seatLink(h) && h !== ridePeer() && rowMates().includes(h);   // a seat I hold in my row, never my holder
       // what goes beside my holder's mix, in my ear and to the seats I hold: only what that mix lacks
@@ -22247,15 +22250,16 @@
         const l14Heads = l14DownHeads(meshSeat(), beyondRow, kidPid(c)).filter((h) => pipes.indexOf(h) < 0).concat(pipePeers('play'));
         const rowMatePid = (pid) => { if (!pid) return false; for (let j = 0; j < Cn; j++) { if (j === c.i) continue; if (occPid({ pc: c.pc, r: c.r, i: j }) === pid) return true; } return false; };
         const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && rowMatePid(uf.via)) || (!!uf && !!uf.meta && uf.meta.mv === 1);   // MOVE.2: a moved talker's kept voice
-        let roomV = false, roomMeta = null, roomPic = null;
+        // The room goes down with the picture I have, or with none: its sound is owed either way.
+        let roomMeta = { n: 0, cols: 0, alag: 0 }, roomPic = null;
         if (c.pc === 0) {
           const pk = (0, /*()*/__M.packFor)('room');
-          if (pk && pk.track) { roomV = true; roomPic = { pack: 'room' }; roomMeta = Object.assign({}, pk.meta || {}, { alag: 0 }); }
+          if (pk && pk.track) { roomPic = { pack: 'room' }; roomMeta = Object.assign({}, pk.meta || {}, { alag: 0 }); } else roomMeta = faces('room');
         } else {
           const dn = mosIn.get('sdn');
           const dv = dn && dn.stream && dn.stream.getVideoTracks ? dn.stream.getVideoTracks()[0] : null;
           if (dv && dv.readyState !== 'ended') {
-            roomV = true; roomPic = { in: 'sdn' };
+            roomPic = { in: 'sdn' };
             const alag = Math.round(((dn.meta && dn.meta.alag) || 0) + (0, /*()*/__M.hopMs)('sdn'));
             roomMeta = Object.assign({}, (0, /*()*/__M.blockOf)('sdn') || {}, { alag: alag });
           }
@@ -22294,7 +22298,7 @@
           // (my room mix and its row), then in my mix for that branch (sdxu, which never holds the branch). Its sound enters
           // my room mix only once the mate says it hands that mix on (mm, on the product it relays): before that, my room
           // mix is what the branch hears, and the branch would hear itself back.
-          const held = roomV && !!uf && uf.via !== h && rowMatePid(uf.via) && l14Heads.indexOf(h) < 0 && !(uf.meta && uf.meta.pipe === 1) && !(uf.meta && uf.meta.mm === 1);
+          const held = !!uf && uf.via !== h && rowMatePid(uf.via) && l14Heads.indexOf(h) < 0 && !(uf.meta && uf.meta.pipe === 1) && !(uf.meta && uf.meta.mm === 1);
           if (uf && uf.stream && l14Keep(h, uf) && !held) l14A.push(['u' + h, { in: 'subu:' + h }]);
         }
         const mixOf = (row, skip) => {
@@ -22316,14 +22320,14 @@
         const noProducts = (parts) => parts.filter((pt) => !/^(q|rap)\d/.test(pt[0]));
         const earParts = upHolder ? noProducts(mixOf(false, null)) : mixOf(false, null);
         push('ear', null, {}, null, { mix: 'ear', parts: whole ? [['u' + whole, { in: 'subu:' + whole }]].concat(less(earParts), held().filter((p) => !earParts.some((q) => q[0] === 'u' + p[0].slice(1)))) : earParts });
-        if (roomV) for (let j = 0; j < Cn; j++) {
+        for (let j = 0; j < Cn; j++) {
           const mate = j || s0.headHeld ? occPid({ pc: c.pc, r: c.r, i: j }) : null;
           if (mate && mate !== myId && !thinSeat(mate)) push('sdm', mate, roomMeta, roomPic, { mix: whole ? 'sdm' : 'ear', parts: earParts });   // SUB.13.2.4: my own ear is another mix then
         }
         const heirOf = (cell) => { const sv = meshSeat(); if (!sv || !sv.childOf) return null; const v = sv.childOf.get(T.ckey(cell)); return v == null ? null : v; };
         for (let i = 0; i < Cn; i++) {
           const childPid = i === c.i ? kidPid(c) : occPid(T.down({ pc: c.pc, r: c.r, i: i })) || heirOf({ pc: c.pc, r: c.r, i: i });
-          if (!childPid || !roomV) continue;
+          if (!childPid) continue;
           const piped = i !== c.i && s0.turnWord(childPid);
           const parts = mixOf(true, piped ? ['s' + i] : ['s' + i, 'u' + childPid]), audio = { mix: 'c' + i, parts: parts };
           if (i === c.i) push('sdn', childPid, roomMeta, roomPic, audio);
@@ -22337,7 +22341,7 @@
             if (carrier) push('sdxc', carrier, colMeta, null, audio);
           }
         }
-        if (roomV) for (let i = 0; i < l14Heads.length; i++) {
+        for (let i = 0; i < l14Heads.length; i++) {
           const h = l14Heads[i]; if (pipes.indexOf(h) >= 0) continue;
           push('sdn', h, roomMeta, roomPic, { mix: 'u' + h, parts: mixOf(true, minus(h)) });
         }
@@ -22366,7 +22370,7 @@
           // A live fold still has a track when its context exists and the parts are empty. Parts alone list the row; a null ship is not a diff.
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
-        if (roomV) for (const [mk, uf] of mosIn) {
+        for (const [mk, uf] of mosIn) {
           if (mk.indexOf('subu:') !== 0) continue;
           const h = mk.slice(5);
           if (l14Heads.indexOf(h) >= 0 || matePipes.indexOf(h) >= 0 || !uf || uf.via === h || !rowMatePid(uf.via)) continue;
@@ -22453,16 +22457,28 @@
         if (!beyondRow) return;
         const hc = actHead ? { pc: c.pc, r: c.r, i: 0 } : c;
         if (head) {
-          const pk = prodPack('prod');
-          if (!pk) return;
-          const base = pk.meta || {};
+          // A ROW'S SOUND NEVER WAITS FOR A PICTURE: with no pack (nobody of the row has a face in it, or this seat paints none)
+          // the same sends carry the row's voices as one mix, the pack's own parts.
+          const rowParts = (pid) => {
+            const parts = [];
+            for (let j = 0; j < Cn; j++) {
+              const fp = j === c.i ? myId : (actHead && j === 0 && !s0.headHeld ? null : occPid({ pc: c.pc, r: c.r, i: j }));
+              if (fp && fp !== pid && stagers.indexOf(fp) < 0 && !modMutedSeat(fp) && !brought.includes(fp)) { const ref = fp === myId ? { own: 'mic' } : { seat: fp }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]); }
+              const sf = mosIn.get('sub:' + j); if (sf && sf.stream && !sf.deadAt) parts.push(['s' + j, { in: 'sub:' + j }]);
+            }
+            for (const [mk, uf] of mosIn) if (mk.indexOf('subu:') === 0 && uf && uf.stream && !uf.deadAt && mk.slice(5) !== String(pid) && mk.slice(5) !== whole) parts.push(['u' + mk.slice(5), { in: mk }]);
+            return parts;
+          };
+          const pk = prodPack('prod'), pic = pk ? { pack: 'prod' } : null, sound = pk ? null : { mix: 'prod', parts: rowParts() };
+          if (!pk && !sound.parts.length) return;
+          const base = pk ? pk.meta || {} : faces('prod');
           if (c.pc !== 0) {
             const up = T.up(hc);
             const upPid = up ? occPid(up) : null;
             const via = upVia();   // one way up: my uplink while I am cut and it stands, else the seat above
             if (via && pipePeers('send').includes(via)) return;   // SUB.13.10.1: up a seat link goes my one mix (mixIn), no product beside it
-            if (via && via !== upPid) push('sub', via, Object.assign({ l14: 1 }, base), { pack: 'prod' }, null);
-            else push('sub', upPid, base, { pack: 'prod' }, null);
+            if (via && via !== upPid) push('sub', via, Object.assign({ l14: 1 }, base), pic, sound);
+            else push('sub', upPid, base, pic, sound);
           } else {
             // SUB.13.10.3 (WALKSOUND): a TURN seat feeds nobody through its cell. While my seat link is my uplink (my holder outside
             // my row), my row's sound goes up that link (my mix to my holder, which it passes on, 13.10.2), so no product of my row
@@ -22472,21 +22488,11 @@
             // MOVE.2: MIX-MINUS BY BRANCH. A seat whose branch I fold into my product (subu:<seat>: a talker that left my row's tree
             // for another Section-1 row keeps its voice coming up to me until its own row's product carries) gets my product less
             // that branch (mm), so it never hears itself back through me; every other seat gets the product.
-            const minusFor = (pid) => {
-              if (!pid || !mosIn.has('subu:' + pid)) return null;
-              const parts = [];
-              for (let j = 0; j < Cn; j++) {
-                const fp = j === c.i ? myId : (actHead && j === 0 && !s0.headHeld ? null : occPid({ pc: c.pc, r: c.r, i: j }));
-                if (fp && fp !== pid && stagers.indexOf(fp) < 0 && !brought.includes(fp)) { const ref = fp === myId ? { own: 'mic' } : { seat: fp }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]); }
-                const sf = mosIn.get('sub:' + j); if (sf && sf.stream && !sf.deadAt) parts.push(['s' + j, { in: 'sub:' + j }]);
-              }
-              for (const [mk, uf] of mosIn) if (mk.indexOf('subu:') === 0 && uf && uf.stream && !uf.deadAt && mk.slice(5) !== String(pid) && mk.slice(5) !== whole) parts.push(['u' + mk.slice(5), { in: mk }]);
-              return { mix: 'mm' + pid, parts: parts };
-            };
-            for (const hm of T.colMates(hc)) { const to = occPid(hm), mm = minusFor(to); push('sdrow:' + c.r, to, Object.assign({}, direct, base, mm ? { mm: 1 } : {}), { pack: 'prod' }, mm); }
+            const minusFor = (pid) => (pid && mosIn.has('subu:' + pid) ? { mix: 'mm' + pid, parts: rowParts(pid) } : sound);
+            for (const hm of T.colMates(hc)) { const to = occPid(hm), mm = minusFor(to); push('sdrow:' + c.r, to, Object.assign({}, direct, base, mm !== sound ? { mm: 1 } : {}), pic, mm); }
             const sv = meshSeat();
             const bridges = sv && sv.s1Bridges ? sv.s1Bridges() : [];
-            for (let i = 0; i < bridges.length; i++) push('sdrow:' + c.r, bridges[i], Object.assign({ row: c.r, h: 1, src: myId }, base), { pack: 'prod' }, null);
+            for (let i = 0; i < bridges.length; i++) push('sdrow:' + c.r, bridges[i], Object.assign({ row: c.r, h: 1, src: myId }, base), pic, sound);
             // L2.7.1: a heir acting for its stopped head sends its row's product to one seat of every other row: its column mate
             // there; where that cell is empty, the seat of that row its L2.15 bridge stands in with (else any seat of that row it
             // holds a pc to). That seat carries it to its head and sends its own row's product back (x2 carry-back), as a
@@ -22501,14 +22507,14 @@
               return inRow.find((p) => bridges.indexOf(p) >= 0) || inRow[0] || own || null;
             };
             const sentTo = new Set(T.colMates(hc).map((hm) => occPid(hm)).concat(bridges));
-            if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) { const to = carrier(cm); if (to) sentTo.add(to); push('x2', to, Object.assign({}, direct, base), { pack: 'prod' }, null); }
+            if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) { const to = carrier(cm); if (to) sentTo.add(to); push('x2', to, Object.assign({}, direct, base), pic, sound); }
             // L2.7.1: a row's product that its maker sends me itself, off my column, bridges and carriers (an acting heir's x2
             // that reached a head), gets my row's product back: the heir mixes the room for its mates and needs every row.
             for (const [mk, f] of mosIn) {
               if (mk.indexOf('sdrow:') !== 0 || mk === 'sdrow:' + c.r || !f || f.deadAt || !f.via || !f.meta || String(f.meta.src) !== String(f.via) || sentTo.has(f.via)) continue;
-              sentTo.add(f.via); push('sdrow:' + c.r, f.via, Object.assign({}, direct, base), { pack: 'prod' }, null);
+              sentTo.add(f.via); push('sdrow:' + c.r, f.via, Object.assign({}, direct, base), pic, sound);
             }
-            for (let j = 1; j < Cn; j++) push('x1', occPid({ pc: 0, r: c.r, i: j }), Object.assign({}, direct, base), { pack: 'prod' }, null);
+            for (let j = 1; j < Cn; j++) push('x1', occPid({ pc: 0, r: c.r, i: j }), Object.assign({}, direct, base), pic, sound);
           }
           return;
         }
@@ -22570,6 +22576,8 @@
         return tile;
       }
       function blockTile(id, ord, key) {
+        const f = mosIn.get(key);
+        if (!(0, /*()*/__M.blockPicture)(key)) return f && f.stream ? { id: id, ord: null, ref: { in: key }, sound: 1 } : null;   // sound with no picture: heard, no cell
         if (!(0, /*()*/__M.blockLive)(key)) return null;
         const m = (0, /*()*/__M.blockOf)(key) || {};
         const ids = (Array.isArray(m.ids) && m.ids.length === m.n) ? m.ids.slice() : null;
@@ -22582,10 +22590,8 @@
           if (mk.indexOf('subu:') !== 0) continue;
           const h = mk.slice(5);
           if (h === skip || !l14Keep(h, uf)) continue;
-          if (!(0, /*()*/__M.blockPicture)(mk)) { if (uf && uf.stream) tiles.push({ id: 'u' + h, ord: null, ref: { in: mk }, sound: 1 }); continue; }
-          const ord = ordOf(q++);
-          const t = blockTile('u' + h, ord, mk);
-          if (t) tiles.push(t);
+          const t = blockTile('u' + h, ordOf(q), mk);
+          if (t) { tiles.push(t); if (!t.sound) q++; }
         }
         return tiles;
       }

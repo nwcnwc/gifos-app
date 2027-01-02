@@ -853,9 +853,10 @@
       }
       return false;
     }
+    let blindSaid = false;
     // After carryIn, before mixIn: this sweep's packFor reads the packers this sweep filled.
     function syncPackers() {
-      if (!videoPort) return;
+      if (!videoPort) { if (!blindSaid) { blindSaid = true; C.planMeasured('blind', true); } return; }   // no picture library: I can show none, so none is owed to me
       let plan = [];
       try { plan = typeof C.packIn === 'function' ? (C.packIn() || []) : []; } catch (e) { plan = []; }
       const want = new Set();
