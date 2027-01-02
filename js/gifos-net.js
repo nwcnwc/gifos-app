@@ -1290,10 +1290,11 @@
   // channel; null for any other (a description carrying media never rides
   // the relay). v is the session version: it ties the two frames together
   // and is written into the rebuilt o= line.
-  function bootOf(desc, v) {
+  // re: a restart between two who hold each other's whole description: only the credentials travel, whatever its lines.
+  function bootOf(desc, v, re) {
     const sdp = String((desc && desc.sdp) || '');
     const ms = sdp.split(/\r?\n/).filter((l) => l.startsWith('m='));
-    if (ms.length !== 1 || !ms[0].startsWith('m=application')) return null;
+    if (!re && (ms.length !== 1 || !ms[0].startsWith('m=application'))) return null;
     const u = /\r?\na=ice-ufrag:(\S+)/.exec(sdp), w = /\r?\na=ice-pwd:(\S+)/.exec(sdp), fp = /\r?\na=fingerprint:sha-256 ([0-9A-Fa-f:]{95})/.exec(sdp), s = /\r?\na=setup:(\S+)/.exec(sdp);
     if (!u || !w || !fp || !s) return null;
     const boot = { k: 'boot', t: desc.type === 'offer' ? 'o' : 'a', u: u[1], w: w[1], s: s[1], v: v | 0 };
