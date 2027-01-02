@@ -922,7 +922,7 @@
     // reaches my seat; its tile goes as ever, unless that person is back.
     let roomN = 0;
     function byeOld(f, via, direct, room) {
-      if (!raw || f.t !== 'LEAVE' || !f.bye) return false;
+      if (!raw || !f.bye) return false;
       const x = layer.ids.nid(String(via)), old = raw.l8612Old(x);
       if (old && direct && f.id === x) opts.onByeHold?.(String(via));
       return old || room !== roomN;
