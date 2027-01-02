@@ -22395,11 +22395,11 @@
           // A ROW'S SOUND NEVER WAITS FOR A PICTURE: with no pack (nobody of the row has a face in it, or this seat paints none)
           // the same sends carry the row's voices as one mix, the pack's own parts.
           const rowParts = (pid) => {
-            const parts = [];
+            const parts = [], by = pid && mosIn.get('subu:' + pid);   // by: who hands me pid's voice. What else came from there is pid's own stream under its old name (a move: the old claim outlives it)
             for (let j = 0; j < Cn; j++) {
               const fp = j === c.i ? myId : (actHead && j === 0 && !s0.headHeld ? null : occPid({ pc: c.pc, r: c.r, i: j }));
               if (fp && fp !== pid && stagers.indexOf(fp) < 0 && !modMutedSeat(fp) && !brought.includes(fp)) { const ref = fp === myId ? { own: 'mic' } : { seat: fp }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]); }
-              const sf = mosIn.get('sub:' + j); if (sf && sf.stream && !sf.deadAt) parts.push(['s' + j, { in: 'sub:' + j }]);
+              const sf = mosIn.get('sub:' + j); if (sf && sf.stream && !sf.deadAt && !(by && sf.via === by.via)) parts.push(['s' + j, { in: 'sub:' + j }]);
             }
             for (const [mk, uf] of mosIn) if (mk.indexOf('subu:') === 0 && uf && uf.stream && !uf.deadAt && mk.slice(5) !== String(pid) && mk.slice(5) !== whole) parts.push(['u' + mk.slice(5), { in: mk }]);
             return parts;
